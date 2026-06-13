@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+.venv*/
+sample_outputs/
+sample_outputs_v*/
+final_check_outputs/
+outputs/
+*.tmp
+.DS_Store
