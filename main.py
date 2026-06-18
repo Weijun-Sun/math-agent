@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Dict, List
 
 from llm_client import InternChatClient
-from user_agent import ReasoningAgent
+from user_agent import AgentConfig, ReasoningAgent
 
 
 LOCAL_MAX_CONCURRENCY = int(os.environ.get("LOCAL_MAX_CONCURRENCY", "8"))
@@ -59,6 +59,10 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Competition sample reasoning agent.")
     parser.add_argument("--input_file", required=True, help="Path to input JSONL.")
     parser.add_argument("--output_dir", required=True, help="Directory for per-problem JSON outputs.")
+    parser.add_argument("--disable_rules", action="store_true", help="Disable deterministic rule/tool solvers.")
+    parser.add_argument("--disable_verifier", action="store_true", help="Disable verifier voting.")
+    parser.add_argument("--policy_sample_times", type=int, default=3, help="Number of policy candidates for enhanced runs.")
+    parser.add_argument("--max_rounds", type=int, default=2, help="Maximum route/generate/verify rounds.")
     return parser.parse_args()
 
 
@@ -106,7 +110,13 @@ async def run(args: argparse.Namespace) -> None:
     items = load_jsonl(input_path)
 
     client = InternChatClient()
-    agent = ReasoningAgent(client=client)
+    config = AgentConfig(
+        policy_sample_times=max(1, args.policy_sample_times),
+        enable_rules=not args.disable_rules,
+        enable_verifier=not args.disable_verifier,
+        max_rounds=max(1, args.max_rounds),
+    )
+    agent = ReasoningAgent(client=client, config=config)
     semaphore = asyncio.Semaphore(LOCAL_MAX_CONCURRENCY)
 
     print(f"Loaded {len(items)} items. Max concurrency: {LOCAL_MAX_CONCURRENCY}.")
