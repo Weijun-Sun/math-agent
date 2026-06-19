@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 import signal
 import sympy
+import threading
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 from fractions import Fraction
 from typing import Any, Callable, Optional
@@ -351,8 +352,9 @@ def run_with_timeout(
     if kwargs is None:
         kwargs = {}
 
-    # Try signal-based timeout (Unix only)
-    if hasattr(signal, "SIGALRM"):
+    # Try signal-based timeout only in the main thread. The local runner solves
+    # items in worker threads, where Python disallows signal.signal(...).
+    if hasattr(signal, "SIGALRM") and threading.current_thread() is threading.main_thread():
         old_handler = signal.getsignal(signal.SIGALRM)
         old_itimer = signal.getitimer(signal.ITIMER_REAL)  # save existing timer
         try:
