@@ -1,0 +1,30 @@
+{"idx": 100, "problem": "求函数 $f(z)=\\frac{1}{(z-2)(z-3)^2}$ 在简单极点 $z=2$ 处的留数。", "answer": "1", "subject": "复分析", "source": "self"}
+{"idx": 101, "problem": "求函数 $f(z)=\\frac{3}{(z+1)(z-2)}$ 在简单极点 $z=-1$ 处的留数。", "answer": "-1", "subject": "复分析", "source": "self"}
+{"idx": 102, "problem": "求函数 $f(z)=\\frac{1}{(z-1)(z+2)^2}$ 在简单极点 $z=1$ 处的留数。", "answer": "1/9", "subject": "复分析", "source": "self"}
+{"idx": 103, "problem": "求函数 $f(z)=\\frac{2}{(z-4)(z-1)^3}$ 在简单极点 $z=4$ 处的留数。", "answer": "2/27", "subject": "复分析", "source": "self"}
+{"idx": 104, "problem": "求函数 $f(z)=\\frac{1}{(z+3)(z-1)}$ 在简单极点 $z=-3$ 处的留数。", "answer": "-1/4", "subject": "复分析", "source": "self"}
+{"idx": 105, "problem": "求函数 $y=x^3$ 在 $x=2$ 处的导数值。", "answer": "12", "subject": "微积分", "source": "self"}
+{"idx": 106, "problem": "计算定积分 $\\int_0^1 2x\\,dx$。", "answer": "1", "subject": "微积分", "source": "self"}
+{"idx": 107, "problem": "计算极限 $\\lim_{x\\to 0}\\frac{\\sin x}{x}$。", "answer": "1", "subject": "微积分", "source": "self"}
+{"idx": 108, "problem": "求函数 $y=\\ln x$ 在 $x=1$ 处的导数值。", "answer": "1", "subject": "微积分", "source": "self"}
+{"idx": 109, "problem": "设 $f(x)=x^2+1$，求 $f'(3)$。", "answer": "6", "subject": "微积分", "source": "self"}
+{"idx": 110, "problem": "计算矩阵 $\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}$ 的行列式。", "answer": "-2", "subject": "线性代数", "source": "self"}
+{"idx": 111, "problem": "矩阵 $\\operatorname{diag}(2,3)$ 的特征值是什么？", "answer": "2,3", "subject": "线性代数", "source": "self"}
+{"idx": 112, "problem": "求矩阵 $\\begin{pmatrix}1&2\\\\2&4\\end{pmatrix}$ 的秩。", "answer": "1", "subject": "线性代数", "source": "self"}
+{"idx": 113, "problem": "计算三角矩阵 $\\begin{pmatrix}2&1&0\\\\0&3&4\\\\0&0&4\\end{pmatrix}$ 的行列式。", "answer": "24", "subject": "线性代数", "source": "self"}
+{"idx": 114, "problem": "矩阵 $\\begin{pmatrix}1&0\\\\0&4\\end{pmatrix}$ 的迹是多少？", "answer": "5", "subject": "线性代数", "source": "self"}
+{"idx": 115, "problem": "求 $84$ 与 $30$ 的最大公约数。", "answer": "6", "subject": "数论", "source": "self"}
+{"idx": 116, "problem": "求 $17$ 在模 $43$ 意义下的乘法逆元。", "answer": "38", "subject": "数论", "source": "self"}
+{"idx": 117, "problem": "求满足 $x\\equiv2\\pmod3$ 且 $x\\equiv3\\pmod5$ 的最小非负整数 $x$。", "answer": "8", "subject": "数论", "source": "self"}
+{"idx": 118, "problem": "计算欧拉函数 $\\varphi(12)$。", "answer": "4", "subject": "数论", "source": "self"}
+{"idx": 119, "problem": "计算 $2^{10}\\bmod 7$。", "answer": "2", "subject": "数论", "source": "self"}
+{"idx": 120, "problem": "从 $5$ 个不同元素中选出 $2$ 个，共有多少种选法？", "answer": "10", "subject": "组合概率", "source": "self"}
+{"idx": 121, "problem": "从 $5$ 个不同元素中有序选出 $2$ 个，共有多少种选法？", "answer": "20", "subject": "组合概率", "source": "self"}
+{"idx": 122, "problem": "连续抛两次公平硬币，两次都是正面的概率是多少？", "answer": "1/4", "subject": "组合概率", "source": "self"}
+{"idx": 123, "problem": "掷一枚公平六面骰子的点数期望是多少？", "answer": "7/2", "subject": "组合概率", "source": "self"}
+{"idx": 124, "problem": "一个含 $4$ 个元素的集合有多少个子集？", "answer": "16", "subject": "组合概率", "source": "self"}
+{"idx": 125, "problem": "设 $\\mathbb{F}_{16}$ 是 $16$ 元有限域，求能生成扩张 $\\mathbb{F}_{16}=\\mathbb{F}_2(\\alpha)$ 的元素 $\\alpha$ 的个数。", "answer": "12", "subject": "抽象代数", "source": "self"}
+{"idx": 126, "problem": "设 $\\mathbb{F}_{8}$ 是 $8$ 元有限域，求满足 $\\mathbb{F}_{8}=\\mathbb{F}_2(\\alpha)$ 的元素 $\\alpha$ 的个数。", "answer": "6", "subject": "抽象代数", "source": "self"}
+{"idx": 127, "problem": "循环群 $C_{10}$ 的生成元个数是多少？", "answer": "4", "subject": "抽象代数", "source": "self"}
+{"idx": 128, "problem": "环 $\\mathbb{Z}/12\\mathbb{Z}$ 中可逆元的个数是多少？", "answer": "4", "subject": "抽象代数", "source": "self"}
+{"idx": 129, "problem": "设 $\\mathbb{F}_{27}$ 是 $27$ 元有限域，求满足 $\\mathbb{F}_{27}=\\mathbb{F}_3(\\alpha)$ 的元素 $\\alpha$ 的个数。", "answer": "24", "subject": "抽象代数", "source": "self"}
