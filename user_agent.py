@@ -10,6 +10,8 @@ from lagent.schema import AgentMessage
 
 from llm_client import InternChatClient
 
+import sympy_tools
+
 
 # ==================== PARTICIPANT DESIGN AREA START ====================
 
@@ -410,9 +412,11 @@ class ReasoningAgent:
     @staticmethod
     def _tools_for_subject(subject: str) -> List[str]:
         tools = {
-            "calculus": ["symbolic_simplifier"],
-            "linear_algebra": ["matrix_arithmetic"],
-            "number_theory": ["modular_arithmetic"],
+            "calculus": ["sympy_calculus"],
+            "linear_algebra": ["sympy_matrix"],
+            "number_theory": ["sympy_number_theory"],
+            "complex_analysis": ["sympy_residue"],
+            "combinatorics": ["sympy_combinatorics"],
             "geometry": ["coordinate_checker"],
             "inequality": ["numeric_search"],
         }
@@ -977,16 +981,24 @@ class ReasoningAgent:
 
     @classmethod
     def _try_rule_solve(cls, problem: str, route: RouteDecision) -> Dict:
-        solvers = {
+        """Try rule-based solvers with SymPy first, then regex fallback.
+
+        Returns a dict with keys: rule, answer, engine ("sympy"/"regex"/"integer").
+        """
+        # SymPy rules: (sympy_solver, regex_fallback_solver)
+        sympy_rules = {
+            "elementary_calculus": (cls._elementary_calculus_sympy, cls._elementary_calculus),
+            "linear_algebra_symbolic": (cls._linear_algebra_symbolic_sympy, cls._linear_algebra_symbolic),
+            "simple_residue": (cls._simple_residue_sympy, cls._simple_residue),
+            "number_theory_arithmetic": (cls._number_theory_arithmetic_sympy, cls._number_theory_arithmetic),
+            "inverse_integral_derivative": (cls._inverse_integral_derivative_sympy, cls._inverse_integral_derivative),
+            "combinatorics_counting": (cls._combinatorics_counting_sympy, cls._combinatorics_counting),
+        }
+        # Pure integer rules: only regex version
+        integer_rules = {
             "finite_field_generator_count": cls._finite_field_generator_count,
             "cyclic_group_generator_count": cls._cyclic_group_generator_count,
             "zn_unit_count": cls._zn_unit_count,
-            "elementary_calculus": cls._elementary_calculus,
-            "inverse_integral_derivative": cls._inverse_integral_derivative,
-            "simple_residue": cls._simple_residue,
-            "linear_algebra_symbolic": cls._linear_algebra_symbolic,
-            "number_theory_arithmetic": cls._number_theory_arithmetic,
-            "combinatorics_counting": cls._combinatorics_counting,
         }
         fallback_order = [
             "simple_residue",
@@ -994,23 +1006,62 @@ class ReasoningAgent:
             "linear_algebra_symbolic",
             "number_theory_arithmetic",
             "combinatorics_counting",
+            "inverse_integral_derivative",
             "finite_field_generator_count",
             "cyclic_group_generator_count",
             "zn_unit_count",
-            "inverse_integral_derivative",
         ]
         ordered_rule_names = list(dict.fromkeys(route.rule_priority + fallback_order))
+
         for rule_name in ordered_rule_names:
-            solver = solvers.get(rule_name)
-            if solver is None:
-                continue
-            answer = solver(problem)
-            if answer is not None:
-                return {
-                    "rule": rule_name,
-                    "answer": str(answer),
-                }
+            if rule_name in sympy_rules:
+                sympy_solver, regex_solver = sympy_rules[rule_name]
+                # Layer 1: Try SymPy
+                answer = sympy_solver(problem)
+                if answer is not None:
+                    return {"rule": rule_name, "answer": str(answer), "engine": "sympy"}
+                # Layer 2: Fallback to regex
+                answer = regex_solver(problem)
+                if answer is not None:
+                    return {"rule": rule_name, "answer": str(answer), "engine": "regex"}
+            elif rule_name in integer_rules:
+                solver = integer_rules[rule_name]
+                answer = solver(problem)
+                if answer is not None:
+                    return {"rule": rule_name, "answer": str(answer), "engine": "integer"}
         return {}
+
+    # ==================== SymPy rule entry points (delegation) ====================
+
+    @classmethod
+    def _elementary_calculus_sympy(cls, problem: str) -> str | None:
+        """SymPy version of elementary calculus solver."""
+        return sympy_tools.elementary_calculus(problem)
+
+    @classmethod
+    def _linear_algebra_symbolic_sympy(cls, problem: str) -> str | None:
+        """SymPy version of linear algebra solver."""
+        return sympy_tools.linear_algebra_symbolic(problem)
+
+    @classmethod
+    def _simple_residue_sympy(cls, problem: str) -> str | None:
+        """SymPy version of residue solver."""
+        return sympy_tools.simple_residue(problem)
+
+    @classmethod
+    def _number_theory_arithmetic_sympy(cls, problem: str) -> str | None:
+        """SymPy version of number theory solver."""
+        return sympy_tools.number_theory_arithmetic(problem)
+
+    @classmethod
+    def _inverse_integral_derivative_sympy(cls, problem: str) -> str | None:
+        """SymPy version of inverse integral derivative solver."""
+        return sympy_tools.inverse_integral_derivative(problem)
+
+    @classmethod
+    def _combinatorics_counting_sympy(cls, problem: str) -> str | None:
+        """SymPy version of combinatorics counting solver."""
+        return sympy_tools.combinatorics_counting(problem)
 
     @classmethod
     def _simple_residue(cls, problem: str) -> Fraction | int | None:

@@ -1,0 +1,94 @@
+sequenceDiagram
+    participant Main as main.py
+    participant Agent as ReasoningAgent
+    participant RuleSolve as _try_rule_solve
+    participant SymPyTools as sympy_tools.py
+    participant SymPy as SymPy Library
+    participant RegexRules as 正则规则(保留)
+    participant LLM as LLM (InternChatClient)
+    participant AnsCheck as answer_check.py
+
+    Main->>Agent: solve(problem, metadata)
+    
+    Note over Agent: Step 1: 题目解析（不变）
+    Agent->>LLM: _extract_problem(problem)
+    LLM-->>Agent: ParsedProblem
+    
+    Note over Agent: Step 2: 路由分类（不变）
+    Agent->>Agent: _route_problem(problem, parsed)
+    Agent-->>Agent: RouteDecision
+    
+    Note over Agent: Step 3: 规则上下文（不变）
+    Agent->>Agent: _retrieve_rules(parsed, route)
+    Agent-->>Agent: RuleContext
+    
+    Note over Agent: Step 4: ★ 规则求解（改造）
+    Agent->>RuleSolve: _try_rule_solve(problem, route)
+    
+    Note over RuleSolve: 按 route.rule_priority + fallback_order 遍历
+    
+    alt 规则名 ∈ SymPy 规则组 (6条)
+        RuleSolve->>SymPyTools: xxx_sympy(problem)
+        
+        Note over SymPyTools: Layer 1: LaTeX → SymPy
+        SymPyTools->>SymPyTools: extract_latex_fragments(problem)
+        SymPyTools->>SymPy: parse_latex(latex_str)
+        
+        alt parse_latex 成功
+            SymPy-->>SymPyTools: Expr
+            SymPyTools->>SymPy: diff/integrate/residue/Matrix.det/...
+            SymPy-->>SymPyTools: result Expr
+            SymPyTools->>SymPyTools: normalize_result(expr)
+            SymPyTools-->>RuleSolve: answer_str ✓
+        else parse_latex 失败
+            Note over SymPyTools: Layer 2: 正则 + sympify
+            SymPyTools->>SymPyTools: regex_extract_and_sympify(problem)
+            alt sympify 成功
+                SymPyTools->>SymPy: 计算...
+                SymPy-->>SymPyTools: result
+                SymPyTools-->>RuleSolve: answer_str ✓
+            else 全部失败
+                SymPyTools-->>RuleSolve: None
+                Note over RuleSolve: Layer 3: 回退到正则规则
+                RuleSolve->>RegexRules: _xxx(problem) [保留的原有方法]
+                RegexRules-->>RuleSolve: answer 或 None
+            end
+        end
+    else 规则名 ∈ 纯整数规则组 (3条)
+        RuleSolve->>RegexRules: _finite_field/_cyclic_group/_zn_unit(problem)
+        RegexRules-->>RuleSolve: answer 或 None
+    end
+    
+    alt 任一规则命中
+        RuleSolve-->>Agent: {rule, answer, engine}
+        Agent-->>Main: {final_response: answer, trace}
+    else 所有规则未命中
+        RuleSolve-->>Agent: {} (空)
+        
+        Note over Agent: Step 5: LLM 生成候选（不变）
+        Agent->>LLM: _generate_candidates(problem, ...)
+        LLM-->>Agent: candidates[]
+        
+        Note over Agent: Step 6: LLM 验证打分（不变）
+        Agent->>LLM: _score_candidates(problem, candidates, ...)
+        LLM-->>Agent: scored_candidates[]
+        
+        Agent->>Agent: _select_final_candidate(scored_candidates)
+        Agent-->>Main: {final_response: best_answer, trace}
+    end
+    
+    Note over Main: 评测阶段
+    Main->>AnsCheck: answers_match(prediction, gold)
+    
+    alt 数值/文本比对成功
+        AnsCheck-->>Main: AnswerCheckResult(gold_match=True)
+    else 文本比对失败
+        AnsCheck->>AnsCheck: sympy_equivalent(pred, gold)
+        alt SymPy 解析成功
+            AnsCheck->>SymPy: simplify(pred - gold)
+            SymPy-->>AnsCheck: 0 or non-zero
+            AnsCheck-->>Main: AnswerCheckResult(gold_match=True/False)
+        else SymPy 解析失败
+            AnsCheck-->>Main: AnswerCheckResult(gold_match=False)
+        end
+    end
