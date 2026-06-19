@@ -5,10 +5,24 @@ from fractions import Fraction
 from math import comb, gcd, isqrt
 from typing import Any, Dict, Iterable, List, Tuple
 
-from lagent.agents import Agent
-from lagent.schema import AgentMessage
-
 from llm_client import InternChatClient
+
+
+class SimpleAgent:
+    """Thin wrapper around InternChatClient for prompt management."""
+
+    def __init__(self, client: InternChatClient, system_prompt: str, name: str = "") -> None:
+        self.client = client
+        self.system_prompt = system_prompt
+        self.name = name
+
+    def __call__(self, user_content: str, **kwargs) -> str:
+        messages = [
+            {"role": "system", "content": self.system_prompt},
+            {"role": "user", "content": user_content},
+        ]
+        return self.client.chat(messages, **kwargs)
+
 
 import sympy_tools
 
@@ -152,26 +166,10 @@ class ReasoningAgent:
 
     def __init__(self, client: InternChatClient, config: AgentConfig | None = None) -> None:
         self.config = config or AgentConfig()
-        self.policy_agent = Agent(
-            llm=client,
-            template=POLICY_PROMPT,
-            name="policy_agent",
-        )
-        self.extract_agent = Agent(
-            llm=client,
-            template=EXTRACT_PROMPT,
-            name="extract_agent",
-        )
-        self.verifier_agent = Agent(
-            llm=client,
-            template=VERIFIER_PROMPT,
-            name="verifier_agent",
-        )
-        self.extractor_agent = Agent(
-            llm=client,
-            template=EXTRACTOR_PROMPT,
-            name="extractor_agent",
-        )
+        self.policy_agent = SimpleAgent(client, POLICY_PROMPT, "policy_agent")
+        self.extract_agent = SimpleAgent(client, EXTRACT_PROMPT, "extract_agent")
+        self.verifier_agent = SimpleAgent(client, VERIFIER_PROMPT, "verifier_agent")
+        self.extractor_agent = SimpleAgent(client, EXTRACTOR_PROMPT, "extractor_agent")
 
     def solve(self, problem: str, metadata: Dict) -> Dict:
         idx = metadata.get("idx", 0)
@@ -273,21 +271,16 @@ class ReasoningAgent:
 
     def _extract_problem(self, problem: str, idx: int) -> ParsedProblem:
         fallback = self._heuristic_extract_problem(problem)
-        user_message = AgentMessage(
-            sender="user",
-            content=f"题目：\n{problem}\n\n请只输出结构化 JSON。",
-        )
         try:
             response = self.extract_agent(
-                user_message,
-                session_id=f"{idx}:extract_problem",
+                f"题目：\n{problem}\n\n请只输出结构化 JSON。",
                 temperature=0.0,
                 max_tokens=768,
             )
         except Exception:
             return fallback
 
-        parsed_json = self._extract_json_object(response.content)
+        parsed_json = self._extract_json_object(response)
         if not isinstance(parsed_json, dict):
             return fallback
 
@@ -678,33 +671,26 @@ class ReasoningAgent:
                     f"可用规则：{', '.join(rule_names) or 'none'}\n"
                     f"禁止步骤：{'; '.join(rule_context.forbidden_steps)}\n"
                 )
-            user_message = AgentMessage(
-                sender="user",
-                content=(
-                    f"题目：\n{problem}\n\n"
-                    f"{route_summary}"
-                    f"{rule_summary}"
-                    f"当前轮次：{round_id}，候选编号：{sample_id}\n"
-                    "请按候选路线生成严谨解答。每个关键步骤要给出理由，避免未证明除零、平方变号、定理条件缺失。\n"
-                    "请简洁作答，最后一行必须以 FINAL_ANSWER: 开头，冒号后只写答案。"
-                ),
-            )
             response = self.policy_agent(
-                user_message,
-                session_id=f"{idx}:policy:{round_id}:{sample_id}",
+                f"题目：\n{problem}\n\n"
+                f"{route_summary}"
+                f"{rule_summary}"
+                f"当前轮次：{round_id}，候选编号：{sample_id}\n"
+                "请按候选路线生成严谨解答。每个关键步骤要给出理由，避免未证明除零、平方变号、定理条件缺失。\n"
+                "请简洁作答，最后一行必须以 FINAL_ANSWER: 开头，冒号后只写答案。",
                 temperature=self.config.policy_temperature,
                 max_tokens=self.config.policy_max_tokens,
             )
-            answer = self._extract_final_answer(response.content)
+            answer = self._extract_final_answer(response)
             if self._needs_answer_repair(answer):
-                repaired = self._repair_answer(problem, response.content, idx, sample_id)
+                repaired = self._repair_answer(problem, response, idx, sample_id)
                 if repaired:
                     answer = repaired
             candidates.append(
                 {
                     "round": round_id,
                     "candidate_id": sample_id,
-                    "content": response.content,
+                    "content": response,
                     "answer": answer,
                     "route_subject": route.subject if route else "general",
                 }
@@ -717,31 +703,24 @@ class ReasoningAgent:
                         "candidate_id": sample_id,
                         "answer": answer,
                         "route_subject": route.subject if route else "general",
-                        "response_preview": self._preview(response.content),
-                        "response_tail": self._preview(response.content[-800:]),
+                        "response_preview": self._preview(response),
+                        "response_tail": self._preview(response[-800:]),
                     },
                 }
             )
         return candidates, trace
 
     def _repair_answer(self, problem: str, candidate: str, idx: int, sample_id: int) -> str:
-        user_message = AgentMessage(
-            sender="user",
-            content=(
-                "题目：\n"
-                f"{problem}\n\n"
-                "候选解答：\n"
-                f"{candidate}\n\n"
-                "请抽取候选解答的最终答案。"
-            ),
-        )
         response = self.extractor_agent(
-            user_message,
-            session_id=f"{idx}:extract:{sample_id}",
+            "题目：\n"
+            f"{problem}\n\n"
+            "候选解答：\n"
+            f"{candidate}\n\n"
+            "请抽取候选解答的最终答案。",
             temperature=0.0,
             max_tokens=self.config.extractor_max_tokens,
         )
-        answer = self._extract_final_answer(response.content)
+        answer = self._extract_final_answer(response)
         if self._needs_answer_repair(answer):
             return ""
         return answer
@@ -757,26 +736,19 @@ class ReasoningAgent:
         votes = []
         trace = []
         for vote_id in range(self.config.verifier_voting_times):
-            user_message = AgentMessage(
-                sender="user",
-                content=(
-                    "题目：\n"
-                    f"{problem}\n\n"
-                    "候选最终答案：\n"
-                    f"{candidate_answer}\n\n"
-                    "候选解答：\n"
-                    f"{candidate}\n\n"
-                    "请重点判断候选最终答案是否正确，候选解答是否支持该答案。\n"
-                    "请严格输出 JSON，不要输出 JSON 外的解释。"
-                ),
-            )
             response = self.verifier_agent(
-                user_message,
-                session_id=f"{idx}:verify:{candidate_id}:{vote_id}",
+                "题目：\n"
+                f"{problem}\n\n"
+                "候选最终答案：\n"
+                f"{candidate_answer}\n\n"
+                "候选解答：\n"
+                f"{candidate}\n\n"
+                "请重点判断候选最终答案是否正确，候选解答是否支持该答案。\n"
+                "请严格输出 JSON，不要输出 JSON 外的解释。",
                 temperature=self.config.verifier_temperature,
                 max_tokens=1024,
             )
-            verdict = response.content
+            verdict = response
             parsed = self._parse_verifier_response(verdict)
             votes.append(parsed.valid)
             trace.append(
