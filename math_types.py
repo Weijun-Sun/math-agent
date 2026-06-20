@@ -23,7 +23,7 @@ class StructuredResult:
         return asdict(self)
 
     @classmethod
-    def rule(
+    def from_rule(
         cls,
         answer: str,
         *,

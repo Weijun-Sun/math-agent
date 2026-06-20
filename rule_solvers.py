@@ -119,7 +119,7 @@ def _solve_one_rule(problem: str, subject: str, rule_name: str) -> StructuredRes
         answer = solver(problem)
         if answer is None:
             continue
-        return StructuredResult.rule(
+        return StructuredResult.from_rule(
             answer,
             subject=subject,
             subfield=SUBFIELD_HINTS.get(rule_name, "general"),
