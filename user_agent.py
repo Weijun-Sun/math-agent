@@ -7,6 +7,7 @@ from typing import Any, Dict, Iterable, List, Tuple
 from llm_client import InternChatClient
 from math_types import StructuredResult
 import rule_solvers
+import router_taxonomy
 
 
 class SimpleAgent:
@@ -344,28 +345,7 @@ class ReasoningAgent:
 
     @staticmethod
     def _methods_for_subject(subject: str) -> List[str]:
-        methods = {
-            "partial_differential_equations": ["separation_of_variables", "characteristics", "Fourier_series", "boundary_conditions"],
-            "complex_analysis": ["residue", "Laurent expansion", "contour integral"],
-            "topology": ["definition_check", "compactness", "connectedness", "continuity"],
-            "operations_research": ["linear_programming", "duality", "simplex", "network_flow"],
-            "probability_statistics": ["distribution", "expectation", "variance", "Bayes", "combinatorial_probability"],
-            "calculus": ["derivative", "definite_integral", "limit", "monotonicity", "Taylor"],
-            "real_analysis": ["epsilon_delta", "sequence_limit", "continuity", "uniform_convergence"],
-            "linear_algebra": ["determinant", "rank", "trace", "eigenvalue", "row reduction"],
-            "functional_analysis": ["normed_space", "operator", "inner_product", "fixed_point"],
-            "number_theory": ["gcd", "mod_inverse", "CRT", "Euler_phi", "modular_power"],
-            "abstract_algebra": ["finite_field", "cyclic_group", "unit_group"],
-            "combinatorics": ["combination", "permutation", "expectation", "inclusion_exclusion"],
-            "geometry": ["coordinate", "vector", "angle_chasing", "power_of_point"],
-            "differential_geometry": ["curvature", "geodesic", "metric_tensor", "local_coordinates"],
-            "ordinary_differential_equations": ["separation", "linear_ode", "characteristic_equation", "initial_value"],
-            "optimization": ["convexity", "KKT", "gradient", "linear_programming"],
-            "discrete_math": ["graph", "recurrence", "counting", "logic"],
-            "numerical_analysis": ["error_estimate", "iteration", "interpolation", "linear_solver"],
-            "inequality": ["Cauchy-Schwarz", "AM-GM", "Jensen", "uvw", "sos"],
-        }
-        return methods.get(subject, ["direct_reasoning", "algebraic_simplification"])
+        return router_taxonomy.methods_for_subject(subject)
 
     def _route_problem(self, problem: str, parsed: ParsedProblem | None = None) -> RouteDecision:
         subject = self._classify_subject(problem)
@@ -390,32 +370,7 @@ class ReasoningAgent:
 
     @staticmethod
     def _normalize_problem_type(value: str) -> str:
-        text = value.lower()
-        aliases = [
-            ("partial_differential_equations", r"partial|pde|heat|wave equation|laplace equation|偏微分|热方程|波动方程|拉普拉斯方程"),
-            ("complex_analysis", r"complex|residue|contour|复分析|留数"),
-            ("topology", r"topology|compact|connected|open set|closed set|homeomorphism|拓扑|紧致|连通|开集|闭集|同胚"),
-            ("operations_research", r"operations research|linear programming|simplex|duality|network flow|运筹|线性规划|单纯形|对偶|网络流"),
-            ("probability_statistics", r"statistics|distribution|variance|bayes|random variable|统计|分布|方差|贝叶斯|随机变量"),
-            ("calculus", r"calculus|integral|derivative|limit|微积分|积分|导数|极限"),
-            ("real_analysis", r"real analysis|uniform convergence|sequence|series|实分析|一致收敛|数列|级数"),
-            ("linear_algebra", r"linear|matrix|determinant|rank|eigen|线性代数|矩阵"),
-            ("functional_analysis", r"functional analysis|banach|hilbert|operator|泛函分析|巴拿赫|希尔伯特|算子"),
-            ("number_theory", r"number|congruence|mod|gcd|数论|同余"),
-            ("abstract_algebra", r"abstract|group|ring|field|抽象代数|群|环|域"),
-            ("combinatorics", r"combinatorics|probability|counting|组合|概率"),
-            ("differential_geometry", r"differential geometry|curvature|geodesic|manifold|微分几何|曲率|测地线|流形"),
-            ("ordinary_differential_equations", r"ordinary differential|ode|initial value|常微分|微分方程|初值"),
-            ("optimization", r"optimization|convex|kkt|gradient|最优化|优化|凸|梯度"),
-            ("discrete_math", r"discrete|graph|recurrence|logic|离散|图论|递推|逻辑"),
-            ("numerical_analysis", r"numerical|interpolation|iteration|error estimate|数值分析|插值|迭代|误差"),
-            ("geometry", r"geometry|triangle|circle|几何|三角形|圆"),
-            ("inequality", r"inequality|不等式"),
-        ]
-        for subject, pattern in aliases:
-            if re.search(pattern, text):
-                return subject
-        return "general"
+        return router_taxonomy.normalize_problem_type(value)
 
     def _build_subroutes(self, subject: str, parsed: ParsedProblem | None = None) -> List[MethodRoute]:
         methods = parsed.possible_methods if parsed and parsed.possible_methods else self._methods_for_subject(subject)
@@ -428,45 +383,11 @@ class ReasoningAgent:
 
     @staticmethod
     def _tools_for_subject(subject: str) -> List[str]:
-        tools = {
-            "partial_differential_equations": ["sympy_calculus"],
-            "calculus": ["sympy_calculus"],
-            "real_analysis": ["sympy_calculus"],
-            "linear_algebra": ["sympy_matrix"],
-            "functional_analysis": ["sympy_matrix"],
-            "number_theory": ["sympy_number_theory"],
-            "complex_analysis": ["sympy_residue"],
-            "combinatorics": ["sympy_combinatorics"],
-            "probability_statistics": ["sympy_combinatorics"],
-            "operations_research": ["sympy_matrix"],
-            "ordinary_differential_equations": ["sympy_calculus"],
-            "optimization": ["sympy_calculus", "sympy_matrix"],
-            "numerical_analysis": ["sympy_matrix", "sympy_calculus"],
-            "geometry": ["coordinate_checker"],
-            "inequality": ["numeric_search"],
-        }
-        return tools.get(subject, [])
+        return router_taxonomy.tools_for_subject(subject)
 
     @staticmethod
     def _fallback_methods(subject: str) -> List[str]:
-        fallback = {
-            "partial_differential_equations": ["separation_of_variables", "characteristics", "boundary_condition_check"],
-            "topology": ["definition_check", "counterexample_search"],
-            "operations_research": ["duality", "graph_model", "simplex_tableau"],
-            "probability_statistics": ["distribution_table", "law_of_total_probability"],
-            "inequality": ["sos", "numeric_search"],
-            "geometry": ["coordinate", "vector"],
-            "number_theory": ["case_split", "bruteforce_small"],
-            "linear_algebra": ["row_reduction"],
-            "calculus": ["numeric_check", "Taylor"],
-            "real_analysis": ["epsilon_delta", "counterexample_search"],
-            "functional_analysis": ["operator_norm", "definition_check"],
-            "ordinary_differential_equations": ["integrating_factor", "characteristic_equation"],
-            "optimization": ["KKT", "convexity_check"],
-            "discrete_math": ["invariant", "induction"],
-            "numerical_analysis": ["error_bound", "iteration_table"],
-        }
-        return fallback.get(subject, ["direct_reasoning", "case_split"])
+        return router_taxonomy.fallback_methods(subject)
 
     @staticmethod
     def _route_to_dict(route: RouteDecision) -> Dict[str, Any]:
@@ -512,37 +433,13 @@ class ReasoningAgent:
 
     @staticmethod
     def _classify_subject(problem: str) -> str:
-        rules = [
-            ("partial_differential_equations", r"偏微分|PDE|partial differential|heat equation|wave equation|Laplace equation|热方程|波动方程"),
-            ("complex_analysis", r"留数|residue|pole|极点|Laurent|解析|围道|contour|Cauchy"),
-            ("topology", r"拓扑|紧致|连通|开集|闭集|同胚|compact|connected|topology|homeomorphism"),
-            ("operations_research", r"运筹|线性规划|单纯形|对偶|网络流|operations research|linear programming|simplex|duality|network flow"),
-            ("probability_statistics", r"统计|分布|方差|贝叶斯|随机变量|statistics|distribution|variance|Bayes|random variable"),
-            ("ordinary_differential_equations", r"常微分|微分方程|ODE|ordinary differential|initial value"),
-            ("calculus", r"积分|导数|极限|反函数|derivative|integral|limit|inverse function"),
-            ("real_analysis", r"实分析|一致收敛|数列|级数|real analysis|uniform convergence|sequence|series"),
-            ("linear_algebra", r"矩阵|行列式|特征值|秩|matrix|determinant|eigenvalue|rank"),
-            ("functional_analysis", r"泛函分析|巴拿赫|希尔伯特|算子|functional analysis|Banach|Hilbert|operator"),
-            ("number_theory", r"同余|模|gcd|最大公约数|欧拉函数|CRT|congruence"),
-            ("abstract_algebra", r"有限域|\\mathbb\{F\}|群|环|域|field|group|ring"),
-            ("combinatorics", r"排列|组合|概率|期望|容斥|permutation|combination|probability"),
-            ("differential_geometry", r"微分几何|曲率|测地线|流形|differential geometry|curvature|geodesic|manifold"),
-            ("optimization", r"最优化|优化|凸|KKT|梯度|optimization|convex|gradient"),
-            ("discrete_math", r"离散|图论|递推|逻辑|discrete|graph|recurrence|logic"),
-            ("numerical_analysis", r"数值分析|插值|迭代|误差|numerical|interpolation|iteration|error"),
-            ("geometry", r"几何|三角形|圆|geometry|triangle|circle"),
-            ("inequality", r"不等式|inequality|Cauchy|Jensen|AM-GM"),
-        ]
-        for subject, pattern in rules:
-            if re.search(pattern, problem, flags=re.IGNORECASE):
-                return subject
-        return "general"
+        return router_taxonomy.classify_subject(problem)
 
     @staticmethod
     def _estimate_difficulty(problem: str, subject: str) -> str:
         if len(problem) > 600:
             return "hard"
-        if subject in {"complex_analysis", "abstract_algebra", "linear_algebra", "number_theory"}:
+        if router_taxonomy.is_medium_by_default(subject):
             return "medium"
         return "easy"
 
@@ -557,7 +454,7 @@ class ReasoningAgent:
 
     @staticmethod
     def _rule_priority_for_subject(subject: str) -> List[str]:
-        return rule_solvers.rule_priority_for_subject(subject)
+        return router_taxonomy.rule_priority_for_subject(subject)
 
     def _score_candidates(
         self,
