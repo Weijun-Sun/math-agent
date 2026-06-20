@@ -6,6 +6,7 @@ from typing import Any, Callable
 
 import sympy
 
+import router_taxonomy
 import sympy_tools
 from math_types import StructuredResult
 
@@ -54,29 +55,6 @@ RULE_CATALOG: dict[str, dict[str, str]] = {
 }
 
 
-RULE_PRIORITIES: dict[str, list[str]] = {
-    "partial_differential_equations": ["elementary_calculus"],
-    "complex_analysis": ["simple_residue", "elementary_calculus"],
-    "topology": [],
-    "operations_research": ["linear_algebra_symbolic"],
-    "probability_statistics": ["combinatorics_counting", "elementary_calculus"],
-    "abstract_algebra": ["finite_field_generator_count", "cyclic_group_generator_count", "zn_unit_count"],
-    "linear_algebra": ["linear_algebra_symbolic"],
-    "number_theory": ["number_theory_arithmetic"],
-    "combinatorics": ["combinatorics_counting"],
-    "calculus": ["elementary_calculus", "inverse_integral_derivative"],
-    "real_analysis": ["elementary_calculus"],
-    "functional_analysis": ["linear_algebra_symbolic"],
-    "geometry": ["linear_algebra_symbolic"],
-    "differential_geometry": ["elementary_calculus", "linear_algebra_symbolic"],
-    "ordinary_differential_equations": ["elementary_calculus"],
-    "optimization": ["linear_algebra_symbolic", "elementary_calculus"],
-    "discrete_math": ["number_theory_arithmetic", "combinatorics_counting"],
-    "numerical_analysis": ["linear_algebra_symbolic", "elementary_calculus"],
-    "inequality": ["elementary_calculus"],
-}
-
-
 SUBFIELD_HINTS: dict[str, str] = {
     "elementary_calculus": "calculus",
     "linear_algebra_symbolic": "matrix",
@@ -91,7 +69,7 @@ SUBFIELD_HINTS: dict[str, str] = {
 
 
 def rule_priority_for_subject(subject: str) -> list[str]:
-    return RULE_PRIORITIES.get(subject, [])
+    return router_taxonomy.rule_priority_for_subject(subject)
 
 
 def solve_by_rules(problem: str, subject: str, rule_priority: list[str]) -> StructuredResult | None:
