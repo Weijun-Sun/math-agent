@@ -26,7 +26,6 @@ eval_sample.py     本地样例评测脚本
 sample_data/       官方样例题
 ```
 
-一句话理解：
 
 ```text
 数学题 problem

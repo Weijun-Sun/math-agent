@@ -1,0 +1,32 @@
+{
+  "idx": 103,
+  "status": "success",
+  "final_response": "2/27",
+  "trace": [
+    {
+      "step": "meta_route",
+      "content": {
+        "subject": "complex_analysis",
+        "difficulty": "medium",
+        "rule_priority": [
+          "simple_residue"
+        ],
+        "candidate_count": 3,
+        "verifier_enabled": true
+      }
+    },
+    {
+      "step": "rule_solver",
+      "content": {
+        "rule": "simple_residue",
+        "answer": "2/27"
+      }
+    },
+    {
+      "step": "finalize",
+      "content": {
+        "final_response": "2/27"
+      }
+    }
+  ]
+}

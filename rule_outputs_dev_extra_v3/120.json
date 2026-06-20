@@ -1,0 +1,30 @@
+{
+  "idx": 120,
+  "status": "success",
+  "final_response": "10",
+  "trace": [
+    {
+      "step": "meta_route",
+      "content": {
+        "subject": "general",
+        "difficulty": "easy",
+        "rule_priority": [],
+        "candidate_count": 1,
+        "verifier_enabled": true
+      }
+    },
+    {
+      "step": "rule_solver",
+      "content": {
+        "rule": "combinatorics_counting",
+        "answer": "10"
+      }
+    },
+    {
+      "step": "finalize",
+      "content": {
+        "final_response": "10"
+      }
+    }
+  ]
+}

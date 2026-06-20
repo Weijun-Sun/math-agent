@@ -6,6 +6,8 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
+from answer_check import answers_match as check_answers
+
 
 FINAL_ANSWER_PATTERNS = [
     r"FINAL_ANSWER\s*[:：]\s*(.+)",
@@ -206,26 +208,42 @@ def evaluate(input_file: Path, output_dir: Path) -> Dict:
         "error": 0,
         "skipped_no_answer": 0,
     }
+    by_subject: Dict[str, Dict[str, int]] = {}
 
     for item in items:
         idx = item["idx"]
+        subject = item.get("subject", "unknown")
+        subject_counts = by_subject.setdefault(
+            subject,
+            {
+                "correct": 0,
+                "wrong": 0,
+                "missing": 0,
+                "error": 0,
+                "skipped_no_answer": 0,
+            },
+        )
         expected = item.get("answer")
         if expected is None:
             counts["skipped_no_answer"] += 1
-            results.append({"idx": idx, "status": "skipped_no_answer"})
+            subject_counts["skipped_no_answer"] += 1
+            results.append({"idx": idx, "subject": subject, "status": "skipped_no_answer"})
             continue
 
         output = load_output(output_dir, idx)
         if output is None:
             counts["missing"] += 1
-            results.append({"idx": idx, "status": "missing", "expected": expected})
+            subject_counts["missing"] += 1
+            results.append({"idx": idx, "subject": subject, "status": "missing", "expected": expected})
             continue
 
         if output.get("status") == "error":
             counts["error"] += 1
+            subject_counts["error"] += 1
             results.append(
                 {
                     "idx": idx,
+                    "subject": subject,
                     "status": "error",
                     "expected": expected,
                     "message": output.get("error", {}).get("message", ""),
@@ -234,27 +252,45 @@ def evaluate(input_file: Path, output_dir: Path) -> Dict:
             continue
 
         final_response = output.get("final_response", "")
-        matched, extracted, method = answers_match(str(final_response), str(expected))
-        status = "correct" if matched else "wrong"
+        check = check_answers(
+            final_response,
+            expected,
+            options=item.get("options") or item.get("metadata", {}).get("options"),
+        )
+        status = "correct" if check.gold_match else "wrong"
         counts[status] += 1
+        subject_counts[status] += 1
         results.append(
             {
                 "idx": idx,
+                "subject": subject,
                 "status": status,
                 "expected": expected,
-                "extracted": extracted,
-                "method": method,
+                "extracted": check.extracted_answer,
+                "normalized_prediction": check.normalized_prediction,
+                "normalized_gold": check.normalized_gold,
+                "method": check.match_type,
+                "failure_type": check.failure_type,
             }
         )
 
     total_with_answer = sum(counts[key] for key in ("correct", "wrong", "missing", "error"))
     accuracy = counts["correct"] / total_with_answer if total_with_answer else 0.0
+    subject_summary = {}
+    for subject, subject_counts in sorted(by_subject.items()):
+        subject_total = sum(subject_counts[key] for key in ("correct", "wrong", "missing", "error"))
+        subject_summary[subject] = {
+            **subject_counts,
+            "total_with_answer": subject_total,
+            "accuracy": subject_counts["correct"] / subject_total if subject_total else 0.0,
+        }
     return {
         "input_file": str(input_file),
         "output_dir": str(output_dir),
         "counts": counts,
         "total_with_answer": total_with_answer,
         "accuracy": accuracy,
+        "by_subject": subject_summary,
         "results": results,
     }
 
@@ -270,28 +306,37 @@ def print_report(report: Dict, show_correct: bool) -> None:
         f"skipped_no_answer={counts['skipped_no_answer']}"
     )
     print(f"Accuracy: {report['accuracy']:.2%} ({counts['correct']}/{report['total_with_answer']})")
+    if report.get("by_subject"):
+        print("By subject:")
+        for subject, subject_counts in report["by_subject"].items():
+            print(
+                f"  {subject}: {subject_counts['accuracy']:.2%} "
+                f"({subject_counts['correct']}/{subject_counts['total_with_answer']}), "
+                f"wrong={subject_counts['wrong']}, missing={subject_counts['missing']}, error={subject_counts['error']}"
+            )
 
     for result in report["results"]:
         if result["status"] == "correct" and not show_correct:
             continue
         idx = result["idx"]
         status = result["status"]
+        subject = result.get("subject", "unknown")
         if status == "correct":
             print(
-                f"[{status}] idx={idx} expected={result['expected']!r} "
+                f"[{status}] idx={idx} subject={subject} expected={result['expected']!r} "
                 f"extracted={result['extracted']!r} method={result['method']}"
             )
         elif status == "wrong":
             print(
-                f"[{status}] idx={idx} expected={result['expected']!r} "
-                f"extracted={result['extracted']!r}"
+                f"[{status}] idx={idx} subject={subject} expected={result['expected']!r} "
+                f"extracted={result['extracted']!r} failure={result.get('failure_type', '')}"
             )
         elif status == "error":
-            print(f"[{status}] idx={idx} expected={result['expected']!r} message={result['message']}")
+            print(f"[{status}] idx={idx} subject={subject} expected={result['expected']!r} message={result['message']}")
         elif status == "missing":
-            print(f"[{status}] idx={idx} expected={result['expected']!r}")
+            print(f"[{status}] idx={idx} subject={subject} expected={result['expected']!r}")
         else:
-            print(f"[{status}] idx={idx}")
+            print(f"[{status}] idx={idx} subject={subject}")
 
 
 def parse_args() -> argparse.Namespace:

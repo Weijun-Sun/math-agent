@@ -1,0 +1,33 @@
+{
+  "idx": 107,
+  "status": "success",
+  "final_response": "1",
+  "trace": [
+    {
+      "step": "meta_route",
+      "content": {
+        "subject": "calculus",
+        "difficulty": "easy",
+        "rule_priority": [
+          "elementary_calculus",
+          "inverse_integral_derivative"
+        ],
+        "candidate_count": 1,
+        "verifier_enabled": true
+      }
+    },
+    {
+      "step": "rule_solver",
+      "content": {
+        "rule": "elementary_calculus",
+        "answer": "1"
+      }
+    },
+    {
+      "step": "finalize",
+      "content": {
+        "final_response": "1"
+      }
+    }
+  ]
+}

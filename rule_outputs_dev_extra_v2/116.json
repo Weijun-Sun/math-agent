@@ -1,0 +1,32 @@
+{
+  "idx": 116,
+  "status": "success",
+  "final_response": "38",
+  "trace": [
+    {
+      "step": "meta_route",
+      "content": {
+        "subject": "number_theory",
+        "difficulty": "medium",
+        "rule_priority": [
+          "number_theory_arithmetic"
+        ],
+        "candidate_count": 2,
+        "verifier_enabled": true
+      }
+    },
+    {
+      "step": "rule_solver",
+      "content": {
+        "rule": "number_theory_arithmetic",
+        "answer": "38"
+      }
+    },
+    {
+      "step": "finalize",
+      "content": {
+        "final_response": "38"
+      }
+    }
+  ]
+}

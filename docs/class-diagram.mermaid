@@ -1,0 +1,89 @@
+classDiagram
+    class SympyLatexParser {
+        +parse_latex_safe(latex_str: str) sympy.Expr
+        +regex_extract_and_sympify(problem: str) sympy.Expr
+        +extract_latex_fragments(text: str) list~str~
+        -_clean_latex(raw: str) str
+        -_preprocess_for_parse_latex(latex: str) str
+    }
+
+    class SympyExprNormalizer {
+        +normalize_result(expr: Expr) str
+        +to_rational(expr: Expr) Expr
+        +format_answer(expr: Expr) str
+        -_simplify_safe(expr: Expr) Expr
+    }
+
+    class SympyTimeoutGuard {
+        +run_with_timeout(func: Callable, args: tuple, kwargs: dict, timeout: float) Any
+        -_timeout_handler(signum: int, frame: Any) void
+    }
+
+    class SympyRuleSolvers {
+        +elementary_calculus(problem: str) str
+        +linear_algebra_symbolic(problem: str) str
+        +simple_residue(problem: str) str
+        +number_theory_arithmetic(problem: str) str
+        +inverse_integral_derivative(problem: str) str
+        +combinatorics_counting(problem: str) str
+        -_detect_calculus_op(problem: str) CalculusOp
+        -_extract_matrix(problem: str) Matrix
+        -_extract_residue_params(problem: str) tuple
+        -_extract_nt_params(problem: str) NTParams
+        -_extract_inverse_fn_params(problem: str) InverseFnParams
+        -_extract_combinatorics_params(problem: str) CombParams
+    }
+
+    class CalculusOp {
+        +op_type: str
+        +expr_latex: str
+        +var: str
+        +point: Expr
+        +lower: Expr
+        +upper: Expr
+    }
+
+    class NTParams {
+        +op_type: str
+        +args: list~int~
+    }
+
+    class InverseFnParams {
+        +f_expr_latex: str
+        +point: Expr
+    }
+
+    class CombParams {
+        +op_type: str
+        +args: list~int~
+    }
+
+    class ReasoningAgent {
+        +solve(problem: str, metadata: Dict) Dict
+        +_try_rule_solve(problem: str, route: RouteDecision) Dict
+        +_elementary_calculus_sympy(problem: str) str
+        +_linear_algebra_symbolic_sympy(problem: str) str
+        +_simple_residue_sympy(problem: str) str
+        +_number_theory_arithmetic_sympy(problem: str) str
+        +_inverse_integral_derivative_sympy(problem: str) str
+        +_combinatorics_counting_sympy(problem: str) str
+        -_finite_field_generator_count(problem: str) int
+        -_cyclic_group_generator_count(problem: str) int
+        -_zn_unit_count(problem: str) int
+    }
+
+    class AnswerChecker {
+        +answers_match(prediction, gold, tolerance, options) AnswerCheckResult
+        +sympy_equivalent(pred: str, gold: str) bool
+        -_try_sympy_compare(pred_str: str, gold_str: str) bool
+    }
+
+    SympyRuleSolvers ..> SympyLatexParser : uses
+    SympyRuleSolvers ..> SympyExprNormalizer : uses
+    SympyRuleSolvers ..> SympyTimeoutGuard : uses
+    SympyRuleSolvers ..> CalculusOp : creates
+    SympyRuleSolvers ..> NTParams : creates
+    SympyRuleSolvers ..> InverseFnParams : creates
+    SympyRuleSolvers ..> CombParams : creates
+    ReasoningAgent ..> SympyRuleSolvers : delegates
+    AnswerChecker ..> SympyExprNormalizer : uses

@@ -1,0 +1,34 @@
+{
+  "idx": 129,
+  "status": "success",
+  "final_response": "24",
+  "trace": [
+    {
+      "step": "meta_route",
+      "content": {
+        "subject": "abstract_algebra",
+        "difficulty": "medium",
+        "rule_priority": [
+          "finite_field_generator_count",
+          "cyclic_group_generator_count",
+          "zn_unit_count"
+        ],
+        "candidate_count": 3,
+        "verifier_enabled": true
+      }
+    },
+    {
+      "step": "rule_solver",
+      "content": {
+        "rule": "finite_field_generator_count",
+        "answer": "24"
+      }
+    },
+    {
+      "step": "finalize",
+      "content": {
+        "final_response": "24"
+      }
+    }
+  ]
+}

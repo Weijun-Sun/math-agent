@@ -1,0 +1,32 @@
+{
+  "idx": 114,
+  "status": "success",
+  "final_response": "5",
+  "trace": [
+    {
+      "step": "meta_route",
+      "content": {
+        "subject": "linear_algebra",
+        "difficulty": "medium",
+        "rule_priority": [
+          "linear_algebra_symbolic"
+        ],
+        "candidate_count": 2,
+        "verifier_enabled": true
+      }
+    },
+    {
+      "step": "rule_solver",
+      "content": {
+        "rule": "linear_algebra_symbolic",
+        "answer": "5"
+      }
+    },
+    {
+      "step": "finalize",
+      "content": {
+        "final_response": "5"
+      }
+    }
+  ]
+}

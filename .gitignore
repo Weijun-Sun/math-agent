@@ -3,8 +3,11 @@ __pycache__/
 .venv/
 .venv*/
 sample_outputs/
+sample_outputs_*/
 sample_outputs_v*/
 final_check_outputs/
 outputs/
+reports/error_analysis/
+reports/ledgers/
 *.tmp
 .DS_Store

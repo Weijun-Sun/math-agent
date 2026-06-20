@@ -50,6 +50,7 @@ def build_output_record(item: Dict, agent_result: Dict) -> Dict:
         "idx": item["idx"],
         "status": "success",
         "final_response": final_response,
+        "structured_result": agent_result.get("structured_result", {}),
         "trace": agent_result.get("trace", []),
     }
     return output
