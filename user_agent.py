@@ -138,10 +138,13 @@ class VerificationResult:
 @dataclass
 class RouteDecision:
     subject: str
+    subfield: str
     difficulty: str
     rule_priority: List[str]
     candidate_count: int
     verifier_enabled: bool
+    verifier_profile: str = "llm_judge"
+    answer_format: str = "auto"
     subroutes: List[MethodRoute] = field(default_factory=list)
     need_tools: List[str] = field(default_factory=list)
     fallback: List[str] = field(default_factory=list)
@@ -185,10 +188,13 @@ class ReasoningAgent:
                 "step": "meta_route",
                 "content": {
                     "subject": route.subject,
+                    "subfield": route.subfield,
                     "difficulty": route.difficulty,
                     "rule_priority": route.rule_priority,
                     "candidate_count": route.candidate_count,
                     "verifier_enabled": route.verifier_enabled,
+                    "verifier_profile": route.verifier_profile,
+                    "answer_format": route.answer_format,
                     "subroutes": [asdict(subroute) for subroute in route.subroutes],
                     "need_tools": route.need_tools,
                     "fallback": route.fallback,
@@ -216,6 +222,7 @@ class ReasoningAgent:
                         "rule": rule_result.rule,
                         "answer": rule_result.final_answer,
                         "engine": rule_result.engine,
+                        "route_subfield": route.subfield,
                         "structured_result": rule_result.to_dict(),
                         "applicable_rules": rule_context.applicable_rules,
                         "forbidden_steps": rule_context.forbidden_steps,
@@ -347,33 +354,50 @@ class ReasoningAgent:
     def _methods_for_subject(subject: str) -> List[str]:
         return router_taxonomy.methods_for_subject(subject)
 
+    @staticmethod
+    def _methods_for_subfield(subfield: str) -> List[str]:
+        return router_taxonomy.methods_for_subfield(subfield)
+
     def _route_problem(self, problem: str, parsed: ParsedProblem | None = None) -> RouteDecision:
         subject = self._classify_subject(problem)
         if parsed and parsed.problem_type:
             normalized_types = [self._normalize_problem_type(item) for item in parsed.problem_type]
             subject = next((item for item in normalized_types if item != "general"), subject)
+        subfield = self._classify_subfield(problem, subject)
         difficulty = self._estimate_difficulty(problem, subject)
         if parsed and parsed.difficulty in {"easy", "medium", "hard"}:
             difficulty = parsed.difficulty
         candidate_count = self._decide_candidate_count(subject, difficulty)
-        subroutes = self._build_subroutes(subject, parsed)
+        subroutes = self._build_subroutes(subject, subfield, parsed)
+        rule_priority = self._rule_priority_for_subfield(subfield) or self._rule_priority_for_subject(subject)
+        need_tools = self._tools_for_subfield(subfield) or self._tools_for_subject(subject)
+        fallback = self._fallback_methods_for_subfield(subfield) or self._fallback_methods(subject)
+        verifier_profile = self._verifier_profile_for_subfield(subfield)
+        answer_format = self._answer_format_for_subfield(subfield)
         return RouteDecision(
             subject=subject,
+            subfield=subfield,
             difficulty=difficulty,
-            rule_priority=self._rule_priority_for_subject(subject),
+            rule_priority=rule_priority,
             candidate_count=candidate_count,
             verifier_enabled=self.config.enable_verifier,
+            verifier_profile=verifier_profile,
+            answer_format=answer_format,
             subroutes=subroutes,
-            need_tools=self._tools_for_subject(subject),
-            fallback=self._fallback_methods(subject),
+            need_tools=need_tools,
+            fallback=fallback,
         )
 
     @staticmethod
     def _normalize_problem_type(value: str) -> str:
         return router_taxonomy.normalize_problem_type(value)
 
-    def _build_subroutes(self, subject: str, parsed: ParsedProblem | None = None) -> List[MethodRoute]:
-        methods = parsed.possible_methods if parsed and parsed.possible_methods else self._methods_for_subject(subject)
+    @staticmethod
+    def _classify_subfield(problem: str, subject: str) -> str:
+        return router_taxonomy.classify_subfield(problem, subject)
+
+    def _build_subroutes(self, subject: str, subfield: str, parsed: ParsedProblem | None = None) -> List[MethodRoute]:
+        methods = parsed.possible_methods if parsed and parsed.possible_methods else self._methods_for_subfield(subfield)
         if not methods:
             methods = self._methods_for_subject(subject)
         priorities = []
@@ -386,17 +410,38 @@ class ReasoningAgent:
         return router_taxonomy.tools_for_subject(subject)
 
     @staticmethod
+    def _tools_for_subfield(subfield: str) -> List[str]:
+        return router_taxonomy.tools_for_subfield(subfield)
+
+    @staticmethod
     def _fallback_methods(subject: str) -> List[str]:
         return router_taxonomy.fallback_methods(subject)
+
+    @staticmethod
+    def _fallback_methods_for_subfield(subfield: str) -> List[str]:
+        return router_taxonomy.fallback_methods_for_subfield(subfield)
+
+    @staticmethod
+    def _verifier_profile_for_subfield(subfield: str) -> str:
+        spec = router_taxonomy.get_subfield_spec(subfield)
+        return spec.verifier_profile if spec else "llm_judge"
+
+    @staticmethod
+    def _answer_format_for_subfield(subfield: str) -> str:
+        spec = router_taxonomy.get_subfield_spec(subfield)
+        return spec.answer_format if spec else "auto"
 
     @staticmethod
     def _route_to_dict(route: RouteDecision) -> Dict[str, Any]:
         return {
             "subject": route.subject,
+            "subfield": route.subfield,
             "difficulty": route.difficulty,
             "rule_priority": route.rule_priority,
             "candidate_count": route.candidate_count,
             "verifier_enabled": route.verifier_enabled,
+            "verifier_profile": route.verifier_profile,
+            "answer_format": route.answer_format,
             "subroutes": [asdict(subroute) for subroute in route.subroutes],
             "need_tools": route.need_tools,
             "fallback": route.fallback,
@@ -456,6 +501,10 @@ class ReasoningAgent:
     def _rule_priority_for_subject(subject: str) -> List[str]:
         return router_taxonomy.rule_priority_for_subject(subject)
 
+    @staticmethod
+    def _rule_priority_for_subfield(subfield: str) -> List[str]:
+        return router_taxonomy.rule_priority_for_subfield(subfield)
+
     def _score_candidates(
         self,
         problem: str,
@@ -477,6 +526,7 @@ class ReasoningAgent:
                     candidate["answer"],
                     idx,
                     candidate_id,
+                    route,
                 )
             confidence = 0.65 * verifier_score + 0.35 * consensus_scores.get(candidate["answer"], 0.0)
             if not route.verifier_enabled:
@@ -540,6 +590,7 @@ class ReasoningAgent:
             structured_result = StructuredResult.llm(
                 final_answer,
                 subject=(state.routes[-1].get("subject", "general") if state and state.routes else "general"),
+                subfield=(state.routes[-1].get("subfield", "general") if state and state.routes else "general"),
                 confidence=0.0,
                 summary="未获得可验证候选时返回兜底答案。",
                 hint="优先检查路由、规则命中和最终答案抽取是否失败。",
@@ -568,7 +619,7 @@ class ReasoningAgent:
         return StructuredResult.llm(
             candidate.get("answer", ""),
             subject=route.subject,
-            subfield=route.subroutes[0].method if route.subroutes else "general",
+            subfield=route.subfield,
             confidence=float(candidate.get("confidence_score", 0.0)),
             summary="由生成 agent 给出候选解答，并经 verifier/consensus 评分后选出。",
             hint="LLM 路线适合规则未覆盖的问题；后续应把高频成功路线沉淀为规则或工具。",
@@ -579,6 +630,8 @@ class ReasoningAgent:
             metadata={
                 "candidate_id": candidate.get("candidate_id", 0),
                 "round": candidate.get("round", 0),
+                "verifier_profile": route.verifier_profile,
+                "answer_format": route.answer_format,
             },
         )
 
@@ -598,8 +651,11 @@ class ReasoningAgent:
             if route:
                 route_summary = (
                     f"题型判断：{route.subject}\n"
+                    f"子领域判断：{route.subfield}\n"
                     f"候选路线：{', '.join(subroute.method for subroute in route.subroutes) or 'direct_reasoning'}\n"
                     f"可用工具：{', '.join(route.need_tools) or 'none'}\n"
+                    f"验证画像：{route.verifier_profile}\n"
+                    f"答案格式：{route.answer_format}\n"
                 )
             rule_summary = ""
             if rule_context:
@@ -630,6 +686,7 @@ class ReasoningAgent:
                     "content": response,
                     "answer": answer,
                     "route_subject": route.subject if route else "general",
+                    "route_subfield": route.subfield if route else "general",
                 }
             )
             trace.append(
@@ -640,6 +697,8 @@ class ReasoningAgent:
                         "candidate_id": sample_id,
                         "answer": answer,
                         "route_subject": route.subject if route else "general",
+                        "route_subfield": route.subfield if route else "general",
+                        "answer_format": route.answer_format if route else "auto",
                         "response_preview": self._preview(response),
                         "response_tail": self._preview(response[-800:]),
                     },
@@ -669,6 +728,7 @@ class ReasoningAgent:
         candidate_answer: str,
         idx: int,
         candidate_id: int,
+        route: RouteDecision | None = None,
     ) -> Tuple[float, List[Dict]]:
         votes = []
         trace = []
@@ -680,6 +740,10 @@ class ReasoningAgent:
                 f"{candidate_answer}\n\n"
                 "候选解答：\n"
                 f"{candidate}\n\n"
+                f"题型：{route.subject if route else 'general'}\n"
+                f"子领域：{route.subfield if route else 'general'}\n"
+                f"验证画像：{route.verifier_profile if route else 'llm_judge'}\n"
+                f"期望答案格式：{route.answer_format if route else 'auto'}\n\n"
                 "请重点判断候选最终答案是否正确，候选解答是否支持该答案。\n"
                 "请严格输出 JSON，不要输出 JSON 外的解释。",
                 temperature=self.config.verifier_temperature,
@@ -694,6 +758,9 @@ class ReasoningAgent:
                     "content": {
                         "candidate_id": candidate_id,
                         "candidate_answer": candidate_answer,
+                        "route_subject": route.subject if route else "general",
+                        "route_subfield": route.subfield if route else "general",
+                        "verifier_profile": route.verifier_profile if route else "llm_judge",
                         "verdict": parsed.verdict,
                         "valid": parsed.valid,
                         "issues": parsed.issues,
@@ -800,10 +867,13 @@ class ReasoningAgent:
         subroutes = fallback_routes + route.subroutes
         return RouteDecision(
             subject=route.subject,
+            subfield=route.subfield,
             difficulty=route.difficulty,
             rule_priority=route.rule_priority,
             candidate_count=route.candidate_count,
             verifier_enabled=route.verifier_enabled,
+            verifier_profile=route.verifier_profile,
+            answer_format=route.answer_format,
             subroutes=subroutes[:4],
             need_tools=route.need_tools,
             fallback=route.fallback + ([repair_hint] if repair_hint else []),
@@ -815,6 +885,8 @@ class ReasoningAgent:
             return {}
         return {
             "parsed_problem_type": state.parsed.get("problem_type", []),
+            "latest_subject": state.routes[-1].get("subject", "general") if state.routes else "general",
+            "latest_subfield": state.routes[-1].get("subfield", "general") if state.routes else "general",
             "route_count": len(state.routes),
             "rule_context_count": len(state.rules),
             "attempt_count": len(state.attempts),
