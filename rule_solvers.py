@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from math import comb, gcd, isqrt
 from typing import Any, Callable
 
@@ -52,6 +53,81 @@ RULE_CATALOG: dict[str, dict[str, str]] = {
         "form": "|(Z/nZ)^*| = phi(n)",
         "conditions": "ring is Z/nZ",
     },
+    "inverse_integral_derivative": {
+        "name": "inverse_integral_derivative",
+        "form": "differentiate inverse/integral-defined functions when symbolic form is parseable",
+        "conditions": "function relation or integral definition is explicit",
+    },
+    "polynomial_factorization": {
+        "name": "polynomial_factorization",
+        "form": "factorization over rationals/integers by symbolic algebra",
+        "conditions": "polynomial is parseable and factorization target is explicit",
+    },
+    "linear_system_rref": {
+        "name": "linear_system_rref",
+        "form": "solve linear systems by row reduction and consistency checking",
+        "conditions": "augmented matrix or linear equations are parseable",
+    },
+    "matrix_operations": {
+        "name": "matrix_operations",
+        "form": "matrix inverse, power, transpose, and matrix identities",
+        "conditions": "matrix entries are parseable",
+    },
+    "eigen_diagonalization": {
+        "name": "eigen_diagonalization",
+        "form": "eigenvalues, eigenvectors, diagonalization, characteristic polynomial",
+        "conditions": "square matrix or diagonal form is parseable",
+    },
+    "quadratic_form_definiteness": {
+        "name": "quadratic_form_definiteness",
+        "form": "Sylvester criterion, diagonalization, and sign analysis",
+        "conditions": "quadratic form or symmetric matrix is parseable",
+    },
+    "limit_continuity": {
+        "name": "limit_continuity",
+        "form": "one-sided limits, continuity, removable discontinuity checks",
+        "conditions": "limit expression or continuity target is explicit",
+    },
+    "derivative_extrema": {
+        "name": "derivative_extrema",
+        "form": "critical points, monotonicity intervals, local/global extrema",
+        "conditions": "function and variable are parseable",
+    },
+    "integral_methods": {
+        "name": "integral_methods",
+        "form": "substitution, by-parts, symmetry, and exact definite integrals",
+        "conditions": "integral target is parseable",
+    },
+    "series_convergence": {
+        "name": "series_convergence",
+        "form": "ratio, comparison, root, and alternating convergence tests",
+        "conditions": "series expression is explicit",
+    },
+    "complex_number_algebra": {
+        "name": "complex_number_algebra",
+        "form": "rectangular/polar conversions, modulus, argument, roots",
+        "conditions": "complex number expression is parseable",
+    },
+    "higher_order_residue": {
+        "name": "higher_order_residue",
+        "form": "higher-order poles and expanded residue extraction",
+        "conditions": "Laurent/series expansion is parseable",
+    },
+    "divisibility_congruence": {
+        "name": "divisibility_congruence",
+        "form": "divisibility, modular reduction, and parity arguments",
+        "conditions": "integer relations are explicit",
+    },
+    "crt_inverse_order": {
+        "name": "crt_inverse_order",
+        "form": "CRT, modular inverse, and multiplicative order",
+        "conditions": "congruences and moduli are parseable",
+    },
+    "probability_expectation": {
+        "name": "probability_expectation",
+        "form": "sample space counting, expectation, and conditional probability",
+        "conditions": "finite probability model is explicit",
+    },
 }
 
 
@@ -66,6 +142,198 @@ SUBFIELD_HINTS: dict[str, str] = {
     "zn_unit_count": "ring",
     "inverse_integral_derivative": "inverse_function",
 }
+
+
+@dataclass(frozen=True)
+class RuleSolverRegistration:
+    subfield: str
+    subject: str
+    description: str
+    primary_rules: tuple[str, ...]
+    support_rules: tuple[str, ...] = ()
+    tools: tuple[str, ...] = ()
+    status: str = "planned"
+    note: str = ""
+
+
+RULE_SOLVER_REGISTRY: tuple[RuleSolverRegistration, ...] = (
+    RuleSolverRegistration(
+        subfield="finite_field_extensions",
+        subject="abstract_algebra",
+        description="有限域元素计数与域扩张生成元",
+        primary_rules=("finite_field_generator_count",),
+        support_rules=("cyclic_group_generator_count",),
+        tools=("mobius_inversion", "order_counting"),
+        status="implemented",
+        note="当前已可处理 F_q^n 类型的生成元计数。",
+    ),
+    RuleSolverRegistration(
+        subfield="group_homomorphism_cosets",
+        subject="abstract_algebra",
+        description="群同态、核像、陪集与商群",
+        primary_rules=("cyclic_group_generator_count",),
+        support_rules=("group_order_count",),
+        tools=("counting", "structure_checks"),
+    ),
+    RuleSolverRegistration(
+        subfield="ring_ideal_quotient",
+        subject="abstract_algebra",
+        description="理想、商环、单位群与 Z/nZ",
+        primary_rules=("zn_unit_count",),
+        support_rules=("quotient_ring_units",),
+        tools=("totient", "factorization"),
+        status="implemented",
+    ),
+    RuleSolverRegistration(
+        subfield="polynomial_factorization",
+        subject="abstract_algebra",
+        description="多项式因式分解、根与余式",
+        primary_rules=("polynomial_factorization",),
+        support_rules=("rational_root_test",),
+        tools=("sympy", "factor"),
+    ),
+    RuleSolverRegistration(
+        subfield="linear_system_elimination",
+        subject="linear_algebra",
+        description="线性方程组、高斯消元与解空间",
+        primary_rules=("linear_system_rref", "linear_algebra_symbolic"),
+        support_rules=("rank_nullity",),
+        tools=("rref", "rank"),
+    ),
+    RuleSolverRegistration(
+        subfield="determinant_matrix_ops",
+        subject="linear_algebra",
+        description="行列式、秩、迹、逆矩阵等矩阵运算",
+        primary_rules=("linear_algebra_symbolic", "matrix_operations"),
+        support_rules=("cofactor_expansion",),
+        tools=("sympy.Matrix",),
+        status="implemented",
+    ),
+    RuleSolverRegistration(
+        subfield="eigen_diagonalization",
+        subject="linear_algebra",
+        description="特征值、特征向量、对角化",
+        primary_rules=("eigen_diagonalization", "linear_algebra_symbolic"),
+        tools=("characteristic_polynomial",),
+    ),
+    RuleSolverRegistration(
+        subfield="quadratic_forms_definiteness",
+        subject="linear_algebra",
+        description="二次型、合同变换与正定性",
+        primary_rules=("quadratic_form_definiteness",),
+        support_rules=("linear_algebra_symbolic",),
+        tools=("sylvester_criterion", "eigenvalue_signs"),
+    ),
+    RuleSolverRegistration(
+        subfield="limits_continuity",
+        subject="calculus",
+        description="极限、连续性与间断点",
+        primary_rules=("limit_continuity", "elementary_calculus"),
+        support_rules=("Taylor", "squeeze_theorem"),
+        tools=("sympy.limit",),
+    ),
+    RuleSolverRegistration(
+        subfield="derivatives_extrema",
+        subject="calculus",
+        description="导数、单调区间、极值与临界点",
+        primary_rules=("derivative_extrema", "elementary_calculus"),
+        support_rules=("second_derivative",),
+        tools=("diff", "sign_chart"),
+    ),
+    RuleSolverRegistration(
+        subfield="integrals_methods",
+        subject="calculus",
+        description="积分、换元、分部与对称性",
+        primary_rules=("integral_methods", "elementary_calculus"),
+        support_rules=("integration_by_parts", "substitution"),
+        tools=("sympy.integrate",),
+    ),
+    RuleSolverRegistration(
+        subfield="series_convergence",
+        subject="calculus",
+        description="级数收敛判别与幂级数",
+        primary_rules=("series_convergence",),
+        support_rules=("elementary_calculus",),
+        tools=("ratio_test", "comparison_test"),
+    ),
+    RuleSolverRegistration(
+        subfield="complex_numbers_algebra",
+        subject="complex_analysis",
+        description="复数代数运算、模长、辐角与根式",
+        primary_rules=("complex_number_algebra",),
+        support_rules=("polar_form",),
+        tools=("complex_convert",),
+    ),
+    RuleSolverRegistration(
+        subfield="complex_integral_residue",
+        subject="complex_analysis",
+        description="复变积分与留数法",
+        primary_rules=("simple_residue", "higher_order_residue"),
+        support_rules=("Laurent expansion",),
+        tools=("sympy.residue",),
+        status="implemented",
+    ),
+    RuleSolverRegistration(
+        subfield="divisibility_congruence",
+        subject="number_theory",
+        description="整除、同余、模运算",
+        primary_rules=("divisibility_congruence", "number_theory_arithmetic"),
+        support_rules=("gcd", "modular_reduction"),
+        tools=("euclidean_algorithm",),
+    ),
+    RuleSolverRegistration(
+        subfield="crt_inverse_order",
+        subject="number_theory",
+        description="CRT、逆元、乘法阶",
+        primary_rules=("crt_inverse_order", "number_theory_arithmetic"),
+        support_rules=("generalized_CRT",),
+        tools=("sympy.mod_inverse", "crt"),
+        status="implemented",
+    ),
+    RuleSolverRegistration(
+        subfield="combinatorial_counting",
+        subject="combinatorics",
+        description="排列组合、容斥、计数",
+        primary_rules=("combinatorics_counting",),
+        support_rules=("generating_function",),
+        tools=("comb", "inclusion_exclusion"),
+        status="implemented",
+    ),
+    RuleSolverRegistration(
+        subfield="probability_expectation",
+        subject="probability_statistics",
+        description="概率、期望、条件概率",
+        primary_rules=("probability_expectation", "combinatorics_counting"),
+        support_rules=("law_of_total_probability",),
+        tools=("sample_space", "expectation"),
+    ),
+)
+
+
+def get_rule_solver_registration(subfield: str) -> RuleSolverRegistration | None:
+    return next((item for item in RULE_SOLVER_REGISTRY if item.subfield == subfield), None)
+
+
+def rule_solver_registry_for_subject(subject: str) -> list[RuleSolverRegistration]:
+    return [item for item in RULE_SOLVER_REGISTRY if item.subject == subject]
+
+
+def rule_solver_registry_as_rows() -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for item in RULE_SOLVER_REGISTRY:
+        rows.append(
+            {
+                "subfield": item.subfield,
+                "subject": item.subject,
+                "description": item.description,
+                "primary_rules": list(item.primary_rules),
+                "support_rules": list(item.support_rules),
+                "tools": list(item.tools),
+                "status": item.status,
+                "note": item.note,
+            }
+        )
+    return rows
 
 
 def rule_priority_for_subject(subject: str) -> list[str]:

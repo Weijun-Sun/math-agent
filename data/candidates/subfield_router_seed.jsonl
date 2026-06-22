@@ -1,0 +1,18 @@
+{"idx": 1000, "problem": "设\\mathbb{F}_{81}为81元有限域，求能够生成整个扩张\\mathbb{F}_{81}/\\mathbb{F}_3的元素个数。", "subject": "abstract_algebra", "subfield": "finite_field_extensions", "source": "seed"}
+{"idx": 1001, "problem": "设群G为12阶循环群，求它的生成元个数。", "subject": "abstract_algebra", "subfield": "group_homomorphism_cosets", "source": "seed"}
+{"idx": 1002, "problem": "求环\\mathbb{Z}/12\\mathbb{Z}中可逆元的个数。", "subject": "abstract_algebra", "subfield": "ring_ideal_quotient", "source": "seed"}
+{"idx": 1003, "problem": "将多项式x^4-5x^2+4在有理数范围内因式分解。", "subject": "abstract_algebra", "subfield": "polynomial_factorization", "source": "seed"}
+{"idx": 1004, "problem": "求解线性方程组 x+y+z=6, x-y+z=2, 2x+z=5。", "subject": "linear_algebra", "subfield": "linear_system_elimination", "source": "seed"}
+{"idx": 1005, "problem": "求矩阵A=\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}的行列式。", "subject": "linear_algebra", "subfield": "determinant_matrix_ops", "source": "seed"}
+{"idx": 1006, "problem": "求矩阵A=\\begin{pmatrix}2&0\\\\0&3\\end{pmatrix}的特征值。", "subject": "linear_algebra", "subfield": "eigen_diagonalization", "source": "seed"}
+{"idx": 1007, "problem": "判断二次型x^2+2y^2+3z^2是否正定。", "subject": "linear_algebra", "subfield": "quadratic_forms_definiteness", "source": "seed"}
+{"idx": 1008, "problem": "求极限 \\lim_{x\\to 0} \\frac{\\sin x}{x}。", "subject": "calculus", "subfield": "limits_continuity", "source": "seed"}
+{"idx": 1009, "problem": "求函数f(x)=x^3-3x在x=1处的导数，并判断单调性。", "subject": "calculus", "subfield": "derivatives_extrema", "source": "seed"}
+{"idx": 1010, "problem": "计算定积分 \\int_0^1 x^2\\,dx。", "subject": "calculus", "subfield": "integrals_methods", "source": "seed"}
+{"idx": 1011, "problem": "判断级数 \\sum_{n=1}^{\\infty} \\frac{1}{n^2} 是否收敛。", "subject": "calculus", "subfield": "series_convergence", "source": "seed"}
+{"idx": 1012, "problem": "设z=1+i，求|z|与arg(z)。", "subject": "complex_analysis", "subfield": "complex_numbers_algebra", "source": "seed"}
+{"idx": 1013, "problem": "求函数f(z)=\\frac{1}{(z-1)(z-2)}在z=1处的留数。", "subject": "complex_analysis", "subfield": "complex_integral_residue", "source": "seed"}
+{"idx": 1014, "problem": "求84与30的最大公约数，并判断84是否能被6整除。", "subject": "number_theory", "subfield": "divisibility_congruence", "source": "seed"}
+{"idx": 1015, "problem": "求满足 x \\equiv 2 \\pmod{3}, x \\equiv 3 \\pmod{5} 的最小正整数。", "subject": "number_theory", "subfield": "crt_inverse_order", "source": "seed"}
+{"idx": 1016, "problem": "从10个不同元素中选出3个，有多少种选法？", "subject": "combinatorics", "subfield": "combinatorial_counting", "source": "seed"}
+{"idx": 1017, "problem": "连续抛两次公平硬币，两次都为正面的概率是多少？", "subject": "probability_statistics", "subfield": "probability_expectation", "source": "seed"}
