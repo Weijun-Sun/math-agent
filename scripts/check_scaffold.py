@@ -7,8 +7,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import router_taxonomy
-import rule_solvers
+from agent_core import router_taxonomy, rule_solvers
 
 SEED_FILE = ROOT / "data" / "candidates" / "subfield_router_seed.jsonl"
 BOARD_FILE = ROOT / "docs" / "issues" / "team_assignment_board.md"

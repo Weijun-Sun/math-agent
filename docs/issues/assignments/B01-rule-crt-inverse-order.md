@@ -1,4 +1,4 @@
-# B01 Rule CRT / Inverse / Order
+﻿# B01 Rule CRT / Inverse / Order
 
 ## Owner
 
@@ -10,8 +10,8 @@
 
 ## Files
 
-- `rule_solvers.py`
-- `router_taxonomy.py`
+- `agent_core/rule_solvers.py`
+- `agent_core/router_taxonomy.py`
 - `data/candidates/subfield_router_seed.jsonl`
 
 ## Tasks

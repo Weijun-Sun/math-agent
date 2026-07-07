@@ -1,4 +1,4 @@
-# D01 Benchmark Subfield Accuracy
+﻿# D01 Benchmark Subfield Accuracy
 
 ## Owner
 
@@ -6,11 +6,11 @@
 
 ## Goal
 
-扩展 `benchmark_router.py`，让它同时报告 subject 和 subfield 准确率。
+扩展 `tools/evaluation/benchmark_router.py`，让它同时报告 subject 和 subfield 准确率。
 
 ## Files
 
-- `benchmark_router.py`
+- `tools/evaluation/benchmark_router.py`
 - `data/candidates/subfield_router_seed.jsonl`
 
 ## Tasks
@@ -23,8 +23,8 @@
 ## Acceptance
 
 ```bash
-.venv310/bin/python benchmark_router.py --input_file data/candidates/subfield_router_seed.jsonl
-.venv310/bin/python benchmark_router.py --input_file data/candidates/subfield_router_seed.jsonl --json
+.venv310/bin/python tools/evaluation/benchmark_router.py --input_file data/candidates/subfield_router_seed.jsonl
+.venv310/bin/python tools/evaluation/benchmark_router.py --input_file data/candidates/subfield_router_seed.jsonl --json
 ```
 
 ## Done

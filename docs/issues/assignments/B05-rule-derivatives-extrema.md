@@ -1,4 +1,4 @@
-# B05 Rule Derivatives / Extrema
+﻿# B05 Rule Derivatives / Extrema
 
 ## Owner
 
@@ -10,8 +10,8 @@
 
 ## Files
 
-- `rule_solvers.py`
-- `sympy_tools.py`
+- `agent_core/rule_solvers.py`
+- `agent_core/sympy_tools.py`
 
 ## Tasks
 
@@ -23,7 +23,7 @@
 ## Acceptance
 
 ```bash
-.venv310/bin/python -m py_compile rule_solvers.py
+.venv310/bin/python -m py_compile agent_core/rule_solvers.py
 .venv310/bin/python scripts/check_scaffold.py
 ```
 

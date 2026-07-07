@@ -1,4 +1,4 @@
-# D02 Ledger Subfield Report
+﻿# D02 Ledger Subfield Report
 
 ## Owner
 
@@ -10,7 +10,7 @@
 
 ## Files
 
-- `build_ledger.py`
+- `tools/evaluation/build_ledger.py`
 - `reports/ledgers/`
 - `reports/error_analysis/`
 
@@ -24,7 +24,7 @@
 ## Acceptance
 
 ```bash
-.venv310/bin/python build_ledger.py --input_file sample_data/dev.jsonl --output_dir sample_outputs_v9 --ledger_out /tmp/cc_ledger.jsonl --markdown_out /tmp/cc_report.md
+.venv310/bin/python tools/evaluation/build_ledger.py --input_file sample_data/dev.jsonl --output_dir sample_outputs_v9 --ledger_out /tmp/cc_ledger.jsonl --markdown_out /tmp/cc_report.md
 ```
 
 ## Done

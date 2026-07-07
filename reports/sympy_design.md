@@ -1,9 +1,9 @@
-# 架构设计文档：SymPy 工具链引入方案
+﻿# 架构设计文档：SymPy 工具链引入方案
 
 > **项目**: 数学解题 Meta-Agent 系统（Challenge-Cup-2026）
 > **架构师**: 高见远（Gao）
 > **日期**: 2025-06-19
-> **输入**: 架构评审报告 `reports/architecture_review_sympy_lagent.md` + 现有代码 `user_agent.py` / `answer_check.py`
+> **输入**: 架构评审报告 `reports/architecture_review_sympy_lagent.md` + 现有代码 `user_agent.py` / `agent_core/answer_check.py`
 > **范围**: Rule Layer 工具链升级 — 用 SymPy 重写 6 条符号计算规则，保留 3 条纯整数规则
 
 ---
@@ -16,7 +16,7 @@
 |------|------|----------|
 | LaTeX → SymPy 表达式解析 | 题目以混合中英文 + LaTeX 格式存储（如 `求函数 $f(z)=\frac{1}{(z-2)(z-3)^2}$ 在简单极点 $z=2$ 处的留数`） | 当前正则匹配脆弱，仅覆盖固定句式；SymPy `parse_latex` 对嵌套 LaTeX 成功率约 85-90% |
 | 题面意图识别 | 从自然语言题面判断操作类型（求导/积分/极限/行列式/留数…）及操作目标（在哪个点、对哪个变量） | 当前依赖关键词触发 + 正则提取参数，覆盖面窄 |
-| 表达式规范化与答案等价 | SymPy `simplify()` 输出形式可能与标准答案不同（如 `1/2` vs `0.5`，`-1` vs `(-1)`） | 当前 `answer_check.py` 仅做字符串/数值比对，无符号等价检查 |
+| 表达式规范化与答案等价 | SymPy `simplify()` 输出形式可能与标准答案不同（如 `1/2` vs `0.5`，`-1` vs `(-1)`） | 当前 `agent_core/answer_check.py` 仅做字符串/数值比对，无符号等价检查 |
 | 计算超时风险 | 复杂符号积分/方程求解可能耗时数秒 | 当前手写规则 <10ms，SymPy 引入后单题增加 50-200ms |
 | 混合模式兼容 | 3 条纯整数规则保留原样，6 条符号规则用 SymPy 重写，两套需在 `_try_rule_solve` 中协调 | 需设计清晰的 fallback 链，确保 SymPy 失败时回退到正则/LLM |
 
@@ -28,7 +28,7 @@
 | **LaTeX 解析（主路径）** | `sympy.parsing.latex.parse_latex` | 随 sympy | SymPy 原生支持，解析成功后直接得到 SymPy 表达式对象；依赖 `antlr4-python3-runtime` |
 | **LaTeX 解析（fallback）** | 自定义正则提取 + `sympy.sympify` | 随 sympy | 对 `parse_latex` 无法处理的复杂嵌套或中文混排场景，先用正则提取关键片段，再 `sympify` 转换 |
 | **超时控制** | `signal.alarm` (Unix) / `concurrent.futures.ThreadPoolExecutor` + timeout | 标准库 | 防止复杂符号计算挂起；统一 5s 超时阈值 |
-| **答案等价检查** | `sympy.simplify(a - b) == 0` | 随 sympy | 作为 `answer_check.py` 字符串/数值比对的补充层 |
+| **答案等价检查** | `sympy.simplify(a - b) == 0` | 随 sympy | 作为 `agent_core/answer_check.py` 字符串/数值比对的补充层 |
 
 ### 1.3 LaTeX 解析方案选择
 
@@ -79,7 +79,7 @@ solve(problem)
   ├── _score_candidates()       — LLM 验证打分（不变）
   └── _finish()                 — 结果输出（不变）
 
-answer_check.py
+agent_core/answer_check.py
   └── answers_match()           — ★ 新增 SymPy 等价检查层
 ```
 
@@ -91,15 +91,15 @@ answer_check.py
 
 | 文件路径 | 用途 | 预估行数 |
 |----------|------|----------|
-| `sympy_tools.py` | SymPy 工具模块：LaTeX 解析层、表达式规范化、超时控制、6 条 SymPy 规则求解器 | ~450 行 |
+| `agent_core/sympy_tools.py` | SymPy 工具模块：LaTeX 解析层、表达式规范化、超时控制、6 条 SymPy 规则求解器 | ~450 行 |
 
 ### 2.2 修改文件
 
 | 文件路径 | 修改内容 | 预估变更行数 |
 |----------|----------|-------------|
 | `requirements.txt` | 新增 `sympy>=1.12` 和 `antlr4-python3-runtime>=4.11,<4.12` | +2 行 |
-| `user_agent.py` | 1. 新增 `from sympy_tools import ...` 导入<br>2. `_try_rule_solve` 方法改造（新增 SymPy 规则分发 + fallback 逻辑）<br>3. 新增 6 个 `_xxx_sympy` classmethod 作为 SymPy 规则入口（委托给 `sympy_tools.py`）<br>4. `_tools_for_subject` 更新返回真实工具名<br>5. 3 条纯整数规则**不动** | ~120 行修改/新增 |
-| `answer_check.py` | 新增 `sympy_equivalent()` 函数；在 `answers_match()` 中文本比对失败后增加 SymPy 等价检查分支 | ~40 行新增 |
+| `user_agent.py` | 1. 新增 `from sympy_tools import ...` 导入<br>2. `_try_rule_solve` 方法改造（新增 SymPy 规则分发 + fallback 逻辑）<br>3. 新增 6 个 `_xxx_sympy` classmethod 作为 SymPy 规则入口（委托给 `agent_core/sympy_tools.py`）<br>4. `_tools_for_subject` 更新返回真实工具名<br>5. 3 条纯整数规则**不动** | ~120 行修改/新增 |
+| `agent_core/answer_check.py` | 新增 `sympy_equivalent()` 函数；在 `answers_match()` 中文本比对失败后增加 SymPy 等价检查分支 | ~40 行新增 |
 
 ### 2.3 不变文件
 
@@ -107,7 +107,7 @@ answer_check.py
 |----------|------|
 | `llm_client.py` | LLM 客户端，不受影响 |
 | `main.py` | 主入口，不受影响 |
-| `eval_sample.py` | 评测脚本，不受影响 |
+| `tools/evaluation/eval_sample.py` | 评测脚本，不受影响 |
 
 ---
 
@@ -208,7 +208,7 @@ classDiagram
 
 ### 3.2 核心函数签名
 
-#### 3.2.1 `sympy_tools.py` — 公开接口
+#### 3.2.1 `agent_core/sympy_tools.py` — 公开接口
 
 ```python
 # ============ LaTeX 解析层 ============
@@ -433,7 +433,7 @@ def _try_rule_solve(cls, problem: str, route: RouteDecision) -> Dict:
 
 #### 3.2.3 `user_agent.py` — SymPy 规则入口（委托模式）
 
-每条 SymPy 规则入口都是 `ReasoningAgent` 的 classmethod，内部委托给 `sympy_tools.py`：
+每条 SymPy 规则入口都是 `ReasoningAgent` 的 classmethod，内部委托给 `agent_core/sympy_tools.py`：
 
 ```python
 @classmethod
@@ -462,7 +462,7 @@ def _combinatorics_counting_sympy(cls, problem: str) -> str | None:
     return sympy_tools.combinatorics_counting(problem)
 ```
 
-#### 3.2.4 `answer_check.py` — SymPy 等价检查
+#### 3.2.4 `agent_core/answer_check.py` — SymPy 等价检查
 
 ```python
 def sympy_equivalent(pred: str, gold: str) -> bool | None:
@@ -526,11 +526,11 @@ sequenceDiagram
     participant Main as main.py
     participant Agent as ReasoningAgent
     participant RuleSolve as _try_rule_solve
-    participant SymPyTools as sympy_tools.py
+    participant SymPyTools as agent_core/sympy_tools.py
     participant SymPy as SymPy Library
     participant RegexRules as 正则规则(保留)
     participant LLM as LLM (InternChatClient)
-    participant AnsCheck as answer_check.py
+    participant AnsCheck as agent_core/answer_check.py
 
     Main->>Agent: solve(problem, metadata)
     
@@ -682,8 +682,8 @@ sequenceDiagram
 | 字段 | 内容 |
 |------|------|
 | **任务 ID** | T01 |
-| **描述** | 1. 在 `requirements.txt` 中新增 `sympy>=1.12` 和 `antlr4-python3-runtime>=4.11`<br>2. 创建 `sympy_tools.py` 文件骨架：模块级 import、常量定义、函数占位（所有公开函数签名 + `pass`/`return None`）<br>3. 在 `user_agent.py` 顶部新增 `import sympy_tools` |
-| **涉及文件** | `requirements.txt`, `sympy_tools.py` (新建), `user_agent.py` (仅 import 行) |
+| **描述** | 1. 在 `requirements.txt` 中新增 `sympy>=1.12` 和 `antlr4-python3-runtime>=4.11`<br>2. 创建 `agent_core/sympy_tools.py` 文件骨架：模块级 import、常量定义、函数占位（所有公开函数签名 + `pass`/`return None`）<br>3. 在 `user_agent.py` 顶部新增 `import sympy_tools` |
+| **涉及文件** | `requirements.txt`, `agent_core/sympy_tools.py` (新建), `user_agent.py` (仅 import 行) |
 | **依赖任务** | 无 |
 | **优先级** | P0 |
 | **预估行数** | ~80 行 |
@@ -693,8 +693,8 @@ sequenceDiagram
 | 字段 | 内容 |
 |------|------|
 | **任务 ID** | T02 |
-| **描述** | 实现 `sympy_tools.py` 中的 LaTeX 解析层：<br>1. `extract_latex_fragments(text)` — 从题面提取 `$...$` 包裹的 LaTeX 片段<br>2. `parse_latex_safe(latex_str)` — 安全调用 `sympy.parse_latex`，捕获所有异常，含 LaTeX 预处理（去除 `\left`/`\right`/`\text` 等干扰）<br>3. `regex_extract_and_sympify(problem)` — 正则 fallback：提取关键表达式片段 + `sympy.sympify`<br>4. `latex_to_sympy(problem)` — 三层 fallback 主入口 |
-| **涉及文件** | `sympy_tools.py` (解析层部分) |
+| **描述** | 实现 `agent_core/sympy_tools.py` 中的 LaTeX 解析层：<br>1. `extract_latex_fragments(text)` — 从题面提取 `$...$` 包裹的 LaTeX 片段<br>2. `parse_latex_safe(latex_str)` — 安全调用 `sympy.parse_latex`，捕获所有异常，含 LaTeX 预处理（去除 `\left`/`\right`/`\text` 等干扰）<br>3. `regex_extract_and_sympify(problem)` — 正则 fallback：提取关键表达式片段 + `sympy.sympify`<br>4. `latex_to_sympy(problem)` — 三层 fallback 主入口 |
+| **涉及文件** | `agent_core/sympy_tools.py` (解析层部分) |
 | **依赖任务** | T01 |
 | **优先级** | P0 |
 | **预估行数** | ~120 行 |
@@ -704,8 +704,8 @@ sequenceDiagram
 | 字段 | 内容 |
 |------|------|
 | **任务 ID** | T03 |
-| **描述** | 实现 `sympy_tools.py` 中的基础设施：<br>1. `normalize_result(expr)` — SymPy 结果 → 字符串（整数直接 str，有理数 "分子/分母"，列表 "v1,v2,v3"）<br>2. `format_answer(expr)` — 统一入口，兼容 Expr/int/str 输入<br>3. `run_with_timeout(func, args, kwargs, timeout)` — 超时控制（signal.alarm 为主，ThreadPoolExecutor 为 fallback） |
-| **涉及文件** | `sympy_tools.py` (规范化 + 超时部分) |
+| **描述** | 实现 `agent_core/sympy_tools.py` 中的基础设施：<br>1. `normalize_result(expr)` — SymPy 结果 → 字符串（整数直接 str，有理数 "分子/分母"，列表 "v1,v2,v3"）<br>2. `format_answer(expr)` — 统一入口，兼容 Expr/int/str 输入<br>3. `run_with_timeout(func, args, kwargs, timeout)` — 超时控制（signal.alarm 为主，ThreadPoolExecutor 为 fallback） |
+| **涉及文件** | `agent_core/sympy_tools.py` (规范化 + 超时部分) |
 | **依赖任务** | T01 |
 | **优先级** | P0 |
 | **预估行数** | ~80 行 |
@@ -715,8 +715,8 @@ sequenceDiagram
 | 字段 | 内容 |
 |------|------|
 | **任务 ID** | T04 |
-| **描述** | 实现 `sympy_tools.py` 中 3 条 SymPy 规则求解器：<br>1. `elementary_calculus(problem)` — 意图识别（导数/积分/极限）→ 提取表达式和参数 → `sympy.diff`/`integrate`/`limit`<br>2. `linear_algebra_symbolic(problem)` — 提取 pmatrix → `Matrix.det()`/`.rank()`/`.trace()`/`.eigenvals()`<br>3. `simple_residue(problem)` — 提取极点 z0 + f(z) → `sympy.residue(f, z, z0)`<br>每条规则内部使用 `run_with_timeout` 包裹 SymPy 调用，使用 `latex_to_sympy` 解析表达式 |
-| **涉及文件** | `sympy_tools.py` (3 条规则求解器) |
+| **描述** | 实现 `agent_core/sympy_tools.py` 中 3 条 SymPy 规则求解器：<br>1. `elementary_calculus(problem)` — 意图识别（导数/积分/极限）→ 提取表达式和参数 → `sympy.diff`/`integrate`/`limit`<br>2. `linear_algebra_symbolic(problem)` — 提取 pmatrix → `Matrix.det()`/`.rank()`/`.trace()`/`.eigenvals()`<br>3. `simple_residue(problem)` — 提取极点 z0 + f(z) → `sympy.residue(f, z, z0)`<br>每条规则内部使用 `run_with_timeout` 包裹 SymPy 调用，使用 `latex_to_sympy` 解析表达式 |
+| **涉及文件** | `agent_core/sympy_tools.py` (3 条规则求解器) |
 | **依赖任务** | T02, T03 |
 | **优先级** | P0 |
 | **预估行数** | ~150 行 |
@@ -726,8 +726,8 @@ sequenceDiagram
 | 字段 | 内容 |
 |------|------|
 | **任务 ID** | T05 |
-| **描述** | 实现 `sympy_tools.py` 中剩余 3 条 SymPy 规则求解器：<br>1. `number_theory_arithmetic(problem)` — gcd/mod_inverse/CRT/totient/模幂<br>2. `inverse_integral_derivative(problem)` — 反函数导数：`solve(y-f(x),x)` → `integrate` → `diff` 或利用 `1/f'(f_inv(y0))`<br>3. `combinatorics_counting(problem)` — `binomial`/`factorial`/`2**n` + 保留正则提取参数<br>每条规则使用 `run_with_timeout` 和 `latex_to_sympy` |
-| **涉及文件** | `sympy_tools.py` (3 条规则求解器) |
+| **描述** | 实现 `agent_core/sympy_tools.py` 中剩余 3 条 SymPy 规则求解器：<br>1. `number_theory_arithmetic(problem)` — gcd/mod_inverse/CRT/totient/模幂<br>2. `inverse_integral_derivative(problem)` — 反函数导数：`solve(y-f(x),x)` → `integrate` → `diff` 或利用 `1/f'(f_inv(y0))`<br>3. `combinatorics_counting(problem)` — `binomial`/`factorial`/`2**n` + 保留正则提取参数<br>每条规则使用 `run_with_timeout` 和 `latex_to_sympy` |
+| **涉及文件** | `agent_core/sympy_tools.py` (3 条规则求解器) |
 | **依赖任务** | T02, T03 |
 | **优先级** | P0 |
 | **预估行数** | ~120 行 |
@@ -743,13 +743,13 @@ sequenceDiagram
 | **优先级** | P0 |
 | **预估行数** | ~100 行修改/新增 |
 
-### T07: `answer_check.py` SymPy 等价检查集成
+### T07: `agent_core/answer_check.py` SymPy 等价检查集成
 
 | 字段 | 内容 |
 |------|------|
 | **任务 ID** | T07 |
-| **描述** | 1. 在 `answer_check.py` 中新增 `sympy_equivalent(pred, gold)` 函数：尝试将两侧解析为 SymPy 表达式，`simplify(a-b)==0` 判断等价<br>2. 在 `answers_match()` 的文本比对失败分支中插入 SymPy 等价检查<br>3. 确保 SymPy 解析失败时返回 `None`，不影响原有逻辑流程<br>4. 新增 `import sympy_tools` 或直接 `import sympy` |
-| **涉及文件** | `answer_check.py` (`sympy_equivalent`, `answers_match` 修改) |
+| **描述** | 1. 在 `agent_core/answer_check.py` 中新增 `sympy_equivalent(pred, gold)` 函数：尝试将两侧解析为 SymPy 表达式，`simplify(a-b)==0` 判断等价<br>2. 在 `answers_match()` 的文本比对失败分支中插入 SymPy 等价检查<br>3. 确保 SymPy 解析失败时返回 `None`，不影响原有逻辑流程<br>4. 新增 `import sympy_tools` 或直接 `import sympy` |
+| **涉及文件** | `agent_core/answer_check.py` (`sympy_equivalent`, `answers_match` 修改) |
 | **依赖任务** | T02 |
 | **优先级** | P1 |
 | **预估行数** | ~40 行新增 |
@@ -759,8 +759,8 @@ sequenceDiagram
 | 字段 | 内容 |
 |------|------|
 | **任务 ID** | T08 |
-| **描述** | 1. 使用 `data/dev_extra.jsonl`（30 题）对改造前后的系统做对照测试<br>2. 验证 SymPy 规则命中率提升<br>3. 验证 fallback 链正常工作（SymPy 失败 → 正则 → LLM）<br>4. 验证 `answer_check.py` 等价检查减少误判<br>5. 确认 3 条纯整数规则行为不变<br>6. 性能验证：单题 SymPy 计算耗时 < 200ms |
-| **涉及文件** | `user_agent.py`, `sympy_tools.py`, `answer_check.py` (调试修改) |
+| **描述** | 1. 使用 `data/dev_extra.jsonl`（30 题）对改造前后的系统做对照测试<br>2. 验证 SymPy 规则命中率提升<br>3. 验证 fallback 链正常工作（SymPy 失败 → 正则 → LLM）<br>4. 验证 `agent_core/answer_check.py` 等价检查减少误判<br>5. 确认 3 条纯整数规则行为不变<br>6. 性能验证：单题 SymPy 计算耗时 < 200ms |
+| **涉及文件** | `user_agent.py`, `agent_core/sympy_tools.py`, `agent_core/answer_check.py` (调试修改) |
 | **依赖任务** | T06, T07 |
 | **优先级** | P0 |
 | **预估行数** | ~30 行修复/调整 |
@@ -802,8 +802,8 @@ sequenceDiagram
 |------|------|
 | **题面输入** | `problem: str` — 原始题目文本，混合中英文 + LaTeX（如 `"求函数 $f(z)=\\frac{1}{(z-2)(z-3)^2}$ 在简单极点 $z=2$ 处的留数。"`） |
 | **规则间传递** | 规则求解器返回 `str | None`：成功返回答案字符串（如 `"1/9"`, `"-1"`, `"3,5,7"`），失败返回 `None` |
-| **SymPy 内部** | `sympy_tools.py` 内部使用 `sympy.Expr` 对象进行计算，最终通过 `normalize_result()` 转为字符串 |
-| **不传递 SymPy 对象** | `user_agent.py` 与 `sympy_tools.py` 之间的接口只传 `str`（题面）和 `str | None`（答案），不传 SymPy 对象，保持松耦合 |
+| **SymPy 内部** | `agent_core/sympy_tools.py` 内部使用 `sympy.Expr` 对象进行计算，最终通过 `normalize_result()` 转为字符串 |
+| **不传递 SymPy 对象** | `user_agent.py` 与 `agent_core/sympy_tools.py` 之间的接口只传 `str`（题面）和 `str | None`（答案），不传 SymPy 对象，保持松耦合 |
 
 ### 7.2 错误处理约定
 
@@ -813,7 +813,7 @@ sequenceDiagram
 | **SymPy 计算异常** | 所有 SymPy 调用包裹在 `run_with_timeout()` 中，异常/超时统一返回 `None` |
 | **规则不匹配** | 规则求解器在题面不含对应关键词时立即返回 `None`（不做任何计算） |
 | **`_try_rule_solve` 全部失败** | 返回空字典 `{}`，`solve()` 检测到后进入 LLM 生成流程 |
-| **`answer_check.py` SymPy 解析失败** | `sympy_equivalent()` 返回 `None`，`answers_match()` 保持原有行为 |
+| **`agent_core/answer_check.py` SymPy 解析失败** | `sympy_equivalent()` 返回 `None`，`answers_match()` 保持原有行为 |
 
 ### 7.3 答案等价性检查接口约定
 
@@ -834,7 +834,7 @@ answers_match(prediction, gold)
 
 ### 7.4 SymPy 规则命名约定
 
-| 规则名 | SymPy 入口（sympy_tools.py） | user_agent.py 入口 | 对应正则 fallback |
+| 规则名 | SymPy 入口（agent_core/sympy_tools.py） | user_agent.py 入口 | 对应正则 fallback |
 |--------|------------------------------|---------------------|-------------------|
 | `elementary_calculus` | `elementary_calculus()` | `_elementary_calculus_sympy()` | `_elementary_calculus()` |
 | `linear_algebra_symbolic` | `linear_algebra_symbolic()` | `_linear_algebra_symbolic_sympy()` | `_linear_algebra_symbolic()` |
@@ -866,8 +866,8 @@ answers_match(prediction, gold)
 | Q2 | 组合计数规则（`combinatorics_counting`）的参数提取是否仍用正则？ | 是。SymPy 负责计算（`binomial`/`factorial`），参数提取仍用正则 | 改用 LLM 提取参数 | 正则方案简单可靠，LLM 增加延迟和不确定性 |
 | Q3 | `_tools_for_subject` 更新后的值是否影响下游逻辑？ | 仅影响 trace 记录和 prompt 拼接中的"可用工具"展示，不影响实际计算 | — | 需确认 `route.need_tools` 是否在其他地方被消费 |
 | Q4 | `_try_rule_solve` 返回的 dict 新增 `engine` 字段是否影响下游？ | `solve()` 方法中仅读 `rule_result["answer"]` 和 `rule_result["rule"]`，新增字段不影响 | — | 已确认无影响（见 `user_agent.py` L207-224） |
-| Q5 | 是否需要为 SymPy 规则编写单元测试？ | T08 回归测试覆盖，但建议为 `sympy_tools.py` 单独编写测试 | — | 取决于孟皓的测试策略偏好 |
-| Q6 | `answer_check.py` 的 SymPy 等价检查是否需要超时控制？ | 建议加 3s 超时（用 `run_with_timeout`），防止 `simplify` 在复杂表达式上卡住 | 不加超时 | 复杂表达式 `simplify` 可能耗时数秒 |
+| Q5 | 是否需要为 SymPy 规则编写单元测试？ | T08 回归测试覆盖，但建议为 `agent_core/sympy_tools.py` 单独编写测试 | — | 取决于孟皓的测试策略偏好 |
+| Q6 | `agent_core/answer_check.py` 的 SymPy 等价检查是否需要超时控制？ | 建议加 3s 超时（用 `run_with_timeout`），防止 `simplify` 在复杂表达式上卡住 | 不加超时 | 复杂表达式 `simplify` 可能耗时数秒 |
 
 ### 8.2 假设清单
 
@@ -1028,10 +1028,10 @@ result = 2 ** n
 
 ---
 
-## 附录 B：`sympy_tools.py` 模块结构概览
+## 附录 B：`agent_core/sympy_tools.py` 模块结构概览
 
 ```python
-# sympy_tools.py — SymPy 工具模块
+# agent_core/sympy_tools.py — SymPy 工具模块
 
 import re
 import signal

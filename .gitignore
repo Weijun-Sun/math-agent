@@ -7,6 +7,12 @@ sample_outputs_*/
 sample_outputs_v*/
 final_check_outputs/
 outputs/
+outputs_*/
+*_outputs/
+*_outputs_*/
+rule_outputs_*/
+baseline_outputs_*/
+sympy_lagent_outputs/
 reports/error_analysis/
 reports/ledgers/
 *.tmp

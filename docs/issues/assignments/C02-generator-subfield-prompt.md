@@ -1,4 +1,4 @@
-# C02 Generator Subfield Prompt
+﻿# C02 Generator Subfield Prompt
 
 ## Owner
 
@@ -11,7 +11,7 @@
 ## Files
 
 - `user_agent.py`
-- `router_taxonomy.py`
+- `agent_core/router_taxonomy.py`
 
 ## Tasks
 

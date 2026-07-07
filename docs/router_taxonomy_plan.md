@@ -1,4 +1,4 @@
-# Router Taxonomy Plan
+﻿# Router Taxonomy Plan
 
 ## Current Goal
 
@@ -9,7 +9,7 @@ Router should classify incoming math problems into roughly 18 subfields, then at
 - fallback strategies
 - rule-solver priority
 
-The source of truth is `router_taxonomy.py`. Avoid adding new subject keywords directly in `user_agent.py`.
+The source of truth is `agent_core/router_taxonomy.py`. Avoid adding new subject keywords directly in `user_agent.py`.
 
 ## Core Competition Routes
 
@@ -55,20 +55,20 @@ Current taxonomy covers:
 
 For a new route or stronger route:
 
-1. Edit `router_taxonomy.py`.
+1. Edit `agent_core/router_taxonomy.py`.
 2. Add or tune one `SubjectSpec`.
 3. Include Chinese and English keywords in `patterns`.
 4. Add `methods`, `tools`, `fallback`, and `rule_priority`.
 5. Run router coverage:
 
 ```bash
-.venv310/bin/python benchmark_router.py --input_file data/dev_extra.jsonl
+.venv310/bin/python tools/evaluation/benchmark_router.py --input_file data/dev_extra.jsonl
 ```
 
 For the committee 112-problem dataset, run:
 
 ```bash
-.venv310/bin/python benchmark_router.py --input_file path/to/112_problems.jsonl --json
+.venv310/bin/python tools/evaluation/benchmark_router.py --input_file path/to/112_problems.jsonl --json
 ```
 
 Then inspect:
@@ -79,10 +79,10 @@ Then inspect:
 
 ## Development Loop
 
-1. Run `benchmark_router.py`.
-2. Fix high-frequency routing mismatches in `router_taxonomy.py`.
+1. Run `tools/evaluation/benchmark_router.py`.
+2. Fix high-frequency routing mismatches in `agent_core/router_taxonomy.py`.
 3. Run `main.py` to produce outputs.
-4. Run `eval_sample.py` and `build_ledger.py`.
-5. For each high-frequency `failure_type`, add a deterministic solver in `rule_solvers.py`.
+4. Run `tools/evaluation/eval_sample.py` and `tools/evaluation/build_ledger.py`.
+5. For each high-frequency `failure_type`, add a deterministic solver in `agent_core/rule_solvers.py`.
 
 Do not push every topic into LLM guessing. Promote stable repeated patterns into tools.

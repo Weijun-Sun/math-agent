@@ -1,4 +1,4 @@
-# B03 Rule Eigen / Diagonalization
+﻿# B03 Rule Eigen / Diagonalization
 
 ## Owner
 
@@ -10,8 +10,8 @@
 
 ## Files
 
-- `rule_solvers.py`
-- `router_taxonomy.py`
+- `agent_core/rule_solvers.py`
+- `agent_core/router_taxonomy.py`
 
 ## Tasks
 
@@ -23,7 +23,7 @@
 ## Acceptance
 
 ```bash
-.venv310/bin/python -m py_compile rule_solvers.py
+.venv310/bin/python -m py_compile agent_core/rule_solvers.py
 .venv310/bin/python scripts/check_scaffold.py
 ```
 

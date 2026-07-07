@@ -1,4 +1,4 @@
-# 架构评审报告：SymPy 引入与 lagent 替换
+﻿# 架构评审报告：SymPy 引入与 lagent 替换
 
 > **项目**: 数学解题 Meta-Agent 系统（Challenge-Cup-2026）
 > **评审人**: 许清楚（Xu），产品经理
@@ -124,7 +124,7 @@ SymPy 引入后可新覆盖的题型：
 | 风险场景 | 发生概率 | 影响 | 缓解方案 |
 |----------|----------|------|----------|
 | LaTeX 解析失败（复杂嵌套表达式） | 中（~10-15%） | 规则不触发，fallback 到 LLM | 保留现有正则规则作为 fallback；LLM 辅助解析 |
-| `simplify()` 输出形式与标准答案不一致 | 中 | 答案比对误判 | 在 `answer_check.py` 中增加 SymPy 等价性检查 |
+| `simplify()` 输出形式与标准答案不一致 | 中 | 答案比对误判 | 在 `agent_core/answer_check.py` 中增加 SymPy 等价性检查 |
 | 超时（复杂积分/方程求解耗时过长） | 低 | 单题处理时间增加 | 设置 `sympy.evalf` 超时；复杂表达式回退到 LLM |
 | 数值精度问题（浮点 vs 有理数） | 低 | 答案格式差异 | 统一使用 `Rational` 类型，避免 `Float` |
 
@@ -372,7 +372,7 @@ answer = self._extract_final_answer(response_text)
 | **P0** | 引入 SymPy（混合模式） | 规则命中率 +25%，减少 LLM 调用 | 2-3 人天 | 立即开始 |
 | **P1** | 替换 lagent 为 SimpleAgent | 降低依赖复杂度，代码更清晰 | 1-2 人天 | SymPy 引入后或并行 |
 | **P2** | 真实化 `_tools_for_subject` | 让工具列表反映真实能力 | 0.5 人天 | SymPy 引入后 |
-| **P2** | 在 `answer_check.py` 中增加 SymPy 等价检查 | 减少答案比对误判 | 0.5 人天 | SymPy 引入后 |
+| **P2** | 在 `agent_core/answer_check.py` 中增加 SymPy 等价检查 | 减少答案比对误判 | 0.5 人天 | SymPy 引入后 |
 
 ### 4.2 建议的实施路径
 
@@ -394,7 +394,7 @@ Phase 2: SymPy 引入（2-3 天）
   └── 更新 _tools_for_subject 返回真实工具名
 
 Phase 3: 优化（1 天）
-  ├── 在 answer_check.py 中增加 SymPy 等价检查
+  ├── 在 agent_core/answer_check.py 中增加 SymPy 等价检查
   ├── 性能测试（确认单题耗时可接受）
   └── 文档更新
 ```

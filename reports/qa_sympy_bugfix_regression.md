@@ -1,6 +1,6 @@
-# QA 验证报告：sympy_tools.py Bug 修复回归验证
+﻿# QA 验证报告：agent_core/sympy_tools.py Bug 修复回归验证
 
-**验证文件**：`/Users/menghao/Desktop/Challenge-Cup-2026-main/sympy_tools.py`  
+**验证文件**：`/Users/menghao/Desktop/Challenge-Cup-2026-main/agent_core/sympy_tools.py`  
 **验证时间**：2026-03-09  
 **验证工程师**：Edward（QA Engineer）
 
@@ -22,7 +22,7 @@
 
 ### 任务 1：Q1 修复验证（`run_with_timeout` Unix 分支）
 
-**验证位置**：`/Users/menghao/Desktop/Challenge-Cup-2026-main/sympy_tools.py` 第 323-364 行
+**验证位置**：`/Users/menghao/Desktop/Challenge-Cup-2026-main/agent_core/sympy_tools.py` 第 323-364 行
 
 #### 验证项 1.1：`finally` 块中取消定时器
 - **期望行为**：`finally` 块中应有 `signal.setitimer(signal.ITIMER_REAL, 0)` 取消定时器
@@ -69,7 +69,7 @@
 
 ### 任务 2：Q3 修复验证（极限特判）
 
-**验证位置**：`/Users/menghao/Desktop/Challenge-Cup-2026-main/sympy_tools.py` 第 671-677 行
+**验证位置**：`/Users/menghao/Desktop/Challenge-Cup-2026-main/agent_core/sympy_tools.py` 第 671-677 行
 
 #### 验证项 2.1：特判代码是否改为 `sympy.simplify(expr - sympy.sin(x) / x) == 0`
 - **期望行为**：特判应使用 `-` 后 `simplify` 判断等价性
@@ -99,7 +99,7 @@
 
 ### 任务 3：Q5 修复验证（复数排序）
 
-**验证位置**：`/Users/menghao/Desktop/Challenge-Cup-2026-main/sympy_tools.py` 第 217-239 行、第 256 行、第 265 行、第 708 行
+**验证位置**：`/Users/menghao/Desktop/Challenge-Cup-2026-main/agent_core/sympy_tools.py` 第 217-239 行、第 256 行、第 265 行、第 708 行
 
 #### 验证项 3.1：确认 `_sort_key(v)` 函数定义存在
 - **期望行为**：文件中应存在 `_sort_key` 函数定义
@@ -155,7 +155,7 @@
 
 **验证命令**：
 ```bash
-python -m py_compile /Users/menghao/Desktop/Challenge-Cup-2026-main/sympy_tools.py
+python -m py_compile /Users/menghao/Desktop/Challenge-Cup-2026-main/agent_core/sympy_tools.py
 ```
 
 **验证结果**：
@@ -171,7 +171,7 @@ python -m py_compile /Users/menghao/Desktop/Challenge-Cup-2026-main/sympy_tools.
 
 **验证位置**：`/Users/menghao/Desktop/Challenge-Cup-2026-main/user_agent.py`
 
-**验证项 5.1：`user_agent.py` 中调用 `sympy_tools` 的函数名与 `sympy_tools.py` 中定义的函数名完全一致
+**验证项 5.1：`user_agent.py` 中调用 `sympy_tools` 的函数名与 `agent_core/sympy_tools.py` 中定义的函数名完全一致
 
 - **`user_agent.py` 中的调用**（通过 `grep` 确认）：
   - `sympy_tools.elementary_calculus(problem)`
@@ -181,7 +181,7 @@ python -m py_compile /Users/menghao/Desktop/Challenge-Cup-2026-main/sympy_tools.
   - `sympy_tools.inverse_integral_derivative(problem)`
   - `sympy_tools.combinatorics_counting(problem)`
 
-- **`sympy_tools.py` 中的定义**（通过阅读代码确认）：
+- **`agent_core/sympy_tools.py` 中的定义**（通过阅读代码确认）：
   - 第 582 行：`def elementary_calculus(problem: str) -> Optional[str]:`
   - 第 689 行：`def linear_algebra_symbolic(problem: str) -> Optional[str]:`
   - 第 760 行：`def simple_residue(problem: str) -> Optional[str]:`
@@ -192,7 +192,7 @@ python -m py_compile /Users/menghao/Desktop/Challenge-Cup-2026-main/sympy_tools.
 - **验证结论**：✅ **通过**。函数名完全一致。
 
 **验证项 5.2：`_sort_key` 是否被所有调用方正确引用**
-- **分析**：`_sort_key` 是内部辅助函数，仅在 `sympy_tools.py` 内部使用（`normalize_result` 和 `linear_algebra_symbolic`），不需要被外部调用
+- **分析**：`_sort_key` 是内部辅助函数，仅在 `agent_core/sympy_tools.py` 内部使用（`normalize_result` 和 `linear_algebra_symbolic`），不需要被外部调用
 - **验证结论**：✅ **通过**。无需外部引用。
 
 ---
@@ -228,7 +228,7 @@ python -m py_compile /Users/menghao/Desktop/Challenge-Cup-2026-main/sympy_tools.
 
 ### 4.3 无风险：导入一致性
 
-- **风险描述**：无。`user_agent.py` 中调用的函数名与 `sympy_tools.py` 中定义的函数名完全一致。
+- **风险描述**：无。`user_agent.py` 中调用的函数名与 `agent_core/sympy_tools.py` 中定义的函数名完全一致。
 - **风险等级**：无。
 
 ---
@@ -244,7 +244,7 @@ python -m py_compile /Users/menghao/Desktop/Challenge-Cup-2026-main/sympy_tools.
 - **Python 版本**：3.11（通过 `python --version` 确认）
 - **SymPy 版本**：1.13.3（通过 `pip show sympy` 确认）
 - **验证文件**：
-  - `/Users/menghao/Desktop/Challenge-Cup-2026-main/sympy_tools.py`
+  - `/Users/menghao/Desktop/Challenge-Cup-2026-main/agent_core/sympy_tools.py`
   - `/Users/menghao/Desktop/Challenge-Cup-2026-main/user_agent.py`
 - **验证工具**：
   - `python -m py_compile`（语法检查）

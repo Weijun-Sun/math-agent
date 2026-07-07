@@ -1,4 +1,4 @@
-# 代码审查请求：数学解题 Meta-Agent SymPy 工具链引入
+﻿# 代码审查请求：数学解题 Meta-Agent SymPy 工具链引入
 
 > 请独立验证以下代码变更的正确性。本文档包含所有关键代码片段和验证问题，无需访问原始仓库。
 
@@ -6,7 +6,7 @@
 
 ## 一、背景
 
-数学解题 Meta-Agent 系统（挑战杯竞赛项目）新增了 `sympy_tools.py` 模块，并修改了 `user_agent.py` 和 `answer_check.py`，引入 SymPy 符号计算工具链替代6条手写正则规则求解器。
+数学解题 Meta-Agent 系统（挑战杯竞赛项目）新增了 `agent_core/sympy_tools.py` 模块，并修改了 `user_agent.py` 和 `agent_core/answer_check.py`，引入 SymPy 符号计算工具链替代6条手写正则规则求解器。
 
 **核心设计原则**：
 - 混合模式：6条符号规则用 SymPy 重写，3条纯整数规则保留原样
@@ -17,7 +17,7 @@
 
 ## 二、请验证的核心代码
 
-### 2.1 `sympy_tools.py` — LaTeX 解析层（第1-211行）
+### 2.1 `agent_core/sympy_tools.py` — LaTeX 解析层（第1-211行）
 
 ```python
 """SymPy tool module for the math-solving Meta-Agent."""
@@ -161,7 +161,7 @@ def latex_to_sympy(problem: str) -> Optional[sympy.Expr]:
 
 ---
 
-### 2.2 `sympy_tools.py` — 超时控制（第287-333行）
+### 2.2 `agent_core/sympy_tools.py` — 超时控制（第287-333行）
 
 ```python
 class _TimeoutError(Exception):
@@ -211,7 +211,7 @@ def run_with_timeout(
 
 ---
 
-### 2.3 `sympy_tools.py` — 微积分规则求解器（第551-656行，节选）
+### 2.3 `agent_core/sympy_tools.py` — 微积分规则求解器（第551-656行，节选）
 
 ```python
 def elementary_calculus(problem: str) -> Optional[str]:
@@ -323,7 +323,7 @@ if point == 0:
 
 ---
 
-### 2.4 `sympy_tools.py` — 线性代数规则求解器（第659-727行）
+### 2.4 `agent_core/sympy_tools.py` — 线性代数规则求解器（第659-727行）
 
 ```python
 def linear_algebra_symbolic(problem: str) -> Optional[str]:
@@ -394,7 +394,7 @@ def linear_algebra_symbolic(problem: str) -> Optional[str]:
 
 ---
 
-### 2.5 `sympy_tools.py` — 答案等价性检查（第916-972行）
+### 2.5 `agent_core/sympy_tools.py` — 答案等价性检查（第916-972行）
 
 ```python
 def sympy_equivalent(pred: str, gold: str) -> Optional[bool]:
@@ -531,7 +531,7 @@ def _combinatorics_counting_sympy(cls, problem: str) -> str | None:
 
 ---
 
-### 2.7 `answer_check.py` — SymPy 等价检查集成
+### 2.7 `agent_core/answer_check.py` — SymPy 等价检查集成
 
 ```python
 # 调用位置：文本 casefold 比对失败后（answers_match() 函数末尾）
@@ -550,7 +550,7 @@ if equip is False:
 return AnswerCheckResult(False, extracted, norm_pred, norm_gold, "text", "text_mismatch")
 ```
 
-**【验证问题 Q9】**：当 `sympy_equivalent` 返回 `False` 时，直接返回 `gold_match=False`，不再进入原来的最终 fallback（`AnswerCheckResult(False, ..., "text", "text_mismatch")`）。这意味着对于 SymPy 能解析但认为不等价的答案，`failure_type` 是 `"sympy_text_mismatch"` 而不是 `"text_mismatch"`。这是否会影响下游的错题分析逻辑（如 `build_ledger.py` 中基于 `failure_type` 的分类）？
+**【验证问题 Q9】**：当 `sympy_equivalent` 返回 `False` 时，直接返回 `gold_match=False`，不再进入原来的最终 fallback（`AnswerCheckResult(False, ..., "text", "text_mismatch")`）。这意味着对于 SymPy 能解析但认为不等价的答案，`failure_type` 是 `"sympy_text_mismatch"` 而不是 `"text_mismatch"`。这是否会影响下游的错题分析逻辑（如 `tools/evaluation/build_ledger.py` 中基于 `failure_type` 的分类）？
 
 ---
 
@@ -562,14 +562,14 @@ return AnswerCheckResult(False, extracted, norm_pred, norm_gold, "text", "text_m
 | SymPy 失败后 fallback 到正则 | `sympy_solver` 返回 None → 立即调用 `regex_solver` | ✅/❌ |
 | 原6条正则规则方法保留 | `_elementary_calculus` 等方法未被删除，作为 fallback | ✅/❌ |
 | `_try_rule_solve` 返回向下兼容 | 下游只读 `rule_result["answer"]` 和 `rule_result["rule"]`，新增 `engine` 字段不影响 | ✅/❌ |
-| SymPy 等价检查在 answer_check.py 的位置 | 文本比对失败后，最终 fallback 前 | ✅/❌ |
+| SymPy 等价检查在 agent_core/answer_check.py 的位置 | 文本比对失败后，最终 fallback 前 | ✅/❌ |
 | 超时保护 | 所有 SymPy 计算用 `run_with_timeout(5s)`，answer_check 用 `run_with_timeout(3s)` | ✅/❌ |
 
 ---
 
 ## 四、已知遗留问题（供参考）
 
-1. **类型注解不一致**：`sympy_tools.py` 约第458行，`_extract_nt_params` 的返回类型注解写的是 `Optional[tuple[str, list[int]]]`，但 CRT 分支实际返回 `("crt", congruences)` 其中 `congruences` 是 `List[Tuple[int, int]]`，不是 `List[int]`。不影响运行，但类型注解有误。
+1. **类型注解不一致**：`agent_core/sympy_tools.py` 约第458行，`_extract_nt_params` 的返回类型注解写的是 `Optional[tuple[str, list[int]]]`，但 CRT 分支实际返回 `("crt", congruences)` 其中 `congruences` 是 `List[Tuple[int, int]]`，不是 `List[int]`。不影响运行，但类型注解有误。
 
 2. **`combinatorics_counting` 中的硬编码**：概率/期望题（"公平硬币两次都正面"、"公平六面骰子期望"）返回的是硬编码常量 `[1, 4]` 和 `[7, 2]`，只能命中完全匹配该正则的题目。
 

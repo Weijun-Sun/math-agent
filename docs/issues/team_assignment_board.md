@@ -1,4 +1,4 @@
-# Team Assignment Board
+﻿# Team Assignment Board
 
 目标：先把一个“可测试、可认领、可验收”的多 agent 架子跑起来，再分头补细节。
 
@@ -106,7 +106,7 @@
 
 ```bash
 .venv310/bin/python scripts/check_scaffold.py
-.venv310/bin/python -m py_compile router_taxonomy.py rule_solvers.py user_agent.py
+.venv310/bin/python -m py_compile agent_core/router_taxonomy.py agent_core/rule_solvers.py user_agent.py
 ```
 
 预期输出：

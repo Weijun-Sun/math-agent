@@ -12,6 +12,7 @@ from user_agent import AgentConfig, ReasoningAgent
 LOCAL_MAX_CONCURRENCY = int(os.environ.get("LOCAL_MAX_CONCURRENCY", "8"))
 
 
+##读取一个 jsonl 文件，把每一行转换成一个 Python 字典，最后返回一个列表。
 def load_jsonl(path: Path) -> List[Dict]:
     items = []
     with path.open("r", encoding="utf-8") as file:
@@ -24,14 +25,17 @@ def load_jsonl(path: Path) -> List[Dict]:
     return items
 
 
+##根据题目的 idx，生成这道题对应的输出文件路径。
 def result_path(output_dir: Path, item: Dict) -> Path:
     return output_dir / f"{item['idx']}.json"
 
 
+##判断某道题是不是已经处理过了。
 def is_processed(path: Path) -> bool:
     return path.exists() and path.stat().st_size > 0
 
 
+##把一道题的运行结果安全地写入 JSON 文件
 def write_json(path: Path, record: Dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = path.with_suffix(path.suffix + ".tmp")
@@ -41,6 +45,7 @@ def write_json(path: Path, record: Dict) -> None:
     tmp_path.replace(path)
 
 
+##把智能体 solve() 返回的结果，整理成本地 runner 最终要保存的标准输出格式。
 def build_output_record(item: Dict, agent_result: Dict) -> Dict:
     final_response = agent_result.get("final_response", "")
     if not isinstance(final_response, str) or not final_response.strip():
@@ -56,6 +61,7 @@ def build_output_record(item: Dict, agent_result: Dict) -> Dict:
     return output
 
 
+##让 main.py 可以从命令行接收参数。
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Competition sample reasoning agent.")
     parser.add_argument("--input_file", required=True, help="Path to input JSONL.")
@@ -67,6 +73,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+##让智能体解一道题，并把解题结果整理成标准输出格式。
 def solve_item(agent: ReasoningAgent, item: Dict) -> Dict:
     result = agent.solve(
         problem=item["problem"],
@@ -75,6 +82,7 @@ def solve_item(agent: ReasoningAgent, item: Dict) -> Dict:
     return build_output_record(item, result)
 
 
+##异步处理一道题：检查是否已经跑过，没跑过就调用智能体解题，然后把结果写成 JSON 文件。
 async def process_item(
     agent: ReasoningAgent,
     item: Dict,
@@ -104,7 +112,9 @@ async def process_item(
         print(f"Finished idx={item['idx']}")
 
 
-async def run(args: argparse.Namespace) -> None:
+##读取题目文件，创建模型 client，创建智能体，然后并发处理所有题目，最后把结果保存到输出目录。
+##这是一个异步函数。
+async def run(args: argparse.Namespace) -> None:##只负责执行
     input_path = Path(args.input_file)
     output_dir = Path(args.output_dir)
 
@@ -132,3 +142,18 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+# ##本地评测 runner，用来模拟官方平台调用我们的 ReasoningAgent.solve()，批量读取题目、调用智能体解题、把每道题的结果保存成 JSON 文件。
+# 也就是说，main.py 本身不是智能体的核心算法，它更像是一个“执行器
+
+# 1. 从命令行读取参数
+# 2. 读取输入 JSONL 题目文件
+# 3. 创建 InternChatClient
+# 4. 创建 ReasoningAgent
+# 5. 对每道题调用 agent.solve(problem, metadata)
+# 6. 检查 final_response 是否合格
+# 7. 把每道题结果保存到 output_dir/{idx}.json
+# 8. 如果某题报错，就保存 error 记录，不让整个程序崩掉
+# 9. 支持并发处理多道题
+# 10. 已经处理过的题会跳过

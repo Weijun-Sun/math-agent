@@ -1,4 +1,4 @@
-# A02 Router Seed Expansion
+﻿# A02 Router Seed Expansion
 
 ## Owner
 
@@ -11,7 +11,7 @@
 ## Files
 
 - `data/candidates/subfield_router_seed.jsonl`
-- `router_taxonomy.py`
+- `agent_core/router_taxonomy.py`
 - `scripts/check_scaffold.py`
 
 ## Tasks

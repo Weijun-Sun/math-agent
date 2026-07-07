@@ -1,8 +1,8 @@
-# QA 回归验证报告：SymPy 工具链引入
+﻿# QA 回归验证报告：SymPy 工具链引入
 
 **验证人**: 严过关（Edward），QA 工程师  
 **验证日期**: 2026-06-19  
-**验证范围**: 4 个文件（sympy_tools.py / user_agent.py / answer_check.py / requirements.txt）
+**验证范围**: 4 个文件（agent_core/sympy_tools.py / user_agent.py / agent_core/answer_check.py / requirements.txt）
 
 ---
 
@@ -14,7 +14,7 @@
 | 任务 2：Import 一致性 | ✅ PASS | 所有引用函数名与定义完全一致 |
 | 任务 3：Fallback 链完整性 | ✅ PASS | 6 条规则 fallback 链路全部正确 |
 | 任务 4：_try_rule_solve 逻辑 | ✅ PASS | 映射正确、3 条整数规则保留、返回值含 engine |
-| 任务 5：answer_check.py 集成 | ✅ PASS | 位置正确、失败不影响原逻辑 |
+| 任务 5：agent_core/answer_check.py 集成 | ✅ PASS | 位置正确、失败不影响原逻辑 |
 | 任务 6：导入测试 | ⚠️ PARTIAL | sympy 未安装（环境限制），ast.parse 通过 |
 
 **总计**: 5 PASS + 1 PARTIAL（环境限制，非代码问题）
@@ -29,24 +29,24 @@
 
 | 文件 | 结果 | 说明 |
 |------|------|------|
-| `sympy_tools.py` | ✅ PASS | `ast.parse()` 成功，无语法错误 |
+| `agent_core/sympy_tools.py` | ✅ PASS | `ast.parse()` 成功，无语法错误 |
 | `user_agent.py` | ✅ PASS | `ast.parse()` 成功，无语法错误 |
-| `answer_check.py` | ✅ PASS | `ast.parse()` 成功，无语法错误 |
+| `agent_core/answer_check.py` | ✅ PASS | `ast.parse()` 成功，无语法错误 |
 | `requirements.txt` | ⚠️ N/A | 非 Python 文件，ast.parse 不适用；pip 格式正确 |
 
 **备注**: `requirements.txt` 中 `lagent @ git+https://...` 是 PEP 508 直接引用语法，pip ≥ 19.1 支持，格式正确。
 
 ### 任务 2：Import 一致性
 
-#### 2.1 `user_agent.py` → `sympy_tools.py` 模块可发现性
+#### 2.1 `user_agent.py` → `agent_core/sympy_tools.py` 模块可发现性
 
 - `import sympy_tools` 在 line 13
-- `sympy_tools.py` 位于同目录 `/Users/menghao/Desktop/Challenge-Cup-2026-main/`
+- `agent_core/sympy_tools.py` 位于同目录 `/Users/menghao/Desktop/Challenge-Cup-2026-main/`
 - **结果**: ✅ 模块可被 Python import 机制发现（同目录导入）
 
 #### 2.2 `user_agent.py` 引用的 sympy_tools 函数名
 
-| 引用函数 | sympy_tools.py 中定义 | 结果 |
+| 引用函数 | agent_core/sympy_tools.py 中定义 | 结果 |
 |----------|----------------------|------|
 | `sympy_tools.elementary_calculus` | `def elementary_calculus` (line 547) | ✅ 一致 |
 | `sympy_tools.linear_algebra_symbolic` | `def linear_algebra_symbolic` (line 649) | ✅ 一致 |
@@ -55,13 +55,13 @@
 | `sympy_tools.inverse_integral_derivative` | `def inverse_integral_derivative` (line 807) | ✅ 一致 |
 | `sympy_tools.combinatorics_counting` | `def combinatorics_counting` (line 863) | ✅ 一致 |
 
-#### 2.3 `answer_check.py` 引用的 sympy_tools 函数名
+#### 2.3 `agent_core/answer_check.py` 引用的 sympy_tools 函数名
 
-| 引用函数 | sympy_tools.py 中定义 | 结果 |
+| 引用函数 | agent_core/sympy_tools.py 中定义 | 结果 |
 |----------|----------------------|------|
 | `sympy_tools.sympy_equivalent` | `def sympy_equivalent` (line 906) | ✅ 一致 |
 
-**结论**: 所有 7 处引用函数名与 sympy_tools.py 中的定义完全一致，0 处不一致。
+**结论**: 所有 7 处引用函数名与 agent_core/sympy_tools.py 中的定义完全一致，0 处不一致。
 
 ### 任务 3：Fallback 链完整性
 
@@ -152,7 +152,7 @@ if rule_result:  # 空 dict {} → falsy，不进入规则分支
 - `engine` 字段不在下游读取范围内（仅用于 debug/trace），不影响功能
 - 空 dict `{}` 作为 falsy 值正确跳过规则分支
 
-### 任务 5：answer_check.py 集成审查
+### 任务 5：agent_core/answer_check.py 集成审查
 
 #### 5.1 `sympy_equivalent()` 的调用位置
 
@@ -196,9 +196,9 @@ return AnswerCheckResult(False, ..., "text", "text_mismatch")  # line 259
 
 | 测试项 | 结果 | 说明 |
 |--------|------|------|
-| `ast.parse(sympy_tools.py)` | ✅ PASS | 语法正确 |
+| `ast.parse(agent_core/sympy_tools.py)` | ✅ PASS | 语法正确 |
 | `ast.parse(user_agent.py)` | ✅ PASS | 语法正确 |
-| `ast.parse(answer_check.py)` | ✅ PASS | 语法正确 |
+| `ast.parse(agent_core/answer_check.py)` | ✅ PASS | 语法正确 |
 | `import sympy_tools` | ⚠️ FAIL | `sympy` 模块未安装（环境限制） |
 
 **注意**: `import sympy_tools` 失败是因为本环境未安装 `sympy>=1.12`（requirements.txt 中声明），不是代码问题。在安装依赖后（`pip install sympy>=1.12 antlr4-python3-runtime>=4.11`），导入应正常工作。
@@ -209,7 +209,7 @@ return AnswerCheckResult(False, ..., "text", "text_mismatch")  # line 259
 
 ### 3.1 类型注解不一致（低风险）
 
-**文件**: `sympy_tools.py`  
+**文件**: `agent_core/sympy_tools.py`  
 **位置**: line 458  
 **问题**: `_extract_nt_params` 返回类型注解为 `Optional[tuple[str, list[int]]]`，但 CRT 分支实际返回 `("crt", congruences)` 其中 `congruences` 为 `List[Tuple[int, int]]`，不是 `List[int]`。
 
@@ -219,7 +219,7 @@ return AnswerCheckResult(False, ..., "text", "text_mismatch")  # line 259
 
 ### 3.2 硬编码启发式（低风险，设计意图）
 
-**文件**: `sympy_tools.py`  
+**文件**: `agent_core/sympy_tools.py`  
 **位置**: line 534-539  
 **问题**: `_extract_combinatorics_params` 中概率和期望的返回值是硬编码常量：
 - `"probability", [1, 4]` → 总是返回 "1/4"（硬币两次正面）
@@ -229,7 +229,7 @@ return AnswerCheckResult(False, ..., "text", "text_mismatch")  # line 259
 
 ### 3.3 `sympy_equivalent` 的 `simplify` 可能高耗时（低风险，已缓解）
 
-**文件**: `sympy_tools.py`  
+**文件**: `agent_core/sympy_tools.py`  
 **位置**: line 956  
 **问题**: `sympy.simplify(pred_expr - gold_expr)` 可能对复杂表达式耗时较长。
 
@@ -246,7 +246,7 @@ return AnswerCheckResult(False, ..., "text", "text_mismatch")  # line 259
 2. 未发现源码 bug
 3. 发现的类型注解不一致不影响运行时行为
 4. Fallback 链路完整，3 条整数规则不受影响
-5. answer_check.py 集成位置正确，None fallback 不影响原逻辑
+5. agent_core/answer_check.py 集成位置正确，None fallback 不影响原逻辑
 
 **无需反馈工程师修复任何问题。**
 

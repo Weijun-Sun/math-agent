@@ -5,9 +5,8 @@ from fractions import Fraction
 from typing import Any, Dict, Iterable, List, Tuple
 
 from llm_client import InternChatClient
-from math_types import StructuredResult
-import rule_solvers
-import router_taxonomy
+from agent_core.math_types import StructuredResult
+from agent_core import rule_solvers, router_taxonomy
 
 
 class SimpleAgent:

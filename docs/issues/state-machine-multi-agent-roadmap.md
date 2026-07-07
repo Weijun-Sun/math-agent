@@ -1,4 +1,4 @@
-# Issue: 将复杂数学解题系统升级为“状态机 + 多专家 Agent”
+﻿# Issue: 将复杂数学解题系统升级为“状态机 + 多专家 Agent”
 
 ## 背景
 
@@ -29,9 +29,9 @@
   - 新增失败后 route-adjust 的循环骨架
 - `main.py`
   - 新增 baseline/enhanced 实验开关
-- `build_ledger.py`
+- `tools/evaluation/build_ledger.py`
   - 新增 `parsed_problem_type / route_subroutes / verifier_issue_count / state_attempt_count / state_error_count`
-- `compare_runs.py`
+- `tools/evaluation/compare_runs.py`
   - 新增 baseline vs enhanced 对比脚本，输出 `gain_type`
 
 ## 目标架构
@@ -96,7 +96,7 @@
 5. 对比评测闭环
 - 跑 baseline：关规则、关 verifier、单次生成
 - 跑 enhanced：开规则、开 verifier、多候选、多轮回退
-- 使用 `compare_runs.py` 标注：
+- 使用 `tools/evaluation/compare_runs.py` 标注：
   - `native_solved`
   - `enhanced_gain`
   - `enhanced_regression`
@@ -134,7 +134,7 @@
   --policy_sample_times 3 \
   --max_rounds 2
 
-.venv310/bin/python compare_runs.py \
+.venv310/bin/python tools/evaluation/compare_runs.py \
   --input_file data/dev_extra.jsonl \
   --base_dir baseline_outputs_dev_extra_new \
   --enhanced_dir enhanced_outputs_dev_extra_new \

@@ -1,4 +1,4 @@
-# B02 Rule Matrix Operations
+﻿# B02 Rule Matrix Operations
 
 ## Owner
 
@@ -10,8 +10,8 @@
 
 ## Files
 
-- `rule_solvers.py`
-- `sympy_tools.py`
+- `agent_core/rule_solvers.py`
+- `agent_core/sympy_tools.py`
 - `data/candidates/subfield_router_seed.jsonl`
 
 ## Tasks
@@ -25,7 +25,7 @@
 ## Acceptance
 
 ```bash
-.venv310/bin/python -m py_compile rule_solvers.py sympy_tools.py
+.venv310/bin/python -m py_compile agent_core/rule_solvers.py agent_core/sympy_tools.py
 .venv310/bin/python scripts/check_scaffold.py
 ```
 

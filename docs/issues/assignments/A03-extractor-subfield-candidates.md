@@ -1,4 +1,4 @@
-# A03 Extractor Subfield Candidates
+﻿# A03 Extractor Subfield Candidates
 
 ## Owner
 
@@ -11,7 +11,7 @@
 ## Files
 
 - `user_agent.py`
-- `router_taxonomy.py`
+- `agent_core/router_taxonomy.py`
 
 ## Tasks
 
@@ -23,7 +23,7 @@
 ## Acceptance
 
 ```bash
-.venv310/bin/python -m py_compile user_agent.py router_taxonomy.py
+.venv310/bin/python -m py_compile user_agent.py agent_core/router_taxonomy.py
 .venv310/bin/python scripts/check_scaffold.py
 ```
 

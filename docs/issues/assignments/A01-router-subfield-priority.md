@@ -1,4 +1,4 @@
-# A01 Router Subfield Priority
+﻿# A01 Router Subfield Priority
 
 ## Owner
 
@@ -14,7 +14,7 @@
 
 ## Files
 
-- `router_taxonomy.py`
+- `agent_core/router_taxonomy.py`
 - `data/candidates/subfield_router_seed.jsonl`
 - `scripts/check_scaffold.py`
 
@@ -30,7 +30,7 @@
 
 ```bash
 .venv310/bin/python scripts/check_scaffold.py
-.venv310/bin/python -m py_compile router_taxonomy.py
+.venv310/bin/python -m py_compile agent_core/router_taxonomy.py
 ```
 
 ## Done
