@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any
 
-from agent_core import sympy_tools
+from math_tools import sympy_tools
 
 
 

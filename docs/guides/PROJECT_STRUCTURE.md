@@ -16,7 +16,11 @@
 
 - `agent_core/router_taxonomy.py`：数学大类、小类、关键词和题目分类规则。
 - `agent_core/rule_solvers.py`：确定性规则求解器的注册、分发和兜底逻辑。
-- `agent_core/sympy_tools.py`：SymPy 解析、计算、结果规范化和答案格式化。
+- `math_tools/`：数学解题工具库，统一存放可复用、可测试的确定性数学计算工具。
+- `math_tools/sympy_tools.py`：薄兼容入口，对外汇总已有 SymPy 工具接口。
+- `math_tools/common/sympy_backend.py`：早期 SymPy 工具共享底层，后续不要继续堆新工具。
+- `math_tools/*_tools.py`：第一版 10 个核心数学工具模块，比如表达式、方程、微积分、线性代数、概率统计、离散数学、ODE/数值分析和进阶数学。
+- `agent_core/sympy_tools.py`：旧路径兼容入口，新代码优先使用根目录 `math_tools/`。
 - `agent_core/answer_check.py`：本地评测时抽取答案、比较答案是否正确。
 - `agent_core/math_types.py`：多个模块共用的数据结构，比如结构化解题结果。
 
