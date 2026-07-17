@@ -7,8 +7,9 @@ from typing import Any, Callable
 
 import sympy
 
-from agent_core import router_taxonomy, sympy_tools
+from agent_core import router_taxonomy
 from agent_core.math_types import StructuredResult
+from math_tools import sympy_tools
 
 
 RULE_CATALOG: dict[str, dict[str, str]] = {
