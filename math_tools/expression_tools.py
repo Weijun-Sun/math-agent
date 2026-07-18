@@ -65,6 +65,32 @@ def simplify_radical(problem: str) -> str | None:
     return _safe_format(sympy.radsimp(sympy.sqrtdenest(expr)))
 
 
+def root_to_fractional_power(radicand: Any, degree: int | str = 2) -> str | None:
+    """公式：n 次根号 a = a**(1/n)。"""
+
+    try:
+        expr = parse_expression(str(radicand)) or sympy.sympify(radicand)
+        n = sympy.sympify(degree)
+        if n == 0:
+            return None
+        return f"({format_answer(expr)})**(1/{format_answer(n)})"
+    except Exception:
+        return None
+
+
+def reciprocal_root_to_fractional_power(radicand: Any, degree: int | str = 2) -> str | None:
+    """公式：1/(n 次根号 a) = a**(-1/n)。"""
+
+    try:
+        expr = parse_expression(str(radicand)) or sympy.sympify(radicand)
+        n = sympy.sympify(degree)
+        if n == 0:
+            return None
+        return f"({format_answer(expr)})**(-1/{format_answer(n)})"
+    except Exception:
+        return None
+
+
 def expand_expression(problem: str) -> str | None:
     """展开题面中的主要表达式。"""
 
@@ -159,6 +185,8 @@ __all__ = [
     "simplify_expression",
     "simplify_fraction",
     "simplify_radical",
+    "root_to_fractional_power",
+    "reciprocal_root_to_fractional_power",
     "expand_expression",
     "factor_expression",
     "substitute_and_evaluate",

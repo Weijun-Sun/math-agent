@@ -1,4 +1,4 @@
-"""高等代数与线性代数工具：矩阵、行列式、秩、特征值、二次型。"""
+"""高等代数与线性代数工具：矩阵、秩、特征值、子空间和二次型。"""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from math_tools.common.sympy_backend import linear_algebra_symbolic
 
 
 def to_matrix(data: Sequence[Sequence[Any]]) -> sympy.Matrix:
-    """把列表数据转成 SymPy 矩阵。"""
+    """把二维列表转换成 SymPy 矩阵。"""
 
     return sympy.Matrix(data)
 
@@ -43,8 +43,26 @@ def matrix_transpose(a: Sequence[Sequence[Any]]) -> str | None:
         return None
 
 
+def matrix_power(a: Sequence[Sequence[Any]], n: int) -> str | None:
+    """矩阵幂。"""
+
+    try:
+        return format_answer(to_matrix(a) ** n)
+    except Exception:
+        return None
+
+
+def trace(a: Sequence[Sequence[Any]]) -> str | None:
+    """矩阵迹。"""
+
+    try:
+        return format_answer(to_matrix(a).trace())
+    except Exception:
+        return None
+
+
 def determinant(a: Sequence[Sequence[Any]]) -> str | None:
-    """行列式。"""
+    """矩阵行列式。"""
 
     try:
         return format_answer(to_matrix(a).det())
@@ -53,7 +71,7 @@ def determinant(a: Sequence[Sequence[Any]]) -> str | None:
 
 
 def inverse_matrix(a: Sequence[Sequence[Any]]) -> str | None:
-    """逆矩阵。"""
+    """矩阵逆。"""
 
     try:
         return format_answer(to_matrix(a).inv())
@@ -71,7 +89,7 @@ def matrix_rank(a: Sequence[Sequence[Any]]) -> str | None:
 
 
 def rref(a: Sequence[Sequence[Any]]) -> str | None:
-    """行最简形 RREF。"""
+    """行最简形。"""
 
     try:
         matrix, pivots = to_matrix(a).rref()
@@ -81,7 +99,7 @@ def rref(a: Sequence[Sequence[Any]]) -> str | None:
 
 
 def solve_linear_system_matrix(a: Sequence[Sequence[Any]], b: Sequence[Any]) -> str | None:
-    """线性方程组 Ax=b。"""
+    """解线性方程组 Ax=b。"""
 
     try:
         return format_answer(to_matrix(a).gauss_jordan_solve(sympy.Matrix(b))[0])
@@ -90,7 +108,7 @@ def solve_linear_system_matrix(a: Sequence[Sequence[Any]], b: Sequence[Any]) -> 
 
 
 def is_linearly_independent(vectors: Sequence[Sequence[Any]]) -> bool | None:
-    """向量组线性无关判断。"""
+    """判断向量组线性无关。"""
 
     try:
         matrix = sympy.Matrix.hstack(*(sympy.Matrix(vec) for vec in vectors))
@@ -100,12 +118,53 @@ def is_linearly_independent(vectors: Sequence[Sequence[Any]]) -> bool | None:
 
 
 def basis_and_dimension(vectors: Sequence[Sequence[Any]]) -> str | None:
-    """求列向量组张成空间的一组基和维数。"""
+    """求张成空间的一组基和维数。"""
 
     try:
         matrix = sympy.Matrix.hstack(*(sympy.Matrix(vec) for vec in vectors))
         cols = matrix.columnspace()
         return f"basis: {format_answer(cols)}, dimension: {len(cols)}"
+    except Exception:
+        return None
+
+
+def nullspace_basis(a: Sequence[Sequence[Any]]) -> str | None:
+    """零空间基。"""
+
+    try:
+        basis = to_matrix(a).nullspace()
+        return format_answer(basis)
+    except Exception:
+        return None
+
+
+def columnspace_basis(a: Sequence[Sequence[Any]]) -> str | None:
+    """列空间基。"""
+
+    try:
+        basis = to_matrix(a).columnspace()
+        return format_answer(basis)
+    except Exception:
+        return None
+
+
+def rowspace_basis(a: Sequence[Sequence[Any]]) -> str | None:
+    """行空间基。"""
+
+    try:
+        basis = to_matrix(a).rowspace()
+        return format_answer(basis)
+    except Exception:
+        return None
+
+
+def characteristic_polynomial(a: Sequence[Sequence[Any]], variable: str = "lambda") -> str | None:
+    """特征多项式。"""
+
+    try:
+        symbol = sympy.Symbol(variable)
+        poly = to_matrix(a).charpoly(symbol).as_expr()
+        return format_answer(poly)
     except Exception:
         return None
 
@@ -132,7 +191,7 @@ def eigenvectors(a: Sequence[Sequence[Any]]) -> str | None:
 
 
 def diagonalize_matrix(a: Sequence[Sequence[Any]]) -> str | None:
-    """判断并求对角化。"""
+    """判断并求对角化结果。"""
 
     try:
         p_matrix, d_matrix = to_matrix(a).diagonalize()
@@ -151,8 +210,28 @@ def jordan_form(a: Sequence[Sequence[Any]]) -> str | None:
         return None
 
 
+def solve_homogeneous_system(a: Sequence[Sequence[Any]]) -> str | None:
+    """求齐次方程组 Ax=0 的通解基。"""
+
+    try:
+        basis = to_matrix(a).nullspace()
+        return format_answer(basis)
+    except Exception:
+        return None
+
+
+def rank_nullity(a: Sequence[Sequence[Any]]) -> str | None:
+    """秩-零化度信息。"""
+
+    try:
+        matrix = to_matrix(a)
+        return f"rank: {matrix.rank()}, nullity: {matrix.cols - matrix.rank()}"
+    except Exception:
+        return None
+
+
 def quadratic_form_definiteness(matrix_data: Sequence[Sequence[Any]]) -> str | None:
-    """二次型正定/负定/不定判断。"""
+    """二次型正定性判断。"""
 
     try:
         matrix = to_matrix(matrix_data)
@@ -215,6 +294,8 @@ __all__ = [
     "matrix_add",
     "matrix_multiply",
     "matrix_transpose",
+    "matrix_power",
+    "trace",
     "determinant",
     "inverse_matrix",
     "matrix_rank",
@@ -222,10 +303,16 @@ __all__ = [
     "solve_linear_system_matrix",
     "is_linearly_independent",
     "basis_and_dimension",
+    "nullspace_basis",
+    "columnspace_basis",
+    "rowspace_basis",
+    "characteristic_polynomial",
     "eigenvalues",
     "eigenvectors",
     "diagonalize_matrix",
     "jordan_form",
+    "solve_homogeneous_system",
+    "rank_nullity",
     "quadratic_form_definiteness",
     "gram_schmidt",
     "inner_product",

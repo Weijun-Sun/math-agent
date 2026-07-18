@@ -92,13 +92,14 @@ math_tools/
     sympy_tools.py                  # 薄兼容入口，不写大量新逻辑
 
     expression_tools.py             # 表达式解析、化简、代入、数值计算
-    trig_exp_log_tools.py           # 三角、反三角、指数、对数
+    trig_exp_log_tools.py           # 三角、反三角、指数、对数、换元和幂积分辅助
     equation_tools.py               # 方程、不等式、方程组
-    calculus_tools.py               # 极限、求导、积分、Taylor、级数
+    calculus_tools.py               # 极限、求导、链式/乘积法则、积分、Taylor、级数
     linear_algebra_tools.py         # 矩阵、行列式、秩、特征值、二次型
     probability_tools.py            # 条件概率、分布、期望、方差
     statistics_tools.py             # 估计、检验、置信区间、回归
     discrete_tools.py               # 组合、数论、图论、逻辑
+    fourier_tools.py                # 周期、半周期、角频率、傅里叶系数、对称性、级数代入
     ode_numeric_tools.py            # 微分方程、Newton、数值积分、ODE 数值解
     advanced_math_tools.py          # 复分析、测度、泛函、微分几何兜底工具
 
