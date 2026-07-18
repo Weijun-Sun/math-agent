@@ -111,10 +111,105 @@ def complete_square(expression: Any, variable: str = "x") -> str | None:
             return None
         a, b, c = poly.all_coeffs()
         completed = a * (symbol + b / (2 * a)) ** 2 + c - b**2 / (4 * a)
-        return format_answer(sympy.expand(completed))
+        return format_answer(completed)
     except Exception:
         return None
 
+
+def quadratic_coefficients(expression: Any, variable: str = "x") -> str | None:
+    """提取二次式 ax**2+bx+c 的系数 (a,b,c)。"""
+
+    try:
+        symbol = sympy.Symbol(variable)
+        poly = sympy.Poly(sympy.expand(sympy.sympify(expression)), symbol)
+        if poly.degree() != 2:
+            return None
+        a, b, c = poly.all_coeffs()
+        return f"{format_answer(a)},{format_answer(b)},{format_answer(c)}"
+    except Exception:
+        return None
+
+
+def quadratic_half_linear_coefficient(expression: Any, variable: str = "x") -> str | None:
+    """配方法公式：提取公因数后，一次项系数的一半 b/(2a)。"""
+
+    try:
+        symbol = sympy.Symbol(variable)
+        poly = sympy.Poly(sympy.expand(sympy.sympify(expression)), symbol)
+        if poly.degree() != 2:
+            return None
+        a, b, _ = poly.all_coeffs()
+        return format_answer(sympy.simplify(b / (2 * a)))
+    except Exception:
+        return None
+
+
+def quadratic_square_added(expression: Any, variable: str = "x") -> str | None:
+    """配方法公式：需要加减的平方数 (b/(2a))**2。"""
+
+    try:
+        symbol = sympy.Symbol(variable)
+        poly = sympy.Poly(sympy.expand(sympy.sympify(expression)), symbol)
+        if poly.degree() != 2:
+            return None
+        a, b, _ = poly.all_coeffs()
+        return format_answer(sympy.simplify((b / (2 * a)) ** 2))
+    except Exception:
+        return None
+
+
+def quadratic_vertex(expression: Any, variable: str = "x") -> str | None:
+    """二次函数顶点坐标公式：(-b/(2a), c-b**2/(4a))。"""
+
+    try:
+        symbol = sympy.Symbol(variable)
+        poly = sympy.Poly(sympy.expand(sympy.sympify(expression)), symbol)
+        if poly.degree() != 2:
+            return None
+        a, b, c = poly.all_coeffs()
+        h = sympy.simplify(-b / (2 * a))
+        k = sympy.simplify(c - b**2 / (4 * a))
+        return format_answer((h, k))
+    except Exception:
+        return None
+
+
+def quadratic_discriminant_from_coefficients(a: Any, b: Any, c: Any) -> str | None:
+    """二次判别式公式：Delta=b**2-4*a*c。"""
+
+    try:
+        a_expr = sympy.sympify(a)
+        b_expr = sympy.sympify(b)
+        c_expr = sympy.sympify(c)
+        return format_answer(sympy.simplify(b_expr**2 - 4 * a_expr * c_expr))
+    except Exception:
+        return None
+
+
+def quadratic_discriminant(expression: Any, variable: str = "x") -> str | None:
+    """从二次式 ax**2+bx+c 计算判别式。"""
+
+    try:
+        symbol = sympy.Symbol(variable)
+        poly = sympy.Poly(sympy.expand(sympy.sympify(expression)), symbol)
+        if poly.degree() != 2:
+            return None
+        a, b, c = poly.all_coeffs()
+        return quadratic_discriminant_from_coefficients(a, b, c)
+    except Exception:
+        return None
+
+
+def perfect_square_expand(sign: int = 1, variable: str = "x", parameter: str = "a") -> str | None:
+    """完全平方公式：(x+a)**2 或 (x-a)**2 的展开。"""
+
+    try:
+        x = sympy.Symbol(variable)
+        a = sympy.Symbol(parameter)
+        s = 1 if int(sign) >= 0 else -1
+        return format_answer(sympy.expand((x + s * a) ** 2))
+    except Exception:
+        return None
 
 def partial_fraction(problem: str, variable: str = "x") -> str | None:
     """做有理函数部分分式分解。"""
@@ -152,7 +247,15 @@ __all__ = [
     "solve_polynomial_roots",
     "polynomial_division",
     "complete_square",
+    "quadratic_coefficients",
+    "quadratic_half_linear_coefficient",
+    "quadratic_square_added",
+    "quadratic_vertex",
+    "quadratic_discriminant_from_coefficients",
+    "quadratic_discriminant",
+    "perfect_square_expand",
     "partial_fraction",
     "simplify_rational_function",
     "normalize_algebraic_identity",
 ]
+

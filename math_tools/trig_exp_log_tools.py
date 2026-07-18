@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import sympy
 
-from math_tools.expression_tools import parse_expression
 from math_tools.common.formatter import format_answer
+from math_tools.expression_tools import parse_expression
 
 
 def degree_to_radian(degree: int | float | str) -> str:
@@ -78,6 +78,35 @@ def inverse_trig_value(function_name: str, value: str | int | float) -> str | No
     return format_answer(sympy.simplify(func(expr)))
 
 
+def csc_square_identity(variable: str = "x") -> str | None:
+    """恒等式：csc(x)**2 = 1/sin(x)**2。"""
+
+    try:
+        x = sympy.Symbol(variable)
+        return format_answer(1 / sympy.sin(x) ** 2)
+    except Exception:
+        return None
+
+
+def cot_to_sin_cos(variable: str = "x") -> str | None:
+    """恒等式：cot(x)=cos(x)/sin(x)。"""
+
+    try:
+        x = sympy.Symbol(variable)
+        return format_answer(sympy.cos(x) / sympy.sin(x))
+    except Exception:
+        return None
+
+
+def pythagorean_identity(variable: str = "x") -> str | None:
+    """恒等式：sin(x)**2 + cos(x)**2 = 1。"""
+
+    try:
+        x = sympy.Symbol(variable)
+        return format_answer(sympy.simplify(sympy.sin(x) ** 2 + sympy.cos(x) ** 2))
+    except Exception:
+        return None
+
 def expand_log(problem: str) -> str | None:
     """展开对数表达式。"""
 
@@ -96,6 +125,138 @@ def combine_log(problem: str) -> str | None:
     return format_answer(sympy.logcombine(expr, force=True))
 
 
+def log_product_to_sum(left: str | int | float, right: str | int | float) -> str | None:
+    """公式：log(a*b)=log(a)+log(b)。"""
+
+    left_expr = parse_expression(str(left))
+    right_expr = parse_expression(str(right))
+    if left_expr is None or right_expr is None:
+        return None
+    return format_answer(sympy.expand_log(sympy.log(left_expr * right_expr), force=True))
+
+
+def log_quotient_to_difference(numerator: str | int | float, denominator: str | int | float) -> str | None:
+    """公式：log(a/b)=log(a)-log(b)。"""
+
+    num_expr = parse_expression(str(numerator))
+    den_expr = parse_expression(str(denominator))
+    if num_expr is None or den_expr is None:
+        return None
+    return format_answer(sympy.expand_log(sympy.log(num_expr / den_expr), force=True))
+
+
+def log_power_to_coefficient(base: str | int | float, exponent: str | int | float) -> str | None:
+    """公式：log(a**k)=k*log(a)。"""
+
+    base_expr = parse_expression(str(base))
+    exponent_expr = parse_expression(str(exponent))
+    if base_expr is None or exponent_expr is None:
+        return None
+    return format_answer(sympy.expand_log(sympy.log(base_expr**exponent_expr), force=True))
+
+
+def log_difference_to_quotient(left: str | int | float, right: str | int | float) -> str | None:
+    """对数差公式：log(a)-log(b)=log(a/b)。"""
+
+    left_expr = parse_expression(str(left))
+    right_expr = parse_expression(str(right))
+    if left_expr is None or right_expr is None:
+        return None
+    return format_answer(sympy.logcombine(sympy.log(left_expr) - sympy.log(right_expr), force=True))
+
+
+def log_coefficient_to_power(coefficient: str | int | float, base: str | int | float) -> str | None:
+    """对数倍数公式：k*log(a)=log(a**k)。"""
+
+    coeff = parse_expression(str(coefficient))
+    base_expr = parse_expression(str(base))
+    if coeff is None or base_expr is None:
+        return None
+    return format_answer(sympy.logcombine(coeff * sympy.log(base_expr), force=True))
+
+
+def log_sum_to_product(left: str | int | float, right: str | int | float) -> str | None:
+    """对数和公式：log(a)+log(b)=log(ab)。"""
+
+    left_expr = parse_expression(str(left))
+    right_expr = parse_expression(str(right))
+    if left_expr is None or right_expr is None:
+        return None
+    return format_answer(sympy.logcombine(sympy.log(left_expr) + sympy.log(right_expr), force=True))
+
+
+def simplify_log_expression(problem: str) -> str | None:
+    """对数表达式合并与化简。"""
+
+    expr = parse_expression(problem)
+    if expr is None:
+        return None
+    return format_answer(sympy.simplify(sympy.logcombine(expr, force=True)))
+
+
+def tan_substitution_power_form(sin_power: int, cos_power: int) -> dict[str, str] | None:
+    """把 sin(x)^m*cos(x)^n*dx 转成 t=tan(x) 的有理式形式。"""
+
+    try:
+        m = sympy.sympify(sin_power)
+        n = sympy.sympify(cos_power)
+        t = sympy.Symbol("t")
+        transformed = sympy.simplify(t**m / (1 + t**2) ** (sympy.Rational(m + n, 2) + 1))
+        return {
+            "substitution": "t = tan(x)",
+            "sin_x": "t/sqrt(1+t**2)",
+            "cos_x": "1/sqrt(1+t**2)",
+            "dx": "dt/(1+t**2)",
+            "transformed_integrand": format_answer(transformed),
+        }
+    except Exception:
+        return None
+
+
+def power_integral_rule(exponent: int | str, variable: str = "t") -> str | None:
+    """幂函数积分公式。"""
+
+    try:
+        n = sympy.sympify(exponent)
+        x = sympy.Symbol(variable)
+        if sympy.simplify(n + 1) == 0:
+            return format_answer(sympy.log(sympy.Abs(x)))
+        return format_answer(x ** (n + 1) / (n + 1))
+    except Exception:
+        return None
+
+
+def reciprocal_integral_rule(variable: str = "u") -> str | None:
+    """1/u 的积分公式。"""
+
+    try:
+        u = sympy.Symbol(variable)
+        return format_answer(sympy.log(sympy.Abs(u)))
+    except Exception:
+        return None
+
+
+def cot_derivative_identity(variable: str = "x", coefficient: int | float | str = 1) -> str | None:
+    """cot(x) 的导数。"""
+
+    try:
+        x = sympy.Symbol(variable)
+        coeff = sympy.sympify(coefficient)
+        return format_answer(-coeff * sympy.csc(x) ** 2)
+    except Exception:
+        return None
+
+
+def log_abs_tan_derivative_identity(variable: str = "x") -> str | None:
+    """ln|tan(x)| 的导数。"""
+
+    try:
+        x = sympy.Symbol(variable)
+        return format_answer(1 / (sympy.sin(x) * sympy.cos(x)))
+    except Exception:
+        return None
+
+
 __all__ = [
     "degree_to_radian",
     "radian_to_degree",
@@ -103,6 +264,22 @@ __all__ = [
     "exact_trig_value",
     "trig_value",
     "inverse_trig_value",
+    "csc_square_identity",
+    "cot_to_sin_cos",
+    "pythagorean_identity",
     "expand_log",
     "combine_log",
+    "log_product_to_sum",
+    "log_quotient_to_difference",
+    "log_power_to_coefficient",
+    "log_difference_to_quotient",
+    "log_coefficient_to_power",
+    "log_sum_to_product",
+    "simplify_log_expression",
+    "tan_substitution_power_form",
+    "power_integral_rule",
+    "reciprocal_integral_rule",
+    "cot_derivative_identity",
+    "log_abs_tan_derivative_identity",
 ]
+

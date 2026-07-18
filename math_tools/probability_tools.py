@@ -1,4 +1,4 @@
-"""概率论工具：条件概率、分布、期望、方差和随机变量变换。"""
+"""概率论工具：离散分布、连续分布和基础统计量。"""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ def conditional_probability(p_a_and_b: Any, p_b: Any) -> str | None:
 
 
 def total_probability(part_probabilities: Sequence[Any], conditional_probabilities: Sequence[Any]) -> str | None:
-    """全概率公式：sum P(B_i)P(A|B_i)。"""
+    """全概率公式。"""
 
     try:
         total = sum(sympy.sympify(p) * sympy.sympify(c) for p, c in zip(part_probabilities, conditional_probabilities))
@@ -29,7 +29,7 @@ def total_probability(part_probabilities: Sequence[Any], conditional_probabiliti
 
 
 def bayes_probability(prior: Any, likelihood: Any, evidence: Any) -> str | None:
-    """Bayes 公式：P(B|A)=P(B)P(A|B)/P(A)。"""
+    """Bayes 公式。"""
 
     try:
         return format_answer(sympy.simplify(sympy.sympify(prior) * sympy.sympify(likelihood) / sympy.sympify(evidence)))
@@ -38,7 +38,7 @@ def bayes_probability(prior: Any, likelihood: Any, evidence: Any) -> str | None:
 
 
 def are_independent(p_a: Any, p_b: Any, p_a_and_b: Any) -> bool | None:
-    """事件独立性判断。"""
+    """判断两个事件是否独立。"""
 
     try:
         return sympy.simplify(sympy.sympify(p_a) * sympy.sympify(p_b) - sympy.sympify(p_a_and_b)) == 0
@@ -80,7 +80,7 @@ def covariance_discrete(x_values: Sequence[Any], y_values: Sequence[Any], probab
 
 
 def bernoulli_stats(p: Any) -> dict[str, str] | None:
-    """Bernoulli 分布期望和方差。"""
+    """Bernoulli 分布的均值和方差。"""
 
     try:
         p_val = sympy.sympify(p)
@@ -90,7 +90,7 @@ def bernoulli_stats(p: Any) -> dict[str, str] | None:
 
 
 def binomial_stats(n: Any, p: Any) -> dict[str, str] | None:
-    """Binomial(n,p) 期望和方差。"""
+    """Binomial(n, p) 的均值和方差。"""
 
     try:
         n_val = sympy.sympify(n)
@@ -101,7 +101,7 @@ def binomial_stats(n: Any, p: Any) -> dict[str, str] | None:
 
 
 def poisson_stats(lam: Any) -> dict[str, str] | None:
-    """Poisson(lambda) 期望和方差。"""
+    """Poisson(lambda) 的均值和方差。"""
 
     try:
         value = sympy.sympify(lam)
@@ -111,7 +111,7 @@ def poisson_stats(lam: Any) -> dict[str, str] | None:
 
 
 def uniform_continuous_stats(a: Any, b: Any) -> dict[str, str] | None:
-    """连续均匀分布 U(a,b) 期望和方差。"""
+    """连续均匀分布 U(a, b) 的均值和方差。"""
 
     try:
         a_val = sympy.sympify(a)
@@ -125,7 +125,7 @@ def uniform_continuous_stats(a: Any, b: Any) -> dict[str, str] | None:
 
 
 def exponential_stats(rate: Any) -> dict[str, str] | None:
-    """指数分布 Exp(lambda) 期望和方差。"""
+    """指数分布 Exp(lambda) 的均值和方差。"""
 
     try:
         lam = sympy.sympify(rate)
@@ -140,6 +140,144 @@ def normal_standard_cdf(x: Any) -> str | None:
     try:
         value = sympy.sympify(x)
         return format_answer(sympy.Rational(1, 2) * (1 + sympy.erf(value / sympy.sqrt(2))))
+    except Exception:
+        return None
+
+
+def binomial_pmf(n: Any, k: Any, p: Any) -> str | None:
+    """二项分布 P(X=k)。"""
+
+    try:
+        n_val = sympy.sympify(n)
+        k_val = sympy.sympify(k)
+        p_val = sympy.sympify(p)
+        expr = sympy.binomial(n_val, k_val) * p_val**k_val * (1 - p_val) ** (n_val - k_val)
+        return format_answer(sympy.simplify(expr))
+    except Exception:
+        return None
+
+
+def binomial_cdf(n: Any, k: Any, p: Any) -> str | None:
+    """二项分布 P(X<=k)。"""
+
+    try:
+        n_val = int(sympy.sympify(n))
+        k_val = int(sympy.sympify(k))
+        p_val = sympy.sympify(p)
+        expr = sum(sympy.binomial(n_val, i) * p_val**i * (1 - p_val) ** (n_val - i) for i in range(k_val + 1))
+        return format_answer(sympy.simplify(expr))
+    except Exception:
+        return None
+
+
+def poisson_pmf(k: Any, lam: Any) -> str | None:
+    """泊松分布 P(X=k)。"""
+
+    try:
+        k_val = sympy.sympify(k)
+        lam_val = sympy.sympify(lam)
+        expr = sympy.exp(-lam_val) * lam_val**k_val / sympy.factorial(k_val)
+        return format_answer(sympy.simplify(expr))
+    except Exception:
+        return None
+
+
+def poisson_cdf(k: Any, lam: Any) -> str | None:
+    """泊松分布 P(X<=k)。"""
+
+    try:
+        k_val = int(sympy.sympify(k))
+        lam_val = sympy.sympify(lam)
+        expr = sum(sympy.exp(-lam_val) * lam_val**i / sympy.factorial(i) for i in range(k_val + 1))
+        return format_answer(sympy.simplify(expr))
+    except Exception:
+        return None
+
+
+def normal_pdf(x: Any, mean: Any = 0, sigma: Any = 1) -> str | None:
+    """正态分布密度函数。"""
+
+    try:
+        x_val = sympy.sympify(x)
+        mu = sympy.sympify(mean)
+        sig = sympy.sympify(sigma)
+        expr = sympy.exp(-((x_val - mu) ** 2) / (2 * sig**2)) / (sig * sympy.sqrt(2 * sympy.pi))
+        return format_answer(sympy.simplify(expr))
+    except Exception:
+        return None
+
+
+def normal_cdf(x: Any, mean: Any = 0, sigma: Any = 1) -> str | None:
+    """正态分布分布函数。"""
+
+    try:
+        x_val = sympy.sympify(x)
+        mu = sympy.sympify(mean)
+        sig = sympy.sympify(sigma)
+        z = (x_val - mu) / sig
+        expr = sympy.Rational(1, 2) * (1 + sympy.erf(z / sympy.sqrt(2)))
+        return format_answer(sympy.simplify(expr))
+    except Exception:
+        return None
+
+
+def exponential_pdf(x: Any, rate: Any) -> str | None:
+    """指数分布密度函数。"""
+
+    try:
+        x_val = sympy.sympify(x)
+        lam = sympy.sympify(rate)
+        expr = lam * sympy.exp(-lam * x_val)
+        return format_answer(sympy.simplify(expr))
+    except Exception:
+        return None
+
+
+def exponential_cdf(x: Any, rate: Any) -> str | None:
+    """指数分布分布函数。"""
+
+    try:
+        x_val = sympy.sympify(x)
+        lam = sympy.sympify(rate)
+        expr = 1 - sympy.exp(-lam * x_val)
+        return format_answer(sympy.simplify(expr))
+    except Exception:
+        return None
+
+
+def continuous_expectation(pdf: Any, variable: str = "x", lower: Any = -sympy.oo, upper: Any = sympy.oo) -> str | None:
+    """由密度函数计算连续型随机变量期望。"""
+
+    symbol = sympy.Symbol(variable)
+    try:
+        density = sympy.sympify(pdf, locals={variable: symbol})
+        result = sympy.integrate(symbol * density, (symbol, sympy.sympify(lower), sympy.sympify(upper)))
+        return format_answer(sympy.simplify(result))
+    except Exception:
+        return None
+
+
+def continuous_variance(pdf: Any, variable: str = "x", lower: Any = -sympy.oo, upper: Any = sympy.oo) -> str | None:
+    """由密度函数计算连续型随机变量方差。"""
+
+    symbol = sympy.Symbol(variable)
+    try:
+        density = sympy.sympify(pdf, locals={variable: symbol})
+        mean = sympy.integrate(symbol * density, (symbol, sympy.sympify(lower), sympy.sympify(upper)))
+        second = sympy.integrate(symbol**2 * density, (symbol, sympy.sympify(lower), sympy.sympify(upper)))
+        return format_answer(sympy.simplify(second - mean**2))
+    except Exception:
+        return None
+
+
+def probability_from_pdf(pdf: Any, variable: str, lower: Any, upper: Any) -> str | None:
+    """由密度函数积分求区间概率。"""
+
+    symbol = sympy.Symbol(variable)
+    try:
+        density = sympy.sympify(pdf, locals={variable: symbol})
+        result = sympy.integrate(density, (symbol, sympy.sympify(lower), sympy.sympify(upper)))
+        return format_answer(sympy.simplify(result))
     except Exception:
         return None
 
@@ -169,5 +307,16 @@ __all__ = [
     "uniform_continuous_stats",
     "exponential_stats",
     "normal_standard_cdf",
+    "binomial_pmf",
+    "binomial_cdf",
+    "poisson_pmf",
+    "poisson_cdf",
+    "normal_pdf",
+    "normal_cdf",
+    "exponential_pdf",
+    "exponential_cdf",
+    "continuous_expectation",
+    "continuous_variance",
+    "probability_from_pdf",
     "moment_generating_function_discrete",
 ]
