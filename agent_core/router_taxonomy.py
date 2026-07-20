@@ -314,6 +314,11 @@ SUBJECT_SPECS: tuple[SubjectSpec, ...] = (
             # expand keywords so EOQ / scheduling / makespan problems are no longer
             # mis-routed to general.
             r"EOQ|库存|inventory|经济订货|调度|scheduling|makespan",
+            # Route fix (probe 222): 整数规划 / integer programming 题面之前被
+            # calculus 的 derivatives_extrema 子领域（命中 "max z=..."）经 subfield
+            # 回退路径抢走。补充精确组合词，使 OR 在 subject 层面得分 > 0，
+            # 直接短路回退，稳定路由到 operations_research。
+            r"整数规划|integer programming",
         ),
         methods=("linear_programming", "duality", "simplex", "network_flow"),
         tools=("sympy_matrix",),

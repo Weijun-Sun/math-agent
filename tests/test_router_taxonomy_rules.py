@@ -7,10 +7,13 @@ operations_research 两个 SubjectSpec 的 patterns 元组中**追加**了新关
   - operations_research（规则 route_operations_research_general_002）支撑探针 221/223
 
 本文件用确定性代理 classify_subject 覆盖三个维度：
-  (a) 采纳规则正向断言 —— 6 道目标探针应路由到对应大类
+  (a) 采纳规则正向断言 —— 7 道目标探针应路由到对应大类
+      （round-1: 216/217/218/219/221/223；本轮 222 由 calculus subfield
+       回退抢走修复为 operations_research）
   (b) 冲突回归断言 —— 新增关键词不得劫持其它大类的题
-  (c) 残余误路由快照 —— 6 道不在本次 scope 的题采纳后应保持原样（基线锁定）
-  (d) route_mismatch 数量从 12 降到 6 的数据驱动断言
+  (c) 残余误路由快照 —— 5 道不在本次 scope 的题采纳后应保持原样（基线锁定）
+      （210/211/213/215/225；222 已于本轮修复移出）
+  (d) route_mismatch 数量从 12 降到 5 的数据驱动断言（222 于本轮修复）
 
 测试依赖项目自带解释器与 data/probe_gap.jsonl，不触发任何 LLM 调用。
 """
@@ -48,8 +51,9 @@ def _load_probes() -> dict[int, dict]:
 
 PROBES = _load_probes()
 
-# 本次采纳后预期**仅剩**的 6 道残余误路由（与历史基线对比，消失 6 道）
-EXPECTED_RESIDUAL_IDS = {210, 211, 213, 215, 222, 225}
+# 本次采纳后预期**仅剩**的 5 道残余误路由（与历史基线 12 道对比，消失 7 道；
+# 其中 222 于本轮（probe 222 整数规划题）修复，已从残余集移出）
+EXPECTED_RESIDUAL_IDS = {210, 211, 213, 215, 225}
 # 历史基线（采纳前）共 12 道
 HISTORICAL_BASELINE_IDS = {
     210, 211, 213, 215, 216, 217, 218, 219, 221, 222, 223, 225,
@@ -62,7 +66,11 @@ ADOPTED_FIXED_IDS = {216, 217, 218, 219, 221, 223}
 # (a) 采纳规则正向断言
 # ---------------------------------------------------------------------------
 class TestAdoptedRulePositive:
-    """6 道目标探针在采纳新关键词后应正确路由到对应大类。"""
+    """7 道目标探针在采纳新关键词后应正确路由到对应大类。
+
+    含 round-1 的 6 道（216/217/218/219/221/223）与本轮修复的 probe 222
+    （整数规划题，原先被 calculus subfield 回退抢走）。
+    """
 
     @pytest.mark.parametrize(
         "idx,expected",
@@ -73,6 +81,12 @@ class TestAdoptedRulePositive:
             (219, "discrete_math"),   # Cayley 公式 / 树
             (221, "operations_research"),  # EOQ 最优订货量
             (223, "operations_research"),  # makespan 总完工时间
+            # probe 222：整数规划 max z=3x+2y... 之前 subject 层全 0 分，
+            # 走 subfield 回退被 calculus 的 derivatives_extrema（命中 "max z="）
+            # 抢走路由到 calculus；本轮补充 OR subject 级精确词 "整数规划/
+            # integer programming" 后 subject 层得分 14 > 0，直接短路回退，
+            # 稳定路由到 operations_research。
+            (222, "operations_research"),
         ],
     )
     def test_adopted_rule_routes_to_expected(self, idx: int, expected: str) -> None:
@@ -112,10 +126,13 @@ class TestConflictRegression:
 
 
 # ---------------------------------------------------------------------------
-# (c) 残余误路由快照：6 道不在本次 scope 的题，采纳后应保持原样
+# (c) 残余误路由快照：5 道不在本次 scope 的题，采纳后应保持原样
 # ---------------------------------------------------------------------------
 class TestResidualRouteSnapshot:
-    """锁定当前已知不在本次 scope 的 6 道，便于未来回归捕获漂移。"""
+    """锁定当前已知不在本次 scope 的 5 道，便于未来回归捕获漂移。
+
+    （probe 222 整数规划题已于本轮修复，移出本快照，见 TestAdoptedRulePositive）
+    """
 
     @pytest.mark.parametrize(
         "idx,expected",
@@ -124,7 +141,8 @@ class TestResidualRouteSnapshot:
             (211, "abstract_algebra"),                 # 摄动法→抽象代数（FA 缺模式）
             (213, "abstract_algebra"),                 # Heine-Borel→抽象代数（FA 缺模式）
             (215, "general"),                          # 勒贝格测度→general
-            (222, "calculus"),                         # 整数规划→calculus（calculus 抢 OR）
+            # 注：probe 222（整数规划→calculus）已于本轮修复，移出残余快照，
+            # 见 TestAdoptedRulePositive 的 operations_research 正向用例。
             (225, "abstract_algebra"),                 # 向量空间维数→abstract_algebra（域误命中）
         ],
     )
@@ -150,8 +168,11 @@ class TestRouteMismatchAfterAdoption:
         assert ids == {str(i) for i in HISTORICAL_BASELINE_IDS}
         assert len(ids) == 12
 
-    def test_mismatch_drops_to_six(self) -> None:
-        """采纳后 mismatch 应降到 6 条，且 216/217/218/219/221/223 必须消失。"""
+    def test_mismatch_drops_to_five(self) -> None:
+        """本轮（probe 222 修复）后 mismatch 应降到 5 条，且 222 必须消失。
+
+        历史基线 12 条 → round-1 采纳后 6 条 → 本轮 222 修复后 5 条。
+        """
         mismatched: list[int] = []
         for idx, item in PROBES.items():
             expected = normalize_problem_type(item["subject"])
@@ -160,9 +181,11 @@ class TestRouteMismatchAfterAdoption:
                 mismatched.append(idx)
 
         assert set(mismatched) == EXPECTED_RESIDUAL_IDS
-        assert len(mismatched) == 6
+        assert len(mismatched) == 5
         # 目标题必须全部修复，不得再出现在 mismatch 中
         assert EXPECTED_RESIDUAL_IDS.isdisjoint(ADOPTED_FIXED_IDS)
+        # probe 222 本轮已修复，必须不再出现在 mismatch 中
+        assert 222 not in mismatched
 
     def test_fixed_probes_no_longer_mismatch(self) -> None:
         """逐条确认 6 道目标题采纳后 expected == actual。"""
