@@ -1,94 +1,140 @@
-sequenceDiagram
-    participant Main as main.py
-    participant Agent as ReasoningAgent
-    participant RuleSolve as _try_rule_solve
-    participant SymPyTools as sympy_tools.py
-    participant SymPy as SymPy Library
-    participant RegexRules as 正则规则(保留)
-    participant LLM as LLM (InternChatClient)
-    participant AnsCheck as answer_check.py
+%% Problem Pipeline - Sequence Diagrams
+%% Source: docs/problem_pipeline_design.md §4
 
-    Main->>Agent: solve(problem, metadata)
-    
-    Note over Agent: Step 1: 题目解析（不变）
-    Agent->>LLM: _extract_problem(problem)
-    LLM-->>Agent: ParsedProblem
-    
-    Note over Agent: Step 2: 路由分类（不变）
-    Agent->>Agent: _route_problem(problem, parsed)
-    Agent-->>Agent: RouteDecision
-    
-    Note over Agent: Step 3: 规则上下文（不变）
-    Agent->>Agent: _retrieve_rules(parsed, route)
-    Agent-->>Agent: RuleContext
-    
-    Note over Agent: Step 4: ★ 规则求解（改造）
-    Agent->>RuleSolve: _try_rule_solve(problem, route)
-    
-    Note over RuleSolve: 按 route.rule_priority + fallback_order 遍历
-    
-    alt 规则名 ∈ SymPy 规则组 (6条)
-        RuleSolve->>SymPyTools: xxx_sympy(problem)
-        
-        Note over SymPyTools: Layer 1: LaTeX → SymPy
-        SymPyTools->>SymPyTools: extract_latex_fragments(problem)
-        SymPyTools->>SymPy: parse_latex(latex_str)
-        
-        alt parse_latex 成功
-            SymPy-->>SymPyTools: Expr
-            SymPyTools->>SymPy: diff/integrate/residue/Matrix.det/...
-            SymPy-->>SymPyTools: result Expr
-            SymPyTools->>SymPyTools: normalize_result(expr)
-            SymPyTools-->>RuleSolve: answer_str ✓
-        else parse_latex 失败
-            Note over SymPyTools: Layer 2: 正则 + sympify
-            SymPyTools->>SymPyTools: regex_extract_and_sympify(problem)
-            alt sympify 成功
-                SymPyTools->>SymPy: 计算...
-                SymPy-->>SymPyTools: result
-                SymPyTools-->>RuleSolve: answer_str ✓
-            else 全部失败
-                SymPyTools-->>RuleSolve: None
-                Note over RuleSolve: Layer 3: 回退到正则规则
-                RuleSolve->>RegexRules: _xxx(problem) [保留的原有方法]
-                RegexRules-->>RuleSolve: answer 或 None
-            end
-        end
-    else 规则名 ∈ 纯整数规则组 (3条)
-        RuleSolve->>RegexRules: _finite_field/_cyclic_group/_zn_unit(problem)
-        RegexRules-->>RuleSolve: answer 或 None
-    end
-    
-    alt 任一规则命中
-        RuleSolve-->>Agent: {rule, answer, engine}
-        Agent-->>Main: {final_response: answer, trace}
-    else 所有规则未命中
-        RuleSolve-->>Agent: {} (空)
-        
-        Note over Agent: Step 5: LLM 生成候选（不变）
-        Agent->>LLM: _generate_candidates(problem, ...)
-        LLM-->>Agent: candidates[]
-        
-        Note over Agent: Step 6: LLM 验证打分（不变）
-        Agent->>LLM: _score_candidates(problem, candidates, ...)
-        LLM-->>Agent: scored_candidates[]
-        
-        Agent->>Agent: _select_final_candidate(scored_candidates)
-        Agent-->>Main: {final_response: best_answer, trace}
-    end
-    
-    Note over Main: 评测阶段
-    Main->>AnsCheck: answers_match(prediction, gold)
-    
-    alt 数值/文本比对成功
-        AnsCheck-->>Main: AnswerCheckResult(gold_match=True)
-    else 文本比对失败
-        AnsCheck->>AnsCheck: sympy_equivalent(pred, gold)
-        alt SymPy 解析成功
-            AnsCheck->>SymPy: simplify(pred - gold)
-            SymPy-->>AnsCheck: 0 or non-zero
-            AnsCheck-->>Main: AnswerCheckResult(gold_match=True/False)
-        else SymPy 解析失败
-            AnsCheck-->>Main: AnswerCheckResult(gold_match=False)
+%% ============================================================
+%% 4.1 analyze 命令
+%% ============================================================
+
+sequenceDiagram
+    participant CLI as cli.py
+    participant ED as error_detector
+    participant ES as eval_sample
+    participant AC as answer_check
+    participant BL as build_ledger
+    participant RT as router_taxonomy
+
+    CLI->>ES: load_jsonl(problems_path)
+    ES-->>CLI: items[]
+
+    loop 对每个 item
+        CLI->>ED: classify_error(item, output, trace)
+        CLI->>ES: load_output(output_dir, idx)
+        ES-->>CLI: output (dict | None)
+
+        alt output is None
+            ED->>ED: _check_data_error(item) → data_error
+        else output.status == "error"
+            ED->>ED: _check_runtime_error(output) → runtime_error
+        else output exists
+            CLI->>BL: trace_events(output)
+            BL-->>CLI: trace[]
+            CLI->>BL: trace_content(trace, "meta_route")
+            BL-->>CLI: {subject, subfield, rule_priority, ...}
+            CLI->>BL: trace_content(trace, "extract_agent")
+            BL-->>CLI: {problem_type, possible_methods, ...}
+            CLI->>BL: trace_content(trace, "rule_solver")
+            BL-->>CLI: {rule, answer, ...} | {}
+            CLI->>BL: trace_contents_prefix(trace, "verifier_call_")
+            BL-->>CLI: [{verdict, valid, issues, ...}]
+            CLI->>BL: trace_content(trace, "select_final_response")
+            BL-->>CLI: {answer, confidence_score, ...}
+            CLI->>BL: trace_content(trace, "finalize")
+            BL-->>CLI: {final_response, state_summary}
+
+            CLI->>RT: normalize_problem_type(item["subject"])
+            RT-->>CLI: normalized_subject
+
+            CLI->>AC: answers_match(final_response, expected, options)
+            AC-->>CLI: AnswerCheckResult
+
+            ED->>ED: 按 12 类优先级链检查
+            Note over ED: 1. data_error (answer 缺失)<br/>2. route_error (subject 不匹配)<br/>3. subfield_error (subfield 不匹配)<br/>4. rule_missing (rule_priority 空)<br/>5. rule_not_triggered (无 rule_solver)<br/>6. rule_error (rule_solver 错误)<br/>7. parse_error (problem_type=unknown)<br/>8. extract_error (答案在文本中)<br/>9. format_error (仅格式差异)<br/>10. verify_error (verifier 矛盾)<br/>11. model_reasoning_error (兜底)
+
+            ED-->>CLI: ErrorCase
         end
     end
+
+    CLI->>ED: extract_correct_cases(items, output_dir)
+    ED-->>CLI: CorrectCase[]
+
+    CLI->>CLI: write_jsonl(error_cases.jsonl)
+    CLI->>CLI: write_jsonl(correct_cases.jsonl)
+
+%% ============================================================
+%% 4.2 mine-rules 命令
+%% ============================================================
+
+sequenceDiagram
+    participant CLI as cli.py
+    participant EC as error_cluster
+    participant RM as rule_miner
+
+    CLI->>CLI: load_jsonl(error_cases.jsonl)
+    CLI->>CLI: load_jsonl(correct_cases.jsonl)
+
+    CLI->>EC: cluster_errors(error_cases)
+    EC->>EC: 按 subfield 分组
+    EC->>EC: 按 failure_type 二级分组
+    EC->>EC: 计算每条 ErrorCase 指纹 hash
+    EC->>EC: 同 hash 归入同一 Cluster
+    EC->>EC: compute_common_features(members)
+    EC-->>CLI: Cluster[]
+
+    loop 对每个 Cluster
+        CLI->>RM: mine_rules 单聚类处理
+        RM->>RM: generate_trigger(cluster, members)
+        Note over RM: 统计高频关键词、共同 route_subfield、<br/>共同 rule_name → 生成 trigger 描述
+
+        RM->>RM: generate_proposed_action(failure_type, cluster)
+        Note over RM: route_error → router_taxonomy.py / SubjectSpec.patterns<br/>subfield_error → router_taxonomy.py / SubfieldSpec.patterns<br/>rule_missing → rule_solvers.py / RULE_SOLVER_REGISTRY<br/>rule_not_triggered → rule_solvers.py / _solve_one_rule<br/>rule_error → rule_solvers.py / 对应 solver 函数
+
+        RM->>RM: find_counterexamples(trigger_keywords, subfield, correct_cases)
+        Note over RM: 在 correct_cases 中匹配 trigger 关键词<br/>如果匹配且答案正确 → 反例
+
+        RM->>RM: compute_rule_confidence(support, ce_count, trigger_quality)
+        Note over RM: base=0.4 + 0.15*min(support/10,1)<br/>+ 0.15*(ce_count==0)<br/>+ 0.1*(trigger 可程序化)<br/>+ 0.1*(action 具体)<br/>+ 0.1*(共同特征>=3)
+
+        alt support >= 3 AND trigger 可程序化 AND action 具体
+            RM-->>CLI: RuleCandidate(status="needs_review")
+        else
+            RM-->>CLI: 跳过（不满足门槛）
+        end
+    end
+
+    CLI->>CLI: write_jsonl(rule_candidates.jsonl)
+
+%% ============================================================
+%% 4.3 retrieve 命令
+%% ============================================================
+
+sequenceDiagram
+    participant CLI as cli.py
+    participant AN as analogy
+    participant NM as normalize
+
+    CLI->>CLI: load_jsonl(error_cases.jsonl)
+    CLI->>CLI: load_jsonl(correct_cases.jsonl)
+    CLI->>CLI: load_jsonl(problems_file) → 查找 problem_id 的题面
+
+    CLI->>AN: retrieve_similar(problem_id, problem_text, errors, corrects, top_k)
+    AN->>NM: extract_math_keywords(problem_text)
+    NM-->>AN: keywords[]
+    AN->>NM: extract_expression_structure(parsed, text)
+    NM-->>AN: structures[]
+    AN->>AN: build_problem_fingerprint(text, subfield, parsed)
+    Note over AN: subfield + math_operations + expression_structure<br/>+ target_format + key_constraints + content_hash
+
+    AN->>AN: build_error_fingerprint(error_case)
+    Note over AN: failure_stage + failure_type + route_subfield<br/>+ rule_name + error_signature + missing_knowledge
+
+    loop 对每个候选案例 (error + correct)
+        AN->>AN: compute_similarity(query_pf, query_ef, target_pf, target_ef)
+        Note over AN: 优先级链:<br/>L1: 同 subfield + 同 failure_type → 1.0<br/>L2: 同 subject + 同 failure_type → 0.8<br/>L3: 同 subfield + 不同 failure_type → 0.7<br/>L4: 指纹 hash 匹配 → 0.6<br/>L5: 关键词 Jaccard → 0.0~0.5<br/>取最高适用级 + 关键词 overlap 微调
+        AN-->>AN: similarity score
+    end
+
+    AN->>AN: 按 similarity 降序排列
+    AN->>AN: 去重 + 多样性保证 (同聚类最多 2 条)
+    AN-->>CLI: AnalogyResult[top_k]
+
+    CLI->>CLI: print(结果表格)
