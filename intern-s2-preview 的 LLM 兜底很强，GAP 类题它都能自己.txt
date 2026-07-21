@@ -1,0 +1,1 @@
+ intern-s2-preview 的 LLM 兜底很强，GAP 类题它都能自己解对

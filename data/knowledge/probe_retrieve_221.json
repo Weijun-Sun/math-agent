@@ -1,0 +1,46 @@
+{
+  "query_problem_id": "221",
+  "top_k": 5,
+  "results": [
+    {
+      "query_problem_id": "221",
+      "matched_problem_id": "210",
+      "similarity": 0.7,
+      "shared_pattern": [],
+      "historical_fix": "成功案例: LLM 直接推理",
+      "case_type": "success"
+    },
+    {
+      "query_problem_id": "221",
+      "matched_problem_id": "211",
+      "similarity": 0.7,
+      "shared_pattern": [],
+      "historical_fix": "成功案例: LLM 直接推理",
+      "case_type": "success"
+    },
+    {
+      "query_problem_id": "221",
+      "matched_problem_id": "213",
+      "similarity": 0.7,
+      "shared_pattern": [],
+      "historical_fix": "成功案例: LLM 直接推理",
+      "case_type": "success"
+    },
+    {
+      "query_problem_id": "221",
+      "matched_problem_id": "214",
+      "similarity": 0.7,
+      "shared_pattern": [],
+      "historical_fix": "成功案例: LLM 直接推理",
+      "case_type": "success"
+    },
+    {
+      "query_problem_id": "221",
+      "matched_problem_id": "215",
+      "similarity": 0.7,
+      "shared_pattern": [],
+      "historical_fix": "成功案例: LLM 直接推理",
+      "case_type": "success"
+    }
+  ]
+}

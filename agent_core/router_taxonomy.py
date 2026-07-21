@@ -308,7 +308,18 @@ SUBJECT_SPECS: tuple[SubjectSpec, ...] = (
     SubjectSpec(
         subject="operations_research",
         labels=("运筹学", "operations research"),
-        patterns=(r"运筹|线性规划|单纯形|对偶|网络流|operations research|linear programming|simplex|duality|network flow",),
+        patterns=(
+            r"运筹|线性规划|单纯形|对偶|网络流|operations research|linear programming|simplex|duality|network flow",
+            # Adopted rule route_operations_research_general_002 (supporting cases 221/223):
+            # expand keywords so EOQ / scheduling / makespan problems are no longer
+            # mis-routed to general.
+            r"EOQ|库存|inventory|经济订货|调度|scheduling|makespan",
+            # Route fix (probe 222): 整数规划 / integer programming 题面之前被
+            # calculus 的 derivatives_extrema 子领域（命中 "max z=..."）经 subfield
+            # 回退路径抢走。补充精确组合词，使 OR 在 subject 层面得分 > 0，
+            # 直接短路回退，稳定路由到 operations_research。
+            r"整数规划|integer programming",
+        ),
         methods=("linear_programming", "duality", "simplex", "network_flow"),
         tools=("sympy_matrix",),
         fallback=("duality", "graph_model", "simplex_tableau"),
@@ -376,7 +387,7 @@ SUBJECT_SPECS: tuple[SubjectSpec, ...] = (
     SubjectSpec(
         subject="abstract_algebra",
         labels=("抽象代数", "有限域", "abstract algebra"),
-        patterns=(r"有限域|\\mathbb\{F\}|子域|扩张次数|生成元|群阶|群|环|域|field|group|ring|subfield|extension degree",),
+        patterns=(r"有限域|\\mathbb\{F\}|子域|扩张次数|生成元|群阶|群|环|域论|field|group|ring|subfield|extension degree",),
         methods=("finite_field", "extension_degree", "cyclic_group", "unit_group"),
         fallback=("definition_check", "order_counting"),
         rule_priority=("finite_field_generator_count", "cyclic_group_generator_count", "zn_unit_count"),
@@ -433,7 +444,13 @@ SUBJECT_SPECS: tuple[SubjectSpec, ...] = (
     SubjectSpec(
         subject="discrete_math",
         labels=("离散数学", "discrete math"),
-        patterns=(r"离散|图论|递推|逻辑|布尔|discrete|graph|recurrence|logic|Boolean",),
+        patterns=(
+            r"离散|图论|递推|逻辑|布尔|discrete|graph|recurrence|logic|Boolean",
+            # Adopted rule route_discrete_math_general_001 (supporting cases 216/217/218/219):
+            # expand keywords so asymptotic / formal-language / automata / tree problems
+            # are no longer mis-routed to general.
+            r"渐近|asymptotic|大O|正则语言|自动机|automata|DFA|有限自动机|形式语言|树|Cayley|tree",
+        ),
         methods=("graph", "recurrence", "counting", "logic"),
         fallback=("invariant", "induction"),
         rule_priority=("number_theory_arithmetic", "combinatorics_counting"),

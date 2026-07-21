@@ -1,0 +1,16 @@
+{"problem_id": "210", "expected": "partial_differential_equations", "actual": "ordinary_differential_equations", "mismatch": true, "subject": "偏微分方程", "problem": "判断二阶线性偏微分方程 $u_{xx} - u_{yy} = 0$ 的类型（椭圆型/抛物型/双曲型），回答类型名称。"}
+{"problem_id": "211", "expected": "ordinary_differential_equations", "actual": "abstract_algebra", "mismatch": true, "subject": "常微分方程", "problem": "考虑方程 $\\varepsilon x^2 + x - 1 = 0$（$\\varepsilon\\ll 1$），用正则摄动法求其正根的零阶近似 $x_0$。"}
+{"problem_id": "212", "expected": "probability_statistics", "actual": "probability_statistics", "mismatch": false, "subject": "概率论", "problem": "设 {A_n} 为独立事件且 sum_{n=1}^{infty} P(A_n) < infinity。由 Borel-Cantelli 第一引理，A_n 发生无穷多次的概率等于多少？"}
+{"problem_id": "213", "expected": "functional_analysis", "actual": "abstract_algebra", "mismatch": true, "subject": "泛函分析", "problem": "根据 Heine-Borel 定理，闭区间 [0,1] 在实数轴 R 上是否紧？回答'是'或'否'。"}
+{"problem_id": "214", "expected": "functional_analysis", "actual": "functional_analysis", "mismatch": false, "subject": "泛函分析", "problem": "映射 T(x)=x/2 在 [0,1] 上，由 Banach 压缩映射原理，其唯一不动点是多少？"}
+{"problem_id": "215", "expected": "calculus", "actual": "general", "mismatch": true, "subject": "测度积分", "problem": "有理数集 Q 与 [0,1] 的交集的勒贝格测度等于多少？"}
+{"problem_id": "216", "expected": "discrete_math", "actual": "discrete_math", "mismatch": false, "subject": "离散数学", "problem": "函数 f(n)=3n^2+5n*log(n)+1 的渐近上界是 O(n^k)，其中最小整数 k 是多少？"}
+{"problem_id": "217", "expected": "discrete_math", "actual": "discrete_math", "mismatch": false, "subject": "离散数学", "problem": "语言 L={0^n 1^n : n>=1} 是否为正则语言？回答'是'或'否'。"}
+{"problem_id": "218", "expected": "discrete_math", "actual": "discrete_math", "mismatch": false, "subject": "离散数学", "problem": "识别'所有二进制串中 1 的个数为偶数'这一语言所需的最少 DFA 状态数是多少？"}
+{"problem_id": "219", "expected": "discrete_math", "actual": "discrete_math", "mismatch": false, "subject": "离散数学", "problem": "具有 5 个标号顶点的树共有多少棵（使用 Cayley 公式 n^{n-2}）？"}
+{"problem_id": "220", "expected": "general", "actual": "general", "mismatch": false, "subject": "线性回归", "problem": "简单线性回归中 TSS=100，SSE=20，则回归平方和 SSR 等于多少？"}
+{"problem_id": "221", "expected": "operations_research", "actual": "operations_research", "mismatch": false, "subject": "运筹学", "problem": "EOQ 模型：年需求 D=1000，每次订货成本 K=100，单位年持有成本 h=2，最优订货量 Q*=sqrt(2KD/h) 取整等于多少？"}
+{"problem_id": "222", "expected": "operations_research", "actual": "operations_research", "mismatch": false, "subject": "运筹学", "problem": "整数规划 max z=3x+2y，约束 x+y<=4, x<=3, x,y 为非负整数，最优目标值 z 是多少？"}
+{"problem_id": "223", "expected": "operations_research", "actual": "operations_research", "mismatch": false, "subject": "运筹学", "problem": "任务 A 工期 2、任务 B 工期 3 在同一台机器上无依赖顺序执行，总完工时间 makespan 是多少？"}
+{"problem_id": "224", "expected": "general", "actual": "general", "mismatch": false, "subject": "非基础及进阶课程", "problem": "在范畴论中，对任意态射 f: A -> B，恒等态射满足 id_B ∘ f 等于什么？"}
+{"problem_id": "225", "expected": "general", "actual": "general", "mismatch": false, "subject": "高等代数", "problem": "实数域上的向量空间 R^3 的维数（即任意一组基所含向量的个数）是多少？"}

@@ -1,89 +1,169 @@
+%% Problem Pipeline - Class Diagram
+%% Source: docs/problem_pipeline_design.md §3.3
+
 classDiagram
-    class SympyLatexParser {
-        +parse_latex_safe(latex_str: str) sympy.Expr
-        +regex_extract_and_sympify(problem: str) sympy.Expr
-        +extract_latex_fragments(text: str) list~str~
-        -_clean_latex(raw: str) str
-        -_preprocess_for_parse_latex(latex: str) str
+    class ProblemRecord {
+        +str id
+        +str problem
+        +str answer
+        +str subject
+        +str subfield
+        +str difficulty
+        +list~str~ tags
+        +dict source
+        +str content_hash
+        +str verification_status
     }
 
-    class SympyExprNormalizer {
-        +normalize_result(expr: Expr) str
-        +to_rational(expr: Expr) Expr
-        +format_answer(expr: Expr) str
-        -_simplify_safe(expr: Expr) Expr
+    class ErrorCase {
+        +str problem_id
+        +str expected
+        +str prediction
+        +str subject
+        +str subfield
+        +str route_subject
+        +str route_subfield
+        +str rule_name
+        +str failure_stage
+        +str failure_type
+        +str failure_reason
+        +dict evidence
+        +float confidence
     }
 
-    class SympyTimeoutGuard {
-        +run_with_timeout(func: Callable, args: tuple, kwargs: dict, timeout: float) Any
-        -_timeout_handler(signum: int, frame: Any) void
+    class CorrectCase {
+        +str problem_id
+        +str problem
+        +str subject
+        +str subfield
+        +str route_subject
+        +str route_subfield
+        +str answer
+        +str rule_name
+        +str content_hash
     }
 
-    class SympyRuleSolvers {
-        +elementary_calculus(problem: str) str
-        +linear_algebra_symbolic(problem: str) str
-        +simple_residue(problem: str) str
-        +number_theory_arithmetic(problem: str) str
-        +inverse_integral_derivative(problem: str) str
-        +combinatorics_counting(problem: str) str
-        -_detect_calculus_op(problem: str) CalculusOp
-        -_extract_matrix(problem: str) Matrix
-        -_extract_residue_params(problem: str) tuple
-        -_extract_nt_params(problem: str) NTParams
-        -_extract_inverse_fn_params(problem: str) InverseFnParams
-        -_extract_combinatorics_params(problem: str) CombParams
+    class SuspectedError {
+        +str problem_id
+        +float confidence
+        +list~str~ detection_methods
+        +dict evidence
     }
 
-    class CalculusOp {
-        +op_type: str
-        +expr_latex: str
-        +var: str
-        +point: Expr
-        +lower: Expr
-        +upper: Expr
+    class RuleCandidate {
+        +str rule_id
+        +str scope
+        +str failure_type
+        +str trigger
+        +dict proposed_action
+        +list~str~ supporting_cases
+        +list~str~ counterexamples
+        +int support
+        +float confidence
+        +str status
     }
 
-    class NTParams {
-        +op_type: str
-        +args: list~int~
+    class Cluster {
+        +str cluster_id
+        +str subfield
+        +str failure_type
+        +list~str~ members
+        +int member_count
+        +dict common_features
+        +str fingerprint_hash
     }
 
-    class InverseFnParams {
-        +f_expr_latex: str
-        +point: Expr
+    class ProblemFingerprint {
+        +str subfield
+        +list~str~ math_operations
+        +list~str~ expression_structure
+        +str target_format
+        +list~str~ key_constraints
+        +str content_hash
     }
 
-    class CombParams {
-        +op_type: str
-        +args: list~int~
+    class ErrorFingerprint {
+        +str failure_stage
+        +str failure_type
+        +str route_subfield
+        +str rule_name
+        +str error_signature
+        +str missing_knowledge
     }
 
-    class ReasoningAgent {
-        +solve(problem: str, metadata: Dict) Dict
-        +_try_rule_solve(problem: str, route: RouteDecision) Dict
-        +_elementary_calculus_sympy(problem: str) str
-        +_linear_algebra_symbolic_sympy(problem: str) str
-        +_simple_residue_sympy(problem: str) str
-        +_number_theory_arithmetic_sympy(problem: str) str
-        +_inverse_integral_derivative_sympy(problem: str) str
-        +_combinatorics_counting_sympy(problem: str) str
-        -_finite_field_generator_count(problem: str) int
-        -_cyclic_group_generator_count(problem: str) int
-        -_zn_unit_count(problem: str) int
+    class AnalogyResult {
+        +str query_problem_id
+        +str matched_problem_id
+        +float similarity
+        +list~str~ shared_pattern
+        +str historical_fix
+        +str case_type
     }
 
-    class AnswerChecker {
-        +answers_match(prediction, gold, tolerance, options) AnswerCheckResult
-        +sympy_equivalent(pred: str, gold: str) bool
-        -_try_sympy_compare(pred_str: str, gold_str: str) bool
+    class ErrorDetector {
+        +detect_errors(items, output_dir) list~ErrorCase~
+        +detect_suspected_errors(items, output_dir) list~SuspectedError~
+        +classify_error(item, output, trace) ErrorCase
+        +extract_correct_cases(items, output_dir) list~CorrectCase~
     }
 
-    SympyRuleSolvers ..> SympyLatexParser : uses
-    SympyRuleSolvers ..> SympyExprNormalizer : uses
-    SympyRuleSolvers ..> SympyTimeoutGuard : uses
-    SympyRuleSolvers ..> CalculusOp : creates
-    SympyRuleSolvers ..> NTParams : creates
-    SympyRuleSolvers ..> InverseFnParams : creates
-    SympyRuleSolvers ..> CombParams : creates
-    ReasoningAgent ..> SympyRuleSolvers : delegates
-    AnswerChecker ..> SympyExprNormalizer : uses
+    class ErrorCluster {
+        +cluster_errors(error_cases) list~Cluster~
+        +compute_fingerprint_hash(error_case, problem_text) str
+        +compute_common_features(members) dict
+    }
+
+    class Analogy {
+        +retrieve_similar(query_id, text, errors, corrects, top_k) list~AnalogyResult~
+        +build_problem_fingerprint(text, subfield, parsed) ProblemFingerprint
+        +build_error_fingerprint(error_case) ErrorFingerprint
+        +compute_similarity(q_pf, q_ef, t_pf, t_ef) float
+    }
+
+    class RuleMiner {
+        +mine_rules(errors, clusters, corrects) list~RuleCandidate~
+        +generate_trigger(cluster, members) str
+        +find_counterexamples(keywords, subfield, corrects) list~str~
+        +compute_rule_confidence(support, ce_count, quality) float
+    }
+
+    class Report {
+        +generate_report(errors, clusters, rules, suspected) str
+    }
+
+    class JsonlCollector {
+        +collect_jsonl(input_path, output_path) dict
+    }
+
+    class Cli {
+        +main() void
+        +cmd_collect(args) void
+        +cmd_analyze(args) void
+        +cmd_mine_rules(args) void
+        +cmd_retrieve(args) void
+    }
+
+    %% Production relationships
+    ErrorDetector ..> ErrorCase : "produces"
+    ErrorDetector ..> CorrectCase : "produces"
+    ErrorDetector ..> SuspectedError : "produces"
+    ErrorCluster ..> ErrorCase : "consumes"
+    ErrorCluster ..> Cluster : "produces"
+    Analogy ..> ProblemFingerprint : "uses"
+    Analogy ..> ErrorFingerprint : "uses"
+    Analogy ..> AnalogyResult : "produces"
+    Analogy ..> ErrorCase : "consumes"
+    Analogy ..> CorrectCase : "consumes"
+    RuleMiner ..> ErrorCase : "consumes"
+    RuleMiner ..> Cluster : "consumes"
+    RuleMiner ..> CorrectCase : "consumes (counterexamples)"
+    RuleMiner ..> RuleCandidate : "produces"
+    Report ..> ErrorCase : "consumes"
+    Report ..> Cluster : "consumes"
+    Report ..> RuleCandidate : "consumes"
+    Cli ..> ErrorDetector : "calls"
+    Cli ..> ErrorCluster : "calls"
+    Cli ..> Analogy : "calls"
+    Cli ..> RuleMiner : "calls"
+    Cli ..> Report : "calls"
+    Cli ..> JsonlCollector : "calls"
