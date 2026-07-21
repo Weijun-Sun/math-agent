@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>深度研究团队 · 标准化报告输出方案（合并手册）</title>
+<style>
+  :root {
+    --accent: #1E40AF;
+    --accent-soft: rgba(30, 64, 175, 0.10);
+    --p0: #c0392b; --p1: #c97a00; --p2: #2e7d32;
+    --bg: #f6f7fb; --surface: #ffffff; --surface-2: #f0f2f8;
+    --text: #1c2230; --muted: #5b6478; --border: #e2e6ef;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1320; --surface: #171c2b; --surface-2: #1f2638;
+      --text: #e8ebf2; --muted: #9aa3b8; --border: #2b3346;
+      --accent-soft: rgba(96, 132, 240, 0.14);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.65; font-size: 15px;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* 顶部导航 */
+  nav {
+    position: sticky; top: 0; z-index: 50;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 22px; display: flex; gap: 14px; flex-wrap: wrap;
+    font-size: 13px; align-items: center;
+  }
+  nav .brand { font-weight: 700; color: var(--accent); margin-right: 6px; }
+  nav a { color: var(--muted); }
+  nav a:hover { color: var(--accent); text-decoration: none; }
+
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px 80px; }
+
+  /* Hero */
+  .hero {
+    background: linear-gradient(135deg, var(--accent) 0%, #3b5bdb 100%);
+    color: #fff; border-radius: 0 0 18px 18px; padding: 46px 30px 38px;
+  }
+  .hero h1 { margin: 0 0 10px; font-size: 28px; letter-spacing: .5px; }
+  .hero p { margin: 0; opacity: .92; max-width: 760px; }
+  .hero .meta { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .hero .meta span {
+    background: rgba(255,255,255,.16); padding: 4px 11px; border-radius: 999px;
+    font-size: 12.5px;
+  }
+
+  section { margin-top: 40px; }
+  h2 { font-size: 21px; border-left: 4px solid var(--accent); padding-left: 12px; margin: 0 0 16px; }
+  h3 { font-size: 16.5px; margin: 24px 0 10px; color: var(--accent); }
+  .lead { color: var(--muted); margin: 0 0 14px; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px 20px; margin: 14px 0;
+  }
+  .grid { display: grid; gap: 14px; }
+  @media (min-width: 720px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+
+  /* 表格 */
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { border: 1px solid var(--border); padding: 9px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--surface-2); font-weight: 600; }
+  tbody tr:nth-child(even) { background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
+
+  /* 流程图（纯 CSS） */
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; margin: 8px 0 4px; }
+  .stage {
+    flex: 1 1 150px; background: var(--surface); border: 1px solid var(--border);
+    border-top: 3px solid var(--accent); border-radius: 10px; padding: 12px 12px; text-align: center;
+  }
+  .stage b { display: block; font-size: 14px; }
+  .stage small { color: var(--muted); font-size: 12px; }
+  .arrow { align-self: center; color: var(--accent); font-size: 22px; font-weight: 700; }
+  .loop-note { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .badge {
+    font-size: 12px; padding: 4px 10px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+  .p0 { background: color-mix(in srgb, var(--p0) 16%, transparent); color: var(--p0); }
+  .p1 { background: color-mix(in srgb, var(--p1) 18%, transparent); color: var(--p1); }
+  .p2 { background: color-mix(in srgb, var(--p2) 16%, transparent); color: var(--p2); }
+
+  .gate { border-left: 4px solid var(--p0); background: color-mix(in srgb, var(--p0) 8%, transparent); padding: 12px 16px; border-radius: 8px; }
+  .callout { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 12px 16px; border-radius: 8px; }
+
+  code { background: var(--surface-2); padding: 1px 6px; border-radius: 5px; font-size: 12.5px; }
+
+  /* 交互表格 */
+  .editable input, .editable select, .editable textarea {
+    width: 100%; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--surface); color: var(--text); padding: 6px 7px; font: inherit; resize: vertical;
+  }
+  .editable textarea { min-height: 38px; }
+  .row-actions button {
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    border-radius: 6px; padding: 4px 9px; cursor: pointer; font-size: 12px;
+  }
+  .row-actions button:hover { border-color: var(--accent); color: var(--accent); }
+  .toolbar { display: flex; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+  .toolbar button {
+    border: 1px solid var(--accent); background: var(--accent); color: #fff;
+    border-radius: 8px; padding: 7px 14px; cursor: pointer; font-size: 13px; font-weight: 600;
+  }
+  .toolbar button.ghost { background: transparent; color: var(--accent); }
+
+  footer { margin-top: 50px; padding-top: 18px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12.5px; }
+
+  @media print {
+    nav, .toolbar, .row-actions { display: none !important; }
+    body { background: #fff; color: #000; font-size: 12px; }
+    .card, .stage, table { break-inside: avoid; }
+    .hero { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <span class="brand">深度研究团队</span>
+  <a href="#roles">角色边界</a>
+  <a href="#pipeline">五阶段流水线</a>
+  <a href="#phases">阶段规范</a>
+  <a href="#loop">审稿-修订循环</a>
+  <a href="#structure">报告结构</a>
+  <a href="#citation">引用标准</a>
+  <a href="#gates">质量门禁</a>
+  <a href="#template">审稿意见表</a>
+</nav>
+
+<header class="hero">
+  <h1>深度研究团队 · 标准化报告输出方案</h1>
+  <p>定义 7 角色深度研究团队的协作规范、5 阶段流水线、审稿-修订循环、报告结构模板与引用格式标准。设计原则：<b>内容准确、逻辑清晰、数据可溯源、经审稿-修订循环闭环质保</b>。适用范围：面向委托方 / 决策层的专业研究报告（行业研究、政策研究、技术尽调、竞品分析等）。</p>
+  <div class="meta">
+    <span>文档类型：方法论 + 审稿模板（合并版）</span>
+    <span>版本：v1.0</span>
+    <span>密级：按委托方约定</span>
+    <span>主编签发：研究主编（主理人）</span>
+  </div>
+</header>
+
+<div class="wrap">
+
+<!-- 〇、角色 -->
+<section id="roles">
+  <h2>〇、角色总览与职责边界</h2>
+  <p class="lead">七角色逐项划清「交付物 / 决策权 / 禁止越界」，三条红线：审稿与撰写分离、修订不越权、无 source_id 即不达标。</p>
+  <div class="card">
+    <table>
+      <thead><tr><th>角色</th><th>核心定位</th><th>关键交付物</th><th>决策权</th><th>禁止越界</th></tr></thead>
+      <tbody>
+        <tr><td><b>研究主编<br>（主理人）</b></td><td>方向把控、阶段门禁、最终签发</td><td>研究框架签批、阶段放行、终稿签发</td><td>范围/口径/验收最终裁定；争议仲裁</td><td>不直接写稿/采集，避免既当裁判又当运动员</td></tr>
+        <tr><td><b>课题研究员</b></td><td>多源信息采集与聚合</td><td>证据包、信源清单、数据底稿</td><td>信源取舍（框架内）、可信度初评</td><td>不擅自改变研究问题；不替撰写人下结论</td></tr>
+        <tr><td><b>报告撰写人</b></td><td>初稿撰写</td><td>研究报告初稿（含引用占位）</td><td>行文组织、章节展开</td><td>不虚构证据；不绕过 source_id 标注</td></tr>
+        <tr><td><b>草稿审稿人</b></td><td>质量审核（独立）</td><td>分级审稿意见表</td><td>判定 P0/P1/P2 问题</td><td>不得兼任本稿撰写人；不直接改稿</td></tr>
+        <tr><td><b>内容修订员</b></td><td>按审稿意见修订</td><td>修订稿（含修订留痕）</td><td>修订方式（意见范围内）</td><td>不擅自增删结论/数据；新增证据须再审</td></tr>
+        <tr><td><b>研究编辑</b></td><td>格式规范与引用校验</td><td>排版检查表、引用校验报告</td><td>格式/引用合规裁定</td><td>不改动论证实质内容</td></tr>
+        <tr><td><b>报告发布员</b></td><td>最终输出与分发</td><td>正式报告、分发台账</td><td>分发渠道与节奏（主编授权）</td><td>不修改已签发内容</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout"><b>边界红线：</b>① 审稿人与撰写人必须分离；② 修订员只改「被点名的问题」，不私自扩张改写范围；③ 任何数据点/论断必须绑定 <code>source_id</code>，无溯源即视为未达交付标准。</div>
+</section>
+
+<!-- 一、流水线 -->
+<section id="pipeline">
+  <h2>一、五阶段工作流</h2>
+  <div class="card">
+    <div class="flow">
+      <div class="stage"><b>阶段1</b>立项与框架<small><br>主编 + 研究员</small></div>
+      <div class="arrow">→</div>
+      <div class="stage"><b>阶段2</b>信息采集与聚合<small><br>研究员</small></div>
+      <div class="arrow">→</div>
+      <div class="stage"><b>阶段3</b>初稿撰写<small><br>撰写人</small></div>
+      <div class="arrow">→</div>
+      <div class="stage"><b>阶段4</b>审稿-修订循环<small><br>审稿人+修订员+编辑</small></div>
+      <div class="arrow">→</div>
+      <div class="stage"><b>阶段5</b>签发与分发<small><br>发布员 + 主编</small></div>
+    </div>
+    <div class="loop-note">
+      <span class="badge">↺ 阶段4 存在未闭环 P0 → 回退阶段3 重写</span>
+      <span class="badge">↺ 阶段5 反馈迭代 → 回流阶段1</span>
+    </div>
+  </div>
+  <div class="gate"><b>阶段门禁：</b>任一阶段验收不通过，不得流入下一阶段；阶段4 存在未闭环 P0 问题，<b>禁止进入阶段5</b>。</div>
+</section>
+
+<!-- 二、阶段规范 -->
+<section id="phases">
+  <h2>二、各阶段输入 / 输出规范与验收标准</h2>
+
+  <div class="card">
+    <h3>阶段 1 — 立项与框架设计</h3>
+    <p><b>输入：</b>研究课题 / 委托方需求 / 约束（周期、范围、受众、密级）。</p>
+    <p><b>活动：</b>拆解研究问题（问题树）、界定范围边界、设计报告大纲 v1、制定信源策略与可信度评级标准、定义验收清单。</p>
+    <p><b>交付物：</b>《研究框架说明书》= 研究问题树 + 报告大纲 + 信源白/灰名单 + 可信度评级标准 + 验收清单。</p>
+    <p><b>验收标准：</b>问题定义无歧义；大纲覆盖委托目标；信源标准可执行；<b>主编签发</b>。</p>
+  </div>
+
+  <div class="card">
+    <h3>阶段 2 — 多源信息采集与聚合</h3>
+    <p><b>输入：</b>《研究框架说明书》。</p>
+    <p><b>活动：</b>按信源策略检索（文献/网页/数据/访谈/内部）；采集原始证据；标注 <code>source_id</code> 与可信度；去重与冲突比对；聚合为证据包。</p>
+    <p><b>交付物：</b>《证据与数据底稿（Evidence Pack）》+《信源清单》。每条证据含：<code>source_id</code>、原始链接/出处、采集日期、可信度评级、关键摘录、冲突标注。</p>
+    <p><b>验收标准：</b>关键论断均有 ≥1 条证据支撑；<code>source_id</code> 100% 覆盖；冲突已标注；无「孤立断言」。</p>
+  </div>
+
+  <div class="card">
+    <h3>阶段 3 — 初稿撰写</h3>
+    <p><b>输入：</b>证据包 + 框架说明书。</p>
+    <p><b>活动：</b>按大纲撰写；植入引用占位并绑定 <code>source_id</code>；构建「论点→证据→分析」论证链；产出图表草稿。</p>
+    <p><b>交付物：</b>《研究报告初稿》= 全文 + 内文引用标注 + 数据表/图表（带溯源脚注）。</p>
+    <p><b>验收标准：</b>覆盖大纲全部小节；每个数据点/论断绑定 <code>source_id</code>；无未标注断言；可读性达送审水平。</p>
+  </div>
+
+  <div class="card">
+    <h3>阶段 4 — 审稿-修订循环</h3>
+    <p><b>输入：</b>研究报告初稿。</p>
+    <p><b>活动：</b>审稿人独立审（事实/逻辑/结构/引用）；生成分级意见 → 修订员按意见改 → 编辑做格式与引用校验 → 复审。</p>
+    <p><b>交付物（每轮）：</b>《审稿意见表》+《修订稿》+《引用校验报告》+《排版规范检查表》。</p>
+    <p><b>验收标准：</b>无 P0 残留；引用完整率 100%；格式达标；<b>复审通过</b>。</p>
+  </div>
+
+  <div class="card">
+    <h3>阶段 5 — 终稿签发与分发</h3>
+    <p><b>输入：</b>通过复审的终稿。</p>
+    <p><b>活动：</b>主编终审签发 → 发布员排版定稿、登记分发台账、按渠道分发。</p>
+    <p><b>交付物：</b>《正式研究报告》（带完整引用标注）+ 分发记录 + 版本号（如 v1.0）。</p>
+    <p><b>验收标准：</b>主编签发；引用清单完整；格式合规；分发台账登记。</p>
+  </div>
+</section>
+
+<!-- 三、循环规则 -->
+<section id="loop">
+  <h2>三、审稿-修订循环具体规则</h2>
+  <div class="card">
+    <p><b>1. 独立性：</b>审稿人不得是本研究报告的撰写人；审稿意见须结构化、可追踪。</p>
+    <h3>2. 三级问题分类</h3>
+    <table>
+      <thead><tr><th>级别</th><th>定义</th><th>处置</th></tr></thead>
+      <tbody>
+        <tr><td><span class="pill p0">P0 严重</span></td><td>事实错误、逻辑断裂、缺失关键证据、引用造假/缺失导致论断不可信</td><td>必须回退阶段3 重写相关章节</td></tr>
+        <tr><td><span class="pill p1">P1 一般</span></td><td>表述歧义、引用不规范、结构失衡、数据口径不一致</td><td>修订员处理</td></tr>
+        <tr><td><span class="pill p2">P2 建议</span></td><td>润色、风格、可读性优化</td><td>修订员酌情采纳</td></tr>
+      </tbody>
+    </table>
+    <h3>3. 循环流程与上限</h3>
+    <ul>
+      <li>默认 ≤ <b>3 轮</b>：第1轮审 → 修订 → 第2轮复审；仍有 P0 则第3轮（回退撰写人）。</li>
+      <li><b>门禁：</b>存在任意未闭环 P0 → 禁止进入阶段5。</li>
+      <li>第2轮复审仅查 P0/P1 闭环情况，不重新全面审（除非范围变更）。</li>
+    </ul>
+    <h3>4. 修订纪律</h3>
+    <ul>
+      <li>修订员只改「审稿意见点名项」，不擅自增删结论/数据。</li>
+      <li>修订中若需<b>新增证据</b>，该证据须重新过审稿人（最小范围复审）。</li>
+      <li>每轮修订留痕：标注「针对意见 #X 的修改」，保留版本 diff。</li>
+    </ul>
+    <h3>5. 仲裁</h3>
+    <p>审稿人与修订员对「是否构成 P0」「修订是否到位」存在分歧时，由<b>研究主编</b>裁定。</p>
+    <h3>6. 引用校验（编辑职责）</h3>
+    <ul>
+      <li>内文每处 <code>source_id</code> 必须在《信源清单》有对应条目，反之亦然（双向 100% 一致）。</li>
+      <li>数据表/图表脚注的 <code>source_id</code> 与实际数据出处一致。</li>
+      <li>冲突信源已并列呈现并标注评级，无擅自取舍。</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 四、报告结构 -->
+<section id="structure">
+  <h2>四、最终报告结构模板</h2>
+  <div class="card">
+    <pre style="margin:0; white-space:pre-wrap; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; line-height:1.7;">
+封面与元信息
+  ├ 标题 / 副标题 / 委托方 / 日期 / 版本 / 密级 / 主编署名
+执行摘要（≤1 页：背景 → 方法 → 核心结论 → 建议）
+目录
+正文
+  1. 研究背景与目标
+  2. 方法与数据来源（信源策略、可信度评级标准、局限说明）
+  3. 核心发现（按需分节，每节：论点 → 证据[source_id] → 分析）
+  4. 综合分析与讨论
+  5. 结论与建议
+  6. 研究局限与后续方向
+参考文献（引用清单，按 source_id 排序）
+附录
+  ├ 附录A 数据底稿索引（source_id ↔ 关键数据映射）
+  ├ 附录B 术语表
+  └ 附录C 方法论说明（可选）</pre>
+    <p style="margin:10px 0 0"><b>模板纪律：</b>章节序号稳定；每节「论点—证据—分析」三段式；所有外部论断在当页或当节可见 <code>source_id</code>。</p>
+  </div>
+</section>
+
+<!-- 五、引用标准 -->
+<section id="citation">
+  <h2>五、引用格式标准</h2>
+  <div class="card">
+    <h3>5.1 溯源 ID 体系</h3>
+    <p>格式：<code>[SRC-&lt;类型&gt;&lt;序号&gt;]</code>，类型码：<code>L</code> 文献（期刊/图书/报告）　<code>W</code> 网页　<code>D</code> 数据集　<code>I</code> 访谈　<code>M</code> 内部资料。示例：<code>[SRC-L01]</code>、<code>[SRC-W03]</code>。多源支撑：<code>[SRC-L01][SRC-W03]</code>；冲突并列：<code>[SRC-W03 | SRC-W07]</code>。</p>
+    <h3>5.2 内文标注</h3>
+    <p>论断/数据点后紧跟 <code>source_id</code>，如：「2025 年市场规模达 X 亿元 [SRC-D02]」。图表：表头或脚注注明 <code>source_id</code>。禁止「据资料显示」「有研究表明」等无 ID 模糊引用。</p>
+    <h3>5.3 引用清单字段（每条必填）</h3>
+    <table>
+      <thead><tr><th>字段</th><th>说明</th><th>字段</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>ID</td><td>溯源 ID</td><td>来源</td><td>出版物 / 网站 / 数据库</td></tr>
+        <tr><td>类型</td><td>L/W/D/I/M</td><td>日期</td><td>发布或采集日期</td></tr>
+        <tr><td>责任者</td><td>作者 / 机构</td><td>出处</td><td>URL / DOI / 馆藏号</td></tr>
+        <tr><td>标题</td><td>文献或页面标题</td><td>访问日期</td><td>网页类必填</td></tr>
+        <tr><td colspan="2"></td><td>可信度</td><td>A / B / C / D（见下）</td></tr>
+      </tbody>
+    </table>
+    <h3>5.4 可信度评级</h3>
+    <ul>
+      <li><b>A 一手/权威</b>：政府统计、官方文件、顶刊、一手调研数据。</li>
+      <li><b>B 可靠</b>：主流媒体、行业报告、预印本、权威机构二传。</li>
+      <li><b>C 参考</b>：博客、论坛、未交叉验证的二手信息。</li>
+      <li><b>D 待核</b>：需交叉验证方可采信。</li>
+      <li>规则：核心论断优先 A/B；引用 C/D 须注明「待交叉验证」；冲突信源并列呈现、不擅自取舍。</li>
+    </ul>
+    <h3>5.5 数据可溯源</h3>
+    <p>每个图表、数字均在脚注绑定 <code>source_id</code>；附录A 建立 <code>source_id ↔ 关键数据</code> 索引，做到「任一数字可反查原始出处」。</p>
+  </div>
+</section>
+
+<!-- 六、门禁 -->
+<section id="gates">
+  <h2>六、质量门禁总表（一票否决项）</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>门禁</th><th>触发即阻断</th></tr></thead>
+      <tbody>
+        <tr><td>无溯源门禁</td><td>存在任一未绑定 <code>source_id</code> 的论断/数据点</td></tr>
+        <tr><td>P0 门禁</td><td>阶段4 存在未闭环 P0</td></tr>
+        <tr><td>引用一致门禁</td><td>内文 <code>source_id</code> 与信源清单非 100% 双向一致</td></tr>
+        <tr><td>主编签发门禁</td><td>未获主编签发不得分发</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="lead">本方案为流程与规范标准，具体参数（循环轮数上限、可信度阈值、分发渠道清单等）由各团队结合委托要求落地补充。</p>
+</section>
+
+<!-- 七、审稿意见表（交互） -->
+<section id="template">
+  <h2>附录：审稿意见表模板（可交互）</h2>
+  <p class="lead">本表可直接在浏览器中填写、增删行，完成后用浏览器「打印 → 另存为 PDF」即可归档。每轮审稿生成一份实例（建议命名 <code>review-round-N</code>）。</p>
+
+  <div class="card editable">
+    <h3>A. 文档元信息</h3>
+    <table>
+      <tbody>
+        <tr><td>报告名称</td><td><input type="text" placeholder="填写报告名称"></td><td>报告版本</td><td><input type="text" placeholder="如 v1.0"></td></tr>
+        <tr><td>受审章节</td><td><input type="text" placeholder="章节号 + 标题 / 全文"></td><td>审稿轮次</td><td><input type="text" placeholder="第 1 / 2 / 3 轮"></td></tr>
+        <tr><td>审稿人</td><td><input type="text" placeholder="须非本稿撰写人"></td><td>修订员</td><td><input type="text" placeholder="填写"></td></tr>
+        <tr><td>引用校验（编辑）</td><td><input type="text" placeholder="填写"></td><td>审稿日期</td><td><input type="text" placeholder="YYYY-MM-DD"></td></tr>
+        <tr><td>本轮判定</td><td colspan="3"><input type="text" placeholder="□ 通过（可进下一阶段/签发）　□ 退回（存在 P0/P1）"></td></tr>
+      </tbody>
+    </table>
+
+    <h3>B. 问题清单（逐条填写）</h3>
+    <div class="toolbar">
+      <button type="button" onclick="addRow()">＋ 新增一行</button>
+      <button type="button" class="ghost" onclick="window.print()">🖨 打印 / 导出 PDF</button>
+    </div>
+    <table id="issueTable">
+      <thead>
+        <tr>
+          <th style="width:38px">#</th>
+          <th>位置<br>（章节-段/行）</th>
+          <th>类别</th>
+          <th>级别</th>
+          <th>问题描述与修订要求</th>
+          <th>关联 source_id</th>
+          <th>修订状态</th>
+          <th>修订留痕（针对 #X）</th>
+          <th>仲裁（主编）</th>
+          <th class="row-actions" style="width:56px"></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td><input type="text" placeholder="如 3.2-段2"></td>
+          <td><select><option>事实</option><option>逻辑</option><option>结构</option><option>引用</option><option>格式</option></select></td>
+          <td><select><option>P0</option><option>P1</option><option>P2</option></select></td>
+          <td><textarea placeholder="描述问题并给出修订要求"></textarea></td>
+          <td><input type="text" placeholder="SRC-XXX 或 无（须补）"></td>
+          <td><select><option>待修订</option><option>修订中</option><option>已修订待复核</option><option>已闭环</option></select></td>
+          <td><textarea placeholder="针对意见 #X 的修改：……"></textarea></td>
+          <td><textarea placeholder="分歧时由主编填"></textarea></td>
+          <td class="row-actions"><button type="button" onclick="delRow(this)">删</button></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>C. 本轮汇总与门禁</h3>
+    <p><b>问题计数</b></p>
+    <table>
+      <tbody>
+        <tr><td>P0 严重：<input type="text" style="width:60px" placeholder="0"> 项（已闭环：<input type="text" style="width:60px" placeholder="0"> / 未闭环：<input type="text" style="width:60px" placeholder="0">）</td></tr>
+        <tr><td>P1 一般：<input type="text" style="width:60px" placeholder="0"> 项（已闭环：<input type="text" style="width:60px" placeholder="0"> / 未闭环：<input type="text" style="width:60px" placeholder="0">）</td></tr>
+        <tr><td>P2 建议：<input type="text" style="width:60px" placeholder="0"> 项（采纳：<input type="text" style="width:60px" placeholder="0"> / 搁置：<input type="text" style="width:60px" placeholder="0">）</td></tr>
+      </tbody>
+    </table>
+    <p><b>门禁判定（任一触发即阻断）</b></p>
+    <table>
+      <thead><tr><th>门禁</th><th>判定</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>无溯源门禁</td><td><input type="text" style="width:120px" placeholder="□ 通过 □ 阻断"></td><td>是否存在任一未绑定 source_id 的论断/数据点</td></tr>
+        <tr><td>P0 门禁</td><td><input type="text" style="width:120px" placeholder="□ 通过 □ 阻断"></td><td>是否存在未闭环 P0（存在则禁止进入阶段5）</td></tr>
+        <tr><td>引用一致门禁</td><td><input type="text" style="width:120px" placeholder="□ 通过 □ 阻断"></td><td>内文 source_id 与信源清单是否 100% 双向一致</td></tr>
+        <tr><td>主编签发门禁</td><td><input type="text" style="width:120px" placeholder="□ 通过 □ 阻断"></td><td>终稿是否获主编签发（仅阶段5 适用）</td></tr>
+      </tbody>
+    </table>
+    <p><b>本轮结论：</b><input type="text" placeholder="□ 复审通过，可进入下一阶段/签发　□ 退回修订（注明轮次与未闭环项）"></p>
+
+    <h3>D. 签名与留痕</h3>
+    <table>
+      <thead><tr><th>角色</th><th>姓名 / 标识</th><th>日期</th><th>备注</th></tr></thead>
+      <tbody>
+        <tr><td>审稿人</td><td><input type="text"></td><td><input type="text"></td><td>独立于撰写人</td></tr>
+        <tr><td>修订员</td><td><input type="text"></td><td><input type="text"></td><td>仅改被点名项</td></tr>
+        <tr><td>引用校验（编辑）</td><td><input type="text"></td><td><input type="text"></td><td>双向一致核对</td></tr>
+        <tr><td>研究主编</td><td><input type="text"></td><td><input type="text"></td><td>分歧仲裁 / 终稿签发</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer>
+  本合并手册由《深度研究团队·标准化报告输出方案》与《审稿意见表模板》整合而成，供开发团队落地参考。具体参数（循环轮数上限、可信度阈值、分发渠道清单等）结合委托要求补充。<br>
+  文档版本 v1.0 · 离线自包含（无外部依赖）· 支持打印导出 PDF。
+</footer>
+
+</div>
+
+<script>
+  function addRow() {
+    const tbody = document.querySelector('#issueTable tbody');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td></td>
+      <td><input type="text" placeholder="如 3.2-段2"></td>
+      <td><select><option>事实</option><option>逻辑</option><option>结构</option><option>引用</option><option>格式</option></select></td>
+      <td><select><option>P0</option><option>P1</option><option>P2</option></select></td>
+      <td><textarea placeholder="描述问题并给出修订要求"></textarea></td>
+      <td><input type="text" placeholder="SRC-XXX 或 无（须补）"></td>
+      <td><select><option>待修订</option><option>修订中</option><option>已修订待复核</option><option>已闭环</option></select></td>
+      <td><textarea placeholder="针对意见 #X 的修改：……"></textarea></td>
+      <td><textarea placeholder="分歧时由主编填"></textarea></td>
+      <td class="row-actions"><button type="button" onclick="delRow(this)">删</button></td>`;
+    tbody.appendChild(tr);
+    renumber();
+  }
+  function delRow(btn) {
+    btn.closest('tr').remove();
+    renumber();
+  }
+  function renumber() {
+    document.querySelectorAll('#issueTable tbody tr').forEach((tr, i) => {
+      tr.children[0].textContent = i + 1;
+    });
+  }
+</script>
+</body>
+</html>
