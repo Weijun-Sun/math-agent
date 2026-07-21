@@ -47,6 +47,8 @@ from math_tools.calculus_tools import (
     oblique_asymptote_intercept,
     oblique_asymptote_slope,
     open_convergence_interval,
+    continuous_limit_by_substitution,
+    quotient_limit_from_limits,
     polar_coordinate_transform,
     power_function_derivative,
     product_rule_derivative,
@@ -121,7 +123,20 @@ from math_tools.fourier_tools import (
     symmetric_integral_odd,
 )
 from math_tools.discrete_tools import combinatorics_counting, number_theory_arithmetic
-from math_tools.expression_tools import reciprocal_root_to_fractional_power, root_to_fractional_power
+from math_tools.expression_tools import (
+    cancel_fraction,
+    cancel_numerator_denominator,
+    collect_factor,
+    decimal_approximation,
+    direct_substitution,
+    distribute_expand,
+    factor_common,
+    reciprocal_root_to_fractional_power,
+    rational_add,
+    rational_divide,
+    rational_number,
+    root_to_fractional_power,
+)
 from math_tools.linear_algebra_tools import linear_algebra_symbolic
 from math_tools.trig_exp_log_tools import (
     cot_to_sin_cos,
@@ -180,6 +195,8 @@ __all__ = [
     "inflection_candidates",
     "horizontal_asymptote_limit",
     "vertical_asymptote_value",
+    "quotient_limit_from_limits",
+    "continuous_limit_by_substitution",
     "oblique_asymptote_slope",
     "oblique_asymptote_intercept",
     "maclaurin_sin",
@@ -216,6 +233,16 @@ __all__ = [
     "solve_polynomial_roots",
     "polynomial_division",
     "complete_square",
+    "cancel_fraction",
+    "cancel_numerator_denominator",
+    "distribute_expand",
+    "factor_common",
+    "collect_factor",
+    "direct_substitution",
+    "rational_number",
+    "rational_add",
+    "rational_divide",
+    "decimal_approximation",
     "root_to_fractional_power",
     "reciprocal_root_to_fractional_power",
     "quadratic_coefficients",

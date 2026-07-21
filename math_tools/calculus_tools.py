@@ -35,6 +35,30 @@ def right_limit(expression: Any, variable: str = "x", point: Any = 0) -> str | N
     return limit_expr(expression, variable=variable, point=point, direction="+")
 
 
+def quotient_limit_from_limits(numerator_limit: Any, denominator_limit: Any) -> str | None:
+    """极限商法则基础公式：lim(u/v)=lim(u)/lim(v)，分母极限非零。"""
+
+    try:
+        num = sympy.sympify(numerator_limit)
+        den = sympy.sympify(denominator_limit)
+        if den == 0:
+            return None
+        return format_answer(sympy.simplify(num / den))
+    except Exception:
+        return None
+
+
+def continuous_limit_by_substitution(expression: Any, substitutions: dict[str, Any]) -> str | None:
+    """连续函数极限基础公式：极限值等于函数值。"""
+
+    try:
+        expr = parse_expression(str(expression)) or sympy.sympify(expression)
+        subs = {sympy.Symbol(name): sympy.sympify(value) for name, value in substitutions.items()}
+        return format_answer(sympy.simplify(expr.subs(subs)))
+    except Exception:
+        return None
+
+
 def horizontal_asymptote_limit(expression: Any, variable: str = "x", direction: str = "+") -> str | None:
     """水平渐近线基础公式：lim f(x), x -> +/-oo。"""
 
@@ -950,6 +974,8 @@ __all__ = [
     "limit_expr",
     "left_limit",
     "right_limit",
+    "quotient_limit_from_limits",
+    "continuous_limit_by_substitution",
     "is_continuous_at",
     "derivative",
     "implicit_derivative",
