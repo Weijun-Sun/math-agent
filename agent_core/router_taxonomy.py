@@ -387,7 +387,7 @@ SUBJECT_SPECS: tuple[SubjectSpec, ...] = (
     SubjectSpec(
         subject="abstract_algebra",
         labels=("抽象代数", "有限域", "abstract algebra"),
-        patterns=(r"有限域|\\mathbb\{F\}|子域|扩张次数|生成元|群阶|群|环|域|field|group|ring|subfield|extension degree",),
+        patterns=(r"有限域|\\mathbb\{F\}|子域|扩张次数|生成元|群阶|群|环|域论|field|group|ring|subfield|extension degree",),
         methods=("finite_field", "extension_degree", "cyclic_group", "unit_group"),
         fallback=("definition_check", "order_counting"),
         rule_priority=("finite_field_generator_count", "cyclic_group_generator_count", "zn_unit_count"),

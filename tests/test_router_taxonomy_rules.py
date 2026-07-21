@@ -7,13 +7,14 @@ operations_research 两个 SubjectSpec 的 patterns 元组中**追加**了新关
   - operations_research（规则 route_operations_research_general_002）支撑探针 221/223
 
 本文件用确定性代理 classify_subject 覆盖三个维度：
-  (a) 采纳规则正向断言 —— 7 道目标探针应路由到对应大类
-      （round-1: 216/217/218/219/221/223；本轮 222 由 calculus subfield
-       回退抢走修复为 operations_research）
+  (a) 采纳规则正向断言 —— 8 道目标探针应路由到对应大类
+      （round-1: 216/217/218/219/221/223；222 由 calculus subfield
+       回退抢走修复为 operations_research；225 由 abstract_algebra 裸"域"
+       误命中修复为 general）
   (b) 冲突回归断言 —— 新增关键词不得劫持其它大类的题
-  (c) 残余误路由快照 —— 5 道不在本次 scope 的题采纳后应保持原样（基线锁定）
-      （210/211/213/215/225；222 已于本轮修复移出）
-  (d) route_mismatch 数量从 12 降到 5 的数据驱动断言（222 于本轮修复）
+  (c) 残余误路由快照 —— 4 道不在本次 scope 的题采纳后应保持原样（基线锁定）
+      （210/211/213/215；222 已于上轮修复移出，225 已于本轮修复移出）
+  (d) route_mismatch 数量从 12 降到 4 的数据驱动断言（222 上轮修复，225 本轮修复）
 
 测试依赖项目自带解释器与 data/probe_gap.jsonl，不触发任何 LLM 调用。
 """
@@ -51,9 +52,10 @@ def _load_probes() -> dict[int, dict]:
 
 PROBES = _load_probes()
 
-# 本次采纳后预期**仅剩**的 5 道残余误路由（与历史基线 12 道对比，消失 7 道；
-# 其中 222 于本轮（probe 222 整数规划题）修复，已从残余集移出）
-EXPECTED_RESIDUAL_IDS = {210, 211, 213, 215, 225}
+# 本次采纳后预期**仅剩**的 4 道残余误路由（与历史基线 12 道对比，消失 8 道；
+# 其中 222 于上轮（probe 222 整数规划题）修复、225 于本轮（probe 225 向量空间
+# 维数题）修复，均已从残余集移出）
+EXPECTED_RESIDUAL_IDS = {210, 211, 213, 215}
 # 历史基线（采纳前）共 12 道
 HISTORICAL_BASELINE_IDS = {
     210, 211, 213, 215, 216, 217, 218, 219, 221, 222, 223, 225,
@@ -66,10 +68,11 @@ ADOPTED_FIXED_IDS = {216, 217, 218, 219, 221, 223}
 # (a) 采纳规则正向断言
 # ---------------------------------------------------------------------------
 class TestAdoptedRulePositive:
-    """7 道目标探针在采纳新关键词后应正确路由到对应大类。
+    """8 道目标探针在采纳新关键词后应正确路由到对应大类。
 
-    含 round-1 的 6 道（216/217/218/219/221/223）与本轮修复的 probe 222
-    （整数规划题，原先被 calculus subfield 回退抢走）。
+    含 round-1 的 6 道（216/217/218/219/221/223）、上轮修复的 probe 222
+    （整数规划题，原先被 calculus subfield 回退抢走），以及本轮修复的 probe 225
+    （向量空间维数题，原先被 abstract_algebra 裸"域"误命中"实数域"抢走）。
     """
 
     @pytest.mark.parametrize(
@@ -87,6 +90,12 @@ class TestAdoptedRulePositive:
             # integer programming" 后 subject 层得分 14 > 0，直接短路回退，
             # 稳定路由到 operations_research。
             (222, "operations_research"),
+            # probe 225：实数域上的向量空间 R^3 的维数。题面"实数域"被
+            # abstract_algebra 的裸"域"误命中，抢走路由到 abstract_algebra。
+            # 将 abstract_algebra patterns 中的裸"域"收紧为"域论"后，subject 层
+            # 全 0 分，走 subfield 回退 → classify_subfield 返回 general → 落到
+            # general（=expected，因 subject 标签"高等代数"normalize 为 general）。
+            (225, "general"),
         ],
     )
     def test_adopted_rule_routes_to_expected(self, idx: int, expected: str) -> None:
@@ -126,12 +135,13 @@ class TestConflictRegression:
 
 
 # ---------------------------------------------------------------------------
-# (c) 残余误路由快照：5 道不在本次 scope 的题，采纳后应保持原样
+# (c) 残余误路由快照：4 道不在本次 scope 的题，采纳后应保持原样
 # ---------------------------------------------------------------------------
 class TestResidualRouteSnapshot:
-    """锁定当前已知不在本次 scope 的 5 道，便于未来回归捕获漂移。
+    """锁定当前已知不在本次 scope 的 4 道，便于未来回归捕获漂移。
 
-    （probe 222 整数规划题已于本轮修复，移出本快照，见 TestAdoptedRulePositive）
+    （probe 222 整数规划题已于上轮修复、probe 225 向量空间维数题已于本轮修复，
+    均移出本快照，见 TestAdoptedRulePositive）
     """
 
     @pytest.mark.parametrize(
@@ -141,9 +151,9 @@ class TestResidualRouteSnapshot:
             (211, "abstract_algebra"),                 # 摄动法→抽象代数（FA 缺模式）
             (213, "abstract_algebra"),                 # Heine-Borel→抽象代数（FA 缺模式）
             (215, "general"),                          # 勒贝格测度→general
-            # 注：probe 222（整数规划→calculus）已于本轮修复，移出残余快照，
-            # 见 TestAdoptedRulePositive 的 operations_research 正向用例。
-            (225, "abstract_algebra"),                 # 向量空间维数→abstract_algebra（域误命中）
+            # 注：probe 222（整数规划→calculus）已于上轮修复、probe 225
+            # （向量空间维数→abstract_algebra）已于本轮修复，均移出残余快照，
+            # 见 TestAdoptedRulePositive 的正向用例。
         ],
     )
     def test_residual_stable(self, idx: int, expected: str) -> None:
@@ -152,7 +162,7 @@ class TestResidualRouteSnapshot:
 
 
 # ---------------------------------------------------------------------------
-# (d) route_mismatch 数量 12 -> 6 的数据驱动断言
+# (d) route_mismatch 数量 12 -> 4 的数据驱动断言
 # ---------------------------------------------------------------------------
 class TestRouteMismatchAfterAdoption:
     """用 classify_subject 作为确定性代理，复现 route_mismatch 前后对比。"""
@@ -168,10 +178,10 @@ class TestRouteMismatchAfterAdoption:
         assert ids == {str(i) for i in HISTORICAL_BASELINE_IDS}
         assert len(ids) == 12
 
-    def test_mismatch_drops_to_five(self) -> None:
-        """本轮（probe 222 修复）后 mismatch 应降到 5 条，且 222 必须消失。
+    def test_mismatch_drops_to_four(self) -> None:
+        """本轮（probe 225 修复）后 mismatch 应降到 4 条，且 225 必须消失。
 
-        历史基线 12 条 → round-1 采纳后 6 条 → 本轮 222 修复后 5 条。
+        历史基线 12 条 → round-1 采纳后 6 条 → 222 修复后 5 条 → 本轮 225 修复后 4 条。
         """
         mismatched: list[int] = []
         for idx, item in PROBES.items():
@@ -181,11 +191,12 @@ class TestRouteMismatchAfterAdoption:
                 mismatched.append(idx)
 
         assert set(mismatched) == EXPECTED_RESIDUAL_IDS
-        assert len(mismatched) == 5
+        assert len(mismatched) == 4
         # 目标题必须全部修复，不得再出现在 mismatch 中
         assert EXPECTED_RESIDUAL_IDS.isdisjoint(ADOPTED_FIXED_IDS)
-        # probe 222 本轮已修复，必须不再出现在 mismatch 中
+        # probe 222/225 已修复，必须不再出现在 mismatch 中
         assert 222 not in mismatched
+        assert 225 not in mismatched
 
     def test_fixed_probes_no_longer_mismatch(self) -> None:
         """逐条确认 6 道目标题采纳后 expected == actual。"""
