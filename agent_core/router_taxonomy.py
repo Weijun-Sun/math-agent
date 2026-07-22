@@ -280,7 +280,7 @@ SUBJECT_SPECS: tuple[SubjectSpec, ...] = (
     SubjectSpec(
         subject="partial_differential_equations",
         labels=("偏微分方程", "PDE", "partial differential equations"),
-        patterns=(r"偏微分|PDE|partial differential|heat equation|wave equation|Laplace equation|热方程|波动方程|拉普拉斯方程",),
+        patterns=(r"偏微分方程|偏微分|PDE|partial differential|heat equation|wave equation|Laplace equation|热方程|波动方程|拉普拉斯方程",),
         methods=("separation_of_variables", "characteristics", "Fourier_series", "boundary_conditions"),
         tools=("sympy_calculus",),
         fallback=("separation_of_variables", "characteristics", "boundary_condition_check"),
@@ -338,7 +338,7 @@ SUBJECT_SPECS: tuple[SubjectSpec, ...] = (
     SubjectSpec(
         subject="calculus",
         labels=("微积分", "calculus"),
-        patterns=(r"积分|导数|极限|反函数|级数|f['′]\s*\(|derivative|integral|limit|inverse function|series|calculus",),
+        patterns=(r"积分|导数|极限|反函数|级数|f['′]\s*\(|derivative|integral|limit|inverse function|series|calculus|勒贝格测度|Lebesgue",),
         methods=("derivative", "definite_integral", "limit", "series", "monotonicity", "Taylor"),
         tools=("sympy_calculus",),
         fallback=("numeric_check", "Taylor"),
@@ -367,7 +367,7 @@ SUBJECT_SPECS: tuple[SubjectSpec, ...] = (
     SubjectSpec(
         subject="functional_analysis",
         labels=("泛函分析", "functional analysis"),
-        patterns=(r"泛函分析|巴拿赫|希尔伯特|算子|范数空间|functional analysis|Banach|Hilbert|operator|normed space",),
+        patterns=(r"泛函分析|巴拿赫|希尔伯特|算子|范数空间|functional analysis|Banach|Hilbert|operator|normed space|Heine-Borel",),
         methods=("normed_space", "operator", "inner_product", "fixed_point"),
         tools=("sympy_matrix",),
         fallback=("operator_norm", "definition_check"),
@@ -424,7 +424,7 @@ SUBJECT_SPECS: tuple[SubjectSpec, ...] = (
     SubjectSpec(
         subject="ordinary_differential_equations",
         labels=("常微分方程", "ODE"),
-        patterns=(r"常微分|微分方程|ODE|ordinary differential|initial value|初值问题",),
+        patterns=(r"常微分|微分方程|ODE|ordinary differential|initial value|初值问题|摄动|perturbation",),
         methods=("separation", "linear_ode", "characteristic_equation", "initial_value"),
         tools=("sympy_calculus",),
         fallback=("integrating_factor", "characteristic_equation"),
