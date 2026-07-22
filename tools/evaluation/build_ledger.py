@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from agent_core import router_taxonomy
 from agent_core.answer_check import answers_match
 from tools.evaluation.eval_sample import load_jsonl, load_output
 
@@ -47,8 +48,16 @@ def infer_failure_type(row: dict[str, Any]) -> str:
         return ""
     if row.get("rule_hit"):
         return "rule_error"
-    if row.get("route_subject") and row.get("route_subject") != row.get("route_subject_expected"):
-        return "route_or_subject_mismatch"
+    # Compare route subject against the expected subject only after normalising
+    # both sides to canonical English ids. Comparing a raw Chinese gold label
+    # (e.g. "复分析") directly with an English route id (e.g.
+    # "complex_analysis") used to flag ~every row as a mismatch.
+    route_subject = row.get("route_subject")
+    if route_subject:
+        route_norm = router_taxonomy.normalize_problem_type(route_subject)
+        expected_norm = router_taxonomy.normalize_problem_type(row.get("route_subject_expected") or "")
+        if route_norm != expected_norm:
+            return "route_or_subject_mismatch"
     if row.get("match_type") == "none" or row.get("failure_type"):
         return row.get("failure_type") or "answer_mismatch"
     return "model_or_verify_error"
@@ -58,6 +67,10 @@ def build_row(item: dict[str, Any], output_dir: Path) -> dict[str, Any]:
     idx = item["idx"]
     expected = item.get("answer", "")
     subject = item.get("subject", "unknown")
+    # Normalise the gold subject to a canonical English route id (e.g. "复分析"
+    # -> "complex_analysis") so it can be compared against route_subject. The
+    # raw Chinese label is retained in the "subject" field for human review.
+    route_subject_expected = router_taxonomy.normalize_problem_type(subject)
     output = load_output(output_dir, idx)
 
     base = {
@@ -74,7 +87,7 @@ def build_row(item: dict[str, Any], output_dir: Path) -> dict[str, Any]:
         "failure_type": "",
         "status": "",
         "route_subject": "",
-        "route_subject_expected": subject,
+        "route_subject_expected": route_subject_expected,
         "route_difficulty": "",
         "candidate_count": 0,
         "verifier_enabled": False,
