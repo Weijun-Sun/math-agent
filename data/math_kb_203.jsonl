@@ -1,0 +1,203 @@
+{"idx": 300, "problem": "定义F(X)=X×X, η_X(x)=(x,x)，证明η:Id⇒F是自然变换", "answer": "η是自然变换", "subject": "抽象代数", "source": "math_kb", "qid": "P1-ADV-001", "subfield": "范畴、函子与自然变换", "raw_subject": "非基础及进阶课程"}
+{"idx": 301, "problem": "证明Set与有限集合范畴不等价", "answer": "不等价", "subject": "抽象代数", "source": "math_kb", "qid": "P1-ADV-002", "subfield": "范畴、函子与自然变换", "raw_subject": "非基础及进阶课程"}
+{"idx": 302, "problem": "对logistic映射f(x)=μx(1-x)，分析μ=2.5和μ=3.2时的不动点稳定性", "answer": "μ=2.5时不动点0不稳定、0.6稳定；μ=3.2时不动点0和约0.6875不稳定，出现2周期点", "subject": "常微分方程", "source": "math_kb", "qid": "P1-ADV-003", "subfield": "动力系统、分岔与混沌", "raw_subject": "非基础及进阶课程"}
+{"idx": 303, "problem": "证明不存在判定程序能判定任意程序是否停机", "answer": "停机问题不可判定", "subject": "离散数学", "source": "math_kb", "qid": "P1-ADV-004", "subfield": "数理逻辑、模型论与可计算性", "raw_subject": "非基础及进阶课程"}
+{"idx": 304, "problem": "判断命题公式F＝[(p→q)∧(q→r)∧p]→r是否为永真式", "answer": "F是永真式", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-001", "subfield": "命题逻辑与证明方法", "raw_subject": "离散数学"}
+{"idx": 305, "problem": "用归纳法证明Σ(k=1到n) k·2^k＝(n−1)·2^(n＋1)＋2对一切正整数n成立", "answer": "恒等式成立", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-002", "subfield": "命题逻辑与证明方法", "raw_subject": "离散数学"}
+{"idx": 306, "problem": "在Z₈上定义aRb当且仅当a−b为偶数，证明是等价关系", "answer": "R是等价关系；等价类为{0,2,4,6}和{1,3,5,7}", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-003", "subfield": "集合、关系与函数", "raw_subject": "离散数学"}
+{"idx": 307, "problem": "在Z₁₂上定义f([x])=[5x+3]，证明是双射并求逆", "answer": "f是双射；f⁻¹([y])=[5y+9]", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-004", "subfield": "集合、关系与函数", "raw_subject": "离散数学"}
+{"idx": 308, "problem": "在{1,…,6}上构造连通简单图，度序列为(3,3,2,2,2,2)", "answer": "边集{12,13,14,25,26,35,46}", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-005", "subfield": "图论基础、路径与连通性", "raw_subject": "离散数学"}
+{"idx": 309, "problem": "证明有限无向图是二分图当且仅当不含奇圈", "answer": "命题成立", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-006", "subfield": "图论基础、路径与连通性", "raw_subject": "离散数学"}
+{"idx": 310, "problem": "五位正整数恰有两个7，其余三位互异且非7", "answer": "4704个", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-007", "subfield": "组合计数与容斥", "raw_subject": "离散数学"}
+{"idx": 311, "problem": "8珠手链4黑4白，旋转翻转视为相同", "answer": "8种", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-008", "subfield": "组合计数与容斥", "raw_subject": "离散数学"}
+{"idx": 312, "problem": "求x≡2 mod3, x≡3 mod5, x≡2 mod7的最小非负解", "answer": "23；全部解x≡23 mod105", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-009", "subfield": "初等数论与模算术", "raw_subject": "离散数学"}
+{"idx": 313, "problem": "求x≡14 mod18, x≡8 mod30, x≡20 mod42的全部整数解", "answer": "x≡608 mod630", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-010", "subfield": "初等数论与模算术", "raw_subject": "离散数学"}
+{"idx": 314, "problem": "a₀=2, a₁=5, aₙ=3aₙ₋₁−2aₙ₋₂，求通项", "answer": "aₙ=3·2^n−1", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-011", "subfield": "递推关系与生成函数", "raw_subject": "离散数学"}
+{"idx": 315, "problem": "aₙ=5aₙ₋₁−6aₙ₋₂＋2^n，a₀=0, a₁=1，求通项", "answer": "aₙ=5·3^n−(2n+5)·2^n", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-012", "subfield": "递推关系与生成函数", "raw_subject": "离散数学"}
+{"idx": 316, "problem": "60的因子格中求12与15的meet和join，以及12的补元", "answer": "meet=3, join=60, 补元=5", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-013", "subfield": "偏序、格与布尔代数", "raw_subject": "离散数学"}
+{"idx": 317, "problem": "72因子格中区间[6,72]的Möbius函数μ(6,72)", "answer": "μ(6,72)=0", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-014", "subfield": "偏序、格与布尔代数", "raw_subject": "离散数学"}
+{"idx": 318, "problem": "顶点集{1,…,6}，Prüfer序列(4,4,2,5)，恢复边集", "answer": "边集{14,34,24,25,56}", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-015", "subfield": "树、生成树与离散结构", "raw_subject": "离散数学"}
+{"idx": 319, "problem": "K₄删去边34，用矩阵树定理求生成树数", "answer": "8棵", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-016", "subfield": "树、生成树与离散结构", "raw_subject": "离散数学"}
+{"idx": 320, "problem": "5×5棋盘翻转2×2子矩形四角，能否得到仅左上角为1", "answer": "不能", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-017", "subfield": "有限状态机与不变量", "raw_subject": "离散数学"}
+{"idx": 321, "problem": "3×3棋盘翻转整行/整列，能否得到仅中心为1", "answer": "不能；任意2×2子矩形1数奇偶性始终为偶", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-018", "subfield": "有限状态机与不变量", "raw_subject": "离散数学"}
+{"idx": 322, "problem": "二进制串中1的个数模3余2且以0结尾，构造最小DFA", "answer": "4状态DFA；状态q0,q1,q2,qA；唯一接受态qA", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-019", "subfield": "自动机、形式语言与可计算性基础", "raw_subject": "离散数学"}
+{"idx": 323, "problem": "三进制串解释为整数，构造识别被4整除的最小DFA", "answer": "5状态DFA，状态q_r表示余数r；初态与接受态均为q_0", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-020", "subfield": "自动机、形式语言与可计算性基础", "raw_subject": "离散数学"}
+{"idx": 324, "problem": "T(n)=2T(n/2)+n, T(1)=0，求精确式和渐近阶", "answer": "T(n)=n log₂n=Θ(n log n)", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-021", "subfield": "离散算法与渐近分析", "raw_subject": "离散数学"}
+{"idx": 325, "problem": "内层j反复整除2，求T(n)精确闭式及渐近阶", "answer": "T(n)=(m+1)n−2^(m+1)+m+2，m=⌊log₂n⌋，Θ(n log n)", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-022", "subfield": "离散算法与渐近分析", "raw_subject": "离散数学"}
+{"idx": 326, "problem": "论域U={1,2,3,4}，P(x,y)表示x整除y；判断三命题真假", "answer": "A真，B假，C假", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-023", "subfield": "谓词逻辑与量词推理", "raw_subject": "离散数学"}
+{"idx": 327, "problem": "自然数集N上命题P：∀n∃m∀k(k≥m⇒k²≥n)，写出¬P并证明判断", "answer": "P为真，m=⌈√n⌉；¬P为∃n∀m∃k(k≥m且k²<n)", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-024", "subfield": "谓词逻辑与量词推理", "raw_subject": "离散数学"}
+{"idx": 328, "problem": "构造一个6顶点的简单图，使其有哈密顿路径但无哈密顿回路", "answer": "边集{12,23,34,45,56,13,35}；路径1-2-3-4-5-6存在；无哈密顿回路（需检查所有循环）", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-025", "subfield": "图论基础、路径与连通性", "raw_subject": "离散数学"}
+{"idx": 329, "problem": "用生成函数证明Vandermonde恒等式：Σ_{k=0}^n C(m,k)C(n-m,r-k)=C(n,r)", "answer": "恒等式成立；生成函数(1+x)^m(1+x)^{n-m}=(1+x)^n", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-026", "subfield": "组合计数与容斥", "raw_subject": "离散数学"}
+{"idx": 330, "problem": "计算φ(100)和φ(81)，并验证欧拉函数的积性", "answer": "φ(100)=40，φ(81)=54；gcd(100,81)=1，φ(8100)=φ(100)φ(81)=2160", "subject": "离散数学", "source": "math_kb", "qid": "P1-DM-027", "subfield": "初等数论与模算术", "raw_subject": "离散数学"}
+{"idx": 331, "problem": "求矩阵A=[[1,-10],[3,-1]]的特征值和特征向量", "answer": "λ₁=4, v₁=(5,1)；λ₂=-4, v₂=(-5,3)", "subject": "线性代数", "source": "math_kb", "qid": "P1-LA-001", "subfield": "特征值、相似与Jordan标准形", "raw_subject": "高等代数"}
+{"idx": 332, "problem": "求A=[[2,1,0],[0,2,0],[0,0,3]]的Jordan标准形和最小多项式", "answer": "J=J₂(2)⊕[3]；m_A=(t-2)²(t-3)", "subject": "线性代数", "source": "math_kb", "qid": "P1-LA-002", "subfield": "特征值、相似与Jordan标准形", "raw_subject": "高等代数"}
+{"idx": 333, "problem": "讨论x+y=2, ax+y=a+1随a的解", "answer": "a≠1时唯一解(1,1)；a=1时无穷多解(t,2-t)", "subject": "线性代数", "source": "math_kb", "qid": "P1-LA-003", "subfield": "线性方程组与秩", "raw_subject": "高等代数"}
+{"idx": 334, "problem": "讨论x+y=1, ax+ay=2随a的相容性", "answer": "a=2时无穷多解；a≠2时无解", "subject": "线性代数", "source": "math_kb", "qid": "P1-LA-004", "subfield": "线性方程组与秩", "raw_subject": "高等代数"}
+{"idx": 335, "problem": "求A=[[1,2],[3,7]]的逆矩阵", "answer": "A⁻¹=[[7,-2],[-3,1]]", "subject": "线性代数", "source": "math_kb", "qid": "P1-LA-005", "subfield": "矩阵运算、逆与分块矩阵", "raw_subject": "高等代数"}
+{"idx": 336, "problem": "解AXB=C，A=diag(2,1), B=[[1,1],[0,1]], C=[[2,4],[1,3]]", "answer": "X=[[1,1],[1,2]]", "subject": "线性代数", "source": "math_kb", "qid": "P1-LA-006", "subfield": "矩阵运算、逆与分块矩阵", "raw_subject": "高等代数"}
+{"idx": 337, "problem": "求U={(x,y,z):x+y+z=0}的一组基和维数", "answer": "基{(1,-1,0),(1,0,-1)}，dim=2", "subject": "线性代数", "source": "math_kb", "qid": "P1-LA-007", "subfield": "线性空间、基与维数", "raw_subject": "高等代数"}
+{"idx": 338, "problem": "U=span{e₁,e₂}, W=span{e₂,e₃}，求U∩W和U+W", "answer": "U∩W=span{e₂}, dim=1；U+W=R³, dim=3", "subject": "线性代数", "source": "math_kb", "qid": "P1-LA-008", "subfield": "线性空间、基与维数", "raw_subject": "高等代数"}
+{"idx": 339, "problem": "化二次型q=x₁²+4x₁x₂+4x₂²为平方和标准形，求秩与惯性指数", "answer": "q=(x₁+2x₂)²；秩=1，正惯性指数=1，负惯性指数=0", "subject": "线性代数", "source": "math_kb", "qid": "P1-LA-009", "subfield": "二次型与合同分类", "raw_subject": "高等代数"}
+{"idx": 340, "problem": "对v₁=(1,1,0)、v₂=(1,0,1)作Gram-Schmidt正交归一化", "answer": "e₁=(1,1,0)/√2，e₂=(1,-1,2)/√6", "subject": "线性代数", "source": "math_kb", "qid": "P1-LA-010", "subfield": "内积空间、正交化与谱定理", "raw_subject": "高等代数"}
+{"idx": 341, "problem": "求max 5x+4y s.t. 6x+4y≤24, x+2y≤6, x,y≥0", "answer": "最优解(3,3/2)，最优值21", "subject": "运筹学", "source": "math_kb", "qid": "P1-OR-001", "subfield": "线性规划与单纯形法", "raw_subject": "运筹学"}
+{"idx": 342, "problem": "判断max x+y s.t. x-y≥1, x,y≥0是否有有限最优值", "answer": "无界；可行射线(1+t,t)目标1+2t→∞", "subject": "运筹学", "source": "math_kb", "qid": "P1-OR-002", "subfield": "线性规划与单纯形法", "raw_subject": "运筹学"}
+{"idx": 343, "problem": "求max 3x₁+4x₂+6x₃ s.t. 2x₁+3x₂+4x₃≤5, x_i∈{0,1}", "answer": "最优解(1,1,0)，最优值7", "subject": "运筹学", "source": "math_kb", "qid": "P1-OR-003", "subfield": "整数规划与0-1优化", "raw_subject": "运筹学"}
+{"idx": 344, "problem": "比较max x₁+x₂ s.t. 2x₁+2x₂≤3, x_i∈{0,1}与其LP松弛的最优值", "answer": "整数最优1；LP松弛最优3/2；有效不等式x₁+x₂≤1", "subject": "运筹学", "source": "math_kb", "qid": "P1-OR-004", "subfield": "整数规划与0-1优化", "raw_subject": "运筹学"}
+{"idx": 345, "problem": "有向图s→a:2, s→b:5, a→b:1, a→t:5, b→t:2，求s到t最短路", "answer": "s→a→b→t，距离5", "subject": "运筹学", "source": "math_kb", "qid": "P1-OR-005", "subfield": "网络优化、最短路与最大流", "raw_subject": "运筹学"}
+{"idx": 346, "problem": "网络容量s→a:3, s→b:2, a→b:1, a→t:2, b→t:3，求最大流", "answer": "最大流值5", "subject": "运筹学", "source": "math_kb", "qid": "P1-OR-006", "subfield": "网络优化、最短路与最大流", "raw_subject": "运筹学"}
+{"idx": 347, "problem": "容量5，物品(2,3),(3,4),(4,5)，求最大价值", "answer": "最大价值7，选择物品1和2", "subject": "运筹学", "source": "math_kb", "qid": "P1-OR-007", "subfield": "动态规划与序贯决策", "raw_subject": "运筹学"}
+{"idx": 348, "problem": "状态S,G，β=1/2，G奖励3，S中wait奖励1，go转移G；求最优价值", "answer": "V(G)=6, V(S)=3；S中最优动作为go", "subject": "运筹学", "source": "math_kb", "qid": "P1-OR-008", "subfield": "动态规划与序贯决策", "raw_subject": "运筹学"}
+{"idx": 349, "problem": "max 3x+2y s.t. x+y≤4, x≤2, y≤3, x,y≥0，求对偶", "answer": "对偶min 4u+2v+3w s.t. u+v≥3, u+w≥2, u,v,w≥0；最优(u,v,w)=(2,1,0)，值10", "subject": "运筹学", "source": "math_kb", "qid": "P1-OR-009", "subfield": "对偶理论与灵敏度分析", "raw_subject": "运筹学"}
+{"idx": 350, "problem": "参数规划max 3x+2y s.t. x+y≤b, x≤2, y≤3，求v(b)和影子价格", "answer": "对2≤b≤5，v(b)=2b+2；影子价格=2", "subject": "运筹学", "source": "math_kb", "qid": "P1-OR-010", "subfield": "对偶理论与灵敏度分析", "raw_subject": "运筹学"}
+{"idx": 351, "problem": "收益矩阵[[2,0],[0,1]]，求混合策略与博弈值", "answer": "双方均以(1/3,2/3)混合，博弈值2/3", "subject": "运筹学", "source": "math_kb", "qid": "P1-OR-011", "subfield": "博弈与决策分析", "raw_subject": "运筹学"}
+{"idx": 352, "problem": "收益矩阵[[3,1],[2,0]]，找鞍点", "answer": "鞍点为(第一行,第二列)，博弈值1", "subject": "运筹学", "source": "math_kb", "qid": "P1-OR-012", "subfield": "博弈与决策分析", "raw_subject": "运筹学"}
+{"idx": 353, "problem": "两产地供给(30,20)，两销地需求(25,25)，运价[[2,5],[4,1]]，求最优运输方案", "answer": "最优方案x₁₁=25、x₁₂=5、x₂₁=0、x₂₂=20，总费用95", "subject": "运筹学", "source": "math_kb", "qid": "P1-OR-013", "subfield": "运输、指派与转运问题", "raw_subject": "运筹学"}
+{"idx": 354, "problem": "年需求1000件，每次订购成本50元，单位年持有成本2元，求EOQ", "answer": "Q*=√(2×1000×50/2)=√50000≈223.61件；最小成本≈447.21元", "subject": "运筹学", "source": "math_kb", "qid": "P1-OR-014", "subfield": "库存与生产计划", "raw_subject": "运筹学"}
+{"idx": 355, "problem": "判断G={1,-1,i,-i}在乘法下是否构成群，找出所有子群", "answer": "构成群；子群为{1},{1,-1},{1,-1,i,-i}", "subject": "抽象代数", "source": "math_kb", "qid": "P3-AA-001", "subfield": "群的定义、子群与循环群", "raw_subject": "抽象代数"}
+{"idx": 356, "problem": "D4=⟨r,s | r^4=s^2=e, srs=r^-1⟩，求所有元素阶、中心、交换子", "answer": "元素阶: e:1, r,r^3:4, r^2及反射:2；中心{e,r^2}；[r,s]=r^2", "subject": "抽象代数", "source": "math_kb", "qid": "P3-AA-002", "subfield": "群的定义、子群与循环群", "raw_subject": "抽象代数"}
+{"idx": 357, "problem": "φ:Z12→Z18, φ([x])=[3x]，求核、像、商群同构", "answer": "ker={0,6}, im={0,3,6,9,12,15}, Z12/ker≅Z6", "subject": "抽象代数", "source": "math_kb", "qid": "P3-AA-003", "subfield": "群同态、同构与结构定理", "raw_subject": "抽象代数"}
+{"idx": 358, "problem": "φ:Z→Z6, φ(n)=[2n]，求ker,im，写出同构", "answer": "ker=3Z, im={0,2,4}≅Z3, Z/3Z≅Z3", "subject": "抽象代数", "source": "math_kb", "qid": "P3-AA-004", "subfield": "群同态、同构与结构定理", "raw_subject": "抽象代数"}
+{"idx": 359, "problem": "Z12中H=⟨4⟩，列陪集并确定商群", "answer": "4个陪集: H,1+H,2+H,3+H；Z12/H≅Z4", "subject": "抽象代数", "source": "math_kb", "qid": "P3-AA-005", "subfield": "陪集、正规子群与商群", "raw_subject": "抽象代数"}
+{"idx": 360, "problem": "S3中A3，写陪集并求商群同构", "answer": "陪集A3和(12)A3；S3/A3≅C2，符号同态实现", "subject": "抽象代数", "source": "math_kb", "qid": "P3-AA-006", "subfield": "陪集、正规子群与商群", "raw_subject": "抽象代数"}
+{"idx": 361, "problem": "Z20中列出单位和零因子", "answer": "单位{1,3,7,9,11,13,17,19}，零因子其余非零元", "subject": "抽象代数", "source": "math_kb", "qid": "P3-AA-007", "subfield": "环、整环与域的基本结构", "raw_subject": "抽象代数"}
+{"idx": 362, "problem": "求Z12中全部幂等元", "answer": "0,1,4,9", "subject": "抽象代数", "source": "math_kb", "qid": "P3-AA-008", "subfield": "环、整环与域的基本结构", "raw_subject": "抽象代数"}
+{"idx": 363, "problem": "S₃以自然方式作用在{1,2,3}上，求点1的轨道和稳定子", "answer": "Orb(1)={1,2,3}，Stab(1)={e,(23)}， S₃ =6=3×2", "subject": "抽象代数", "source": "math_kb", "qid": "P3-AA-011", "subfield": "群作用、轨道与稳定子", "raw_subject": "抽象代数"}
+{"idx": 364, "problem": "证明每个21阶群不是单群", "answer": "n₇=1，Sylow 7-子群正规，故非单群", "subject": "抽象代数", "source": "math_kb", "qid": "P3-AA-012", "subfield": "有限群、Sylow定理与群结构", "raw_subject": "抽象代数"}
+{"idx": 365, "problem": "数据(0,1),(1,3),(2,5)，求回归直线", "answer": "ŷ=1+2x, RSS=0, R²=1", "subject": "概率统计", "source": "math_kb", "qid": "P3-LR-001", "subfield": "一元线性回归与最小二乘", "raw_subject": "线性回归"}
+{"idx": 366, "problem": "数据x=[1,1,1], y=[1,2,3]，带截距模型，系数是否唯一", "answer": "不唯一；β0+β1=2；拟合值均为2，RSS=2", "subject": "概率统计", "source": "math_kb", "qid": "P3-LR-002", "subfield": "一元线性回归与最小二乘", "raw_subject": "线性回归"}
+{"idx": 367, "problem": "设计矩阵X行(1,0),(1,1),(1,2)，响应(1,2,2)，求OLS", "answer": "β̂=(7/6,1/2), 残差=(-1/6,1/3,-1/6)", "subject": "概率统计", "source": "math_kb", "qid": "P3-LR-003", "subfield": "多元线性模型与矩阵最小二乘", "raw_subject": "线性回归"}
+{"idx": 368, "problem": "X行(1,1,2),(1,2,4),(1,3,6)，y=(1,2,3)，说明秩亏并求最小范数解", "answer": "第三列=2倍第二列；解β0=0, β1+2β2=1，最小范数解(0,1/5,2/5)", "subject": "概率统计", "source": "math_kb", "qid": "P3-LR-004", "subfield": "多元线性模型与矩阵最小二乘", "raw_subject": "线性回归"}
+{"idx": 369, "problem": "β̂=2, SE=0.5, df=20, 95%区间和t检验", "answer": "t=4, p≈0.0007, 区间[0.957,3.043]", "subject": "概率统计", "source": "math_kb", "qid": "P3-LR-005", "subfield": "回归系数的检验与置信区间", "raw_subject": "线性回归"}
+{"idx": 370, "problem": "β=(1,2,-1), Cov=diag(.04,.09,.16), 检验β2+β3=0", "answer": "对比估计1, SE0.5, t=2, p≈0.0546, 95%区间[-0.021,2.021]", "subject": "概率统计", "source": "math_kb", "qid": "P3-LR-006", "subfield": "回归系数的检验与置信区间", "raw_subject": "线性回归"}
+{"idx": 371, "problem": "n=10,p=2, h=0.5, 学生化残差r=3，计算Cook距离", "answer": "D=4.5 >1，强影响点", "subject": "概率统计", "source": "math_kb", "qid": "P3-LR-007", "subfield": "残差、异常点、影响度与模型诊断", "raw_subject": "线性回归"}
+{"idx": 372, "problem": "n=p且X可逆，说明HC3不可计算", "answer": "H=I, 残差0，h_ii=1，HC3项0/0不可定义", "subject": "概率统计", "source": "math_kb", "qid": "P3-LR-008", "subfield": "残差、异常点、影响度与模型诊断", "raw_subject": "线性回归"}
+{"idx": 373, "problem": "约简模型RSS_R=100, df=20；完整模型RSS_F=80, df=18；检验新增2个变量", "answer": "F=2.25, p≈0.134>0.05，不拒绝新增系数为0", "subject": "概率统计", "source": "math_kb", "qid": "P3-LR-009", "subfield": "ANOVA、嵌套模型与模型选择", "raw_subject": "线性回归"}
+{"idx": 374, "problem": "X^TX=diag(4,1)，X^Ty=(4,2)^T，λ=1，求Ridge估计", "answer": "Ridge估计=(4/5,1)^T；OLS=(1,2)^T", "subject": "概率统计", "source": "math_kb", "qid": "P3-LR-010", "subfield": "多重共线性与Ridge/Lasso正则化", "raw_subject": "线性回归"}
+{"idx": 375, "problem": "某量真值250，程序给出249.2；求误差和f(x)=ln x在1.01处的条件数", "answer": "(1) 绝对误差0.8，相对误差0.0032；(2) κ≈100.499，输出相对误差≈0.0995%", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-001", "subfield": "浮点误差、条件数与算法稳定性", "raw_subject": "数值分析"}
+{"idx": 376, "problem": "A=diag(1,10^-6)，b=(1,10^-6)^T，算法返回x̂=(1,0)；判断说法并计算", "answer": "说法错误；精确解(1,1)；相对前向误差1；κ∞=10^6", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-002", "subfield": "浮点误差、条件数与算法稳定性", "raw_subject": "数值分析"}
+{"idx": 377, "problem": "用二分法求x³-x-2=0在[1,2]内的根，完成3次", "answer": "3次后区间[1.5,1.625]，中点1.5625，误差≤0.0625", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-003", "subfield": "非线性方程与迭代法", "raw_subject": "数值分析"}
+{"idx": 378, "problem": "用Newton法求√2，从x0=3/2出发计算x1,x2及f(x2)", "answer": "x1=17/12, x2=577/408, f(x2)=1/166464", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-004", "subfield": "非线性方程与迭代法", "raw_subject": "数值分析"}
+{"idx": 379, "problem": "求过三点(0,1),(1,3),(2,2)的二次插值多项式", "answer": "p(x)=-3/2x²+7/2x+1, p(3/2)=23/8", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-005", "subfield": "插值与样条", "raw_subject": "数值分析"}
+{"idx": 380, "problem": "节点(0,0),(1,1),(2,0)，自然样条，求S(3/2)", "answer": "S(1.5)=11/16", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-006", "subfield": "插值与样条", "raw_subject": "数值分析"}
+{"idx": 381, "problem": "用中心差分和Richardson外推求sin x在0的导数，已知D(0.2)=0.993346654, D(0.1)=0.998334166", "answer": "外推值0.999996670，误差≈3.33×10^-6", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-007", "subfield": "数值微分与有限差分", "raw_subject": "数值分析"}
+{"idx": 382, "problem": "推导三点前向差分D_h=[-3f(0)+4f(h)-f(2h)]/(2h)的误差阶，对e^x,h=0.1计算", "answer": "D_h≈0.99640457，误差≈-0.003595，二阶方法", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-008", "subfield": "数值微分与有限差分", "raw_subject": "数值分析"}
+{"idx": 383, "problem": "用4个子区间复合Simpson近似∫0^2(x³+1)dx", "answer": "结果为6（精确）", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-009", "subfield": "数值积分与求积公式", "raw_subject": "数值分析"}
+{"idx": 384, "problem": "对称两节点求积公式Q=w[f(-a)+f(a)]，求a,w使对次数≤3精确", "answer": "a=1/√3, w=1；对x^4误差-8/45", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-010", "subfield": "数值积分与求积公式", "raw_subject": "数值分析"}
+{"idx": 385, "problem": "用Jacobi法解4x+y=9, x+3y=7，从(0,0)出发迭代两次", "answer": "第一次(9/4,7/3)，第二次(5/3,19/12)；收敛", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-011", "subfield": "线性方程组直接法与迭代法", "raw_subject": "数值分析"}
+{"idx": 386, "problem": "用Gauss-Seidel法解5x+y=11, 2x+4y=10，从(0,0)出发迭代两次", "answer": "第一次(11/5,7/5)，第二次(48/25,77/50)；收敛", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-012", "subfield": "线性方程组直接法与迭代法", "raw_subject": "数值分析"}
+{"idx": 387, "problem": "A=[[2,1],[1,2]]，从v0=(1,0)做幂法两步，用Rayleigh商估计主特征值", "answer": "v1=(1,1/2), v2=(1,4/5), Rayleigh商=122/41≈2.9756，精确主特征值3", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-013", "subfield": "特征值与奇异值计算", "raw_subject": "数值分析"}
+{"idx": 388, "problem": "A=diag(2,5)，移位1.5，两步反幂法", "answer": "x1=(1,1/7), x2=(1,1/49), Rayleigh商≈2.00125，趋向2", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-014", "subfield": "特征值与奇异值计算", "raw_subject": "数值分析"}
+{"idx": 389, "problem": "数据(0,1),(1,2),(2,2)，拟合直线y=a+bx", "answer": "b=1/2, a=7/6, SSE=1/6", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-015", "subfield": "最小二乘与函数逼近", "raw_subject": "数值分析"}
+{"idx": 390, "problem": "数据(0,1),(1,3),(2,2)，权重1,2,1，加权拟合直线", "answer": "a=7/4, b=1/2, 加权SSE=9/4", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-016", "subfield": "最小二乘与函数逼近", "raw_subject": "数值分析"}
+{"idx": 391, "problem": "y'=-15y, y(0)=1, h=0.1和0.2，计算5步并判断稳定性", "answer": "h=0.1: y5=-1/32，稳定；h=0.2: y5=-32，发散；稳定范围0<h<2/15", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-017", "subfield": "常微分方程数值方法", "raw_subject": "数值分析"}
+{"idx": 392, "problem": "y'=-20y, h=0.2，比较隐式和显式Euler", "answer": "隐式因子1/5，y5=1/3125稳定；显式因子-3发散", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-018", "subfield": "常微分方程数值方法", "raw_subject": "数值分析"}
+{"idx": 393, "problem": "A(0.2)=1.04, A(0.1)=1.01，二阶误差，外推估计L", "answer": "L≈1.000", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-019", "subfield": "序列加速与外推", "raw_subject": "数值分析"}
+{"idx": 394, "problem": "x_n=2+3·(1/2)^n，用Aitken估计极限", "answer": "极限=2；分母为零时不可用", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-020", "subfield": "序列加速与外推", "raw_subject": "数值分析"}
+{"idx": 395, "problem": "用中心差分[f(h)-f(-h)]/(2h)近似f′(0)，f(x)=e^x，h=0.1", "answer": "近似值sinh(0.1)/0.1≈1.0016675，误差≈1.667×10^-3", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-021", "subfield": "数值微分与有限差分", "raw_subject": "数值分析"}
+{"idx": 396, "problem": "用4个子区间的复合梯形公式近似∫₀¹e^xdx", "answer": "T₄≈1.7272219；实际误差≈0.00894；理论误差界e/192≈0.01416", "subject": "数值分析", "source": "math_kb", "qid": "P3-NA-022", "subfield": "数值积分与求积公式", "raw_subject": "数值分析"}
+{"idx": 397, "problem": "求u_x+u_y=0, u(x,0)=e^{-x²}的通解", "answer": "u(x,y)=e^{-(x-y)²}", "subject": "偏微分方程", "source": "math_kb", "qid": "P3-PDE-001", "subfield": "一阶PDE与特征线法", "raw_subject": "偏微分方程"}
+{"idx": 398, "problem": "判断u_x+u_y=0, u(s,s)=s是否存在C¹解", "answer": "不存在；初始曲线是特征线，与方程矛盾", "subject": "偏微分方程", "source": "math_kb", "qid": "P3-PDE-002", "subfield": "一阶PDE与特征线法", "raw_subject": "偏微分方程"}
+{"idx": 399, "problem": "矩形0<x<π,0<y<1, Δu=0, 顶边u=sin(2x)", "answer": "u=sin(2x)sinh(2y)/sinh(2)", "subject": "偏微分方程", "source": "math_kb", "qid": "P3-PDE-003", "subfield": "Laplace/Poisson方程与椭圆边值问题", "raw_subject": "偏微分方程"}
+{"idx": 400, "problem": "Δu=1, ∂u/∂n=0在单位正方形上是否有解", "answer": "无解；∫Ω1=1≠∫∂Ω0=0", "subject": "偏微分方程", "source": "math_kb", "qid": "P3-PDE-004", "subfield": "Laplace/Poisson方程与椭圆边值问题", "raw_subject": "偏微分方程"}
+{"idx": 401, "problem": "u_t=u_xx, u(0,t)=u(π,t)=0, u(x,0)=sin(3x)+2sin x", "answer": "u=e^{-9t}sin3x+2e^{-t}sin x", "subject": "偏微分方程", "source": "math_kb", "qid": "P3-PDE-005", "subfield": "热方程与抛物型初边值问题", "raw_subject": "偏微分方程"}
+{"idx": 402, "problem": "u_t=u_xx, u_x(0,t)=0, u(1,t)=0, u(x,0)=1", "answer": "级数解Σ [2(-1)^n/((n+1/2)π)] cos((n+1/2)πx) e^{-((n+1/2)π)^2 t}", "subject": "偏微分方程", "source": "math_kb", "qid": "P3-PDE-006", "subfield": "热方程与抛物型初边值问题", "raw_subject": "偏微分方程"}
+{"idx": 403, "problem": "u_tt=u_xx, u(x,0)=sin x, u_t(x,0)=cos(2x)", "answer": "u=sin x cos t + (1/2)cos(2x)sin(2t)", "subject": "偏微分方程", "source": "math_kb", "qid": "P3-PDE-007", "subfield": "波动方程与双曲型Cauchy问题", "raw_subject": "偏微分方程"}
+{"idx": 404, "problem": "u_tt=u_xx, u_x(0,t)=0, u(π,t)=0, u(x,0)=cos(x/2), u_t=0", "answer": "u=cos(x/2)cos(t/2)，能量E=π/16恒定", "subject": "偏微分方程", "source": "math_kb", "qid": "P3-PDE-008", "subfield": "波动方程与双曲型Cauchy问题", "raw_subject": "偏微分方程"}
+{"idx": 405, "problem": "对方程3u_xx+4u_xy+u_yy=0分类并求特征线", "answer": "双曲型；特征线y-x=C₁和y-x/3=C₂", "subject": "偏微分方程", "source": "math_kb", "qid": "P3-PDE-009", "subfield": "二阶PDE分类与规范形", "raw_subject": "偏微分方程"}
+{"idx": 406, "problem": "求f(x)=x在(0,π)上的Fourier正弦级数", "answer": "x=2Σ_{n=1}∞(-1)^{n+1}sin(nx)/n", "subject": "偏微分方程", "source": "math_kb", "qid": "P3-PDE-010", "subfield": "分离变量、Fourier级数与特征函数展开", "raw_subject": "偏微分方程"}
+{"idx": 407, "problem": "X={a,b,c}, τ={∅,{a},{a,b},X}, A={b,c}，求int,cl,boundary", "answer": "int=∅, cl={b,c}, ∂={b,c}，A闭", "subject": "拓扑学", "source": "math_kb", "qid": "P3-TOP-001", "subfield": "拓扑空间、开集与闭集", "raw_subject": "拓扑学"}
+{"idx": 408, "problem": "用开区间U_n=(-1/n,1/n)说明拓扑只要求有限交", "answer": "∩U_n={0}不是开集", "subject": "拓扑学", "source": "math_kb", "qid": "P3-TOP-002", "subfield": "拓扑空间、开集与闭集", "raw_subject": "拓扑学"}
+{"idx": 409, "problem": "证明B={(a,b): a,b∈Q}是R通常拓扑的基", "answer": "B是基", "subject": "拓扑学", "source": "math_kb", "qid": "P3-TOP-003", "subfield": "基、子基与度量拓扑", "raw_subject": "拓扑学"}
+{"idx": 410, "problem": "Sorgenfrey直线，求A=(0,1)的闭包", "answer": "cl(A)=[0,1)", "subject": "拓扑学", "source": "math_kb", "qid": "P3-TOP-004", "subfield": "基、子基与度量拓扑", "raw_subject": "拓扑学"}
+{"idx": 411, "problem": "求R{0}的连通分支和道路连通分支", "answer": "连通分支为(-∞,0)和(0,∞)", "subject": "拓扑学", "source": "math_kb", "qid": "P3-TOP-005", "subfield": "连通性与道路连通", "raw_subject": "拓扑学"}
+{"idx": 412, "problem": "直接证明K={0}∪{1/n:n∈N}在R中紧致", "answer": "K紧致", "subject": "拓扑学", "source": "math_kb", "qid": "P3-TOP-006", "subfield": "紧致性与局部紧致", "raw_subject": "拓扑学"}
+{"idx": 413, "problem": "写出弱*收敛的定义。", "answer": "给出σ(X*,X)意义下的收敛定义。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA003", "subfield": "弱*拓扑", "raw_subject": "泛函分析"}
+{"idx": 414, "problem": "证明对偶空间单位闭球弱*紧。", "answer": "结论成立。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA004", "subfield": "弱*拓扑", "raw_subject": "泛函分析"}
+{"idx": 415, "problem": "证明满足条件的函数族相对紧。", "answer": "函数族相对紧。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA005", "subfield": "紧性定理", "raw_subject": "泛函分析"}
+{"idx": 416, "problem": "什么是相对紧集？", "answer": "给出标准定义。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA006", "subfield": "紧性定理", "raw_subject": "泛函分析"}
+{"idx": 417, "problem": "证明生成元唯一。", "answer": "生成元唯一确定。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA007", "subfield": "算子半群", "raw_subject": "泛函分析"}
+{"idx": 418, "problem": "验证给定算子构成C₀半群。", "answer": "满足半群性质。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA008", "subfield": "算子半群", "raw_subject": "泛函分析"}
+{"idx": 419, "problem": "证明Schauder不动点定理。", "answer": "存在不动点。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA009", "subfield": "不动点理论", "raw_subject": "泛函分析"}
+{"idx": 420, "problem": "利用Banach不动点定理证明积分方程存在唯一解。", "answer": "存在唯一解。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA010", "subfield": "不动点理论", "raw_subject": "泛函分析"}
+{"idx": 421, "problem": "判断函数族是否满足Arzelà-Ascoli条件。", "answer": "满足（或不满足）。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA011", "subfield": "紧性定理", "raw_subject": "泛函分析"}
+{"idx": 422, "problem": "证明给定算子满足Hille-Yosida条件。", "answer": "满足生成元条件。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA012", "subfield": "算子半群", "raw_subject": "泛函分析"}
+{"idx": 423, "problem": "判断给定收敛是否为弱*收敛。", "answer": "给出判断。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA013", "subfield": "弱*拓扑", "raw_subject": "泛函分析"}
+{"idx": 424, "problem": "应用Banach-Alaoglu证明存在收敛子列。", "answer": "存在弱*收敛子列。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA014", "subfield": "弱*拓扑", "raw_subject": "泛函分析"}
+{"idx": 425, "problem": "判断给定函数族是否相对紧。", "answer": "给出判断。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA015", "subfield": "紧性定理", "raw_subject": "泛函分析"}
+{"idx": 426, "problem": "计算给定算子的Resolvent。", "answer": "得到Resolvent表达式。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA016", "subfield": "算子半群", "raw_subject": "泛函分析"}
+{"idx": 427, "problem": "判断给定算子族是否构成C₀半群。", "answer": "满足（或不满足）。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA017", "subfield": "算子半群", "raw_subject": "泛函分析"}
+{"idx": 428, "problem": "判断映射是否为压缩映射。", "answer": "给出判断。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA018", "subfield": "不动点理论", "raw_subject": "泛函分析"}
+{"idx": 429, "problem": "证明单位球存在不动点。", "answer": "存在不动点。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA019", "subfield": "不动点理论", "raw_subject": "泛函分析"}
+{"idx": 430, "problem": "利用Schauder不动点定理证明积分方程存在解。", "answer": "至少存在一个解。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA020", "subfield": "不动点理论", "raw_subject": "泛函分析"}
+{"idx": 431, "problem": "说明弱拓扑与弱*拓扑的区别。", "answer": "给出定义区别。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA021", "subfield": "弱*拓扑", "raw_subject": "泛函分析"}
+{"idx": 432, "problem": "证明一致有界且等度连续函数族相对紧。", "answer": "成立。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA022", "subfield": "紧性定理", "raw_subject": "泛函分析"}
+{"idx": 433, "problem": "判断集合在Lp空间中的相对紧性。", "answer": "满足（或不满足）条件。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA023", "subfield": "紧性定理", "raw_subject": "泛函分析"}
+{"idx": 434, "problem": "计算指数算子对应半群。", "answer": "得到半群表达式。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA024", "subfield": "算子半群", "raw_subject": "泛函分析"}
+{"idx": 435, "problem": "验证生成元满足Resolvent估计。", "answer": "满足估计。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA025", "subfield": "算子半群", "raw_subject": "泛函分析"}
+{"idx": 436, "problem": "验证给定映射为压缩映射。", "answer": "验证成功。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA026", "subfield": "不动点理论", "raw_subject": "泛函分析"}
+{"idx": 437, "problem": "利用Schauder定理证明边值问题存在解。", "answer": "存在至少一个解。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA027", "subfield": "不动点理论", "raw_subject": "泛函分析"}
+{"idx": 438, "problem": "利用不动点理论证明非线性积分方程存在解。", "answer": "存在解。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA028", "subfield": "不动点理论", "raw_subject": "泛函分析"}
+{"idx": 439, "problem": "判断线性泛函序列是否弱*收敛。", "answer": "给出判断结果。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA029", "subfield": "弱*拓扑", "raw_subject": "泛函分析"}
+{"idx": 440, "problem": "利用Banach-Alaoglu证明存在收敛子网。", "answer": "存在弱*收敛子网。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA030", "subfield": "弱*拓扑", "raw_subject": "泛函分析"}
+{"idx": 441, "problem": "写出Arzelà-Ascoli定理。", "answer": "标准定理。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA031", "subfield": "紧性定理", "raw_subject": "泛函分析"}
+{"idx": 442, "problem": "证明满足条件的函数列存在一致收敛子列。", "answer": "存在一致收敛子列。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA032", "subfield": "紧性定理", "raw_subject": "泛函分析"}
+{"idx": 443, "problem": "写出C₀半群定义。", "answer": "标准定义。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA033", "subfield": "算子半群", "raw_subject": "泛函分析"}
+{"idx": 444, "problem": "计算矩阵指数形成的半群。", "answer": "得到半群表达式。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA034", "subfield": "算子半群", "raw_subject": "泛函分析"}
+{"idx": 445, "problem": "写出Banach不动点定理。", "answer": "标准定理。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA035", "subfield": "不动点理论", "raw_subject": "泛函分析"}
+{"idx": 446, "problem": "利用Banach不动点定理证明初值问题局部解存在唯一。", "answer": "存在唯一局部解。", "subject": "泛函分析", "source": "math_kb", "qid": "Q-FA036", "subfield": "不动点理论", "raw_subject": "泛函分析"}
+{"idx": 447, "problem": "证明有限集是零测集。", "answer": "有限集测度为0", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI001", "subfield": "零测集与不可测集", "raw_subject": "测度积分"}
+{"idx": 448, "problem": "证明可数集是零测集。", "answer": "可数集测度为0", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI002", "subfield": "零测集与不可测集", "raw_subject": "测度积分"}
+{"idx": 449, "problem": "什么是Vitali不可测集？", "answer": "不可测集合实例", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI003", "subfield": "零测集与不可测集", "raw_subject": "测度积分"}
+{"idx": 450, "problem": "证明Carathéodory可测性判据。", "answer": "满足判据即可测", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI004", "subfield": "零测集与不可测集", "raw_subject": "测度积分"}
+{"idx": 451, "problem": "证明AC函数属于BV。", "answer": "成立", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI005", "subfield": "绝对连续函数与BV函数", "raw_subject": "测度积分"}
+{"idx": 452, "problem": "计算给定函数总变差。", "answer": "得到总变差值", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI006", "subfield": "绝对连续函数与BV函数", "raw_subject": "测度积分"}
+{"idx": 453, "problem": "证明BV函数存在Jordan分解。", "answer": "存在唯一分解", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI007", "subfield": "绝对连续函数与BV函数", "raw_subject": "测度积分"}
+{"idx": 454, "problem": "Cantor函数是否绝对连续？", "answer": "不是", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI008", "subfield": "绝对连续函数与BV函数", "raw_subject": "测度积分"}
+{"idx": 455, "problem": "零测集的闭包一定是零测集吗？", "answer": "不一定。", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI009", "subfield": "零测集与不可测集", "raw_subject": "测度积分"}
+{"idx": 456, "problem": "证明单调函数属于BV函数。", "answer": "成立。", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI010", "subfield": "绝对连续函数与BV函数", "raw_subject": "测度积分"}
+{"idx": 457, "problem": "写出Lebesgue外测度定义。", "answer": "标准定义。", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI011", "subfield": "零测集与不可测集", "raw_subject": "测度积分"}
+{"idx": 458, "problem": "证明Lebesgue可测集构成σ-代数。", "answer": "构成σ-代数。", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI012", "subfield": "零测集与不可测集", "raw_subject": "测度积分"}
+{"idx": 459, "problem": "验证给定函数是否绝对连续。", "answer": "满足（或不满足）AC定义。", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI013", "subfield": "绝对连续函数与BV函数", "raw_subject": "测度积分"}
+{"idx": 460, "problem": "证明BV函数几乎处处可导。", "answer": "命题成立。", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI014", "subfield": "绝对连续函数与BV函数", "raw_subject": "测度积分"}
+{"idx": 461, "problem": "证明可数个零测集的并仍为零测集。", "answer": "成立。", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI015", "subfield": "零测集与不可测集", "raw_subject": "测度积分"}
+{"idx": 462, "problem": "验证给定集合是否满足Carathéodory可测条件。", "answer": "满足（或不满足）。", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI016", "subfield": "零测集与不可测集", "raw_subject": "测度积分"}
+{"idx": 463, "problem": "求分段函数的总变差。", "answer": "得到总变差值。", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI017", "subfield": "绝对连续函数与BV函数", "raw_subject": "测度积分"}
+{"idx": 464, "problem": "证明绝对连续函数满足积分表示公式。", "answer": "证明成立。", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI018", "subfield": "绝对连续函数与BV函数", "raw_subject": "测度积分"}
+{"idx": 465, "problem": "计算单点集的Lebesgue外测度。", "answer": "0", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI019", "subfield": "零测集与不可测集", "raw_subject": "测度积分"}
+{"idx": 466, "problem": "证明Cantor集测度为0。", "answer": "测度为0。", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI020", "subfield": "零测集与不可测集", "raw_subject": "测度积分"}
+{"idx": 467, "problem": "判断绝对连续函数是否一定连续。", "answer": "是。", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI021", "subfield": "绝对连续函数与BV函数", "raw_subject": "测度积分"}
+{"idx": 468, "problem": "求给定BV函数的Jordan分解。", "answer": "得到两个单调函数。", "subject": "测度积分", "source": "math_kb", "qid": "Q-MI022", "subfield": "绝对连续函数与BV函数", "raw_subject": "测度积分"}
+{"idx": 469, "problem": "利用Green函数表示边值问题解。", "answer": "得到积分表达式。", "subject": "常微分方程", "source": "math_kb", "qid": "Q-ODE005", "subfield": "Green函数", "raw_subject": "常微分方程"}
+{"idx": 470, "problem": "证明Green函数存在唯一性。", "answer": "成立。", "subject": "常微分方程", "source": "math_kb", "qid": "Q-ODE006", "subfield": "Green函数", "raw_subject": "常微分方程"}
+{"idx": 471, "problem": "求边界层厚度。", "answer": "得到边界层尺度。", "subject": "常微分方程", "source": "math_kb", "qid": "Q-ODE007", "subfield": "摄动理论", "raw_subject": "常微分方程"}
+{"idx": 472, "problem": "利用WKB方法求近似解。", "answer": "得到WKB近似。", "subject": "常微分方程", "source": "math_kb", "qid": "Q-ODE008", "subfield": "摄动理论", "raw_subject": "常微分方程"}
+{"idx": 473, "problem": "利用Green函数求解Dirichlet问题。", "answer": "得到积分解。", "subject": "常微分方程", "source": "math_kb", "qid": "Q-ODE009", "subfield": "Green函数", "raw_subject": "常微分方程"}
+{"idx": 474, "problem": "证明线性边值问题解唯一。", "answer": "唯一解存在。", "subject": "常微分方程", "source": "math_kb", "qid": "Q-ODE010", "subfield": "Green函数", "raw_subject": "常微分方程"}
+{"idx": 475, "problem": "写出二阶渐近展开。", "answer": "得到二阶近似。", "subject": "常微分方程", "source": "math_kb", "qid": "Q-ODE011", "subfield": "摄动理论", "raw_subject": "常微分方程"}
+{"idx": 476, "problem": "说明匹配渐近展开思想。", "answer": "完成匹配。", "subject": "常微分方程", "source": "math_kb", "qid": "Q-ODE012", "subfield": "摄动理论", "raw_subject": "常微分方程"}
+{"idx": 477, "problem": "利用Green函数求非齐次边值问题解。", "answer": "得到积分表达式。", "subject": "常微分方程", "source": "math_kb", "qid": "Q-ODE013", "subfield": "Green函数", "raw_subject": "常微分方程"}
+{"idx": 478, "problem": "证明Green函数除对角线外连续。", "answer": "证明成立。", "subject": "常微分方程", "source": "math_kb", "qid": "Q-ODE014", "subfield": "Green函数", "raw_subject": "常微分方程"}
+{"idx": 479, "problem": "计算边界层位置。", "answer": "得到边界层表达式。", "subject": "常微分方程", "source": "math_kb", "qid": "Q-ODE015", "subfield": "摄动理论", "raw_subject": "常微分方程"}
+{"idx": 480, "problem": "利用多尺度法求近似周期解。", "answer": "得到一阶近似。", "subject": "常微分方程", "source": "math_kb", "qid": "Q-ODE016", "subfield": "摄动理论", "raw_subject": "常微分方程"}
+{"idx": 481, "problem": "写出Green函数定义。", "answer": "标准定义。", "subject": "常微分方程", "source": "math_kb", "qid": "Q-ODE017", "subfield": "Green函数", "raw_subject": "常微分方程"}
+{"idx": 482, "problem": "利用Green函数求Poisson方程解。", "answer": "得到积分表示。", "subject": "常微分方程", "source": "math_kb", "qid": "Q-ODE018", "subfield": "Green函数", "raw_subject": "常微分方程"}
+{"idx": 483, "problem": "什么情况下可采用正则摄动法？", "answer": "满足正则摄动条件。", "subject": "常微分方程", "source": "math_kb", "qid": "Q-ODE019", "subfield": "摄动理论", "raw_subject": "常微分方程"}
+{"idx": 484, "problem": "利用匹配渐近法求近似解。", "answer": "得到统一渐近展开。", "subject": "常微分方程", "source": "math_kb", "qid": "Q-ODE020", "subfield": "摄动理论", "raw_subject": "常微分方程"}
+{"idx": 485, "problem": "依概率收敛定义。", "answer": "标准定义", "subject": "概率论", "source": "math_kb", "qid": "Q-PR001", "subfield": "随机变量收敛方式", "raw_subject": "概率论"}
+{"idx": 486, "problem": "证明依概率收敛推出依分布收敛。", "answer": "成立", "subject": "概率论", "source": "math_kb", "qid": "Q-PR002", "subfield": "随机变量收敛方式", "raw_subject": "概率论"}
+{"idx": 487, "problem": "几乎处处收敛是否推出依概率收敛？", "answer": "是。", "subject": "概率论", "source": "math_kb", "qid": "Q-PR007", "subfield": "随机变量收敛方式", "raw_subject": "概率论"}
+{"idx": 488, "problem": "讨论L¹收敛与依概率收敛之间的关系。", "answer": "L¹收敛推出依概率收敛。", "subject": "概率论", "source": "math_kb", "qid": "Q-PR008", "subfield": "随机变量收敛方式", "raw_subject": "概率论"}
+{"idx": 489, "problem": "判断事件无限次发生的概率。", "answer": "依据Borel–Cantelli引理判断。", "subject": "概率论", "source": "math_kb", "qid": "Q-PR009", "subfield": "Borel–Cantelli引理与0-1律", "raw_subject": "概率论"}
+{"idx": 490, "problem": "判断给定事件是否属于尾事件。", "answer": "属于（或不属于）尾事件。", "subject": "概率论", "source": "math_kb", "qid": "Q-PR010", "subfield": "Borel–Cantelli引理与0-1律", "raw_subject": "概率论"}
+{"idx": 491, "problem": "判断给定随机变量序列是否依概率收敛。", "answer": "给出判断结果。", "subject": "概率论", "source": "math_kb", "qid": "Q-PR011", "subfield": "随机变量收敛方式", "raw_subject": "概率论"}
+{"idx": 492, "problem": "利用连续映射定理证明收敛结论。", "answer": "证明成立。", "subject": "概率论", "source": "math_kb", "qid": "Q-PR012", "subfield": "随机变量收敛方式", "raw_subject": "概率论"}
+{"idx": 493, "problem": "判断第二Borel-Cantelli引理是否适用。", "answer": "根据独立性判断。", "subject": "概率论", "source": "math_kb", "qid": "Q-PR013", "subfield": "Borel–Cantelli引理与0-1律", "raw_subject": "概率论"}
+{"idx": 494, "problem": "证明尾事件概率只能取0或1。", "answer": "结论成立。", "subject": "概率论", "source": "math_kb", "qid": "Q-PR014", "subfield": "Borel–Cantelli引理与0-1律", "raw_subject": "概率论"}
+{"idx": 495, "problem": "判断随机变量是否依分布收敛。", "answer": "给出收敛结论。", "subject": "概率论", "source": "math_kb", "qid": "Q-PR015", "subfield": "随机变量收敛方式", "raw_subject": "概率论"}
+{"idx": 496, "problem": "利用Slutsky定理证明极限结果。", "answer": "命题成立。", "subject": "概率论", "source": "math_kb", "qid": "Q-PR016", "subfield": "随机变量收敛方式", "raw_subject": "概率论"}
+{"idx": 497, "problem": "利用第二Borel-Cantelli引理判断事件无限发生。", "answer": "概率为1。", "subject": "概率论", "source": "math_kb", "qid": "Q-PR017", "subfield": "Borel–Cantelli引理与0-1律", "raw_subject": "概率论"}
+{"idx": 498, "problem": "证明抛硬币无限次出现正面属于尾事件。", "answer": "概率为0或1。", "subject": "概率论", "source": "math_kb", "qid": "Q-PR018", "subfield": "Borel–Cantelli引理与0-1律", "raw_subject": "概率论"}
+{"idx": 499, "problem": "写出L¹收敛定义。", "answer": "标准定义。", "subject": "概率论", "source": "math_kb", "qid": "Q-PR019", "subfield": "随机变量收敛方式", "raw_subject": "概率论"}
+{"idx": 500, "problem": "证明均方收敛推出依概率收敛。", "answer": "命题成立。", "subject": "概率论", "source": "math_kb", "qid": "Q-PR020", "subfield": "随机变量收敛方式", "raw_subject": "概率论"}
+{"idx": 501, "problem": "什么是尾事件？", "answer": "给出定义。", "subject": "概率论", "source": "math_kb", "qid": "Q-PR021", "subfield": "Borel–Cantelli引理与0-1律", "raw_subject": "概率论"}
+{"idx": 502, "problem": "计算给定事件无限发生的概率。", "answer": "依据Borel–Cantelli引理得到结果。", "subject": "概率论", "source": "math_kb", "qid": "Q-PR022", "subfield": "Borel–Cantelli引理与0-1律", "raw_subject": "概率论"}
