@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -12,7 +13,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from agent_core import router_taxonomy
-from agent_core.answer_check import answers_match
+from agent_core.answer_check import answers_match, normalize_numeric_sequence, parse_number
 from tools.evaluation.eval_sample import load_jsonl, load_output
 
 
@@ -39,6 +40,51 @@ def trace_contents_prefix(trace: list[dict[str, Any]], prefix: str) -> list[dict
     return values
 
 
+def trace_content_last_prefix(trace: list[dict[str, Any]], prefix: str) -> dict[str, Any]:
+    values = trace_contents_prefix(trace, prefix)
+    return values[-1] if values else {}
+
+
+PLACEHOLDER_GOLD_PREFIXES = (
+    "标准定义",
+    "给出定义",
+    "给出判断",
+    "给出结果",
+    "得到积分",
+    "得到表达式",
+    "得到总变差",
+    "得到边界层",
+    "得到近似",
+    "得到两个单调函数",
+    "完成匹配",
+    "满足（或不满足）",
+    "属于（或不属于）",
+)
+
+
+def classify_grading_mode(expected: Any, options: list[str] | None = None) -> str:
+    text = str(expected or "").strip()
+    if not text:
+        return "missing_gold"
+    if text.startswith(PLACEHOLDER_GOLD_PREFIXES) or "（或不" in text:
+        return "placeholder_gold"
+    if options:
+        return "auto_choice"
+    if parse_number(text) is not None or normalize_numeric_sequence(text) is not None:
+        return "auto_numeric"
+    if re.search(r"[=<>≤≥≡∈∩∪]|\\(?:frac|sqrt|sum|int|lim|ln|sin|cos)|[\[\]{}^]", text):
+        return "symbolic"
+    return "semantic_review"
+
+
+def subjects_match(route_subject: Any, expected_subject: Any) -> bool:
+    if not route_subject:
+        return True
+    return router_taxonomy.normalize_problem_type(str(route_subject)) == router_taxonomy.normalize_problem_type(
+        str(expected_subject or "")
+    )
+
+
 def infer_failure_type(row: dict[str, Any]) -> str:
     if row["status"] == "missing":
         return "missing_output"
@@ -52,14 +98,10 @@ def infer_failure_type(row: dict[str, Any]) -> str:
     # both sides to canonical English ids. Comparing a raw Chinese gold label
     # (e.g. "复分析") directly with an English route id (e.g.
     # "complex_analysis") used to flag ~every row as a mismatch.
-    route_subject = row.get("route_subject")
-    if route_subject:
-        route_norm = router_taxonomy.normalize_problem_type(route_subject)
-        expected_norm = router_taxonomy.normalize_problem_type(row.get("route_subject_expected") or "")
-        if route_norm != expected_norm:
-            return "route_or_subject_mismatch"
-    if row.get("match_type") == "none" or row.get("failure_type"):
-        return row.get("failure_type") or "answer_mismatch"
+    if row.get("answer_failure_type"):
+        return str(row["answer_failure_type"])
+    if row.get("match_type") == "none":
+        return "answer_mismatch"
     return "model_or_verify_error"
 
 
@@ -67,6 +109,8 @@ def build_row(item: dict[str, Any], output_dir: Path) -> dict[str, Any]:
     idx = item["idx"]
     expected = item.get("answer", "")
     subject = item.get("subject", "unknown")
+    options = item.get("options") or item.get("metadata", {}).get("options")
+    grading_mode = classify_grading_mode(expected, options)
     # Normalise the gold subject to a canonical English route id (e.g. "复分析"
     # -> "complex_analysis") so it can be compared against route_subject. The
     # raw Chinese label is retained in the "subject" field for human review.
@@ -84,10 +128,14 @@ def build_row(item: dict[str, Any], output_dir: Path) -> dict[str, Any]:
         "normalized_prediction": "",
         "normalized_gold": "",
         "match_type": "",
+        "answer_failure_type": "",
         "failure_type": "",
+        "grading_mode": grading_mode,
+        "gold_quality": "placeholder" if grading_mode == "placeholder_gold" else "usable",
         "status": "",
         "route_subject": "",
         "route_subject_expected": route_subject_expected,
+        "route_mismatch": False,
         "route_difficulty": "",
         "candidate_count": 0,
         "verifier_enabled": False,
@@ -117,7 +165,7 @@ def build_row(item: dict[str, Any], output_dir: Path) -> dict[str, Any]:
         return base
 
     final_response = output.get("final_response", "")
-    check = answers_match(final_response, expected, options=item.get("options") or item.get("metadata", {}).get("options"))
+    check = answers_match(final_response, expected, options=options)
     base.update(
         {
             "final_response": final_response,
@@ -125,6 +173,7 @@ def build_row(item: dict[str, Any], output_dir: Path) -> dict[str, Any]:
             "normalized_prediction": check.normalized_prediction,
             "normalized_gold": check.normalized_gold,
             "match_type": check.match_type,
+            "answer_failure_type": check.failure_type,
             "status": "correct" if check.gold_match else "wrong",
         }
     )
@@ -133,7 +182,9 @@ def build_row(item: dict[str, Any], output_dir: Path) -> dict[str, Any]:
     route = trace_content(trace, "meta_route")
     parsed = trace_content(trace, "extract_agent")
     rule = trace_content(trace, "rule_solver")
-    selected = trace_content(trace, "select_final_response")
+    selected = trace_content(trace, "select_final_response") or trace_content_last_prefix(
+        trace, "select_final_response_"
+    )
     finalize = trace_content(trace, "finalize")
     policy_calls = trace_contents_prefix(trace, "policy_call_")
     verifier_calls = trace_contents_prefix(trace, "verifier_call_")
@@ -153,6 +204,7 @@ def build_row(item: dict[str, Any], output_dir: Path) -> dict[str, Any]:
     base.update(
         {
             "route_subject": route.get("subject", ""),
+            "route_mismatch": not subjects_match(route.get("subject", ""), route_subject_expected),
             "route_difficulty": route.get("difficulty", ""),
             "candidate_count": route.get("candidate_count", len(policy_calls)),
             "verifier_enabled": route.get("verifier_enabled", False),
@@ -189,15 +241,40 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
     by_subject: dict[str, Counter] = defaultdict(Counter)
     failures = Counter(row["failure_type"] for row in rows if row.get("failure_type"))
     rules = Counter(row["rule_name"] for row in rows if row.get("rule_name"))
+    by_grading_mode: dict[str, Counter] = defaultdict(Counter)
+    route_mismatch_pairs: Counter[str] = Counter()
     for row in rows:
         by_subject[row["subject"]][row["status"]] += 1
+        by_grading_mode[row.get("grading_mode", "unknown")][row["status"]] += 1
+        if row.get("route_mismatch"):
+            route_mismatch_pairs[
+                f"{row.get('route_subject_expected', '')}->{row.get('route_subject', '')}"
+            ] += 1
+    auto_modes = {"auto_choice", "auto_numeric", "symbolic"}
+    auto_rows = [row for row in rows if row.get("grading_mode") in auto_modes]
+    usable_rows = [row for row in rows if row.get("gold_quality") == "usable"]
+    auto_correct = sum(row["status"] == "correct" for row in auto_rows)
+    usable_correct = sum(row["status"] == "correct" for row in usable_rows)
     return {
         "total": len(rows),
         "counts": dict(counts),
         "accuracy": counts.get("correct", 0) / len(rows) if rows else 0.0,
+        "strict_accuracy": counts.get("correct", 0) / len(rows) if rows else 0.0,
+        "usable_gold_total": len(usable_rows),
+        "usable_gold_strict_accuracy": usable_correct / len(usable_rows) if usable_rows else 0.0,
+        "auto_gradable_total": len(auto_rows),
+        "auto_gradable_correct": auto_correct,
+        "auto_gradable_accuracy": auto_correct / len(auto_rows) if auto_rows else 0.0,
+        "semantic_review_total": sum(row.get("grading_mode") == "semantic_review" for row in rows),
+        "placeholder_gold_total": sum(row.get("grading_mode") == "placeholder_gold" for row in rows),
+        "by_grading_mode": {
+            mode: dict(counter) for mode, counter in sorted(by_grading_mode.items())
+        },
         "by_subject": {subject: dict(counter) for subject, counter in sorted(by_subject.items())},
         "failure_types": dict(failures),
         "rule_hits": dict(rules),
+        "route_mismatch_count": sum(route_mismatch_pairs.values()),
+        "route_mismatch_pairs": dict(route_mismatch_pairs),
     }
 
 
@@ -211,6 +288,11 @@ def write_markdown(path: Path, rows: list[dict[str, Any]], summary: dict[str, An
         f"- Total: {summary['total']}",
         f"- Accuracy: {summary['accuracy']:.2%}",
         f"- Counts: `{json.dumps(summary['counts'], ensure_ascii=False)}`",
+        f"- Auto-gradable accuracy: {summary['auto_gradable_accuracy']:.2%} "
+        f"({summary['auto_gradable_correct']}/{summary['auto_gradable_total']})",
+        f"- Semantic review required: {summary['semantic_review_total']}",
+        f"- Placeholder gold: {summary['placeholder_gold_total']}",
+        f"- Route mismatches (diagnostic, not causal): {summary['route_mismatch_count']}",
         "",
         "## By Subject",
         "",

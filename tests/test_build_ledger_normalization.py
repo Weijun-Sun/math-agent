@@ -19,7 +19,13 @@ from typing import Any
 
 import pytest
 
-from tools.evaluation.build_ledger import build_ledger, build_row, infer_failure_type
+from tools.evaluation.build_ledger import (
+    build_ledger,
+    build_row,
+    classify_grading_mode,
+    infer_failure_type,
+    summarize,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 INPUT_FILE = ROOT / "data" / "math_kb_203.jsonl"
@@ -69,7 +75,7 @@ class TestInferFailureTypeNormalisation:
             "match_type": "none",
             "failure_type": "",
         }
-        assert infer_failure_type(row) == "route_or_subject_mismatch"
+        assert infer_failure_type(row) != "route_or_subject_mismatch"
 
     def test_empty_route_subject_skips_mismatch(self) -> None:
         row = {
@@ -105,7 +111,8 @@ class TestBuildRowNormalisation:
 
         assert row["route_subject_expected"] == "complex_analysis"
         assert row["route_subject"] == "real_analysis"
-        assert row["failure_type"] == "route_or_subject_mismatch"
+        assert row["route_mismatch"] is True
+        assert row["failure_type"] != "route_or_subject_mismatch"
 
     def test_unknown_subject_normalises_to_general(self, tmp_path: Path) -> None:
         item = {"idx": 102, "answer": "42", "subject": "高等代数", "source": {"name": "test"}}
@@ -117,7 +124,8 @@ class TestBuildRowNormalisation:
         # differs -> genuine mismatch remains.
         assert row["route_subject_expected"] == "general"
         assert row["route_subject"] == "abstract_algebra"
-        assert row["failure_type"] == "route_or_subject_mismatch"
+        assert row["route_mismatch"] is True
+        assert row["failure_type"] != "route_or_subject_mismatch"
 
 
 class TestEndToEndLedger:
@@ -128,7 +136,7 @@ class TestEndToEndLedger:
             pytest.skip("math_kb_203 inputs/outputs not available")
         rows = build_ledger(INPUT_FILE, OUTPUT_DIR)
         counts = Counter(row.get("failure_type", "") for row in rows)
-        mismatch_count = counts.get("route_or_subject_mismatch", 0)
+        mismatch_count = sum(bool(row.get("route_mismatch")) for row in rows)
 
         # Pre-fix baseline was 195 (nearly every wrong row). After normalisation
         # the count must drop substantially; the remainder are genuine routing
@@ -138,3 +146,36 @@ class TestEndToEndLedger:
         assert counts.get("model_or_verify_error", 0) >= 0
         # Every row is accounted for.
         assert sum(counts.values()) == len(rows)
+
+
+class TestGradingModes:
+    def test_numeric_gold_is_auto_gradable(self) -> None:
+        assert classify_grading_mode("21") == "auto_numeric"
+
+    def test_symbolic_gold_is_separate(self) -> None:
+        assert classify_grading_mode("x=3/2") == "symbolic"
+
+    def test_placeholder_gold_requires_replacement(self) -> None:
+        assert classify_grading_mode("得到积分表达式。") == "placeholder_gold"
+
+    def test_free_text_requires_semantic_review(self) -> None:
+        assert classify_grading_mode("停机问题不可判定") == "semantic_review"
+
+    def test_summary_reports_route_mismatch_independently(self) -> None:
+        rows = [
+            {
+                "status": "wrong",
+                "subject": "离散数学",
+                "failure_type": "text_mismatch",
+                "rule_name": "",
+                "grading_mode": "semantic_review",
+                "gold_quality": "usable",
+                "route_mismatch": True,
+                "route_subject_expected": "discrete_math",
+                "route_subject": "general",
+            }
+        ]
+        summary = summarize(rows)
+        assert summary["failure_types"] == {"text_mismatch": 1}
+        assert summary["route_mismatch_count"] == 1
+        assert summary["semantic_review_total"] == 1

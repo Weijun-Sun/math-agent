@@ -142,6 +142,11 @@ def extract_answer(raw_output: Any) -> str:
         if matches:
             candidates.append(matches[-1])
     non_empty = [line.strip() for line in text.splitlines() if line.strip()]
+    numbered_parts = [
+        line for line in non_empty if re.match(r"^\d+\s*[.)、:]\s*\S", line)
+    ]
+    if len(numbered_parts) >= 2:
+        candidates.append("\n".join(numbered_parts))
     if non_empty:
         candidates.append(non_empty[-1])
     numbers = numeric_fragments(text)
