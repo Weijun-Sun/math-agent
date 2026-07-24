@@ -34,29 +34,53 @@ def make_route(**overrides) -> RouteDecision:
 
 
 class TestAnswerExtraction:
-    def test_single_line_answer(self) -> None:
-        text = "推导内容\nFINAL_ANSWER: -1/8"
+    def test_single_part_protocol_answer(self) -> None:
+        text = "[[ANSWER_BEGIN]]\n[[PART_1]]\n-1/8\n[[ANSWER_END]]"
         assert ReasoningAgent._extract_final_answer(text) == "-1/8"
 
-    def test_multi_line_answer(self) -> None:
-        text = "FINAL_ANSWER:\n1. 2\n2. -3"
+    def test_multi_part_protocol_answer(self) -> None:
+        route = make_route(answer_format="multi_part", part_count=2, is_multi_part=True)
+        text = "[[ANSWER_BEGIN]]\n[[PART_1]]\n2\n[[PART_2]]\n-3\n[[ANSWER_END]]"
+        _, answer = ReasoningAgent._extract_protocol_answer_details(text, route)
         assert ReasoningAgent._extract_final_answer(text) == "1. 2\n2. -3"
+        assert answer == "1. 2\n2. -3"
 
     def test_latex_structure_preserved(self) -> None:
-        text = "FINAL_ANSWER:\n" + r"\ln|\tan x|-\frac{1}{2\sin^2x}-\frac{1}{4\sin^4x}+C"
+        text = "[[ANSWER_BEGIN]]\n[[PART_1]]\n" + r"\ln|\tan x|-\frac{1}{2\sin^2x}-\frac{1}{4\sin^4x}+C" + "\n[[ANSWER_END]]"
         assert ReasoningAgent._extract_final_answer(text) == r"\ln|\tan x|-\frac{1}{2\sin^2x}-\frac{1}{4\sin^4x}+C"
 
     def test_coordinates_preserved(self) -> None:
-        text = "FINAL_ANSWER:\n(0,0), (2,2), (-2,2)"
+        text = "[[ANSWER_BEGIN]]\n[[PART_1]]\n(0,0), (2,2), (-2,2)\n[[ANSWER_END]]"
         assert ReasoningAgent._extract_final_answer(text) == "(0,0), (2,2), (-2,2)"
 
-    def test_no_final_answer_returns_empty(self) -> None:
+    def test_no_protocol_returns_empty(self) -> None:
         text = "这是推导过程，没有明确的最终结论。"
         assert ReasoningAgent._extract_final_answer(text) == ""
 
-    def test_conclusion_fallback_extracts_final_expression(self) -> None:
+    def test_conclusion_fallback_is_not_used(self) -> None:
         text = "推导结束。Therefore, the final answer is: \\frac{5}{2} \\ln\\left(\\frac{5}{4}\\right)."
-        assert ReasoningAgent._extract_final_answer(text) == r"\frac{5}{2} \ln\left(\frac{5}{4}\right)"
+        assert ReasoningAgent._extract_final_answer(text) == ""
+
+
+class TestPolicyArtifactCompilation:
+    def test_policy_json_compiles_to_protocol(self) -> None:
+        agent = make_agent()
+        route = make_route(answer_format="multi_part", part_count=2, is_multi_part=True)
+        policy_artifact = {
+            "status": "complete",
+            "method": "symbolic",
+            "confidence": 0.91,
+            "derived_conclusions": [
+                {"part_id": 1, "status": "complete", "conclusion": "2", "evidence": "derived"},
+                {"part_id": 2, "status": "complete", "conclusion": "-3", "evidence": "derived"},
+            ],
+            "open_questions": [],
+            "notes": "",
+        }
+        compiled, _ = agent._compile_answer("problem", policy_artifact, 0, 0, route, None, 0)
+        assert compiled["answer"] == "1. 2\n2. -3"
+        assert compiled["protocol_valid"] is True
+        assert compiled["needs_repair"] is False
 
 
 class TestProblemParts:
@@ -145,6 +169,13 @@ class TestStructureValidation:
         assert result["valid"] is False
         assert any(issue["type"] == "placeholder_answer" for issue in result["issues"])
 
+    def test_rejects_placeholder_stub_answer(self) -> None:
+        agent = make_agent()
+        route = make_route(answer_format="multi_part", part_count=2, is_multi_part=True)
+        result = agent._validate_answer_structure("1. Answer for Sub-question 1\n2. Answer for Sub-question 2", route)
+        assert result["valid"] is False
+        assert any(issue["type"] == "incomplete_multi_part" for issue in result["issues"])
+
     def test_rejects_unbalanced_delimiters(self) -> None:
         agent = make_agent()
         route = make_route()
@@ -165,3 +196,14 @@ class TestStructureValidation:
         result = agent._validate_answer_structure("1. 2\n2. 3", route)
         assert result["valid"] is False
         assert any(issue["type"] == "incomplete_multi_part" for issue in result["issues"])
+
+    def test_allows_none_for_classification_parts(self) -> None:
+        agent = make_agent()
+        route = make_route(
+            answer_format="multi_part",
+            part_count=3,
+            is_multi_part=True,
+            part_formats=["classification_or_points", "classification_or_points", "classification_or_points"],
+        )
+        result = agent._validate_answer_structure("1. None\n2. None\n3. (0,0), (2,2), (-2,2)", route)
+        assert result["valid"] is True
