@@ -502,8 +502,19 @@ def answers_match(
     ok = norm_pred.casefold() == norm_gold.casefold()
     if ok:
         return AnswerCheckResult(ok, extracted, norm_pred, norm_gold, "text", "")
+    # SymPy treats tuples and lists as equivalent containers. Preserve their
+    # delimiter distinction for non-numeric text; lenient mode handles it below.
+    pred_delimiters = (norm_pred[:1], norm_pred[-1:])
+    gold_delimiters = (norm_gold[:1], norm_gold[-1:])
+    collection_pairs = {("(", ")"), ("[", "]"), ("{", "}")}
+    incompatible_collections = (
+        pred_delimiters in collection_pairs
+        and gold_delimiters in collection_pairs
+        and pred_delimiters != gold_delimiters
+    )
+
     # --- SymPy equivalence check (new) ---
-    equip = sympy_tools.sympy_equivalent(norm_pred, norm_gold)
+    equip = None if incompatible_collections else sympy_tools.sympy_equivalent(norm_pred, norm_gold)
     if equip is True:
         return AnswerCheckResult(True, extracted, norm_pred, norm_gold, "sympy_equivalent", "")
     if equip is False:

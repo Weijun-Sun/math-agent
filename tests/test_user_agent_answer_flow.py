@@ -160,6 +160,60 @@ class TestCandidatePool:
         assert best_observed["round"] == 0
         assert any(event["step"] == "candidate_pool_summary" for event in trace)
 
+    def test_finalize_uses_best_observed_when_verifier_rejects_all(self) -> None:
+        agent = make_agent()
+        route = make_route(subject="discrete_math", subfield="combinatorics")
+        candidate = {
+            "round": 0,
+            "candidate_id": 0,
+            "answer": "8",
+            "answer_valid": True,
+            "precheck_valid": True,
+            "passed_threshold": False,
+            "confidence_score": 0.4,
+            "verifier_score": 0.0,
+            "consensus_score": 1.0,
+            "route_subject": route.subject,
+            "route_subfield": route.subfield,
+        }
+        result = agent._graph_finalize(
+            {
+                "route": agent._route_to_dict(route),
+                "routes": [agent._route_to_dict(route)],
+                "candidate_pool": [candidate],
+                "best_observed_candidate": candidate,
+            }
+        )
+        assert result["final_response"] == "8"
+        assert result["structured_result"]["metadata"]["unverified_fallback"] is True
+
+
+class TestPolicyArtifactValidation:
+    def test_rejects_prompt_example_as_placeholder(self) -> None:
+        value = 'value (e.g., "-1", not "F\'(5) = -1")'
+        assert ReasoningAgent._is_placeholder_answer(value) is True
+        assert ReasoningAgent._is_plausible_conclusion_text(value) is False
+
+    def test_conflicting_explicit_result_triggers_unknown(self) -> None:
+        agent = make_agent()
+        artifact = agent._parse_policy_artifact(
+            '{"status":"complete","derived_conclusions":['
+            '{"part_id":1,"status":"complete","conclusion":"12",'
+            '"evidence":"The maximum value is 20 at (4,0)."}],'
+            '"notes":"The optimal value is 20."}'
+        )
+        assert artifact["derived_conclusions"][0]["status"] == "unknown"
+        assert artifact["derived_conclusions"][0]["conclusion"] == "UNKNOWN"
+
+    def test_consistent_explicit_result_is_preserved(self) -> None:
+        agent = make_agent()
+        artifact = agent._parse_policy_artifact(
+            '{"status":"complete","derived_conclusions":['
+            '{"part_id":1,"status":"complete","conclusion":"20",'
+            '"evidence":"The maximum value is 20 at (4,0)."}],"notes":""}'
+        )
+        assert artifact["derived_conclusions"][0]["conclusion"] == "20"
+
 
 class TestStructureValidation:
     def test_rejects_placeholder_answer(self) -> None:

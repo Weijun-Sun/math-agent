@@ -653,9 +653,15 @@ class ReasoningAgent:
             structured_result = dict(rule_result)
         else:
             selected = state.get("selected_candidate") or {}
+            if not selected:
+                selected = state.get("best_observed_candidate") or {}
             if selected:
                 final_answer = str(selected.get("answer", ""))
                 structured_result = self._structured_from_candidate(selected, route).to_dict()
+                if not selected.get("passed_threshold", False):
+                    structured_result["solution_summary"] = "Verifier 未接受任何候选，返回结构检查通过的最佳候选。"
+                    structured_result["learning_hint"] = "该答案未经 verifier 接受，应在评测中保留未验证标记。"
+                    structured_result.setdefault("metadata", {})["unverified_fallback"] = True
             else:
                 final_answer = ""
                 structured_result = StructuredResult.llm(
@@ -1690,16 +1696,23 @@ class ReasoningAgent:
             }
 
         conclusions = []
+        notes = str(data.get("notes") or "").strip()
         raw_conclusions = data.get("derived_conclusions") if isinstance(data.get("derived_conclusions"), list) else []
         for index, item in enumerate(raw_conclusions, start=1):
             if not isinstance(item, dict):
                 continue
+            conclusion = str(item.get("conclusion") or "").strip()
+            evidence = str(item.get("evidence") or "").strip()
+            status = str(item.get("status") or "unknown").lower()
+            if self._conclusion_conflicts_with_support(conclusion, evidence, notes):
+                conclusion = "UNKNOWN"
+                status = "unknown"
             conclusions.append(
                 {
                     "part_id": self._safe_int(item.get("part_id"), index),
-                    "status": str(item.get("status") or "unknown").lower(),
-                    "conclusion": str(item.get("conclusion") or "").strip(),
-                    "evidence": str(item.get("evidence") or "").strip(),
+                    "status": status,
+                    "conclusion": conclusion,
+                    "evidence": evidence,
                 }
             )
 
@@ -1709,7 +1722,7 @@ class ReasoningAgent:
             "confidence": self._safe_float(data.get("confidence"), 0.0),
             "derived_conclusions": conclusions,
             "open_questions": self._string_list(data.get("open_questions")),
-            "notes": str(data.get("notes") or "").strip(),
+            "notes": notes,
             "parse_ok": True,
             "route_subject": route.subject if route else "general",
             "route_subfield": route.subfield if route else "general",
@@ -1719,6 +1732,25 @@ class ReasoningAgent:
             "normalized_response": json.dumps(data, ensure_ascii=False),
         }
         return normalized
+
+    @classmethod
+    def _conclusion_conflicts_with_support(cls, conclusion: str, evidence: str, notes: str = "") -> bool:
+        conclusion_number = cls._parse_number(cls._clean_answer(conclusion))
+        if conclusion_number is None:
+            return False
+        support = " ".join(part for part in (evidence, notes) if part).strip()
+        if not support:
+            return False
+        explicit_result_patterns = [
+            r"(?i)\b(?:final\s+answer|answer|maximum\s+value|minimum\s+value|optimal\s+value|optimum)\s*(?:is|=|:)\s*([+\-]?\d+(?:\.\d+)?(?:\s*/\s*[+\-]?\d+(?:\.\d+)?)?)",
+            r"(?:最终答案|答案|最大值|最小值|最优值)\s*(?:为|是|=|：|:)\s*([+\-]?\d+(?:\.\d+)?(?:\s*/\s*[+\-]?\d+(?:\.\d+)?)?)",
+        ]
+        supported_numbers = []
+        for pattern in explicit_result_patterns:
+            supported_numbers.extend(match.group(1) for match in re.finditer(pattern, support))
+        parsed_support = [cls._parse_number(value) for value in supported_numbers]
+        parsed_support = [value for value in parsed_support if value is not None]
+        return bool(parsed_support) and all(value != conclusion_number for value in parsed_support)
 
     def _extract_policy_artifact_from_text(
         self,
@@ -2760,6 +2792,13 @@ class ReasoningAgent:
             "answer for item",
             "sub-question",
             "sub-problem",
+            "e.g.",
+            "for example",
+            "not including labels",
+            "result only",
+            "value only",
+            "output format",
+            "should be the result",
         ]
         if any(marker in lowered for marker in placeholder_markers):
             return True
