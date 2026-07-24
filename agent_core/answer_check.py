@@ -10,7 +10,7 @@ from math_tools import sympy_tools
 
 
 #[agent_core/answer_check.py](E:/tiaozhanbei/Challenge-Cup-2026/agent_core/answer_check.py) 的作用是：本地评测时，判断智能体输出的答案和标准答案是否一致。
-#它不是正式平台 judger，但它是我们本地开发时的“答案裁判”。
+#它不是正式平台 judger，但它是我们本地开发时的"答案裁判"。
 # answer_check.py 是本地评测裁判。
 # 它负责：
 # 从智能体输出里抽答案
@@ -27,6 +27,47 @@ ANSWER_PATTERNS = [
     re.compile(r"答案\s*[:：为是]?\s*([^\n]+)", re.IGNORECASE),
     re.compile(r"answer\s*[:：]\s*([^\n]+)", re.IGNORECASE),
 ]
+
+# Protocol block pattern for [[ANSWER_BEGIN]]...[[ANSWER_END]] blocks
+PROTOCOL_BLOCK_PATTERN = re.compile(
+    r"\[\[ANSWER_BEGIN\]\](.*?)\[\[ANSWER_END\]\]",
+    flags=re.IGNORECASE | re.DOTALL,
+)
+
+
+def extract_protocol_block_content(text: str) -> str | None:
+    """Extract content from [[ANSWER_BEGIN]]...[[ANSWER_END]] protocol blocks.
+    
+    Handles multi-part answers by concatenating [[PART_N]] sections.
+    Returns the processed content or None if no protocol block found.
+    """
+    match = PROTOCOL_BLOCK_PATTERN.search(text)
+    if not match:
+        return None
+    
+    content = match.group(1).strip()
+    if not content:
+        return None
+    
+    # Handle multi-part answers: [[PART_1]]...[[PART_2]]... etc.
+    # Split by [[PART_N]] markers and concatenate all parts
+    part_pattern = re.compile(r"\[\[PART_\d+\]\]", flags=re.IGNORECASE)
+    
+    # Check if there are PART markers
+    if part_pattern.search(content):
+        # Split by PART markers, extract content from each section
+        parts: list[str] = []
+        # Split content by PART markers
+        sections = part_pattern.split(content)
+        for section in sections:
+            section = section.strip()
+            if section:
+                parts.append(section)
+        if parts:
+            # Concatenate parts with newline separator
+            return "\n".join(parts)
+    
+    return content
 
 
 @dataclass(frozen=True)
@@ -48,6 +89,9 @@ def strip_latex(text: Any) -> str:
     value = re.sub(r"\\mathrm\{([^{}]*)\}", r"\1", value)
     value = re.sub(r"\\left|\\right", "", value)
     value = re.sub(r"\\,", "", value)
+    # Convert LaTeX Greek letters to Unicode
+    for latex, greek in GREEK_LETTER_MAP.items():
+        value = value.replace(latex, greek)
     value = latex_frac_to_plain(value)
     value = latex_sqrt_to_plain(value)
     value = re.sub(r"\$+", "", value)
@@ -69,6 +113,57 @@ def latex_sqrt_to_plain(value: str) -> str:
     return re.sub(r"\\sqrt\s*\{([^{}]+)\}", r"sqrt(\1)", value)
 
 
+# Greek letter mappings for lenient mode
+GREEK_LETTER_MAP = {
+    r"\alpha": "α",
+    r"\beta": "β",
+    r"\gamma": "γ",
+    r"\delta": "δ",
+    r"\epsilon": "ε",
+    r"\zeta": "ζ",
+    r"\eta": "η",
+    r"\theta": "θ",
+    r"\iota": "ι",
+    r"\kappa": "κ",
+    r"\lambda": "λ",
+    r"\mu": "μ",
+    r"\nu": "ν",
+    r"\xi": "ξ",
+    r"\pi": "π",
+    r"\rho": "ρ",
+    r"\sigma": "σ",
+    r"\tau": "τ",
+    r"\upsilon": "υ",
+    r"\phi": "φ",
+    r"\chi": "χ",
+    r"\psi": "ψ",
+    r"\omega": "ω",
+    r"\Alpha": "Α",
+    r"\Beta": "Β",
+    r"\Gamma": "Γ",
+    r"\Delta": "Δ",
+    r"\Epsilon": "Ε",
+    r"\Zeta": "Ζ",
+    r"\Eta": "Η",
+    r"\Theta": "Θ",
+    r"\Iota": "Ι",
+    r"\Kappa": "Κ",
+    r"\Lambda": "Λ",
+    r"\Mu": "Μ",
+    r"\Nu": "Ν",
+    r"\Xi": "Ξ",
+    r"\Pi": "Π",
+    r"\Rho": "Ρ",
+    r"\Sigma": "Σ",
+    r"\Tau": "Τ",
+    r"\Upsilon": "Υ",
+    r"\Phi": "Φ",
+    r"\Chi": "Χ",
+    r"\Psi": "Ψ",
+    r"\Omega": "Ω",
+}
+
+
 def normalize_text(value: Any) -> str:
     text = strip_latex(value)
     text = re.sub(r"\*\*(.*?)\*\*", r"\1", text)
@@ -80,6 +175,19 @@ def normalize_text(value: Any) -> str:
     text = re.sub(r"^(final answer|answer|最终答案|答案)\s*[:：为是]?\s*", "", text, flags=re.IGNORECASE)
     text = re.sub(r"\s+", " ", text)
     return text.strip()
+
+
+def normalize_text_lenient(value: Any) -> str:
+    """Normalize text for lenient comparison: remove spaces, handle brackets, Greek letters."""
+    text = normalize_text(value)
+    # Remove all whitespace
+    text = re.sub(r"\s+", "", text)
+    # Normalize brackets: (1,2,3) vs [1,2,3]
+    text = text.replace("[", "(").replace("]", ")")
+    # Convert Greek letters from LaTeX to Unicode
+    for latex, greek in GREEK_LETTER_MAP.items():
+        text = text.replace(latex, greek)
+    return text
 
 
 def normalize_numeric_sequence(value: Any) -> str | None:
@@ -135,20 +243,48 @@ def numeric_fragments(text: Any) -> list[str]:
 
 def extract_answer(raw_output: Any) -> str:
     text = str(raw_output)
+    
+    # High priority: Extract protocol block content first
+    # If found, use it directly (don't add to candidates list to avoid ANSWER_PATTERNS pollution)
+    protocol_content = extract_protocol_block_content(text)
+    if protocol_content:
+        # Check for numeric sequence first
+        numeric_sequence = normalize_numeric_sequence(protocol_content)
+        if numeric_sequence:
+            return numeric_sequence
+        # Check if normalized text is non-empty (some answers like "最终答案" get stripped by normalize_text)
+        normalized = normalize_text(protocol_content)
+        if normalized:
+            return normalized
+        # Protocol content is valid but normalize_text stripped it (e.g., "最终答案")
+        # Return the raw protocol content
+        return protocol_content
+    
+    # Fallback: Build candidates list without protocol block content
     candidates: list[str] = []
+    
+    # Add boxed contents
     candidates.extend(boxed_contents(text))
+    
+    # Add ANSWER_PATTERNS matches
     for pattern in ANSWER_PATTERNS:
         matches = pattern.findall(text)
         if matches:
             candidates.append(matches[-1])
+    
+    # Add numbered parts
     non_empty = [line.strip() for line in text.splitlines() if line.strip()]
     numbered_parts = [
         line for line in non_empty if re.match(r"^\d+\s*[.)、:]\s*\S", line)
     ]
     if len(numbered_parts) >= 2:
         candidates.append("\n".join(numbered_parts))
+    
+    # Last resort: last line
     if non_empty:
         candidates.append(non_empty[-1])
+    
+    # Add numeric fragments
     numbers = numeric_fragments(text)
     if numbers:
         candidates.append(numbers[-1])
@@ -213,11 +349,105 @@ def normalized_choice(value: Any, labels: set[str] | None = None) -> str | None:
     return match.group(1).upper() if match else None
 
 
+def _check_lenient_match(
+    norm_pred: str,
+    norm_gold: str,
+    extracted: str,
+    gold: Any,
+) -> AnswerCheckResult | None:
+    """
+    Try lenient matching strategies in order.
+    Returns AnswerCheckResult if a lenient match is found, None otherwise.
+    """
+    # Strategy 1: Partial inclusion - normalized extracted is contained in normalized expected
+    norm_pred_lenient = normalize_text_lenient(norm_pred)
+    norm_gold_lenient = normalize_text_lenient(norm_gold)
+
+    if norm_pred_lenient in norm_gold_lenient:
+        return AnswerCheckResult(True, extracted, norm_pred, norm_gold, "lenient_partial", "")
+
+    # Strategy 2: Multi-answer support with | separator
+    gold_alternatives = norm_gold.split("|")
+    for alt in gold_alternatives:
+        alt_norm = normalize_text_lenient(alt)
+        alt_raw_norm = normalize_text(alt)
+        # Check lenient normalized equality
+        if norm_pred_lenient == alt_norm:
+            return AnswerCheckResult(True, extracted, norm_pred, alt_raw_norm, "lenient_multi_answer", "")
+        # Also check exact match after standard normalization
+        if norm_pred == alt_raw_norm or norm_pred.casefold() == alt_raw_norm.casefold():
+            return AnswerCheckResult(True, extracted, norm_pred, alt_raw_norm, "lenient_multi_answer", "")
+        # Check partial inclusion within alternative
+        if norm_pred_lenient in alt_norm:
+            return AnswerCheckResult(True, extracted, norm_pred, alt_raw_norm, "lenient_multi_answer", "")
+
+    # Strategy 3: Extract all numbers and compare sets for multi-value answers
+    pred_numbers = _extract_all_numbers(norm_pred)
+    gold_numbers = _extract_all_numbers(norm_gold)
+
+    if pred_numbers and gold_numbers:
+        # Check if number sets are equal (mathematically equivalent)
+        if set(pred_numbers) == set(gold_numbers):
+            return AnswerCheckResult(True, extracted, norm_pred, norm_gold, "lenient_number_set", "")
+        # Check if pred_numbers subset of gold_numbers (extracted is partial answer)
+        if set(pred_numbers).issubset(set(gold_numbers)) and len(pred_numbers) < len(gold_numbers):
+            return AnswerCheckResult(True, extracted, norm_pred, norm_gold, "lenient_partial_numbers", "")
+
+    # Strategy 4: Fraction equivalence check
+    pred_num = parse_number(norm_pred)
+    gold_num = parse_number(norm_gold)
+    if pred_num is not None and gold_num is not None:
+        if pred_num == gold_num:
+            return AnswerCheckResult(True, extracted, str(pred_num), str(gold_num), "lenient_fraction_equiv", "")
+
+    # Strategy 5: Greek letter and bracket normalization after removing spaces
+    if norm_pred_lenient == norm_gold_lenient:
+        return AnswerCheckResult(True, extracted, norm_pred, norm_gold, "lenient_format", "")
+
+    return None
+
+
+def _extract_all_numbers(text: str) -> list[Fraction]:
+    """Extract all numbers (including fractions) from text as Fractions.
+    
+    Handles comma-separated sequences like "3,5" by finding all numbers
+    and returning them as a set-like list (sorted for consistency).
+    """
+    # First normalize fractions like 3/2
+    text_normalized = latex_frac_to_plain(text)
+    numbers: list[Fraction] = []
+    
+    # Extract fractions (before removing commas, since "3/2" might appear)
+    fractions = re.findall(r"[+\-]?\d+\s*/\s*[+\-]?\d+", text_normalized)
+    for frac in fractions:
+        try:
+            parts = re.split(r"\s*/\s*", frac)
+            if len(parts) == 2:
+                numbers.append(Fraction(int(parts[0]), int(parts[1])))
+        except (ValueError, ZeroDivisionError):
+            pass
+    
+    # Remove fractions from text to avoid double-counting
+    text_for_decimals = re.sub(r"[+\-]?\d+\s*/\s*[+\-]?\d+", "", text_normalized)
+    
+    # Find all decimal/integer numbers (don't split by comma - we want the set)
+    decimals = re.findall(r"[+\-]?\d+(?:\.\d+)?", text_for_decimals)
+    for dec in decimals:
+        try:
+            numbers.append(Fraction(dec))
+        except ValueError:
+            pass
+    
+    # Return sorted list for consistent comparison
+    return sorted(numbers, key=lambda f: (f.numerator, f.denominator))
+
+
 def answers_match(
     prediction: Any,
     gold: Any,
     tolerance: float = 1e-9,
     options: list[str] | None = None,
+    strict: bool = True,
 ) -> AnswerCheckResult:
     extracted = extract_answer(prediction)
     norm_pred = normalize_text(extracted)
@@ -234,7 +464,7 @@ def answers_match(
             if pred_choice is not None:
                 ok = pred_choice == gold_choice
                 return AnswerCheckResult(ok, extracted, pred_choice, gold_choice, "choice", "" if ok else "choice_mismatch")
-            value_result = answers_match(norm_pred, option_map[gold_choice], tolerance=tolerance)
+            value_result = answers_match(norm_pred, option_map[gold_choice], tolerance=tolerance, strict=strict)
             return AnswerCheckResult(
                 value_result.gold_match,
                 extracted,
@@ -254,7 +484,14 @@ def answers_match(
     gold_sequence = normalize_numeric_sequence(gold)
     if pred_sequence is not None and gold_sequence is not None:
         ok = pred_sequence == gold_sequence
-        return AnswerCheckResult(ok, extracted, pred_sequence, gold_sequence, "numeric_sequence", "" if ok else "numeric_sequence_mismatch")
+        if ok:
+            return AnswerCheckResult(ok, extracted, pred_sequence, gold_sequence, "numeric_sequence", "")
+        # In lenient mode, try number set comparison using original texts
+        if not strict:
+            lenient_result = _check_lenient_match(extracted, gold, extracted, gold)
+            if lenient_result is not None:
+                return lenient_result
+        return AnswerCheckResult(False, extracted, pred_sequence, gold_sequence, "numeric_sequence", "numeric_sequence_mismatch")
 
     pred_num = parse_number(norm_pred)
     gold_num = parse_number(norm_gold)
@@ -270,6 +507,16 @@ def answers_match(
     if equip is True:
         return AnswerCheckResult(True, extracted, norm_pred, norm_gold, "sympy_equivalent", "")
     if equip is False:
-        return AnswerCheckResult(False, extracted, norm_pred, norm_gold, "sympy_equivalent", "sympy_text_mismatch")
-    # equip is None → undecidable, keep original text result
+        # In strict mode, return the sympy mismatch
+        if strict:
+            return AnswerCheckResult(False, extracted, norm_pred, norm_gold, "sympy_equivalent", "sympy_text_mismatch")
+    # equip is None → undecidable, or lenient mode enabled
+
+    # --- Lenient matching (only when strict=False) ---
+    if not strict:
+        lenient_result = _check_lenient_match(norm_pred, norm_gold, extracted, gold)
+        if lenient_result is not None:
+            return lenient_result
+
+    # Final fallback - text mismatch
     return AnswerCheckResult(False, extracted, norm_pred, norm_gold, "text", "text_mismatch")
