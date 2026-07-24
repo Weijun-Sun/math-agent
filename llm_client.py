@@ -34,6 +34,7 @@ class InternChatClient:
         messages: List[Dict[str, str]],
         temperature: float = 0.2,
         max_tokens: int = 4096,
+        **extra_params,
     ) -> str:
         payload = {
             "model": self.model,
@@ -41,30 +42,38 @@ class InternChatClient:
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
+        payload.update({key: value for key, value in extra_params.items() if value is not None})
         headers = {
             "Content-Type": "application/json",
             "Authorization": self.authorization,
         }
 
+        request_payloads = [payload]
+        if "response_format" in payload:
+            fallback_payload = dict(payload)
+            fallback_payload.pop("response_format", None)
+            request_payloads.append(fallback_payload)
+
         last_error = None
-        for attempt in range(self.retry):
-            try:
-                response = requests.post(
-                    self.api_base,
-                    headers=headers,
-                    data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-                    timeout=self.timeout,
-                )
-                response.raise_for_status()
-                data = response.json()
-                if "choices" not in data:
-                    message = data.get("msg") or data.get("message") or data
-                    code = data.get("code", "unknown")
-                    raise RuntimeError(f"Unexpected chat response: code={code}, message={message}")
-                return data["choices"][0]["message"]["content"]
-            except Exception as exc:  # noqa: BLE001 - keep sample robust and simple.
-                last_error = exc
-                if attempt + 1 < self.retry:
-                    time.sleep(2**attempt)
+        for request_payload in request_payloads:
+            for attempt in range(self.retry):
+                try:
+                    response = requests.post(
+                        self.api_base,
+                        headers=headers,
+                        data=json.dumps(request_payload, ensure_ascii=False).encode("utf-8"),
+                        timeout=self.timeout,
+                    )
+                    response.raise_for_status()
+                    data = response.json()
+                    if "choices" not in data:
+                        message = data.get("msg") or data.get("message") or data
+                        code = data.get("code", "unknown")
+                        raise RuntimeError(f"Unexpected chat response: code={code}, message={message}")
+                    return data["choices"][0]["message"]["content"]
+                except Exception as exc:  # noqa: BLE001 - keep sample robust and simple.
+                    last_error = exc
+                    if attempt + 1 < self.retry:
+                        time.sleep(2**attempt)
 
         raise RuntimeError(f"Chat completion failed after {self.retry} attempts: {last_error}")
