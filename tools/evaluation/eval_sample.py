@@ -203,7 +203,7 @@ def answers_match(predicted: str, expected: str) -> Tuple[bool, str, str]:
     return False, predicted_candidates[0] if predicted_candidates else "", "none"
 
 
-def evaluate(input_file: Path, output_dir: Path) -> Dict:
+def evaluate(input_file: Path, output_dir: Path, lenient: bool = False) -> Dict:
     items = load_jsonl(input_file)
     results = []
     counts = {
@@ -261,6 +261,7 @@ def evaluate(input_file: Path, output_dir: Path) -> Dict:
             final_response,
             expected,
             options=item.get("options") or item.get("metadata", {}).get("options"),
+            strict=not lenient,
         )
         status = "correct" if check.gold_match else "wrong"
         counts[status] += 1
@@ -300,10 +301,12 @@ def evaluate(input_file: Path, output_dir: Path) -> Dict:
     }
 
 
-def print_report(report: Dict, show_correct: bool) -> None:
+def print_report(report: Dict, show_correct: bool, lenient: bool = False) -> None:
     counts = report["counts"]
+    mode_str = "lenient" if lenient else "strict"
     print(f"Input: {report['input_file']}")
     print(f"Outputs: {report['output_dir']}")
+    print(f"Mode: {mode_str}")
     print(
         "Summary: "
         f"correct={counts['correct']}, wrong={counts['wrong']}, "
@@ -314,9 +317,10 @@ def print_report(report: Dict, show_correct: bool) -> None:
     if report.get("by_subject"):
         print("By subject:")
         for subject, subject_counts in report["by_subject"].items():
+            subject_total = sum(subject_counts[key] for key in ("correct", "wrong", "missing", "error"))
             print(
                 f"  {subject}: {subject_counts['accuracy']:.2%} "
-                f"({subject_counts['correct']}/{subject_counts['total_with_answer']}), "
+                f"({subject_counts['correct']}/{subject_total}), "
                 f"wrong={subject_counts['wrong']}, missing={subject_counts['missing']}, error={subject_counts['error']}"
             )
 
@@ -350,16 +354,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output_dir", default="sample_outputs", help="Directory containing per-problem output JSON files.")
     parser.add_argument("--show_correct", action="store_true", help="Print correct rows as well as failures.")
     parser.add_argument("--json", action="store_true", help="Print the full report as JSON.")
+    parser.add_argument("--lenient", action="store_true", help="Enable lenient mode for more permissive answer matching.")
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
-    report = evaluate(Path(args.input_file), Path(args.output_dir))
+    report = evaluate(Path(args.input_file), Path(args.output_dir), lenient=args.lenient)
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
-        print_report(report, show_correct=args.show_correct)
+        print_report(report, show_correct=args.show_correct, lenient=args.lenient)
 
 
 if __name__ == "__main__":
