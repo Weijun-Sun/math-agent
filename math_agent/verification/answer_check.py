@@ -39,13 +39,16 @@ def extract_protocol_block_content(text: str) -> str | None:
     """Extract content from [[ANSWER_BEGIN]]...[[ANSWER_END]] protocol blocks.
     
     Handles multi-part answers by concatenating [[PART_N]] sections.
+    If multiple protocol blocks appear, uses the last non-empty block as final.
     Returns the processed content or None if no protocol block found.
     """
-    match = PROTOCOL_BLOCK_PATTERN.search(text)
-    if not match:
-        return None
-    
-    content = match.group(1).strip()
+    matches = list(PROTOCOL_BLOCK_PATTERN.finditer(text))
+    content = ""
+    for match in reversed(matches):
+        candidate = match.group(1).strip()
+        if candidate:
+            content = candidate
+            break
     if not content:
         return None
     
@@ -259,6 +262,9 @@ def extract_answer(raw_output: Any) -> str:
         # Protocol content is valid but normalize_text stripped it (e.g., "最终答案")
         # Return the raw protocol content
         return protocol_content
+
+    if re.search(r"\[\[ANSWER_(?:BEGIN|END)\]\]", text, flags=re.IGNORECASE):
+        return ""
     
     # Fallback: Build candidates list without protocol block content
     candidates: list[str] = []

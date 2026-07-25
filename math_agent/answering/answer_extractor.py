@@ -103,24 +103,18 @@ def extract_final_answer_details(
     raw, answer = structured_extract(text, route)
     if answer:
         return raw, answer
-    json_payload = json_repair(text)
-    if json_payload:
-        extracted = _answer_from_json_payload(json_payload, route)
-        if extracted:
-            return str(text).strip(), extracted
-    raw, answer = explicit_marker_extract(text, route)
-    if answer:
-        return raw, answer
-    if recover_fn is not None:
-        raw, answer = llm_recovery(problem, str(text), route, recover_fn)
-        if answer:
-            return raw, answer
     return "", ""
 
 
 def answer_protocol_block(text: str) -> str:
-    match = re.search(r"\[\[ANSWER_BEGIN\]\](.*?)\[\[ANSWER_END\]\]", text, flags=re.IGNORECASE | re.DOTALL)
-    return match.group(1).strip() if match else ""
+    matches = list(
+        re.finditer(r"\[\[ANSWER_BEGIN\]\](.*?)\[\[ANSWER_END\]\]", text, flags=re.IGNORECASE | re.DOTALL)
+    )
+    for match in reversed(matches):
+        content = match.group(1).strip()
+        if content:
+            return content
+    return ""
 
 
 def parse_answer_protocol_parts(block: str) -> dict[int, str]:
