@@ -56,6 +56,28 @@ def simplify_fraction(problem: str) -> str | None:
     return _safe_format(sympy.cancel(sympy.together(expr)))
 
 
+def cancel_fraction(expression: Any) -> str | None:
+    """公式：A*C/(B*C)=A/B，对分式做公共因子约分。"""
+
+    expr = parse_expression(str(expression))
+    if expr is None:
+        return None
+    return _safe_format(sympy.cancel(expr))
+
+
+def cancel_numerator_denominator(numerator: Any, denominator: Any) -> str | None:
+    """公式：把 numerator/denominator 作为整体分式约分。"""
+
+    try:
+        num = parse_expression(str(numerator)) or sympy.sympify(numerator)
+        den = parse_expression(str(denominator)) or sympy.sympify(denominator)
+        if den == 0:
+            return None
+        return _safe_format(sympy.cancel(num / den))
+    except Exception:
+        return None
+
+
 def simplify_radical(problem: str) -> str | None:
     """根式化简与简单有理化。"""
 
@@ -100,6 +122,15 @@ def expand_expression(problem: str) -> str | None:
     return _safe_format(sympy.expand(expr))
 
 
+def distribute_expand(expression: Any) -> str | None:
+    """分配律公式：把乘积展开为和式。"""
+
+    expr = parse_expression(str(expression))
+    if expr is None:
+        return None
+    return _safe_format(sympy.expand(expr))
+
+
 def factor_expression(problem: str) -> str | None:
     """因式分解题面中的主要表达式。"""
 
@@ -107,6 +138,26 @@ def factor_expression(problem: str) -> str | None:
     if expr is None:
         return None
     return _safe_format(sympy.factor(expr))
+
+
+def factor_common(expression: Any) -> str | None:
+    """逆分配律公式：提取公共因子。"""
+
+    expr = parse_expression(str(expression))
+    if expr is None:
+        return None
+    return _safe_format(sympy.factor(expr))
+
+
+def collect_factor(expression: Any, factor: Any) -> str | None:
+    """公式：按指定因子 A 整理表达式，如 A-A*B -> A*(1-B)。"""
+
+    try:
+        expr = parse_expression(str(expression)) or sympy.sympify(expression)
+        fac = parse_expression(str(factor)) or sympy.sympify(factor)
+        return _safe_format(sympy.collect(expr, fac))
+    except Exception:
+        return None
 
 
 def substitute_and_evaluate(problem: str, substitutions: dict[str, Any]) -> str | None:
@@ -117,6 +168,19 @@ def substitute_and_evaluate(problem: str, substitutions: dict[str, Any]) -> str 
         return None
     subs = {sympy.Symbol(name): value for name, value in substitutions.items()}
     return _safe_format(sympy.simplify(expr.subs(subs)))
+
+
+def direct_substitution(expression: Any, substitutions: dict[str, Any]) -> str | None:
+    """代入法公式：把变量直接替换为给定值。"""
+
+    expr = parse_expression(str(expression))
+    if expr is None:
+        return None
+    try:
+        subs = {sympy.Symbol(name): sympy.sympify(value) for name, value in substitutions.items()}
+        return _safe_format(expr.subs(subs))
+    except Exception:
+        return None
 
 
 def numeric_evaluate(problem: str, substitutions: dict[str, Any] | None = None, digits: int = 15) -> str | None:
@@ -130,6 +194,56 @@ def numeric_evaluate(problem: str, substitutions: dict[str, Any] | None = None, 
         expr = expr.subs(subs)
     try:
         return str(sympy.N(expr, digits))
+    except Exception:
+        return None
+
+
+def rational_number(numerator: Any, denominator: Any = 1) -> str | None:
+    """精确分数公式：用 Rational 表示 numerator/denominator。"""
+
+    try:
+        den = sympy.sympify(denominator)
+        if den == 0:
+            return None
+        return _safe_format(sympy.Rational(numerator, denominator))
+    except Exception:
+        try:
+            num = sympy.sympify(numerator)
+            den = sympy.sympify(denominator)
+            if den == 0:
+                return None
+            return _safe_format(sympy.simplify(num / den))
+        except Exception:
+            return None
+
+
+def rational_add(left: Any, right: Any) -> str | None:
+    """精确分数加法。"""
+
+    try:
+        return _safe_format(sympy.simplify(sympy.sympify(left) + sympy.sympify(right)))
+    except Exception:
+        return None
+
+
+def rational_divide(numerator: Any, denominator: Any) -> str | None:
+    """精确分数除法。"""
+
+    try:
+        den = sympy.sympify(denominator)
+        if den == 0:
+            return None
+        return _safe_format(sympy.simplify(sympy.sympify(numerator) / den))
+    except Exception:
+        return None
+
+
+def decimal_approximation(expression: Any, digits: int = 15) -> str | None:
+    """浮点近似公式：expr.evalf(digits)。"""
+
+    try:
+        expr = parse_expression(str(expression)) or sympy.sympify(expression)
+        return str(expr.evalf(digits))
     except Exception:
         return None
 
@@ -184,13 +298,23 @@ __all__ = [
     "compute_arithmetic",
     "simplify_expression",
     "simplify_fraction",
+    "cancel_fraction",
+    "cancel_numerator_denominator",
     "simplify_radical",
     "root_to_fractional_power",
     "reciprocal_root_to_fractional_power",
     "expand_expression",
+    "distribute_expand",
     "factor_expression",
+    "factor_common",
+    "collect_factor",
     "substitute_and_evaluate",
+    "direct_substitution",
     "numeric_evaluate",
+    "rational_number",
+    "rational_add",
+    "rational_divide",
+    "decimal_approximation",
     "absolute_value",
     "sign_at_value",
     "sign_intervals",

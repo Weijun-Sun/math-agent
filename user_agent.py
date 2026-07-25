@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import json
 import re
@@ -11,8 +11,11 @@ from typing import Annotated, Any, Dict, List, Tuple, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from llm_client import InternChatClient
+from agent_core import answer_check
+from agent_core import answer_compiler, answer_extractor
 from agent_core.math_types import StructuredResult
 from agent_core import rule_solvers, router_taxonomy
+from agent_core.tool_dispatcher import MathToolDispatcher
 
 POLICY_MAX_TOKENS_SINGLE = 2048
 POLICY_MAX_TOKENS_MULTI = 4096
@@ -42,6 +45,10 @@ POLICY_PROMPT = """你是一个严谨的数学解题 policy agent。
 
 JSON 结构：
 {
+  "action": "call_tools | submit_answer | request_reroute | stop",
+  "decision_summary": "string",
+  "plan": ["string"],
+  "current_step": 1,
   "status": "complete" | "partial" | "blocked",
   "method": "string",
   "confidence": 0.0,
@@ -54,7 +61,15 @@ JSON 结构：
     }
   ],
   "open_questions": ["string"],
-  "notes": "string"
+  "notes": "string",
+  "tool_requests": [
+    {
+      "id": "t1",
+      "tool_name": "limit_expr",
+      "arguments": {"expression": "sin(x)/x", "variable": "x", "point": 0},
+      "purpose": "verify an exact calculation"
+    }
+  ]
 }
 
 要求：
@@ -186,8 +201,11 @@ class AgentConfig:
     policy_max_tokens: int = POLICY_MAX_TOKENS_SINGLE
     extractor_max_tokens: int = ANSWER_REPAIR_MAX_TOKENS
     enable_rules: bool = True
+    enable_dynamic_tools: bool = True
     enable_verifier: bool = True
     max_rounds: int = 2
+    max_tool_rounds: int = 2
+    max_tool_calls_per_round: int = 3
     verifier_accept_threshold: float = 0.5
 
 
@@ -242,6 +260,12 @@ class RouteDecision:
     subroutes: List[MethodRoute] = field(default_factory=list)
     need_tools: List[str] = field(default_factory=list)
     fallback: List[str] = field(default_factory=list)
+    subject_candidates: List[Dict[str, Any]] = field(default_factory=list)
+    method_candidates: List[str] = field(default_factory=list)
+    skills: List[str] = field(default_factory=list)
+    knowledge_cards: List[str] = field(default_factory=list)
+    verifiers: List[str] = field(default_factory=list)
+    budgets: Dict[str, int] = field(default_factory=dict)
 
 
 @dataclass
@@ -258,10 +282,20 @@ class MathState:
     parsed: Dict[str, Any] = field(default_factory=dict)
     routes: List[Dict[str, Any]] = field(default_factory=list)
     rules: List[Dict[str, Any]] = field(default_factory=list)
+    active_tools: List[str] = field(default_factory=list)
+    verified_facts: List[str] = field(default_factory=list)
+    latest_observations: List[Dict[str, Any]] = field(default_factory=list)
     attempts: List[Dict[str, Any]] = field(default_factory=list)
     candidate_pool: List[Dict[str, Any]] = field(default_factory=list)
     best_observed_candidate: Dict[str, Any] | None = None
     verified_solution: Dict[str, Any] | None = None
+    verification_report: Dict[str, Any] = field(default_factory=dict)
+    budgets: Dict[str, int] = field(default_factory=dict)
+    policy_action: str = ""
+    policy_plan: List[str] = field(default_factory=list)
+    policy_current_step: int = 0
+    policy_decision_summary: str = ""
+    tool_feedback: List[Dict[str, Any]] = field(default_factory=list)
     errors: List[Dict[str, Any]] = field(default_factory=list)
     history: List[Dict[str, Any]] = field(default_factory=list)
 
@@ -273,7 +307,19 @@ class MathGraphState(TypedDict, total=False):
     route: Dict[str, Any]
     rule_context: Dict[str, Any]
     rule_result: Dict[str, Any]
+    active_tools: List[str]
+    verified_facts: Annotated[List[str], operator.add]
+    latest_observations: Annotated[List[Dict[str, Any]], operator.add]
+    budgets: Dict[str, int]
+    verification_report: Dict[str, Any]
     policy_artifact: Dict[str, Any]
+    policy_action: str
+    policy_plan: List[str]
+    policy_current_step: int
+    policy_decision_summary: str
+    policy_candidate_answer: str
+    policy_reroute_request: Dict[str, Any]
+    tool_feedback: List[Dict[str, Any]]
     compiled_artifact: Dict[str, Any]
     round_id: int
     repair_hint: str
@@ -303,6 +349,7 @@ class ReasoningAgent:
         self.policy_repair_agent = SimpleAgent(client, POLICY_REPAIR_PROMPT, "policy_repair_agent")
         self.extract_agent = SimpleAgent(client, EXTRACT_PROMPT, "extract_agent")
         self.verifier_agent = SimpleAgent(client, VERIFIER_PROMPT, "verifier_agent")
+        self.tool_dispatcher = MathToolDispatcher()
         self.graph = self._build_graph()
 
     def solve(self, problem: str, metadata: Dict) -> Dict:
@@ -311,7 +358,19 @@ class ReasoningAgent:
             "idx": metadata.get("idx", 0),
             "round_id": 0,
             "repair_hint": "",
+            "active_tools": [],
+            "verified_facts": [],
+            "latest_observations": [],
+            "budgets": {},
+            "verification_report": {},
             "policy_artifact": {},
+            "policy_action": "stop",
+            "policy_plan": [],
+            "policy_current_step": 0,
+            "policy_decision_summary": "",
+            "policy_candidate_answer": "",
+            "policy_reroute_request": {},
+            "tool_feedback": [],
             "compiled_artifact": {},
             "policy_candidates": [],
             "compiled_candidates": [],
@@ -382,6 +441,7 @@ class ReasoningAgent:
         graph.add_node("rule_solve", self._graph_rule_solve)
         graph.add_node("policy_generate", self._graph_policy_generate)
         graph.add_node("score_candidates", self._graph_score_candidates)
+        graph.add_node("action_router", self._graph_action_router)
         graph.add_node("route_adjust", self._graph_route_adjust)
         graph.add_node("finalize", self._graph_finalize)
 
@@ -398,10 +458,12 @@ class ReasoningAgent:
             },
         )
         graph.add_edge("policy_generate", "score_candidates")
+        graph.add_edge("score_candidates", "action_router")
         graph.add_conditional_edges(
-            "score_candidates",
-            self._graph_after_score,
+            "action_router",
+            self._graph_after_action,
             {
+                "policy_generate": "policy_generate",
                 "route_adjust": "route_adjust",
                 "finalize": "finalize",
             },
@@ -416,6 +478,18 @@ class ReasoningAgent:
         payload = asdict(parsed)
         return {
             "parsed": payload,
+            "verified_facts": self._facts_from_parsed(parsed),
+            "latest_observations": [
+                {
+                    "step": "extract",
+                    "content": {
+                        "problem_type": parsed.problem_type,
+                        "variables": parsed.variables,
+                        "conditions_count": len(parsed.conditions),
+                        "part_count": parsed.part_count,
+                    },
+                }
+            ],
             "trace": [{"step": "extract_agent", "content": payload}],
         }
 
@@ -423,9 +497,24 @@ class ReasoningAgent:
         parsed = self._parsed_problem_from_graph_state(state)
         route = self._route_problem(state["raw_problem"], parsed)
         payload = self._route_to_dict(route)
+        active_tools = self._active_tool_names_for_policy(route, parsed)
         return {
             "route": payload,
             "routes": [payload],
+            "active_tools": active_tools,
+            "budgets": dict(route.budgets),
+            "latest_observations": [
+                {
+                    "step": "route",
+                    "content": {
+                        "subject": route.subject,
+                        "subfield": route.subfield,
+                        "difficulty": route.difficulty,
+                        "active_tools": active_tools,
+                        "budgets": dict(route.budgets),
+                    },
+                }
+            ],
             "trace": [
                 {
                     "step": "meta_route",
@@ -470,74 +559,21 @@ class ReasoningAgent:
                 ]
             }
 
-        rule_result = self._try_rule_solve(state["raw_problem"], route)
-        if not rule_result:
-            return {
-                "trace": [
-                    {
-                        "step": "rule_solver_skip",
-                        "content": {"reason": "no_rule_match", "route_subfield": route.subfield},
-                    }
-                ]
-            }
-
-        rule_candidate = {
-            "round": 0,
-            "candidate_id": 0,
-            "source": "rule_agent",
-            "raw_response": rule_result.solution_summary,
-            "raw_answer": rule_result.final_answer,
-            "raw_policy_answer": "",
-            "content": rule_result.solution_summary,
-            "answer": rule_result.final_answer,
-            "answer_valid": True,
-            "precheck_valid": True,
-            "passed_threshold": True,
-            "failure_type": "",
-            "missing_parts": [],
-            "confidence_score": 1.0,
-            "verifier_score": 1.0,
-            "consensus_score": 1.0,
-            "route_subject": route.subject,
-            "route_subfield": route.subfield,
-            "verifier_profile": route.verifier_profile,
-            "answer_format": route.answer_format,
-        }
-        rule_result_dict = rule_result.to_dict()
-        trace = [
-            {
-                "step": "rule_solver",
-                "content": {
-                    "rule": rule_result.rule,
-                    "answer": rule_result.final_answer,
-                    "engine": rule_result.engine,
-                    "route_subfield": route.subfield,
-                    "structured_result": rule_result_dict,
-                    "applicable_rules": state.get("rule_context", {}).get("applicable_rules", []),
-                    "forbidden_steps": state.get("rule_context", {}).get("forbidden_steps", []),
-                },
-            }
-        ]
         return {
-            "rule_result": rule_result_dict,
-            "candidate_pool": [rule_candidate],
-            "best_observed_candidate": rule_candidate,
-            "selected_candidate": rule_candidate,
-            "verified_solution": {
-                "answer": rule_result.final_answer,
-                "source": "rule_agent",
-                "rule": rule_result.rule,
-                "structured_result": rule_result_dict,
-            },
-            "final_response": rule_result.final_answer,
-            "structured_result": rule_result_dict,
-            "done": True,
-            "trace": trace,
+            "trace": [
+                {
+                    "step": "rule_solver_skip",
+                    "content": {
+                        "reason": "direct_rule_bypass_disabled",
+                        "route_subfield": route.subfield,
+                        "rule_priority": route.rule_priority,
+                        "message": "Deterministic rules are exposed as math tools for the policy agent instead of finalizing here.",
+                    },
+                }
+            ]
         }
 
     def _graph_after_rule(self, state: MathGraphState) -> str:
-        if state.get("done"):
-            return "finalize"
         return "policy_generate"
 
     def _graph_policy_generate(self, state: MathGraphState) -> Dict[str, Any]:
@@ -545,6 +581,7 @@ class ReasoningAgent:
         route = self._route_from_graph_state(state)
         rule_context = self._rule_context_from_graph_state(state)
         round_id = int(state.get("round_id", 0))
+        active_tools = list(state.get("active_tools", [])) or self._active_tool_names_for_policy(route, parsed)
         candidates, generation_trace = self._generate_candidates(
             state["raw_problem"],
             state.get("idx", 0),
@@ -561,8 +598,22 @@ class ReasoningAgent:
                 "route_subfield": route.subfield,
                 "part_count": route.part_count,
                 "is_multi_part": route.is_multi_part,
+                "active_tools": active_tools,
+                "budgets": dict(route.budgets),
                 "reasoning_preview": self._preview(candidates[0]["raw_response"], limit=400) if candidates else "",
             },
+            "active_tools": active_tools,
+            "budgets": dict(route.budgets),
+            "latest_observations": [
+                {
+                    "step": "policy_generate",
+                    "content": {
+                        "round": round_id,
+                        "candidate_count": len(candidates),
+                        "active_tools": active_tools,
+                    },
+                }
+            ],
             "policy_candidates": candidates,
             "attempts": candidates,
             "compiled_candidates": candidates,
@@ -591,6 +642,24 @@ class ReasoningAgent:
         )
         candidate_pool = list(state.get("candidate_pool", [])) + scored_candidates
         selected, best_observed = self._select_candidate_from_pool(candidate_pool, scoring_trace, route)
+        selected_policy = selected.get("policy_artifact") if isinstance(selected, dict) else {}
+        if not isinstance(selected_policy, dict):
+            selected_policy = {}
+        best_policy = best_observed.get("policy_artifact") if isinstance(best_observed, dict) else {}
+        if not isinstance(best_policy, dict):
+            best_policy = {}
+
+        selected_plan = selected_policy.get("plan") if isinstance(selected_policy.get("plan"), list) else []
+        best_plan = best_policy.get("plan") if isinstance(best_policy.get("plan"), list) else []
+        selected_reroute = selected_policy.get("reroute_request") if isinstance(selected_policy.get("reroute_request"), dict) else {}
+        best_reroute = best_policy.get("reroute_request") if isinstance(best_policy.get("reroute_request"), dict) else {}
+
+        policy_action = str(selected_policy.get("action") or best_policy.get("action") or "stop").strip().lower()
+        policy_plan = list(selected_plan) if selected_plan else list(best_plan)
+        policy_candidate_answer = str((selected_policy.get("candidate_answer") if selected_policy else None) or (selected.get("answer", "") if isinstance(selected, dict) else "") or "").strip()
+        policy_reroute_request = selected_reroute or best_reroute
+        policy_decision_summary = str(selected_policy.get("decision_summary") or best_policy.get("decision_summary") or "").strip()
+        policy_current_step = self._safe_int(selected_policy.get("current_step"), self._safe_int(best_policy.get("current_step"), 0))
         accepted = [candidate for candidate in scored_candidates if self._candidate_is_acceptable(candidate, route)]
         repair_hint = ""
         errors: List[Dict[str, Any]] = []
@@ -606,31 +675,145 @@ class ReasoningAgent:
             )
             scoring_trace.append({"step": "verification_failed", "content": errors[-1]})
 
+        deterministic_verifications = [
+            event
+            for event in scoring_trace
+            if str(event.get("step", "")).startswith("verifier_deterministic_")
+        ]
+        llm_fallback_verifications = [
+            event
+            for event in scoring_trace
+            if str(event.get("step", "")).startswith("verifier_call_")
+            and event.get("content", {}).get("verification_mode") == "llm_fallback"
+        ]
+        verification_report = {
+            "passed": bool(selected),
+            "accepted_count": len(accepted),
+            "candidate_count": len(scored_candidates),
+            "best_observed_candidate_id": best_observed.get("candidate_id") if best_observed else None,
+            "selected_candidate_id": selected.get("candidate_id") if selected else None,
+            "verification_policy": "deterministic_first",
+            "deterministic_verification_count": len(deterministic_verifications),
+            "llm_fallback_verification_count": len(llm_fallback_verifications),
+            "llm_fallback_used": bool(llm_fallback_verifications),
+            "verifier_profile": route.verifier_profile,
+        }
+        verified_facts = []
+        if selected:
+            verified_facts.append(f"selected_answer={selected.get('answer', '')}")
+        if best_observed and best_observed is not selected:
+            verified_facts.append(f"best_observed_answer={best_observed.get('answer', '')}")
+
         return {
             "scored_candidates": scored_candidates,
             "candidate_pool": scored_candidates,
             "selected_candidate": selected or {},
             "best_observed_candidate": best_observed or {},
+            "verification_report": verification_report,
+            "verified_facts": verified_facts,
+            "latest_observations": [
+                {
+                    "step": "score_candidates",
+                    "content": {
+                        "candidate_count": len(scored_candidates),
+                        "accepted_count": len(accepted),
+                        "selected_candidate_id": selected.get("candidate_id") if selected else None,
+                        "best_observed_candidate_id": best_observed.get("candidate_id") if best_observed else None,
+                    },
+                }
+            ],
+            "policy_action": policy_action,
+            "policy_plan": policy_plan,
+            "policy_current_step": policy_current_step,
+            "policy_decision_summary": policy_decision_summary,
+            "policy_candidate_answer": policy_candidate_answer,
+            "policy_reroute_request": policy_reroute_request,
             "repair_hint": repair_hint,
             "errors": errors,
             "trace": scoring_trace,
         }
 
-    def _graph_after_score(self, state: MathGraphState) -> str:
-        if state.get("selected_candidate"):
+    def _graph_action_router(self, state: MathGraphState) -> Dict[str, Any]:
+        action = str(state.get("policy_action") or "").strip().lower()
+        round_id = int(state.get("round_id", 0))
+        active_tools = list(state.get("active_tools", []))
+        budgets = dict(state.get("budgets", {}) or {})
+        reroute_request = state.get("policy_reroute_request") or {}
+        if not isinstance(reroute_request, dict):
+            reroute_request = {}
+        repair_hint = str(
+            reroute_request.get("reason")
+            or reroute_request.get("capability")
+            or state.get("policy_decision_summary")
+            or state.get("repair_hint")
+            or ""
+        ).strip()
+        payload = {
+            "action": action or "stop",
+            "decision_summary": str(state.get("policy_decision_summary") or "").strip(),
+            "plan": list(state.get("policy_plan", [])),
+            "current_step": self._safe_int(state.get("policy_current_step"), 0),
+            "policy_action": action or "stop",
+            "policy_candidate_answer": str(state.get("policy_candidate_answer") or "").strip(),
+            "policy_reroute_request": reroute_request,
+            "repair_hint": repair_hint,
+            "active_tools": active_tools,
+            "budgets": budgets,
+        }
+        if action == "call_tools" and round_id + 1 < max(1, self.config.max_rounds):
+            payload["round_id"] = round_id + 1
+        return {
+            **payload,
+            "latest_observations": [
+                {
+                    "step": "action_router",
+                    "content": {
+                        "action": payload["action"],
+                        "current_step": payload["current_step"],
+                        "repair_hint": repair_hint,
+                    },
+                }
+            ],
+            "trace": [
+                {
+                    "step": "action_router",
+                    "content": payload,
+                }
+            ],
+        }
+
+    def _graph_after_action(self, state: MathGraphState) -> str:
+        action = str(state.get("policy_action") or "").strip().lower()
+        if action == "request_reroute":
+            return "route_adjust"
+        if action == "call_tools":
+            if int(state.get("round_id", 0)) + 1 < max(1, self.config.max_rounds):
+                return "policy_generate"
             return "finalize"
-        if int(state.get("round_id", 0)) + 1 >= max(1, self.config.max_rounds):
-            return "finalize"
-        return "route_adjust"
+        return "finalize"
 
     def _graph_route_adjust(self, state: MathGraphState) -> Dict[str, Any]:
         route = self._route_from_graph_state(state)
         repair_hint = str(state.get("repair_hint", ""))
         adjusted_route = self._adjust_route(route, repair_hint)
         payload = self._route_to_dict(adjusted_route)
+        parsed = self._parsed_problem_from_graph_state(state)
+        active_tools = self._active_tool_names_for_policy(adjusted_route, parsed)
         return {
             "route": payload,
             "routes": [payload],
+            "active_tools": active_tools,
+            "budgets": dict(adjusted_route.budgets),
+            "latest_observations": [
+                {
+                    "step": "route_adjust",
+                    "content": {
+                        "repair_hint": repair_hint,
+                        "active_tools": active_tools,
+                        "budgets": dict(adjusted_route.budgets),
+                    },
+                }
+            ],
             "round_id": int(state.get("round_id", 0)) + 1,
             "trace": [
                 {
@@ -653,9 +836,15 @@ class ReasoningAgent:
             structured_result = dict(rule_result)
         else:
             selected = state.get("selected_candidate") or {}
+            if not selected:
+                selected = state.get("best_observed_candidate") or {}
             if selected:
                 final_answer = str(selected.get("answer", ""))
                 structured_result = self._structured_from_candidate(selected, route).to_dict()
+                if not selected.get("passed_threshold", False):
+                    structured_result["solution_summary"] = "Verifier 未接受任何候选，返回结构检查通过的最佳候选。"
+                    structured_result["learning_hint"] = "该答案未经 verifier 接受，应在评测中保留未验证标记。"
+                    structured_result.setdefault("metadata", {})["unverified_fallback"] = True
             else:
                 final_answer = ""
                 structured_result = StructuredResult.llm(
@@ -683,6 +872,15 @@ class ReasoningAgent:
         return {
             "final_response": final_answer,
             "structured_result": structured_result,
+            "verification_report": {"finalized": True, "final_answer": final_answer},
+            "latest_observations": [
+                {
+                    "step": "finalize",
+                    "content": {
+                        "final_response": final_answer,
+                    },
+                }
+            ],
             "trace": [finalize_event],
         }
 
@@ -700,10 +898,20 @@ class ReasoningAgent:
             parsed=dict(state.get("parsed", {}) or {}),
             routes=list(routes),
             rules=list(rules),
+            active_tools=list(state.get("active_tools", [])),
+            verified_facts=list(state.get("verified_facts", [])),
+            latest_observations=list(state.get("latest_observations", [])),
             attempts=list(attempts),
             candidate_pool=list(candidate_pool),
             best_observed_candidate=best_observed_candidate,
             verified_solution=verified_solution,
+            verification_report=dict(state.get("verification_report", {}) or {}),
+            budgets=dict(state.get("budgets", {}) or {}),
+            policy_action=str(state.get("policy_action") or ""),
+            policy_plan=list(state.get("policy_plan", [])),
+            policy_current_step=ReasoningAgent._safe_int(state.get("policy_current_step"), 0),
+            policy_decision_summary=str(state.get("policy_decision_summary") or ""),
+            tool_feedback=list(state.get("tool_feedback", [])),
             errors=list(errors),
             history=list(state.get("trace", [])),
         )
@@ -730,6 +938,12 @@ class ReasoningAgent:
             subroutes=subroutes,
             need_tools=list(data.get("need_tools", [])),
             fallback=list(data.get("fallback", [])),
+            subject_candidates=list(data.get("subject_candidates", [])),
+            method_candidates=list(data.get("method_candidates", [])),
+            skills=list(data.get("skills", [])),
+            knowledge_cards=list(data.get("knowledge_cards", [])),
+            verifiers=list(data.get("verifiers", [])),
+            budgets=dict(data.get("budgets", {})),
         )
 
     def _route_from_graph_state(self, state: MathGraphState) -> RouteDecision:
@@ -753,6 +967,21 @@ class ReasoningAgent:
             is_multi_part=bool(data.get("is_multi_part", len(parts) > 1)),
             answer_format=str(data.get("answer_format", "multi_part" if len(parts) > 1 else "single")),
         )
+
+    @staticmethod
+    def _facts_from_parsed(parsed: ParsedProblem) -> List[str]:
+        facts: List[str] = []
+        if parsed.problem_type:
+            facts.append(f"problem_type={','.join(parsed.problem_type[:5])}")
+        if parsed.variables:
+            facts.append(f"variables={','.join(parsed.variables[:8])}")
+        if parsed.conditions:
+            facts.extend(f"condition={condition}" for condition in parsed.conditions[:6])
+        if parsed.target:
+            facts.append(f"target={parsed.target}")
+        if parsed.part_count > 1:
+            facts.append(f"part_count={parsed.part_count}")
+        return facts
 
     def _rule_context_from_graph_state(self, state: MathGraphState) -> RuleContext:
         data = state.get("rule_context", {}) or {}
@@ -964,12 +1193,14 @@ class ReasoningAgent:
         candidate_count = self._decide_candidate_count(subject, difficulty)
         subroutes = self._build_subroutes(subject, subfield, parsed)
         rule_priority = self._rule_priority_for_subfield(subfield) or self._rule_priority_for_subject(subject)
-        need_tools = self._tools_for_subfield(subfield) or self._tools_for_subject(subject)
+        base_tools = self._tools_for_subfield(subfield) or self._tools_for_subject(subject)
+        need_tools = list(dict.fromkeys(base_tools + self._rule_tool_names(rule_priority)))
         fallback = self._fallback_methods_for_subfield(subfield) or self._fallback_methods(subject)
         verifier_profile = self._verifier_profile_for_subfield(subfield)
         answer_format = "multi_part" if parsed and parsed.is_multi_part else self._answer_format_for_subfield(subfield)
         part_count = parsed.part_count if parsed else 1
         part_formats = [part.answer_type for part in parsed.parts] if parsed and parsed.parts else []
+        method_candidates = [subroute.method for subroute in subroutes]
         return RouteDecision(
             subject=subject,
             subfield=subfield,
@@ -985,7 +1216,70 @@ class ReasoningAgent:
             subroutes=subroutes,
             need_tools=need_tools,
             fallback=fallback,
+            subject_candidates=self._subject_candidates(subject, parsed),
+            method_candidates=method_candidates,
+            skills=self._skills_for_route(subject, subfield, method_candidates),
+            knowledge_cards=self._knowledge_cards_for_route(subfield, method_candidates),
+            verifiers=self._verifiers_for_route(verifier_profile, answer_format, need_tools),
+            budgets=self._budgets_for_route(difficulty),
         )
+
+    @staticmethod
+    def _rule_tool_names(rule_priority: List[str]) -> List[str]:
+        names = {
+            "simple_residue": "rule_simple_residue",
+            "elementary_calculus": "rule_elementary_calculus",
+            "linear_algebra_symbolic": "rule_linear_algebra_symbolic",
+            "number_theory_arithmetic": "rule_number_theory_arithmetic",
+            "combinatorics_counting": "rule_combinatorics_counting",
+            "finite_field_generator_count": "rule_finite_field_generator_count",
+            "cyclic_group_generator_count": "rule_cyclic_group_generator_count",
+            "zn_unit_count": "rule_zn_unit_count",
+        }
+        return [names[name] for name in rule_priority if name in names]
+
+    @staticmethod
+    def _subject_candidates(subject: str, parsed: ParsedProblem | None = None) -> List[Dict[str, Any]]:
+        candidates = [{"name": subject, "confidence": 0.82}]
+        if parsed:
+            for item in parsed.problem_type:
+                normalized = router_taxonomy.normalize_problem_type(item)
+                if normalized != "general" and normalized != subject and all(row["name"] != normalized for row in candidates):
+                    candidates.append({"name": normalized, "confidence": 0.45})
+        return candidates[:3]
+
+    @staticmethod
+    def _skills_for_route(subject: str, subfield: str, method_candidates: List[str]) -> List[str]:
+        skills = [f"{subject}_reasoning"]
+        if subfield != "general":
+            skills.append(f"{subfield}_skill")
+        skills.extend(f"{method}_skill" for method in method_candidates[:3] if method)
+        return list(dict.fromkeys(skills))
+
+    @staticmethod
+    def _knowledge_cards_for_route(subfield: str, method_candidates: List[str]) -> List[str]:
+        cards = []
+        if subfield != "general":
+            cards.append(f"{subfield}:definitions_and_conditions")
+            cards.append(f"{subfield}:common_pitfalls")
+        cards.extend(f"{method}:applicability" for method in method_candidates[:3] if method)
+        return list(dict.fromkeys(cards))
+
+    def _budgets_for_route(self, difficulty: str) -> Dict[str, int]:
+        if difficulty == "hard":
+            return {"tool_calls": 8, "reasoning_rounds": self.config.max_tool_rounds + 1, "reroutes": 1}
+        if difficulty == "medium":
+            return {"tool_calls": 5, "reasoning_rounds": self.config.max_tool_rounds + 1, "reroutes": 1}
+        return {"tool_calls": 3, "reasoning_rounds": max(1, self.config.max_tool_rounds), "reroutes": 1}
+
+    @staticmethod
+    def _verifiers_for_route(verifier_profile: str, answer_format: str, need_tools: List[str]) -> List[str]:
+        verifiers = ["structure_check", verifier_profile]
+        if any("sympy" in tool or "rule_" in tool for tool in need_tools):
+            verifiers.append("symbolic_or_rule_feedback_check")
+        if answer_format in {"number_or_expression", "integer", "number_or_fraction"}:
+            verifiers.append("numeric_sampling")
+        return list(dict.fromkeys(verifiers))
 
     @staticmethod
     def _normalize_problem_type(value: str) -> str:
@@ -1047,6 +1341,12 @@ class ReasoningAgent:
             "subroutes": [asdict(subroute) for subroute in route.subroutes],
             "need_tools": route.need_tools,
             "fallback": route.fallback,
+            "subject_candidates": route.subject_candidates,
+            "method_candidates": route.method_candidates,
+            "skills": route.skills,
+            "knowledge_cards": route.knowledge_cards,
+            "verifiers": route.verifiers,
+            "budgets": route.budgets,
         }
 
     @staticmethod
@@ -1373,7 +1673,7 @@ class ReasoningAgent:
         trace = []
         sample_times = route.candidate_count if route else self.config.policy_sample_times
         for sample_id in range(sample_times):
-            policy_artifact, policy_event = self._obtain_policy_artifact(
+            policy_artifact, policy_events = self._obtain_tool_augmented_policy_artifact(
                 problem,
                 idx,
                 sample_id,
@@ -1397,6 +1697,7 @@ class ReasoningAgent:
                     "raw_answer": raw_answer,
                     "policy_artifact": policy_artifact,
                     "compiled_artifact": compiler_artifact,
+                    "tool_feedback": policy_artifact.get("tool_feedback", []),
                     "content": json.dumps(policy_artifact, ensure_ascii=False),
                     "answer": answer,
                     "answer_valid": bool(answer) and not self._is_bad_short_answer(answer),
@@ -1406,7 +1707,7 @@ class ReasoningAgent:
                     "route_subfield": route.subfield if route else "general",
                 }
             )
-            trace.append(policy_event)
+            trace.extend(policy_events)
             trace.append(compiler_event)
             trace.append(
                 {
@@ -1425,6 +1726,101 @@ class ReasoningAgent:
                 }
             )
         return candidates, trace
+
+    def _obtain_tool_augmented_policy_artifact(
+        self,
+        problem: str,
+        idx: int,
+        sample_id: int,
+        route: RouteDecision | None = None,
+        rule_context: RuleContext | None = None,
+        parsed: ParsedProblem | None = None,
+        round_id: int = 0,
+    ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
+        tool_feedback: List[Dict[str, Any]] = []
+        events: List[Dict[str, Any]] = []
+        policy_artifact, policy_event = self._obtain_policy_artifact(
+            problem,
+            idx,
+            sample_id,
+            route,
+            rule_context,
+            parsed,
+            round_id,
+            tool_feedback=tool_feedback,
+        )
+        events.append(policy_event)
+        if not self.config.enable_dynamic_tools:
+            return policy_artifact, events
+
+        active_tools = self._active_tool_names_for_policy(route, parsed)
+        seen_request_ids: set[str] = set()
+        for tool_round in range(max(0, self.config.max_tool_rounds)):
+            action = str(policy_artifact.get("action") or "").strip().lower()
+            if action in {"submit_answer", "request_reroute", "stop"}:
+                policy_artifact["tool_feedback"] = tool_feedback
+                policy_artifact["active_tools"] = active_tools
+                if action == "request_reroute":
+                    policy_artifact["reroute_requested"] = True
+                events.append(
+                    {
+                        "step": f"policy_action_short_circuit_{round_id}_{sample_id}_{tool_round}",
+                        "content": {
+                            "round": round_id,
+                            "candidate_id": sample_id,
+                            "tool_round": tool_round,
+                            "action": action,
+                            "decision_summary": policy_artifact.get("decision_summary", ""),
+                        },
+                    }
+                )
+                break
+            requests = policy_artifact.get("tool_requests", [])
+            if not isinstance(requests, list) or not requests:
+                break
+            pending = [
+                request
+                for request in requests
+                if isinstance(request, dict) and str(request.get("id") or request.get("request_id") or request.get("tool_name")) not in seen_request_ids
+            ]
+            if not pending:
+                break
+            for request in pending:
+                seen_request_ids.add(str(request.get("id") or request.get("request_id") or request.get("tool_name")))
+            results = self.tool_dispatcher.execute_many(
+                pending,
+                max_calls=self.config.max_tool_calls_per_round,
+                active_tools=active_tools,
+            )
+            tool_feedback.extend(results)
+            events.append(
+                {
+                    "step": f"math_tool_dispatch_{round_id}_{sample_id}_{tool_round}",
+                    "content": {
+                        "round": round_id,
+                        "candidate_id": sample_id,
+                        "tool_round": tool_round,
+                        "active_tools": active_tools,
+                        "requests": pending,
+                        "results": results,
+                    },
+                }
+            )
+            policy_artifact, policy_event = self._obtain_policy_artifact(
+                problem,
+                idx,
+                sample_id,
+                route,
+                rule_context,
+                parsed,
+                round_id,
+                tool_feedback=tool_feedback,
+            )
+            events.append(policy_event)
+
+        policy_artifact["tool_feedback"] = tool_feedback
+        policy_artifact["active_tools"] = active_tools
+        return policy_artifact, events
 
     @staticmethod
     def _policy_max_tokens_for_route(route: RouteDecision | None) -> int:
@@ -1458,6 +1854,17 @@ class ReasoningAgent:
                 f"验证画像：{route.verifier_profile}\n"
                 f"答案格式：{route.answer_format}\n"
                 f"{part_text}"
+            )
+            route_summary += (
+                "Capability route package:\n"
+                f"subject_candidates: {json.dumps(route.subject_candidates, ensure_ascii=False)}\n"
+                f"method_candidates: {json.dumps(route.method_candidates, ensure_ascii=False)}\n"
+                f"skills: {json.dumps(route.skills, ensure_ascii=False)}\n"
+                f"tools: {json.dumps(route.need_tools, ensure_ascii=False)}\n"
+                f"knowledge_cards: {json.dumps(route.knowledge_cards, ensure_ascii=False)}\n"
+                f"verifiers: {json.dumps(route.verifiers, ensure_ascii=False)}\n"
+                f"budgets: {json.dumps(route.budgets, ensure_ascii=False)}\n"
+                "The route package is a resource guide, not a fixed solving path. The policy agent decides the actual steps.\n"
             )
         rule_summary = ""
         if rule_context:
@@ -1528,6 +1935,93 @@ class ReasoningAgent:
             f"原始输出尾部：\n{response_tail}\n"
         )
 
+    def _augment_policy_prompt_with_tools(
+        self,
+        prompt: str,
+        route: RouteDecision | None = None,
+        parsed: ParsedProblem | None = None,
+        tool_feedback: List[Dict[str, Any]] | None = None,
+    ) -> str:
+        tool_hints = self._tool_hints_for_policy(route, parsed)
+        tool_manual = self.tool_dispatcher.manual_for(tool_hints, limit=8)
+        return (
+            f"{prompt}\n\n"
+            "Dynamic math tools available for this problem:\n"
+            f"{json.dumps(tool_manual, ensure_ascii=False, indent=2)}\n\n"
+            "Optional tool request field:\n"
+            '{\n'
+            '  "tool_requests": [\n'
+            '    {\n'
+            '      "id": "t1",\n'
+            '      "tool_name": "limit_expr",\n'
+            '      "arguments": {"expression": "sin(x)/x", "variable": "x", "point": 0},\n'
+            '      "purpose": "verify exact calculation"\n'
+            '    }\n'
+            '  ]\n'
+            '}\n\n'
+            "Previous tool feedback. Trust these local execution results; do not invent tool results:\n"
+            f"{json.dumps(tool_feedback or [], ensure_ascii=False, indent=2)}\n\n"
+            "Tool feedback fields are standardized: status, result_type, evidence, retryable, error_type, message, cached.\n"
+            "If exact calculation is needed, return tool_requests and leave uncertain conclusions as UNKNOWN.\n"
+            "If tool feedback is already present, use it as evidence and produce final derived_conclusions.\n"
+        )
+
+    def _active_tool_names_for_policy(
+        self,
+        route: RouteDecision | None = None,
+        parsed: ParsedProblem | None = None,
+    ) -> List[str]:
+        tool_hints = self._tool_hints_for_policy(route, parsed)
+        return self.tool_dispatcher.active_tool_names(tool_hints, limit=8)
+
+    @staticmethod
+    def _tool_hints_for_policy(
+        route: RouteDecision | None = None,
+        parsed: ParsedProblem | None = None,
+    ) -> List[str]:
+        tool_hints: List[str] = []
+        if route:
+            tool_hints.extend(route.need_tools)
+            tool_hints.extend(route.rule_priority)
+            tool_hints.extend(subroute.method for subroute in route.subroutes)
+            tool_hints.extend(route.method_candidates)
+            tool_hints.extend(route.skills)
+        if parsed:
+            tool_hints.extend(parsed.possible_methods)
+            tool_hints.extend(parsed.problem_type)
+        return tool_hints
+
+    @staticmethod
+    def _normalize_plan_steps(value: Any) -> List[str]:
+        if not isinstance(value, list):
+            return []
+        steps: List[str] = []
+        for item in value:
+            text = str(item).strip()
+            if text:
+                steps.append(text)
+        return steps
+
+    @staticmethod
+    def _normalize_policy_action(data: Dict[str, Any], tool_requests: List[Dict[str, Any]]) -> str:
+        action = str(data.get("action") or "").strip().lower()
+        allowed = {"call_tools", "submit_answer", "request_reroute", "stop"}
+        if action in allowed:
+            return action
+        if data.get("reroute_request"):
+            return "request_reroute"
+        if tool_requests:
+            return "call_tools"
+        candidate_answer = data.get("candidate_answer")
+        if candidate_answer not in (None, "", [], {}):
+            return "submit_answer"
+        status = str(data.get("status") or "").strip().lower()
+        if status == "blocked":
+            return "stop"
+        if status == "complete":
+            return "submit_answer"
+        return "stop"
+
     def _obtain_policy_artifact(
         self,
         problem: str,
@@ -1537,8 +2031,11 @@ class ReasoningAgent:
         rule_context: RuleContext | None = None,
         parsed: ParsedProblem | None = None,
         round_id: int = 0,
+        tool_feedback: List[Dict[str, Any]] | None = None,
     ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         prompt = self._build_policy_prompt(problem, route, rule_context, parsed, round_id, sample_id)
+        if self.config.enable_dynamic_tools:
+            prompt = self._augment_policy_prompt_with_tools(prompt, route, parsed, tool_feedback)
         try:
             response = self.policy_agent(
                 prompt,
@@ -1551,9 +2048,17 @@ class ReasoningAgent:
                 "status": "partial",
                 "method": "unknown",
                 "confidence": 0.0,
+                "action": "stop",
+                "decision_summary": "",
+                "plan": [],
+                "current_step": 0,
                 "derived_conclusions": [],
                 "open_questions": [],
                 "notes": "",
+                "tool_requests": [],
+                "candidate_answer": None,
+                "reroute_request": None,
+                "tool_feedback": tool_feedback or [],
                 "parse_ok": False,
                 "request_failed": True,
                 "request_error": f"{type(exc).__name__}: {exc}",
@@ -1592,7 +2097,14 @@ class ReasoningAgent:
             and str(item.get("conclusion") or "").strip()
             and str(item.get("conclusion") or "").strip().upper() != "UNKNOWN"
         ]
-        needs_repair = (not policy_artifact.get("parse_ok", False)) or not meaningful_conclusions
+        requested_tools = policy_artifact.get("tool_requests", [])
+        has_tool_requests = isinstance(requested_tools, list) and bool(requested_tools)
+        action = str(policy_artifact.get("action") or "").strip().lower()
+        needs_repair = (
+            action not in {"stop", "request_reroute"}
+            and ((not policy_artifact.get("parse_ok", False)) or not meaningful_conclusions)
+            and not has_tool_requests
+        )
         if needs_repair:
             repair_prompt = self._build_policy_repair_prompt(problem, route, rule_context, parsed, round_id, sample_id, response)
             try:
@@ -1660,6 +2172,28 @@ class ReasoningAgent:
         }
         return policy_artifact, event
 
+    @staticmethod
+    def _normalize_tool_requests(value: Any) -> List[Dict[str, Any]]:
+        if not isinstance(value, list):
+            return []
+        requests: List[Dict[str, Any]] = []
+        for index, item in enumerate(value, start=1):
+            if not isinstance(item, dict):
+                continue
+            tool_name = str(item.get("tool_name") or item.get("name") or "").strip()
+            arguments = item.get("arguments") or {}
+            if not tool_name or not isinstance(arguments, dict):
+                continue
+            requests.append(
+                {
+                    "id": str(item.get("id") or item.get("request_id") or f"tool_{index}"),
+                    "tool_name": tool_name,
+                    "arguments": arguments,
+                    "purpose": str(item.get("purpose") or "").strip(),
+                }
+            )
+        return requests
+
     def _parse_policy_artifact(
         self,
         response: str,
@@ -1677,9 +2211,16 @@ class ReasoningAgent:
                 "status": "partial",
                 "method": "unknown",
                 "confidence": 0.0,
+                "action": "stop",
+                "decision_summary": "",
+                "plan": [],
+                "current_step": 0,
                 "derived_conclusions": [],
                 "open_questions": [],
                 "notes": "",
+                "tool_requests": [],
+                "candidate_answer": None,
+                "reroute_request": None,
                 "parse_ok": False,
                 "route_subject": route.subject if route else "general",
                 "route_subfield": route.subfield if route else "general",
@@ -1690,26 +2231,42 @@ class ReasoningAgent:
             }
 
         conclusions = []
+        notes = str(data.get("notes") or "").strip()
         raw_conclusions = data.get("derived_conclusions") if isinstance(data.get("derived_conclusions"), list) else []
         for index, item in enumerate(raw_conclusions, start=1):
             if not isinstance(item, dict):
                 continue
+            conclusion = str(item.get("conclusion") or "").strip()
+            evidence = str(item.get("evidence") or "").strip()
+            status = str(item.get("status") or "unknown").lower()
+            if self._conclusion_conflicts_with_support(conclusion, evidence, notes):
+                conclusion = "UNKNOWN"
+                status = "unknown"
             conclusions.append(
                 {
                     "part_id": self._safe_int(item.get("part_id"), index),
-                    "status": str(item.get("status") or "unknown").lower(),
-                    "conclusion": str(item.get("conclusion") or "").strip(),
-                    "evidence": str(item.get("evidence") or "").strip(),
+                    "status": status,
+                    "conclusion": conclusion,
+                    "evidence": evidence,
                 }
             )
+        tool_requests = self._normalize_tool_requests(data.get("tool_requests"))
+        action = self._normalize_policy_action(data, tool_requests)
 
         normalized = {
+            "action": action,
+            "decision_summary": str(data.get("decision_summary") or "").strip(),
+            "plan": self._normalize_plan_steps(data.get("plan")),
+            "current_step": self._safe_int(data.get("current_step"), 0),
             "status": str(data.get("status") or "partial").lower(),
             "method": str(data.get("method") or "unknown"),
             "confidence": self._safe_float(data.get("confidence"), 0.0),
             "derived_conclusions": conclusions,
             "open_questions": self._string_list(data.get("open_questions")),
             "notes": str(data.get("notes") or "").strip(),
+            "tool_requests": tool_requests,
+            "candidate_answer": data.get("candidate_answer"),
+            "reroute_request": data.get("reroute_request"),
             "parse_ok": True,
             "route_subject": route.subject if route else "general",
             "route_subfield": route.subfield if route else "general",
@@ -1719,6 +2276,25 @@ class ReasoningAgent:
             "normalized_response": json.dumps(data, ensure_ascii=False),
         }
         return normalized
+
+    @classmethod
+    def _conclusion_conflicts_with_support(cls, conclusion: str, evidence: str, notes: str = "") -> bool:
+        conclusion_number = cls._parse_number(cls._clean_answer(conclusion))
+        if conclusion_number is None:
+            return False
+        support = " ".join(part for part in (evidence, notes) if part).strip()
+        if not support:
+            return False
+        explicit_result_patterns = [
+            r"(?i)\b(?:final\s+answer|answer|maximum\s+value|minimum\s+value|optimal\s+value|optimum)\s*(?:is|=|:)\s*([+\-]?\d+(?:\.\d+)?(?:\s*/\s*[+\-]?\d+(?:\.\d+)?)?)",
+            r"(?:最终答案|答案|最大值|最小值|最优值)\s*(?:为|是|=|：|:)\s*([+\-]?\d+(?:\.\d+)?(?:\s*/\s*[+\-]?\d+(?:\.\d+)?)?)",
+        ]
+        supported_numbers = []
+        for pattern in explicit_result_patterns:
+            supported_numbers.extend(match.group(1) for match in re.finditer(pattern, support))
+        parsed_support = [cls._parse_number(value) for value in supported_numbers]
+        parsed_support = [value for value in parsed_support if value is not None]
+        return bool(parsed_support) and all(value != conclusion_number for value in parsed_support)
 
     def _extract_policy_artifact_from_text(
         self,
@@ -1736,12 +2312,19 @@ class ReasoningAgent:
         confidence = self._safe_float(self._extract_textual_field(response, ["confidence", "Confidence"], default=""), 0.85)
         notes = self._extract_textual_field(response, ["notes", "Notes"], default="")
         return {
+            "action": "submit_answer" if conclusions else "stop",
             "status": status,
             "method": method or "unknown",
             "confidence": confidence,
+            "decision_summary": "",
+            "plan": [],
+            "current_step": 0,
             "derived_conclusions": conclusions,
             "open_questions": [],
             "notes": notes,
+            "tool_requests": [],
+            "candidate_answer": None,
+            "reroute_request": None,
             "parse_ok": True,
             "parse_source": "text_fallback",
             "route_subject": route.subject if route else "general",
@@ -2003,81 +2586,19 @@ class ReasoningAgent:
         parsed: ParsedProblem | None = None,
         round_id: int = 0,
     ) -> Tuple[Dict[str, Any], Dict]:
-        derived_map: Dict[int, Dict[str, Any]] = {}
-        for item in policy_artifact.get("derived_conclusions", []) if isinstance(policy_artifact, dict) else []:
-            if not isinstance(item, dict):
-                continue
-            part_id = self._safe_int(item.get("part_id"), 0)
-            if part_id <= 0:
-                continue
-            derived_map[part_id] = item
-
-        expected_count = max(
-            1,
-            route.part_count if route else 1,
-            max(derived_map.keys()) if derived_map else 1,
-            len(parsed.parts) if parsed and parsed.parts else 1,
-        )
-        part_entries: List[Dict[str, Any]] = []
-        missing_parts: List[int] = []
-        for part_id in range(1, expected_count + 1):
-            source = derived_map.get(part_id, {})
-            conclusion = str(source.get("conclusion") or "").strip()
-            status = str(source.get("status") or "unknown").lower()
-            if not conclusion or self._is_placeholder_answer(conclusion):
-                conclusion = "UNKNOWN"
-            if conclusion == "UNKNOWN":
-                missing_parts.append(part_id)
-            part_entries.append(
+        compiler_artifact, event = answer_compiler.compile_answer(policy_artifact, route, parsed)
+        event["step"] = f"answer_compiler_{round_id}_{sample_id}"
+        if isinstance(event.get("content"), dict):
+            event["content"].update(
                 {
-                    "part_id": part_id,
-                    "answer": conclusion,
-                    "status": status,
-                    "evidence": str(source.get("evidence") or "").strip(),
+                    "round": round_id,
+                    "candidate_id": sample_id,
+                    "policy_artifact": policy_artifact,
+                    "response_preview": self._preview(str(policy_artifact.get("raw_response", "")), limit=600)
+                    if isinstance(policy_artifact, dict)
+                    else "",
                 }
             )
-        raw_answer = "\n".join(
-            ["[[ANSWER_BEGIN]]"]
-            + [f"[[PART_{entry['part_id']}]]\n{entry['answer']}" for entry in part_entries]
-            + ["[[ANSWER_END]]"]
-        )
-        if expected_count == 1 and not (route.is_multi_part if route else False):
-            answer = part_entries[0]["answer"] if part_entries else "UNKNOWN"
-        else:
-            answer = "\n".join(f"{entry['part_id']}. {entry['answer']}" for entry in part_entries).strip()
-        compiler_artifact = {
-            "raw_protocol": raw_answer,
-            "answer": answer,
-            "parts": part_entries,
-            "part_count": len(part_entries),
-            "missing_parts": missing_parts,
-            "protocol_valid": bool(raw_answer and answer),
-            "answer_valid": bool(answer) and not self._is_bad_short_answer(answer),
-            "needs_repair": self._needs_answer_repair(answer) or bool(missing_parts),
-            "route_subject": route.subject if route else "general",
-            "route_subfield": route.subfield if route else "general",
-            "answer_format": route.answer_format if route else "auto",
-            "policy_status": str(policy_artifact.get("status") or "partial"),
-            "policy_method": str(policy_artifact.get("method") or "unknown"),
-            "policy_confidence": self._safe_float(policy_artifact.get("confidence"), 0.0),
-            "policy_open_questions": list(policy_artifact.get("open_questions", [])) if isinstance(policy_artifact, dict) else [],
-            "policy_notes": str(policy_artifact.get("notes") or "") if isinstance(policy_artifact, dict) else "",
-        }
-        event = {
-            "step": f"answer_compiler_{round_id}_{sample_id}",
-            "content": {
-                "round": round_id,
-                "candidate_id": sample_id,
-                "raw_answer": raw_answer,
-                "answer": answer,
-                "compiled_artifact": compiler_artifact,
-                "answer_valid": compiler_artifact["answer_valid"],
-                "needs_repair": compiler_artifact["needs_repair"],
-                "protocol_valid": compiler_artifact["protocol_valid"],
-                "policy_artifact": policy_artifact,
-                "response_preview": self._preview(str(policy_artifact.get("raw_response", "")), limit=600),
-            },
-        }
         return compiler_artifact, event
 
     def _repair_answer(
@@ -2098,6 +2619,120 @@ class ReasoningAgent:
             return ("", ""), event
         return (raw_answer, answer), event
 
+    @staticmethod
+    def _verifier_allows_llm_fallback(route: RouteDecision | None) -> bool:
+        if route is None:
+            return True
+        return str(route.verifier_profile or "").strip().lower() == "llm_judge"
+
+    @staticmethod
+    def _answer_supports_math_fallback(text: str) -> bool:
+        cleaned = answer_check.normalize_text(text)
+        if not cleaned:
+            return False
+        if re.search(r"\d", cleaned):
+            return True
+        return any(
+            signal in cleaned
+            for signal in (
+                "\\frac",
+                "\\sqrt",
+                "\\sum",
+                "\\int",
+                "\\lim",
+                "\\sin",
+                "\\cos",
+                "\\tan",
+                "\\cot",
+                "\\ln",
+                "\\log",
+                "π",
+                "^",
+                "=",
+                "/",
+            )
+        )
+
+    @staticmethod
+    def _candidate_solution_text(candidate: str) -> str:
+        extracted = answer_check.extract_answer(candidate)
+        return extracted if extracted else candidate
+
+    def _deterministic_verification_stage(
+        self,
+        candidate: str,
+        candidate_answer: str,
+        route: RouteDecision | None = None,
+    ) -> Tuple[VerificationResult, Dict[str, Any], bool]:
+        candidate_solution = self._candidate_solution_text(candidate)
+        candidate_solution_normalized = answer_check.normalize_text(candidate_solution)
+        candidate_answer_normalized = answer_check.normalize_text(candidate_answer)
+        verifier_profile = route.verifier_profile if route else "llm_judge"
+        evidence = {
+            "verifier_profile": verifier_profile,
+            "candidate_solution": candidate_solution,
+            "candidate_solution_normalized": candidate_solution_normalized,
+            "candidate_answer": candidate_answer,
+            "candidate_answer_normalized": candidate_answer_normalized,
+        }
+
+        structure_check = self._validate_answer_structure(candidate_answer, route) if route else {
+            "valid": bool(candidate_answer.strip()),
+            "issues": [],
+            "missing_parts": [],
+        }
+        evidence["structure_valid"] = bool(structure_check["valid"])
+        evidence["missing_parts"] = list(structure_check.get("missing_parts", []))
+        evidence["structure_issues"] = list(structure_check.get("issues", []))
+        if not structure_check["valid"]:
+            return (
+                VerificationResult(
+                    verdict="B",
+                    valid=False,
+                    issues=list(structure_check["issues"]),
+                    repair_hint="候选最终答案格式不完整，先修复答案结构再进入数学验证。",
+                ),
+                evidence,
+                False,
+            )
+
+        support_check = answer_check.answers_match(candidate_answer, candidate_solution)
+        evidence["support_match_type"] = support_check.match_type
+        evidence["support_failure_type"] = support_check.failure_type
+        evidence["support_gold_match"] = support_check.gold_match
+
+        if support_check.gold_match:
+            return (
+                VerificationResult(verdict="A", valid=True, issues=[], repair_hint=""),
+                evidence,
+                True,
+            )
+
+        issues = [
+            {
+                "type": "answer_support_mismatch",
+                "message": "Candidate final answer does not match the answer extracted from the candidate solution.",
+            }
+        ]
+        repair_hint = "候选解答中的最终答案与答案协议块不一致，请重新整理最终答案。"
+        if not self._verifier_allows_llm_fallback(route):
+            return (
+                VerificationResult(verdict="B", valid=False, issues=issues, repair_hint=repair_hint),
+                evidence,
+                True,
+            )
+        if not self._answer_supports_math_fallback(candidate_answer):
+            return (
+                VerificationResult(verdict="B", valid=False, issues=issues, repair_hint=repair_hint),
+                evidence,
+                False,
+            )
+        return (
+            VerificationResult(verdict="B", valid=False, issues=issues, repair_hint=repair_hint),
+            evidence,
+            False,
+        )
+
     def _verify_candidate(
         self,
         problem: str,
@@ -2108,7 +2743,6 @@ class ReasoningAgent:
         round_id: int,
         route: RouteDecision | None = None,
     ) -> Tuple[float, List[Dict]]:
-        votes = []
         trace = []
         if self._needs_answer_repair(candidate_answer):
             return 0.0, [
@@ -2129,6 +2763,31 @@ class ReasoningAgent:
                     },
                 }
             ]
+        deterministic_result, evidence, needs_llm = self._deterministic_verification_stage(candidate, candidate_answer, route)
+        trace.append(
+            {
+                "step": f"verifier_deterministic_{round_id}_{candidate_id}",
+                "content": {
+                    "round": round_id,
+                    "candidate_id": candidate_id,
+                    "candidate_answer": candidate_answer,
+                    "route_subject": route.subject if route else "general",
+                    "route_subfield": route.subfield if route else "general",
+                    "verifier_profile": route.verifier_profile if route else "llm_judge",
+                    "verdict": deterministic_result.verdict,
+                    "valid": deterministic_result.valid,
+                    "issues": deterministic_result.issues,
+                    "repair_hint": deterministic_result.repair_hint,
+                    "needs_llm_fallback": needs_llm,
+                    **evidence,
+                },
+            }
+        )
+        if deterministic_result.valid:
+            return 1.0, trace
+        if not needs_llm:
+            return 0.0, trace
+        votes = []
         for vote_id in range(self.config.verifier_voting_times):
             try:
                 verdict = self.verifier_agent(
@@ -2177,6 +2836,7 @@ class ReasoningAgent:
                             "issues": parsed.issues,
                             "repair_hint": parsed.repair_hint,
                             "response_preview": f"{type(exc).__name__}: {exc}",
+                            "verification_mode": "llm_fallback",
                         },
                     }
                 )
@@ -2199,6 +2859,7 @@ class ReasoningAgent:
                         "issues": parsed.issues,
                         "repair_hint": parsed.repair_hint,
                         "response_preview": self._preview(verdict, limit=500),
+                        "verification_mode": "llm_fallback",
                     },
                 }
             )
@@ -2490,6 +3151,12 @@ class ReasoningAgent:
             subroutes=subroutes[:4],
             need_tools=route.need_tools,
             fallback=route.fallback + ([repair_hint] if repair_hint else []),
+            subject_candidates=route.subject_candidates,
+            method_candidates=[subroute.method for subroute in subroutes[:4]],
+            skills=route.skills,
+            knowledge_cards=route.knowledge_cards,
+            verifiers=route.verifiers,
+            budgets=route.budgets,
         )
 
     @staticmethod
@@ -2508,6 +3175,18 @@ class ReasoningAgent:
             "has_verified_solution": state.verified_solution is not None,
             "best_observed_candidate_id": state.best_observed_candidate.get("candidate_id") if state.best_observed_candidate else None,
             "best_observed_round": state.best_observed_candidate.get("round") if state.best_observed_candidate else None,
+            "active_tools": state.active_tools,
+            "active_tools_count": len(state.active_tools),
+            "verified_facts": state.verified_facts[-8:],
+            "verified_facts_count": len(state.verified_facts),
+            "latest_observations_count": len(state.latest_observations),
+            "verification_report": state.verification_report,
+            "budgets": state.budgets,
+            "policy_action": state.policy_action,
+            "policy_current_step": state.policy_current_step,
+            "policy_plan": state.policy_plan,
+            "policy_decision_summary": state.policy_decision_summary,
+            "tool_feedback_count": len(state.tool_feedback),
         }
 
     @staticmethod
@@ -2582,66 +3261,26 @@ class ReasoningAgent:
 
     @classmethod
     def _extract_final_answer(cls, text: str) -> str:
-        _, answer = cls._extract_final_answer_details(text)
-        return answer
+        _, answer = answer_extractor.structured_extract(text, None)
+        if answer:
+            return answer
+        return ""
 
     @classmethod
     def _extract_final_answer_details(cls, text: str) -> Tuple[str, str]:
-        raw_protocol, protocol_answer = cls._extract_protocol_answer_details(text, None)
-        if protocol_answer:
-            return raw_protocol, protocol_answer
-        return "", ""
+        return answer_extractor.extract_final_answer_details(text)
 
     @classmethod
     def _extract_protocol_answer_details(cls, text: str, route: RouteDecision | None = None) -> Tuple[str, str]:
-        raw_block = cls._answer_protocol_block(text)
-        if not raw_block:
-            return "", ""
-        parts = cls._parse_answer_protocol_parts(raw_block)
-        if not parts:
-            return raw_block.strip(), ""
-        expected_count = route.part_count if route and route.part_count > 0 else max(parts)
-        formatted_parts = []
-        for part_id in range(1, expected_count + 1):
-            value = cls._clean_answer(parts.get(part_id, ""))
-            if not value:
-                value = "UNKNOWN"
-            formatted_parts.append((part_id, value))
-        if route and route.is_multi_part:
-            answer = "\n".join(f"{part_id}. {value}" for part_id, value in formatted_parts)
-        elif expected_count > 1:
-            answer = "\n".join(f"{part_id}. {value}" for part_id, value in formatted_parts)
-        else:
-            answer = formatted_parts[0][1]
-        return raw_block.strip(), cls._clean_answer(answer)
+        return answer_extractor.structured_extract(text, route)
 
     @staticmethod
     def _answer_protocol_block(text: str) -> str:
-        match = re.search(
-            r"\[\[ANSWER_BEGIN\]\](.*?)\[\[ANSWER_END\]\]",
-            text,
-            flags=re.IGNORECASE | re.DOTALL,
-        )
-        if not match:
-            return ""
-        return match.group(1).strip()
+        return answer_extractor.answer_protocol_block(text)
 
     @classmethod
     def _parse_answer_protocol_parts(cls, block: str) -> Dict[int, str]:
-        pattern = re.compile(r"\[\[PART_(\d+)\]\]", flags=re.IGNORECASE)
-        matches = list(pattern.finditer(block))
-        if not matches:
-            cleaned = cls._clean_answer(block)
-            return {1: cleaned} if cleaned else {}
-        parts: Dict[int, str] = {}
-        for index, match in enumerate(matches):
-            part_id = cls._safe_int(match.group(1), index + 1)
-            start = match.end()
-            end = matches[index + 1].start() if index + 1 < len(matches) else len(block)
-            value = cls._clean_answer(block[start:end].strip())
-            if part_id > 0:
-                parts[part_id] = value
-        return parts
+        return answer_extractor.parse_answer_protocol_parts(block)
 
     @staticmethod
     def _preview(text: str, limit: int = 800) -> str:
@@ -2675,26 +3314,7 @@ class ReasoningAgent:
 
     @classmethod
     def _clean_answer(cls, value: str) -> str:
-        value = value.replace("\r\n", "\n").replace("\r", "\n").strip()
-        if ReasoningAgent._is_placeholder_answer(value):
-            return ""
-        if value.startswith("```"):
-            value = re.sub(r"^```(?:[a-zA-Z0-9_-]+)?\s*", "", value)
-            value = re.sub(r"\s*```$", "", value).strip()
-        value = value.replace("\\,", "")
-        value = value.strip("`*_：:，,。.;；!！?？ ")
-        if value.startswith("$$") and value.endswith("$$") and len(value) >= 4:
-            value = value[2:-2].strip()
-        elif value.startswith("$") and value.endswith("$") and len(value) >= 2:
-            value = value[1:-1].strip()
-        value = re.sub(r"^\\\(|\\\)$", "", value).strip()
-        value = re.sub(r"^\\\[|\\\]$", "", value).strip()
-        value = value.strip("`*_：:，,。.;；!！?？ ")
-        if cls._looks_like_structured_answer(value):
-            return value.replace("，", ",")
-        if ReasoningAgent._is_placeholder_answer(value):
-            return ""
-        return value
+        return answer_extractor.sanitize(value)
 
     @staticmethod
     def _is_bad_short_answer(value: str) -> bool:
@@ -2760,6 +3380,13 @@ class ReasoningAgent:
             "answer for item",
             "sub-question",
             "sub-problem",
+            "e.g.",
+            "for example",
+            "not including labels",
+            "result only",
+            "value only",
+            "output format",
+            "should be the result",
         ]
         if any(marker in lowered for marker in placeholder_markers):
             return True
@@ -2796,3 +3423,4 @@ class ReasoningAgent:
 
 
 # ===================== PARTICIPANT DESIGN AREA END =====================
+
