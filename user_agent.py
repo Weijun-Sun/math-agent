@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import json
 import re
+import operator
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
-from typing import Any, Dict, Iterable, List, Tuple
+from typing import Annotated, Any, Dict, List, Tuple, TypedDict
+
+from langgraph.graph import END, START, StateGraph
 
 from llm_client import InternChatClient
 from agent_core.math_types import StructuredResult
@@ -33,20 +37,64 @@ class SimpleAgent:
 
 # ==================== PARTICIPANT DESIGN AREA START ====================
 
-POLICY_PROMPT = """你是一个严谨的数学解题智能体。
-请解决用户给出的数学问题，并给出简洁、可靠的推导和最终答案。
+POLICY_PROMPT = """你是一个严谨的数学解题 policy agent。
+只输出 JSON 对象，不要输出解释性文字、代码块、FINAL_ANSWER 或任何答案提交协议。
+
+JSON 结构：
+{
+  "status": "complete" | "partial" | "blocked",
+  "method": "string",
+  "confidence": 0.0,
+  "derived_conclusions": [
+    {
+      "part_id": 1,
+      "status": "complete" | "partial" | "unknown",
+      "conclusion": "string",
+      "evidence": "string"
+    }
+  ],
+  "open_questions": ["string"],
+  "notes": "string"
+}
 
 要求：
-1. 不要输出内心思考过程，不要写 "thinking process"。
-2. 正式输出必须先给出 FINAL_ANSWER 区块，再给出必要的简洁推导。
-3. 不要写 "The user wants me"、"Analysis"、"Drafting"、"Let's check"、草稿、计划、检查、行数统计或格式说明。
-4. 单题使用 `FINAL_ANSWER: <答案>`。
-5. 多题或长表达式使用：
-FINAL_ANSWER:
-1. ...
-2. ...
-6. 多问必须按题目顺序完整编号，不能遗漏任何一问。
-7. 不要复述这些格式要求，不要输出占位符，不要在 FINAL_ANSWER 区块之前输出任务分析。
+1. derived_conclusions 只写你已经明确推出的结论，不要猜测。
+2. 如果是单问，也要使用 part_id = 1。
+3. 如果某一问没有明确结论，就不要编造。
+4. conclusion 只写结果本身，不要附带题面标签或等号；例如写 "-1"，不要写 "F'(5) = -1"。
+5. 不要输出 JSON 以外的任何内容。
+"""
+
+POLICY_REPAIR_PROMPT = """你是一个 JSON 修复器，不是解题器。
+你会收到一段已经包含数学推导或局部结论的文本，你的任务只是把它整理成合法 JSON。
+
+只输出 JSON 对象，不要输出解释性文字、代码块、思考过程或 FINAL_ANSWER 协议。
+
+JSON 结构必须和 policy agent 一致：
+{
+  "status": "complete" | "partial" | "blocked",
+  "method": "string",
+  "confidence": 0.0,
+  "derived_conclusions": [
+    {
+      "part_id": 1,
+      "status": "complete" | "partial" | "unknown",
+      "conclusion": "string",
+      "evidence": "string"
+    }
+  ],
+  "open_questions": ["string"],
+  "notes": "string"
+}
+
+要求：
+1. 只能使用原文中已经明确出现或可以直接整理出的结论。
+2. 不要重新求解题目。
+3. 不要编造不存在的结论。
+4. 如果原文没有明确结论，对应 part 写 UNKNOWN。
+5. 如果是单问，也要使用 part_id = 1。
+6. conclusion 只保留答案本身，不要保留题面中的等式左侧。
+7. 只输出 JSON。
 """
 
 EXTRACT_PROMPT = """你是数学读题 Agent。
@@ -82,22 +130,27 @@ EXTRACT_PROMPT = """你是数学读题 Agent。
 5. 不要输出 JSON 以外的任何解释。
 """
 
-EXTRACTOR_PROMPT = """你是一个答案抽取器。
-请从候选解答中整理数学题的最终答案。
+ANSWER_COMPILER_PROMPT = """你是一个数学答案编译器，不是解题器。
+你将收到题目、子问题列表、候选解答。
 
-要求：
-1. 只输出 FINAL_ANSWER 答案块，不要解释。
-2. 如果是单个短答案，输出：FINAL_ANSWER: <答案>
-3. 如果是多个小问、坐标列表、级数、积分结果或长表达式，输出：
-FINAL_ANSWER:
-1. ...
-2. ...
-4. 不要重新解题，只根据候选解答已经推出的结论整理答案。
-5. 不要改写数学结构，不要把 \frac{a}{b} 改成 a/b，不要删除分母括号，不要改写上下标结合关系。
-6. 如果候选解答没有显式 FINAL_ANSWER，但正文中已经出现完整结论，必须把这个结论整理出来。
-7. 如果候选解答被截断，但截断前已经出现完整最终表达式，也要抽取这个完整表达式。
-8. 如果题目要求多个小问，必须尽量输出所有小问；不要只输出一个数字或一个系数。
-9. 如果候选解答确实没有推出明确结论，输出：FINAL_ANSWER: UNKNOWN
+你的任务只是把候选解答中已经推出的结论整理成固定协议，不要重新解题。
+
+必须严格输出：
+[[ANSWER_BEGIN]]
+[[PART_1]]
+第一问答案
+[[PART_2]]
+第二问答案
+[[ANSWER_END]]
+
+规则：
+1. 必须输出全部子问题。
+2. 不要输出解释、分析、思考过程、草稿或检查。
+3. 不要使用占位符。
+4. 不要省略公式中的分母、括号、上下标和求和范围。
+5. 原样保留 LaTeX 数学结构。
+6. 如果候选解答没有给出某一问的结论，该问输出 UNKNOWN。
+7. 单问题目也必须使用 PART_1。
 """
 
 VERIFIER_PROMPT = """你是一个数学验证 Agent。
@@ -213,148 +266,500 @@ class MathState:
     history: List[Dict[str, Any]] = field(default_factory=list)
 
 
+class MathGraphState(TypedDict, total=False):
+    raw_problem: str
+    idx: Any
+    parsed: Dict[str, Any]
+    route: Dict[str, Any]
+    rule_context: Dict[str, Any]
+    rule_result: Dict[str, Any]
+    policy_artifact: Dict[str, Any]
+    compiled_artifact: Dict[str, Any]
+    round_id: int
+    repair_hint: str
+    policy_candidates: List[Dict[str, Any]]
+    compiled_candidates: List[Dict[str, Any]]
+    scored_candidates: List[Dict[str, Any]]
+    candidate_pool: Annotated[List[Dict[str, Any]], operator.add]
+    attempts: Annotated[List[Dict[str, Any]], operator.add]
+    routes: Annotated[List[Dict[str, Any]], operator.add]
+    rules: Annotated[List[Dict[str, Any]], operator.add]
+    errors: Annotated[List[Dict[str, Any]], operator.add]
+    trace: Annotated[List[Dict[str, Any]], operator.add]
+    best_observed_candidate: Dict[str, Any]
+    selected_candidate: Dict[str, Any]
+    verified_solution: Dict[str, Any]
+    final_response: str
+    structured_result: Dict[str, Any]
+    done: bool
+
+
 class ReasoningAgent:
     """Meta-agent orchestrator with specialist sub-agent hooks."""
 
     def __init__(self, client: InternChatClient, config: AgentConfig | None = None) -> None:
         self.config = config or AgentConfig()
         self.policy_agent = SimpleAgent(client, POLICY_PROMPT, "policy_agent")
+        self.policy_repair_agent = SimpleAgent(client, POLICY_REPAIR_PROMPT, "policy_repair_agent")
         self.extract_agent = SimpleAgent(client, EXTRACT_PROMPT, "extract_agent")
         self.verifier_agent = SimpleAgent(client, VERIFIER_PROMPT, "verifier_agent")
-        self.extractor_agent = SimpleAgent(client, EXTRACTOR_PROMPT, "extractor_agent")
+        self.graph = self._build_graph()
 
     def solve(self, problem: str, metadata: Dict) -> Dict:
-        idx = metadata.get("idx", 0)
-        trace = []
-        state = MathState(raw_problem=problem)
+        graph_state: MathGraphState = {
+            "raw_problem": problem,
+            "idx": metadata.get("idx", 0),
+            "round_id": 0,
+            "repair_hint": "",
+            "policy_artifact": {},
+            "compiled_artifact": {},
+            "policy_candidates": [],
+            "compiled_candidates": [],
+            "scored_candidates": [],
+            "candidate_pool": [],
+            "attempts": [],
+            "routes": [],
+            "rules": [],
+            "errors": [],
+            "trace": [],
+            "done": False,
+        }
+        try:
+            final_state = self.graph.invoke(graph_state)
+        except Exception as exc:  # noqa: BLE001 - keep per-item execution resilient.
+            final_state = {
+                "final_response": "UNKNOWN",
+                "structured_result": StructuredResult.llm(
+                    "UNKNOWN",
+                    subject="general",
+                    subfield="general",
+                    confidence=0.0,
+                    summary="LangGraph 流程执行失败。",
+                    hint="检查 extract / verifier / policy 请求是否返回异常。",
+                    metadata={
+                        "state_summary": self._state_summary(self._math_state_from_graph_state(graph_state)),
+                        "error": f"{type(exc).__name__}: {exc}",
+                    },
+                ).to_dict(),
+                "trace": [
+                    {
+                        "step": "graph_error",
+                        "content": {
+                            "error": f"{type(exc).__name__}: {exc}",
+                            "state_summary": self._state_summary(self._math_state_from_graph_state(graph_state)),
+                        },
+                    }
+                ],
+            }
+        final_response = str(final_state.get("final_response", "") or "")
+        structured_result = final_state.get("structured_result")
+        if not isinstance(structured_result, dict):
+            structured_result = {}
+        trace = final_state.get("trace", [])
+        if not final_response.strip():
+            final_response = "UNKNOWN"
+        if not structured_result:
+            structured_result = StructuredResult.llm(
+                final_response,
+                subject=(final_state.get("route", {}) or {}).get("subject", "general"),
+                subfield=(final_state.get("route", {}) or {}).get("subfield", "general"),
+                confidence=0.0,
+                summary="LangGraph 流程结束时未获得可验证答案。",
+                hint="检查路由、协议编译和 verifier 阶段。",
+                metadata={"state_summary": self._state_summary(self._math_state_from_graph_state(final_state))},
+            ).to_dict()
+        return {
+            "final_response": final_response,
+            "structured_result": structured_result,
+            "trace": trace,
+        }
 
-        parsed = self._extract_problem(problem, idx)
-        state.parsed = asdict(parsed)
-        self._record_state_event(trace, state, "extract_agent", state.parsed)
+    def _build_graph(self):
+        graph = StateGraph(MathGraphState)
+        graph.add_node("extract", self._graph_extract)
+        graph.add_node("route", self._graph_route)
+        graph.add_node("rule_context", self._graph_rule_context)
+        graph.add_node("rule_solve", self._graph_rule_solve)
+        graph.add_node("policy_generate", self._graph_policy_generate)
+        graph.add_node("score_candidates", self._graph_score_candidates)
+        graph.add_node("route_adjust", self._graph_route_adjust)
+        graph.add_node("finalize", self._graph_finalize)
 
-        route = self._route_problem(problem, parsed)
-        state.routes.append(self._route_to_dict(route))
-        trace.append(
+        graph.add_edge(START, "extract")
+        graph.add_edge("extract", "route")
+        graph.add_edge("route", "rule_context")
+        graph.add_edge("rule_context", "rule_solve")
+        graph.add_conditional_edges(
+            "rule_solve",
+            self._graph_after_rule,
             {
-                "step": "meta_route",
+                "policy_generate": "policy_generate",
+                "finalize": "finalize",
+            },
+        )
+        graph.add_edge("policy_generate", "score_candidates")
+        graph.add_conditional_edges(
+            "score_candidates",
+            self._graph_after_score,
+            {
+                "route_adjust": "route_adjust",
+                "finalize": "finalize",
+            },
+        )
+        graph.add_edge("route_adjust", "policy_generate")
+        graph.add_edge("finalize", END)
+        return graph.compile()
+
+    def _graph_extract(self, state: MathGraphState) -> Dict[str, Any]:
+        idx = state.get("idx", 0)
+        parsed = self._extract_problem(state["raw_problem"], idx)
+        payload = asdict(parsed)
+        return {
+            "parsed": payload,
+            "trace": [{"step": "extract_agent", "content": payload}],
+        }
+
+    def _graph_route(self, state: MathGraphState) -> Dict[str, Any]:
+        parsed = self._parsed_problem_from_graph_state(state)
+        route = self._route_problem(state["raw_problem"], parsed)
+        payload = self._route_to_dict(route)
+        return {
+            "route": payload,
+            "routes": [payload],
+            "trace": [
+                {
+                    "step": "meta_route",
+                    "content": {
+                        "subject": route.subject,
+                        "subfield": route.subfield,
+                        "difficulty": route.difficulty,
+                        "rule_priority": route.rule_priority,
+                        "candidate_count": route.candidate_count,
+                        "verifier_enabled": route.verifier_enabled,
+                        "verifier_profile": route.verifier_profile,
+                        "answer_format": route.answer_format,
+                        "subroutes": [asdict(subroute) for subroute in route.subroutes],
+                        "need_tools": route.need_tools,
+                        "fallback": route.fallback,
+                    },
+                },
+                {"step": "route_agent", "content": payload},
+            ],
+        }
+
+    def _graph_rule_context(self, state: MathGraphState) -> Dict[str, Any]:
+        parsed = self._parsed_problem_from_graph_state(state)
+        route = self._route_from_graph_state(state)
+        rule_context = self._retrieve_rules(parsed, route)
+        payload = asdict(rule_context)
+        return {
+            "rule_context": payload,
+            "rules": [payload],
+            "trace": [{"step": "rule_agent", "content": payload}],
+        }
+
+    def _graph_rule_solve(self, state: MathGraphState) -> Dict[str, Any]:
+        route = self._route_from_graph_state(state)
+        if not self.config.enable_rules:
+            return {
+                "trace": [
+                    {
+                        "step": "rule_solver_skip",
+                        "content": {"reason": "rules_disabled", "route_subfield": route.subfield},
+                    }
+                ]
+            }
+
+        rule_result = self._try_rule_solve(state["raw_problem"], route)
+        if not rule_result:
+            return {
+                "trace": [
+                    {
+                        "step": "rule_solver_skip",
+                        "content": {"reason": "no_rule_match", "route_subfield": route.subfield},
+                    }
+                ]
+            }
+
+        rule_candidate = {
+            "round": 0,
+            "candidate_id": 0,
+            "source": "rule_agent",
+            "raw_response": rule_result.solution_summary,
+            "raw_answer": rule_result.final_answer,
+            "raw_policy_answer": "",
+            "content": rule_result.solution_summary,
+            "answer": rule_result.final_answer,
+            "answer_valid": True,
+            "precheck_valid": True,
+            "passed_threshold": True,
+            "failure_type": "",
+            "missing_parts": [],
+            "confidence_score": 1.0,
+            "verifier_score": 1.0,
+            "consensus_score": 1.0,
+            "route_subject": route.subject,
+            "route_subfield": route.subfield,
+            "verifier_profile": route.verifier_profile,
+            "answer_format": route.answer_format,
+        }
+        rule_result_dict = rule_result.to_dict()
+        trace = [
+            {
+                "step": "rule_solver",
                 "content": {
-                    "subject": route.subject,
-                    "subfield": route.subfield,
-                    "difficulty": route.difficulty,
-                    "rule_priority": route.rule_priority,
-                    "candidate_count": route.candidate_count,
-                    "verifier_enabled": route.verifier_enabled,
-                    "verifier_profile": route.verifier_profile,
-                    "answer_format": route.answer_format,
-                    "subroutes": [asdict(subroute) for subroute in route.subroutes],
-                    "need_tools": route.need_tools,
-                    "fallback": route.fallback,
+                    "rule": rule_result.rule,
+                    "answer": rule_result.final_answer,
+                    "engine": rule_result.engine,
+                    "route_subfield": route.subfield,
+                    "structured_result": rule_result_dict,
+                    "applicable_rules": state.get("rule_context", {}).get("applicable_rules", []),
+                    "forbidden_steps": state.get("rule_context", {}).get("forbidden_steps", []),
                 },
             }
-        )
-        self._record_state_event(trace, state, "route_agent", state.routes[-1])
-
-        rule_context = self._retrieve_rules(parsed, route)
-        state.rules.append(asdict(rule_context))
-        self._record_state_event(trace, state, "rule_agent", state.rules[-1])
-
-        rule_result = self._try_rule_solve(problem, route) if self.config.enable_rules else None
-        if rule_result:
-            rule_candidate = {
-                "round": 0,
-                "candidate_id": 0,
-                "source": "rule_agent",
-                "raw_response": rule_result.solution_summary,
-                "raw_answer": rule_result.final_answer,
-                "raw_policy_answer": "",
-                "content": rule_result.solution_summary,
-                "answer": rule_result.final_answer,
-                "answer_valid": True,
-                "precheck_valid": True,
-                "passed_threshold": True,
-                "failure_type": "",
-                "missing_parts": [],
-                "confidence_score": 1.0,
-                "verifier_score": 1.0,
-                "consensus_score": 1.0,
-                "route_subject": route.subject,
-                "route_subfield": route.subfield,
-                "verifier_profile": route.verifier_profile,
-                "answer_format": route.answer_format,
-            }
-            state.candidate_pool.append(rule_candidate)
-            state.best_observed_candidate = rule_candidate
-            state.verified_solution = {
+        ]
+        return {
+            "rule_result": rule_result_dict,
+            "candidate_pool": [rule_candidate],
+            "best_observed_candidate": rule_candidate,
+            "selected_candidate": rule_candidate,
+            "verified_solution": {
                 "answer": rule_result.final_answer,
                 "source": "rule_agent",
                 "rule": rule_result.rule,
-                "structured_result": rule_result.to_dict(),
+                "structured_result": rule_result_dict,
+            },
+            "final_response": rule_result.final_answer,
+            "structured_result": rule_result_dict,
+            "done": True,
+            "trace": trace,
+        }
+
+    def _graph_after_rule(self, state: MathGraphState) -> str:
+        if state.get("done"):
+            return "finalize"
+        return "policy_generate"
+
+    def _graph_policy_generate(self, state: MathGraphState) -> Dict[str, Any]:
+        parsed = self._parsed_problem_from_graph_state(state)
+        route = self._route_from_graph_state(state)
+        rule_context = self._rule_context_from_graph_state(state)
+        round_id = int(state.get("round_id", 0))
+        candidates, generation_trace = self._generate_candidates(
+            state["raw_problem"],
+            state.get("idx", 0),
+            route,
+            rule_context,
+            parsed,
+            round_id,
+        )
+        return {
+            "policy_artifact": {
+                "round": round_id,
+                "candidate_count": len(candidates),
+                "route_subject": route.subject,
+                "route_subfield": route.subfield,
+                "part_count": route.part_count,
+                "is_multi_part": route.is_multi_part,
+                "reasoning_preview": self._preview(candidates[0]["raw_response"], limit=400) if candidates else "",
+            },
+            "policy_candidates": candidates,
+            "attempts": candidates,
+            "compiled_candidates": candidates,
+            "trace": generation_trace,
+        }
+
+    def _graph_score_candidates(self, state: MathGraphState) -> Dict[str, Any]:
+        route = self._route_from_graph_state(state)
+        candidates = list(state.get("compiled_candidates", []))
+        if not candidates:
+            error = {
+                "round": int(state.get("round_id", 0)),
+                "type": "empty_generation",
+                "message": "No candidates generated.",
             }
-            trace.append(
-                {
-                    "step": "rule_solver",
-                    "content": {
-                        "rule": rule_result.rule,
-                        "answer": rule_result.final_answer,
-                        "engine": rule_result.engine,
-                        "route_subfield": route.subfield,
-                        "structured_result": rule_result.to_dict(),
-                        "applicable_rules": rule_context.applicable_rules,
-                        "forbidden_steps": rule_context.forbidden_steps,
-                    },
-                }
-            )
-            self._select_candidate_from_pool(state.candidate_pool, trace, route)
-            return self._finish(rule_result.final_answer, trace, state, rule_result)
+            return {
+                "errors": [error],
+                "trace": [{"step": "verification_failed", "content": error}],
+            }
 
+        scored_candidates, scoring_trace = self._score_candidates(
+            state["raw_problem"],
+            candidates,
+            state.get("idx", 0),
+            route,
+        )
+        candidate_pool = list(state.get("candidate_pool", [])) + scored_candidates
+        selected, best_observed = self._select_candidate_from_pool(candidate_pool, scoring_trace, route)
+        accepted = [candidate for candidate in scored_candidates if self._candidate_is_acceptable(candidate, route)]
         repair_hint = ""
-        for round_id in range(max(1, self.config.max_rounds)):
-            round_route = route if round_id == 0 else self._adjust_route(route, repair_hint)
-            if round_id > 0:
-                state.routes.append(self._route_to_dict(round_route))
-                self._record_state_event(
-                    trace,
-                    state,
-                    "route_adjust",
-                    {"round": round_id, "repair_hint": repair_hint, "route": state.routes[-1]},
-                )
-
-            candidates, generation_trace = self._generate_candidates(problem, idx, round_route, rule_context, parsed, round_id)
-            trace.extend(generation_trace)
-            state.attempts.extend(candidates)
-
-            if not candidates:
-                state.errors.append({"round": round_id, "type": "empty_generation", "message": "No candidates generated."})
-                continue
-
-            scored_candidates, scoring_trace = self._score_candidates(problem, candidates, idx, round_route)
-            trace.extend(scoring_trace)
-            state.candidate_pool.extend(scored_candidates)
-
-            best = self._select_final_candidate(scored_candidates, trace, round_id=round_id)
-            accepted = [candidate for candidate in scored_candidates if self._candidate_is_acceptable(candidate, round_route)]
-            if accepted:
-                repair_hint = ""
-                continue
-
+        errors: List[Dict[str, Any]] = []
+        if not accepted:
             repair_hint = self._latest_repair_hint(scoring_trace)
-            state.errors.append(
+            errors.append(
                 {
-                    "round": round_id,
+                    "round": int(state.get("round_id", 0)),
                     "type": "verification_failed",
                     "message": "No candidate passed verifier threshold.",
                     "repair_hint": repair_hint,
                 }
             )
-            self._record_state_event(trace, state, "verification_failed", state.errors[-1])
+            scoring_trace.append({"step": "verification_failed", "content": errors[-1]})
 
-        selected, best_observed = self._select_candidate_from_pool(state.candidate_pool, trace, route)
-        state.best_observed_candidate = best_observed
-        if selected:
-            state.verified_solution = selected
-            structured = self._structured_from_candidate(selected, route)
-            return self._finish(selected["answer"], trace, state, structured)
-        return self._finish("", trace, state)
+        return {
+            "scored_candidates": scored_candidates,
+            "candidate_pool": scored_candidates,
+            "selected_candidate": selected or {},
+            "best_observed_candidate": best_observed or {},
+            "repair_hint": repair_hint,
+            "errors": errors,
+            "trace": scoring_trace,
+        }
+
+    def _graph_after_score(self, state: MathGraphState) -> str:
+        if state.get("selected_candidate"):
+            return "finalize"
+        if int(state.get("round_id", 0)) + 1 >= max(1, self.config.max_rounds):
+            return "finalize"
+        return "route_adjust"
+
+    def _graph_route_adjust(self, state: MathGraphState) -> Dict[str, Any]:
+        route = self._route_from_graph_state(state)
+        repair_hint = str(state.get("repair_hint", ""))
+        adjusted_route = self._adjust_route(route, repair_hint)
+        payload = self._route_to_dict(adjusted_route)
+        return {
+            "route": payload,
+            "routes": [payload],
+            "round_id": int(state.get("round_id", 0)) + 1,
+            "trace": [
+                {
+                    "step": "route_adjust",
+                    "content": {
+                        "round": int(state.get("round_id", 0)) + 1,
+                        "repair_hint": repair_hint,
+                        "route": payload,
+                    },
+                }
+            ],
+        }
+
+    def _graph_finalize(self, state: MathGraphState) -> Dict[str, Any]:
+        math_state = self._math_state_from_graph_state(state)
+        route = self._route_from_graph_state(state)
+        rule_result = state.get("rule_result") or {}
+        if isinstance(rule_result, dict) and rule_result:
+            final_answer = str(state.get("final_response") or rule_result.get("final_answer", "") or "")
+            structured_result = dict(rule_result)
+        else:
+            selected = state.get("selected_candidate") or {}
+            if selected:
+                final_answer = str(selected.get("answer", ""))
+                structured_result = self._structured_from_candidate(selected, route).to_dict()
+            else:
+                final_answer = ""
+                structured_result = StructuredResult.llm(
+                    "",
+                    subject=route.subject,
+                    subfield=route.subfield,
+                    confidence=0.0,
+                    summary="未获得可验证候选时返回兜底答案。",
+                    hint="优先检查路由、协议编译和最终答案结构检查是否失败。",
+                    metadata={"state_summary": self._state_summary(math_state)},
+                ).to_dict()
+
+        final_answer = self._clean_answer(final_answer)
+        if not final_answer:
+            final_answer = "UNKNOWN"
+        structured_result["final_answer"] = final_answer
+        finalize_event = {
+            "step": "finalize",
+            "content": {
+                "final_response": final_answer,
+                "structured_result": structured_result,
+                "state_summary": self._state_summary(math_state),
+            },
+        }
+        return {
+            "final_response": final_answer,
+            "structured_result": structured_result,
+            "trace": [finalize_event],
+        }
+
+    @staticmethod
+    def _math_state_from_graph_state(state: MathGraphState) -> MathState:
+        routes = state.get("routes", [])
+        rules = state.get("rules", [])
+        attempts = state.get("attempts", [])
+        candidate_pool = state.get("candidate_pool", [])
+        errors = state.get("errors", [])
+        best_observed_candidate = state.get("best_observed_candidate") or None
+        verified_solution = state.get("verified_solution") or None
+        return MathState(
+            raw_problem=str(state.get("raw_problem", "")),
+            parsed=dict(state.get("parsed", {}) or {}),
+            routes=list(routes),
+            rules=list(rules),
+            attempts=list(attempts),
+            candidate_pool=list(candidate_pool),
+            best_observed_candidate=best_observed_candidate,
+            verified_solution=verified_solution,
+            errors=list(errors),
+            history=list(state.get("trace", [])),
+        )
+
+    @staticmethod
+    def _route_from_dict(data: Dict[str, Any]) -> RouteDecision:
+        subroutes = [
+            MethodRoute(method=str(item.get("method", "")), priority=float(item.get("priority", 0.0)))
+            for item in data.get("subroutes", [])
+            if isinstance(item, dict) and item.get("method")
+        ]
+        return RouteDecision(
+            subject=str(data.get("subject", "general")),
+            subfield=str(data.get("subfield", "general")),
+            difficulty=str(data.get("difficulty", "easy")),
+            rule_priority=list(data.get("rule_priority", [])),
+            candidate_count=int(data.get("candidate_count", 1)),
+            verifier_enabled=bool(data.get("verifier_enabled", True)),
+            verifier_profile=str(data.get("verifier_profile", "llm_judge")),
+            answer_format=str(data.get("answer_format", "auto")),
+            part_count=int(data.get("part_count", 1)),
+            is_multi_part=bool(data.get("is_multi_part", False)),
+            part_formats=list(data.get("part_formats", [])),
+            subroutes=subroutes,
+            need_tools=list(data.get("need_tools", [])),
+            fallback=list(data.get("fallback", [])),
+        )
+
+    def _route_from_graph_state(self, state: MathGraphState) -> RouteDecision:
+        return self._route_from_dict(state.get("route", {}))
+
+    def _parsed_problem_from_graph_state(self, state: MathGraphState) -> ParsedProblem:
+        data = state.get("parsed", {}) or {}
+        parts = self._parts_from_json(data.get("parts"))
+        if not parts:
+            parts = [ProblemPart(id=1, label="", target=str(data.get("target", "unknown")), answer_type="expression")]
+        return ParsedProblem(
+            problem_type=self._string_list(data.get("problem_type")),
+            variables=self._string_list(data.get("variables")),
+            conditions=self._string_list(data.get("conditions")),
+            target=str(data.get("target", "unknown")),
+            domain=str(data.get("domain", "unknown")),
+            difficulty=str(data.get("difficulty", "easy")),
+            possible_methods=self._string_list(data.get("possible_methods")),
+            parts=parts,
+            part_count=int(data.get("part_count", len(parts) or 1)),
+            is_multi_part=bool(data.get("is_multi_part", len(parts) > 1)),
+            answer_format=str(data.get("answer_format", "multi_part" if len(parts) > 1 else "single")),
+        )
+
+    def _rule_context_from_graph_state(self, state: MathGraphState) -> RuleContext:
+        data = state.get("rule_context", {}) or {}
+        return RuleContext(
+            applicable_rules=list(data.get("applicable_rules", [])),
+            forbidden_steps=list(data.get("forbidden_steps", [])),
+        )
 
     def _extract_problem(self, problem: str, idx: int) -> ParsedProblem:
         fallback = self._heuristic_extract_problem(problem)
@@ -363,6 +768,7 @@ class ReasoningAgent:
                 f"题目：\n{problem}\n\n请只输出结构化 JSON。",
                 temperature=0.0,
                 max_tokens=768,
+                response_format={"type": "json_object"},
             )
         except Exception:
             return fallback
@@ -428,6 +834,13 @@ class ReasoningAgent:
     def _safe_int(value: Any, default: int = 1) -> int:
         try:
             return int(value)
+        except (TypeError, ValueError):
+            return default
+
+    @staticmethod
+    def _safe_float(value: Any, default: float = 0.0) -> float:
+        try:
+            return float(value)
         except (TypeError, ValueError):
             return default
 
@@ -730,7 +1143,7 @@ class ReasoningAgent:
                             "failure_type": failure_type,
                             "missing_parts": structure["missing_parts"],
                             "issues": structure["issues"],
-                            "repair_hint": "重新抽取或重新生成完整 FINAL_ANSWER。",
+                            "repair_hint": "重新调用 answer_compiler，生成完整 ANSWER 协议块。",
                         },
                     }
                 )
@@ -960,60 +1373,31 @@ class ReasoningAgent:
         trace = []
         sample_times = route.candidate_count if route else self.config.policy_sample_times
         for sample_id in range(sample_times):
-            route_summary = ""
-            if route:
-                part_text = ""
-                if parsed and parsed.parts:
-                    part_lines = [f"{part.label or part.id}. {part.target}" for part in parsed.parts]
-                    part_text = "题目子问题：\n" + "\n".join(part_lines) + "\n"
-                route_summary = (
-                    f"题型判断：{route.subject}\n"
-                    f"子领域判断：{route.subfield}\n"
-                    f"小问数量：{route.part_count}\n"
-                    f"多问题格式：{route.answer_format}\n"
-                    f"候选路线：{', '.join(subroute.method for subroute in route.subroutes) or 'direct_reasoning'}\n"
-                    f"可用工具：{', '.join(route.need_tools) or 'none'}\n"
-                    f"验证画像：{route.verifier_profile}\n"
-                    f"答案格式：{route.answer_format}\n"
-                    f"{part_text}"
-                )
-            rule_summary = ""
-            if rule_context:
-                rule_names = [rule["name"] for rule in rule_context.applicable_rules]
-                rule_summary = (
-                    f"可用规则：{', '.join(rule_names) or 'none'}\n"
-                    f"禁止步骤：{'; '.join(rule_context.forbidden_steps)}\n"
-                )
-            response = self.policy_agent(
-                f"题目：\n{problem}\n\n"
-                f"{route_summary}"
-                f"{rule_summary}"
-                f"当前轮次：{round_id}，候选编号：{sample_id}\n"
-                "请先输出完整 FINAL_ANSWER 区块，再给出必要的简洁推导。\n"
-                "多问题目必须按顺序完整编号，不能遗漏任何一问。\n"
-                "不要输出任务分析、思考过程、计划、检查、元解释或格式说明。",
-                temperature=self.config.policy_temperature,
-                max_tokens=self._policy_max_tokens_for_route(route),
+            policy_artifact, policy_event = self._obtain_policy_artifact(
+                problem,
+                idx,
+                sample_id,
+                route,
+                rule_context,
+                parsed,
+                round_id,
             )
-            raw_answer, answer = self._extract_final_answer_details(response)
-            raw_policy_answer = raw_answer
-            repair_event = None
+            compiler_artifact, compiler_event = self._compile_answer(problem, policy_artifact, idx, sample_id, route, parsed, round_id)
+            raw_answer = str(compiler_artifact.get("raw_protocol", "") or "")
+            answer = str(compiler_artifact.get("answer", "") or "")
+            raw_policy_answer = policy_artifact.get("notes", "") if isinstance(policy_artifact, dict) else ""
             precheck_valid = not self._needs_answer_repair(answer)
-            if not precheck_valid:
-                repaired, repair_event = self._repair_answer(problem, response, idx, sample_id, route, parsed, round_id)
-                if repaired and repaired[1]:
-                    raw_answer = repaired[0]
-                    answer = repaired[1]
-                    precheck_valid = not self._needs_answer_repair(answer)
             candidates.append(
                 {
                     "round": round_id,
                     "candidate_id": sample_id,
-                    "source": "policy_agent",
-                    "raw_response": response,
+                    "source": "answer_compiler",
+                    "raw_response": policy_artifact.get("original_raw_response", policy_artifact.get("raw_response", "")),
                     "raw_policy_answer": raw_policy_answer,
                     "raw_answer": raw_answer,
-                    "content": response,
+                    "policy_artifact": policy_artifact,
+                    "compiled_artifact": compiler_artifact,
+                    "content": json.dumps(policy_artifact, ensure_ascii=False),
                     "answer": answer,
                     "answer_valid": bool(answer) and not self._is_bad_short_answer(answer),
                     "precheck_valid": precheck_valid,
@@ -1022,22 +1406,21 @@ class ReasoningAgent:
                     "route_subfield": route.subfield if route else "general",
                 }
             )
-            if repair_event:
-                trace.append(repair_event)
+            trace.append(policy_event)
+            trace.append(compiler_event)
             trace.append(
                 {
-                    "step": f"policy_call_{round_id}_{sample_id}",
+                    "step": f"compiled_answer_{round_id}_{sample_id}",
                     "content": {
                         "round": round_id,
                         "candidate_id": sample_id,
                         "raw_answer": raw_answer,
                         "answer": answer,
+                        "compiled_artifact": compiler_artifact,
                         "precheck_valid": precheck_valid,
                         "route_subject": route.subject if route else "general",
                         "route_subfield": route.subfield if route else "general",
                         "answer_format": route.answer_format if route else "auto",
-                        "response_preview": self._preview(response),
-                        "response_tail": self._preview(response[-800:]),
                     },
                 }
             )
@@ -1053,51 +1436,664 @@ class ReasoningAgent:
             return POLICY_MAX_TOKENS_MULTI
         return POLICY_MAX_TOKENS_SINGLE
 
+    @staticmethod
+    def _policy_route_summary(
+        route: RouteDecision | None,
+        parsed: ParsedProblem | None = None,
+        rule_context: RuleContext | None = None,
+    ) -> str:
+        route_summary = ""
+        if route:
+            part_text = ""
+            if parsed and parsed.parts:
+                part_lines = [f"{part.label or part.id}. {part.target}" for part in parsed.parts]
+                part_text = "题目子问题：\n" + "\n".join(part_lines) + "\n"
+            route_summary = (
+                f"题型判断：{route.subject}\n"
+                f"子领域判断：{route.subfield}\n"
+                f"小问数量：{route.part_count}\n"
+                f"多问题格式：{route.answer_format}\n"
+                f"候选路线：{', '.join(subroute.method for subroute in route.subroutes) or 'direct_reasoning'}\n"
+                f"可用工具：{', '.join(route.need_tools) or 'none'}\n"
+                f"验证画像：{route.verifier_profile}\n"
+                f"答案格式：{route.answer_format}\n"
+                f"{part_text}"
+            )
+        rule_summary = ""
+        if rule_context:
+            rule_names = [rule["name"] for rule in rule_context.applicable_rules]
+            rule_summary = (
+                f"可用规则：{', '.join(rule_names) or 'none'}\n"
+                f"禁止步骤：{'; '.join(rule_context.forbidden_steps)}\n"
+            )
+        return route_summary + rule_summary
+
+    def _build_policy_prompt(
+        self,
+        problem: str,
+        route: RouteDecision | None,
+        rule_context: RuleContext | None,
+        parsed: ParsedProblem | None,
+        round_id: int,
+        sample_id: int,
+    ) -> str:
+        route_summary = self._policy_route_summary(route, parsed, rule_context)
+        json_schema_hint = (
+            '{\n'
+            '  "status": "complete" | "partial" | "blocked",\n'
+            '  "method": "string",\n'
+            '  "confidence": 0.0,\n'
+            '  "derived_conclusions": [\n'
+            '    {\n'
+            '      "part_id": 1,\n'
+            '      "status": "complete" | "partial" | "unknown",\n'
+            '      "conclusion": "string",\n'
+            '      "evidence": "string"\n'
+            '    }\n'
+            '  ],\n'
+            '  "open_questions": ["string"],\n'
+            '  "notes": "string"\n'
+            '}'
+        )
+        return (
+            f"题目：\n{problem}\n\n"
+            f"{route_summary}"
+            f"当前轮次：{round_id}，候选编号：{sample_id}\n"
+            "请直接输出 policy JSON，对每一问写出你已经明确推出的最终结论。\n"
+            "不要输出 Thinking Process、任务分析、计划、检查、元解释、草稿、FINAL_ANSWER 或 [[ANSWER_BEGIN]] 协议块。\n"
+            "不要输出 JSON 以外的任何字符。\n"
+            "如果某一问无法明确推出，status 写 unknown，conclusion 写 UNKNOWN。\n"
+            f"JSON 结构：\n{json_schema_hint}\n"
+        )
+
+    def _build_policy_repair_prompt(
+        self,
+        problem: str,
+        route: RouteDecision | None,
+        rule_context: RuleContext | None,
+        parsed: ParsedProblem | None,
+        round_id: int,
+        sample_id: int,
+        original_response: str,
+    ) -> str:
+        route_summary = self._policy_route_summary(route, parsed, rule_context)
+        response_tail = original_response[-5000:] if len(original_response) > 5000 else original_response
+        return (
+            f"题目：\n{problem}\n\n"
+            f"{route_summary}"
+            f"当前轮次：{round_id}，候选编号：{sample_id}\n"
+            "下面是原始输出的尾部，请只把其中已经明确出现的数学结论整理成合法 JSON。\n"
+            "不要重新解题，不要补充原文没有的信息，不要输出解释性文字或推导。\n"
+            "只输出 JSON 对象。\n\n"
+            f"原始输出尾部：\n{response_tail}\n"
+        )
+
+    def _obtain_policy_artifact(
+        self,
+        problem: str,
+        idx: int,
+        sample_id: int,
+        route: RouteDecision | None = None,
+        rule_context: RuleContext | None = None,
+        parsed: ParsedProblem | None = None,
+        round_id: int = 0,
+    ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+        prompt = self._build_policy_prompt(problem, route, rule_context, parsed, round_id, sample_id)
+        try:
+            response = self.policy_agent(
+                prompt,
+                temperature=self.config.policy_temperature,
+                max_tokens=self._policy_max_tokens_for_route(route),
+                response_format={"type": "json_object"},
+            )
+        except Exception as exc:
+            policy_artifact = {
+                "status": "partial",
+                "method": "unknown",
+                "confidence": 0.0,
+                "derived_conclusions": [],
+                "open_questions": [],
+                "notes": "",
+                "parse_ok": False,
+                "request_failed": True,
+                "request_error": f"{type(exc).__name__}: {exc}",
+                "route_subject": route.subject if route else "general",
+                "route_subfield": route.subfield if route else "general",
+                "part_count": route.part_count if route else len(parsed.parts) if parsed and parsed.parts else 1,
+                "is_multi_part": bool(route.is_multi_part) if route else False,
+                "raw_response": "",
+                "normalized_response": "",
+            }
+            event = {
+                "step": f"policy_agent_{round_id}_{sample_id}",
+                "content": {
+                    "idx": idx,
+                    "round": round_id,
+                    "candidate_id": sample_id,
+                    "route_subject": route.subject if route else "general",
+                    "route_subfield": route.subfield if route else "general",
+                    "answer_format": route.answer_format if route else "auto",
+                    "policy_artifact": policy_artifact,
+                    "response_preview": "",
+                    "repair_preview": "",
+                    "repair_used": False,
+                    "repair_reason": "request_failed",
+                    "repair_artifact": None,
+                },
+            }
+            return policy_artifact, event
+        policy_artifact = self._parse_policy_artifact(response, route, parsed)
+        repair_response = ""
+        repair_artifact = None
+        meaningful_conclusions = [
+            item
+            for item in policy_artifact.get("derived_conclusions", [])
+            if isinstance(item, dict)
+            and str(item.get("conclusion") or "").strip()
+            and str(item.get("conclusion") or "").strip().upper() != "UNKNOWN"
+        ]
+        needs_repair = (not policy_artifact.get("parse_ok", False)) or not meaningful_conclusions
+        if needs_repair:
+            repair_prompt = self._build_policy_repair_prompt(problem, route, rule_context, parsed, round_id, sample_id, response)
+            try:
+                repair_response = self.policy_repair_agent(
+                    repair_prompt,
+                    temperature=0.0,
+                    max_tokens=max(2048, self.config.extractor_max_tokens),
+                    response_format={"type": "json_object"},
+                )
+            except Exception as exc:
+                repair_response = ""
+                policy_artifact["repair_attempted"] = True
+                policy_artifact["repair_used"] = False
+                policy_artifact["repair_parse_ok"] = False
+                policy_artifact["repair_error"] = f"{type(exc).__name__}: {exc}"
+                repair_artifact = None
+                event = {
+                    "step": f"policy_agent_{round_id}_{sample_id}",
+                    "content": {
+                        "idx": idx,
+                        "round": round_id,
+                        "candidate_id": sample_id,
+                        "route_subject": route.subject if route else "general",
+                        "route_subfield": route.subfield if route else "general",
+                        "answer_format": route.answer_format if route else "auto",
+                        "policy_artifact": policy_artifact,
+                        "response_preview": self._preview(response),
+                        "repair_preview": "",
+                        "repair_used": False,
+                        "repair_reason": "repair_request_failed",
+                        "repair_artifact": repair_artifact,
+                    },
+                }
+                return policy_artifact, event
+            repair_artifact = self._parse_policy_artifact(repair_response, route, parsed)
+            if repair_artifact.get("parse_ok", False):
+                policy_artifact = repair_artifact
+                policy_artifact["repair_attempted"] = True
+                policy_artifact["repair_used"] = True
+                policy_artifact["original_raw_response"] = response
+                policy_artifact["repair_raw_response"] = repair_response
+                policy_artifact["repair_parse_ok"] = True
+            else:
+                policy_artifact["repair_attempted"] = True
+                policy_artifact["repair_used"] = False
+                policy_artifact["original_raw_response"] = response
+                policy_artifact["repair_raw_response"] = repair_response
+                policy_artifact["repair_parse_ok"] = False
+        event = {
+            "step": f"policy_agent_{round_id}_{sample_id}",
+            "content": {
+                "idx": idx,
+                "round": round_id,
+                "candidate_id": sample_id,
+                "route_subject": route.subject if route else "general",
+                "route_subfield": route.subfield if route else "general",
+                "answer_format": route.answer_format if route else "auto",
+                "policy_artifact": policy_artifact,
+                "response_preview": self._preview(response),
+                "repair_preview": self._preview(repair_response) if repair_response else "",
+                "repair_used": bool(policy_artifact.get("repair_used", False)),
+                "repair_reason": "parse_failed_or_empty_conclusions" if needs_repair else "",
+                "repair_artifact": repair_artifact,
+            },
+        }
+        return policy_artifact, event
+
+    def _parse_policy_artifact(
+        self,
+        response: str,
+        route: RouteDecision | None = None,
+        parsed: ParsedProblem | None = None,
+    ) -> Dict[str, Any]:
+        import json
+
+        data = self._extract_json_object(response)
+        if not isinstance(data, dict):
+            fallback = self._extract_policy_artifact_from_text(response, route, parsed)
+            if fallback:
+                return fallback
+            return {
+                "status": "partial",
+                "method": "unknown",
+                "confidence": 0.0,
+                "derived_conclusions": [],
+                "open_questions": [],
+                "notes": "",
+                "parse_ok": False,
+                "route_subject": route.subject if route else "general",
+                "route_subfield": route.subfield if route else "general",
+                "part_count": route.part_count if route else 1,
+                "is_multi_part": bool(route.is_multi_part) if route else False,
+                "raw_response": response,
+                "normalized_response": response,
+            }
+
+        conclusions = []
+        raw_conclusions = data.get("derived_conclusions") if isinstance(data.get("derived_conclusions"), list) else []
+        for index, item in enumerate(raw_conclusions, start=1):
+            if not isinstance(item, dict):
+                continue
+            conclusions.append(
+                {
+                    "part_id": self._safe_int(item.get("part_id"), index),
+                    "status": str(item.get("status") or "unknown").lower(),
+                    "conclusion": str(item.get("conclusion") or "").strip(),
+                    "evidence": str(item.get("evidence") or "").strip(),
+                }
+            )
+
+        normalized = {
+            "status": str(data.get("status") or "partial").lower(),
+            "method": str(data.get("method") or "unknown"),
+            "confidence": self._safe_float(data.get("confidence"), 0.0),
+            "derived_conclusions": conclusions,
+            "open_questions": self._string_list(data.get("open_questions")),
+            "notes": str(data.get("notes") or "").strip(),
+            "parse_ok": True,
+            "route_subject": route.subject if route else "general",
+            "route_subfield": route.subfield if route else "general",
+            "part_count": route.part_count if route else len(parsed.parts) if parsed and parsed.parts else 1,
+            "is_multi_part": bool(route.is_multi_part) if route else bool(parsed.is_multi_part) if parsed else False,
+            "raw_response": response,
+            "normalized_response": json.dumps(data, ensure_ascii=False),
+        }
+        return normalized
+
+    def _extract_policy_artifact_from_text(
+        self,
+        response: str,
+        route: RouteDecision | None = None,
+        parsed: ParsedProblem | None = None,
+    ) -> Dict[str, Any] | None:
+        conclusions = self._extract_policy_conclusions_from_text(response, route)
+        if not conclusions:
+            return None
+        status = "complete"
+        if any(str(item.get("status") or "").lower() != "complete" for item in conclusions):
+            status = "partial"
+        method = self._extract_textual_field(response, ["method", "Method"], default="unknown")
+        confidence = self._safe_float(self._extract_textual_field(response, ["confidence", "Confidence"], default=""), 0.85)
+        notes = self._extract_textual_field(response, ["notes", "Notes"], default="")
+        return {
+            "status": status,
+            "method": method or "unknown",
+            "confidence": confidence,
+            "derived_conclusions": conclusions,
+            "open_questions": [],
+            "notes": notes,
+            "parse_ok": True,
+            "parse_source": "text_fallback",
+            "route_subject": route.subject if route else "general",
+            "route_subfield": route.subfield if route else "general",
+            "part_count": route.part_count if route else len(parsed.parts) if parsed and parsed.parts else len(conclusions) or 1,
+            "is_multi_part": bool(route.is_multi_part) if route else bool(len(conclusions) > 1),
+            "raw_response": response,
+            "normalized_response": response,
+        }
+
+    @classmethod
+    def _extract_policy_conclusions_from_text(
+        cls,
+        response: str,
+        route: RouteDecision | None = None,
+    ) -> List[Dict[str, Any]]:
+        conclusions: Dict[int, Dict[str, Any]] = {}
+
+        def add_conclusion(
+            part_id: int,
+            conclusion: str,
+            status: str = "complete",
+            evidence: str = "",
+            overwrite: bool = False,
+        ) -> None:
+            if part_id <= 0:
+                return
+            cleaned = cls._best_conclusion_fragment(conclusion)
+            if not cleaned or not cls._is_plausible_conclusion_text(cleaned):
+                return
+            score = cls._score_conclusion_text(cleaned)
+            current = conclusions.get(part_id)
+            current_score = int(current.get("score", -10)) if current else -10
+            current_text = str(current.get("conclusion", "")) if current else ""
+            better = score > current_score or (overwrite and score == current_score and len(cleaned) >= len(current_text))
+            if part_id not in conclusions or better:
+                conclusions[part_id] = {
+                    "part_id": part_id,
+                    "status": status,
+                    "conclusion": cleaned,
+                    "evidence": evidence.strip(),
+                    "score": score,
+                }
+
+        # 1) Draft JSON-like snippets embedded in prose.
+        json_like_patterns = [
+            re.compile(
+                r'(?is)["\']part_id["\']\s*:\s*(\d+).*?["\']conclusion["\']\s*:\s*"(.*?)"',
+            ),
+        ]
+        for pattern in json_like_patterns:
+            for match in pattern.finditer(response):
+                part_id = cls._safe_int(match.group(1), 0)
+                conclusion = match.group(2)
+                add_conclusion(part_id, conclusion, evidence="extracted from embedded JSON-like draft", overwrite=True)
+
+        # 2) Explicit part conclusion lines.
+        line_patterns = [
+            re.compile(
+                r'(?im)^\s*(?:[\*\-]\s*)?(?:\${1,2}\s*)?(?:[A-Za-z]\w*|I_\d+|R_\d+|f\(x\)|F\(x\))\s*=\s*(.+?)\s*(?:\${1,2}\s*)?$',
+            ),
+            re.compile(
+                r'(?im)^\s*(?:[\*\-]\s*)?(?:Refining\s+)?Part\s+(\d+)\s+Conclusion\s*:\s*(?:"([^"]+)"|`([^`]+)`|([^\n]+))\s*$',
+            ),
+            re.compile(
+                r"(?im)^\s*(?:[\*\-]\s*)?(?:So\s+)?Part\s+(\d+)'s?\s+answer\s+is\s+(.+?)\s*$",
+            ),
+            re.compile(
+                r'(?im)^\s*(?:[\*\-]\s*)?(?:Part\s+(\d+)\s+)?(?:Result|Final Answer|Final answer|The answer|Answer)\s*:\s*(.+?)\s*$',
+            ),
+        ]
+        for pattern in line_patterns:
+            for match in pattern.finditer(response):
+                part_id = cls._safe_int(match.group(1), 1)
+                conclusion = next((group for group in match.groups()[1:] if group), "")
+                if conclusion:
+                    add_conclusion(
+                        part_id,
+                        conclusion,
+                        evidence=f"extracted from marker '{match.group(0).split(':', 1)[0].strip()}'",
+                        overwrite=True,
+                    )
+
+        # 3) Marker + following block style, for lines like "So the Fourier series is:".
+        block_markers = [
+            "The Fourier series is",
+            "So the Fourier series is",
+            "Result",
+            "Final Answer",
+            "Final answer",
+            "The answer",
+            "Answer",
+            "The maximum error is bounded by",
+            "Error",
+        ]
+        lines = response.splitlines()
+        for idx, raw_line in enumerate(lines):
+            line = raw_line.strip()
+            if not line:
+                continue
+            line_lower = line.lower()
+            marker = next((item for item in block_markers if item.lower() in line_lower), "")
+            if not marker:
+                continue
+            after = line[line_lower.find(marker.lower()) + len(marker) :].lstrip()
+            if after.startswith(":") or after.startswith("："):
+                after = after[1:].lstrip()
+            block = after
+            if not block:
+                collected: List[str] = []
+                for follower in lines[idx + 1 : idx + 4]:
+                    follower_text = follower.strip()
+                    if not follower_text:
+                        if collected:
+                            break
+                        continue
+                    if re.match(r"(?i)^(?:part\s+\d+|result|final answer|final answer|answer|conclusion)\b", follower_text):
+                        break
+                    collected.append(follower_text)
+                block = " ".join(collected)
+            if not block:
+                continue
+            if route and route.is_multi_part and "part" not in marker.lower() and len(conclusions) >= route.part_count:
+                continue
+            if marker.lower().startswith("the fourier series is") or marker.lower().startswith("so the fourier series is"):
+                part_id = 1
+            else:
+                part_id = 1 if not route or route.part_count <= 1 else min(len(conclusions) + 1, route.part_count)
+            add_conclusion(part_id, block, evidence=f"extracted from marker '{marker}'", overwrite=False)
+
+        if not conclusions:
+            return []
+        ordered = []
+        for part_id in sorted(conclusions):
+            item = dict(conclusions[part_id])
+            item.pop("score", None)
+            ordered.append(item)
+        if route and route.part_count > len(ordered):
+            for part_id in range(1, route.part_count + 1):
+                if part_id not in conclusions:
+                    ordered.append(
+                        {
+                            "part_id": part_id,
+                            "status": "unknown",
+                            "conclusion": "UNKNOWN",
+                            "evidence": "",
+                        }
+                    )
+        return ordered
+
+    @staticmethod
+    def _extract_textual_field(text: str, field_names: List[str], default: str = "") -> str:
+        for field in field_names:
+            pattern = re.compile(rf'(?is)["\']?{re.escape(field)}["\']?\s*:\s*"?([^"\n]+)"?')
+            match = pattern.search(text)
+            if match:
+                return match.group(1).strip()
+        return default
+
+    @staticmethod
+    def _score_conclusion_text(text: str) -> int:
+        cleaned = re.sub(r"\s+", " ", text.strip())
+        score = 0
+        math_tokens = ["\\frac", "\\sum", "\\ln", "\\sin", "\\cos", "\\tan", "\\cot", "^", "=", "π", "pi", "x", "y", "m", "n", "C", "/", "(", ")"]
+        score += sum(1 for token in math_tokens if token in cleaned)
+        if re.search(r"\d", cleaned):
+            score += 1
+        if re.search(r"[A-Za-z]{3,}", cleaned) and len(re.findall(r"[A-Za-z]+", cleaned)) > 8:
+            score -= 2
+        if re.search(r"\b(?:given by|i will|writing|prone|formatting|commentary|verify|check|let me|candidate|direct answer|need to|wait)\b", cleaned.lower()):
+            score -= 3
+        if len(cleaned) > 220:
+            score -= 1
+        return score
+
+    @classmethod
+    def _best_conclusion_fragment(cls, text: str) -> str:
+        cleaned = cls._clean_answer(text)
+        if not cleaned:
+            return ""
+        fragments = [cleaned]
+        for left, right in re.findall(r'"([^"]+)"|`([^`]+)`', cleaned):
+            fragment = left or right
+            if fragment:
+                fragments.append(cls._clean_answer(fragment))
+        if "->" in cleaned or "=>" in cleaned:
+            for piece in re.split(r"\s*(?:->|=>)\s*", cleaned):
+                piece = cls._clean_answer(piece)
+                if piece:
+                    fragments.append(piece)
+        if "=" in cleaned:
+            for piece in re.split(r"\s*=\s*", cleaned):
+                piece = cls._clean_answer(piece)
+                if piece:
+                    fragments.append(piece)
+        best = ""
+        best_score = -10**9
+        for fragment in fragments:
+            if not fragment:
+                continue
+            score = cls._score_conclusion_text(fragment)
+            if score > best_score or (score == best_score and len(fragment) < len(best)):
+                best = fragment
+                best_score = score
+        return best
+
+    @staticmethod
+    def _is_plausible_conclusion_text(text: str) -> bool:
+        cleaned = re.sub(r"\s+", " ", text.strip())
+        if not cleaned:
+            return False
+        lowered = cleaned.lower()
+        if lowered in {"unknown", "none", "null", "n/a", "-", "yes", "no"}:
+            return True
+        if ReasoningAgent._is_placeholder_answer(cleaned):
+            return False
+        if ReasoningAgent._needs_answer_repair(cleaned):
+            return False
+        if re.search(
+            r"\b(?:the polynomial expansion|the error bound expression|vs this one|handle partial/unknown status|partial/unknown status|candidate solution|thinking process|analysis|commentary|direct answer|final answer is|result is|answer is|independent of|too long|let's|however|perhaps|maybe)\b",
+            lowered,
+        ):
+            return False
+        math_signals = [
+            "\\frac",
+            "\\sum",
+            "\\ln",
+            "\\sin",
+            "\\cos",
+            "\\tan",
+            "\\cot",
+            "^",
+            "=",
+            "π",
+            "sqrt",
+            "/",
+            "(",
+            ")",
+            "{",
+            "}",
+            "[",
+            "]",
+            "|",
+        ]
+        has_math_signal = any(token in cleaned for token in math_signals) or bool(re.search(r"\d", cleaned))
+        if has_math_signal:
+            return True
+        if re.fullmatch(r"[A-Za-z]+", cleaned):
+            return len(cleaned) <= 5
+        return False
+
+    def _compile_answer(
+        self,
+        problem: str,
+        policy_artifact: Dict[str, Any],
+        idx: int,
+        sample_id: int,
+        route: RouteDecision | None = None,
+        parsed: ParsedProblem | None = None,
+        round_id: int = 0,
+    ) -> Tuple[Dict[str, Any], Dict]:
+        derived_map: Dict[int, Dict[str, Any]] = {}
+        for item in policy_artifact.get("derived_conclusions", []) if isinstance(policy_artifact, dict) else []:
+            if not isinstance(item, dict):
+                continue
+            part_id = self._safe_int(item.get("part_id"), 0)
+            if part_id <= 0:
+                continue
+            derived_map[part_id] = item
+
+        expected_count = max(
+            1,
+            route.part_count if route else 1,
+            max(derived_map.keys()) if derived_map else 1,
+            len(parsed.parts) if parsed and parsed.parts else 1,
+        )
+        part_entries: List[Dict[str, Any]] = []
+        missing_parts: List[int] = []
+        for part_id in range(1, expected_count + 1):
+            source = derived_map.get(part_id, {})
+            conclusion = str(source.get("conclusion") or "").strip()
+            status = str(source.get("status") or "unknown").lower()
+            if not conclusion or self._is_placeholder_answer(conclusion):
+                conclusion = "UNKNOWN"
+            if conclusion == "UNKNOWN":
+                missing_parts.append(part_id)
+            part_entries.append(
+                {
+                    "part_id": part_id,
+                    "answer": conclusion,
+                    "status": status,
+                    "evidence": str(source.get("evidence") or "").strip(),
+                }
+            )
+        raw_answer = "\n".join(
+            ["[[ANSWER_BEGIN]]"]
+            + [f"[[PART_{entry['part_id']}]]\n{entry['answer']}" for entry in part_entries]
+            + ["[[ANSWER_END]]"]
+        )
+        if expected_count == 1 and not (route.is_multi_part if route else False):
+            answer = part_entries[0]["answer"] if part_entries else "UNKNOWN"
+        else:
+            answer = "\n".join(f"{entry['part_id']}. {entry['answer']}" for entry in part_entries).strip()
+        compiler_artifact = {
+            "raw_protocol": raw_answer,
+            "answer": answer,
+            "parts": part_entries,
+            "part_count": len(part_entries),
+            "missing_parts": missing_parts,
+            "protocol_valid": bool(raw_answer and answer),
+            "answer_valid": bool(answer) and not self._is_bad_short_answer(answer),
+            "needs_repair": self._needs_answer_repair(answer) or bool(missing_parts),
+            "route_subject": route.subject if route else "general",
+            "route_subfield": route.subfield if route else "general",
+            "answer_format": route.answer_format if route else "auto",
+            "policy_status": str(policy_artifact.get("status") or "partial"),
+            "policy_method": str(policy_artifact.get("method") or "unknown"),
+            "policy_confidence": self._safe_float(policy_artifact.get("confidence"), 0.0),
+            "policy_open_questions": list(policy_artifact.get("open_questions", [])) if isinstance(policy_artifact, dict) else [],
+            "policy_notes": str(policy_artifact.get("notes") or "") if isinstance(policy_artifact, dict) else "",
+        }
+        event = {
+            "step": f"answer_compiler_{round_id}_{sample_id}",
+            "content": {
+                "round": round_id,
+                "candidate_id": sample_id,
+                "raw_answer": raw_answer,
+                "answer": answer,
+                "compiled_artifact": compiler_artifact,
+                "answer_valid": compiler_artifact["answer_valid"],
+                "needs_repair": compiler_artifact["needs_repair"],
+                "protocol_valid": compiler_artifact["protocol_valid"],
+                "policy_artifact": policy_artifact,
+                "response_preview": self._preview(str(policy_artifact.get("raw_response", "")), limit=600),
+            },
+        }
+        return compiler_artifact, event
+
     def _repair_answer(
         self,
         problem: str,
-        candidate: str,
+        candidate: Dict[str, Any],
         idx: int,
         sample_id: int,
         route: RouteDecision | None = None,
         parsed: ParsedProblem | None = None,
         round_id: int = 0,
     ) -> Tuple[Tuple[str, str], Dict]:
-        route_summary = ""
-        if route:
-            route_summary = (
-                f"题型：{route.subject}\n"
-                f"子领域：{route.subfield}\n"
-                f"期望答案格式：{route.answer_format}\n"
-            )
-        part_summary = ""
-        if parsed and parsed.parts:
-            part_summary = "子问题：\n" + "\n".join(f"{part.label or part.id}. {part.target}" for part in parsed.parts) + "\n"
-        response = self.extractor_agent(
-            "题目：\n"
-            f"{problem}\n\n"
-            f"{route_summary}"
-            f"{part_summary}"
-            "候选解答：\n"
-            f"{candidate}\n\n"
-            "请只根据候选解答中已经完成的推导和计算整理最终答案。"
-            "如果候选解答已经得到完整表达式但没有写 FINAL_ANSWER，也必须整理出来。",
-            temperature=0.0,
-            max_tokens=max(self.config.extractor_max_tokens, ANSWER_REPAIR_MAX_TOKENS),
-        )
-        raw_answer, answer = self._extract_final_answer_details(response)
-        event = {
-            "step": f"answer_repair_{round_id}_{sample_id}",
-            "content": {
-                "round": round_id,
-                "candidate_id": sample_id,
-                "raw_answer": raw_answer,
-                "answer": answer,
-                "answer_valid": bool(answer) and not self._is_bad_short_answer(answer),
-                "needs_repair": self._needs_answer_repair(answer),
-                "response_preview": self._preview(response, limit=600),
-            },
-        }
+        compiler_artifact, event = self._compile_answer(problem, candidate, idx, sample_id, route, parsed, round_id)
+        event["step"] = f"answer_repair_{round_id}_{sample_id}"
+        answer = str(compiler_artifact.get("answer", "") or "")
+        raw_answer = str(compiler_artifact.get("raw_protocol", "") or "")
         if self._needs_answer_repair(answer):
             return ("", ""), event
         return (raw_answer, answer), event
@@ -1129,29 +2125,63 @@ class ReasoningAgent:
                                 "message": "Candidate final answer is empty, incomplete, or a process word.",
                             }
                         ],
-                        "repair_hint": "重新抽取或重新生成明确的 FINAL_ANSWER。",
+                        "repair_hint": "重新调用 answer_compiler，生成明确的 ANSWER 协议块。",
                     },
                 }
             ]
         for vote_id in range(self.config.verifier_voting_times):
-            response = self.verifier_agent(
-                "题目：\n"
-                f"{problem}\n\n"
-                "候选最终答案：\n"
-                f"{candidate_answer}\n\n"
-                "候选解答：\n"
-                f"{candidate}\n\n"
-                f"题型：{route.subject if route else 'general'}\n"
-                f"子领域：{route.subfield if route else 'general'}\n"
-                f"验证画像：{route.verifier_profile if route else 'llm_judge'}\n"
-                f"期望答案格式：{route.answer_format if route else 'auto'}\n\n"
-                "请重点判断候选最终答案本身是否正确、完整，并且候选解答是否支持该答案。\n"
-                "如果候选最终答案只是符号、过程词、截断片段，或没有回答题目所有小问，必须判 B。\n"
-                "请严格输出 JSON，不要输出 JSON 外的解释。",
-                temperature=self.config.verifier_temperature,
-                max_tokens=1024,
-            )
-            verdict = response
+            try:
+                verdict = self.verifier_agent(
+                    "题目：\n"
+                    f"{problem}\n\n"
+                    "候选最终答案：\n"
+                    f"{candidate_answer}\n\n"
+                    "候选解答：\n"
+                    f"{candidate}\n\n"
+                    f"题型：{route.subject if route else 'general'}\n"
+                    f"子领域：{route.subfield if route else 'general'}\n"
+                    f"验证画像：{route.verifier_profile if route else 'llm_judge'}\n"
+                    f"期望答案格式：{route.answer_format if route else 'auto'}\n\n"
+                    "请重点判断候选最终答案本身是否正确、完整，并且候选解答是否支持该答案。\n"
+                    "如果候选最终答案只是符号、过程词、截断片段，或没有回答题目所有小问，必须判 B。\n"
+                    "请严格输出 JSON，不要输出 JSON 外的解释。",
+                    temperature=self.config.verifier_temperature,
+                    max_tokens=1024,
+                    response_format={"type": "json_object"},
+                )
+            except Exception as exc:  # noqa: BLE001 - keep one bad vote from aborting the whole problem.
+                verdict = ""
+                parsed = VerificationResult(
+                    verdict="B",
+                    valid=False,
+                    issues=[
+                        {
+                            "type": "verifier_request_failed",
+                            "message": f"{type(exc).__name__}: {exc}",
+                        }
+                    ],
+                    repair_hint="验证请求失败，改为重新生成或降低候选复杂度。",
+                )
+                trace.append(
+                    {
+                        "step": f"verifier_call_{round_id}_{candidate_id}_{vote_id}",
+                        "content": {
+                            "round": round_id,
+                            "candidate_id": candidate_id,
+                            "candidate_answer": candidate_answer,
+                            "route_subject": route.subject if route else "general",
+                            "route_subfield": route.subfield if route else "general",
+                            "verifier_profile": route.verifier_profile if route else "llm_judge",
+                            "verdict": parsed.verdict,
+                            "valid": parsed.valid,
+                            "issues": parsed.issues,
+                            "repair_hint": parsed.repair_hint,
+                            "response_preview": f"{type(exc).__name__}: {exc}",
+                        },
+                    }
+                )
+                votes.append(False)
+                continue
             parsed = self._parse_verifier_response(verdict)
             votes.append(parsed.valid)
             trace.append(
@@ -1217,10 +2247,41 @@ class ReasoningAgent:
             stripped = re.sub(r"^```(?:json)?\s*", "", stripped)
             stripped = re.sub(r"\s*```$", "", stripped)
         candidates = [stripped]
-        start = stripped.find("{")
-        end = stripped.rfind("}")
-        if start != -1 and end != -1 and start < end:
-            candidates.append(stripped[start : end + 1])
+        for match in re.finditer(r"```(?:json)?\s*(.*?)```", stripped, flags=re.IGNORECASE | re.DOTALL):
+            block = match.group(1).strip()
+            if block:
+                candidates.append(block)
+
+        balanced_candidates = []
+        depth = 0
+        start_idx = None
+        in_string = False
+        escape = False
+        for index, char in enumerate(stripped):
+            if escape:
+                escape = False
+                continue
+            if char == "\\":
+                escape = True
+                continue
+            if char == '"':
+                in_string = not in_string
+                continue
+            if in_string:
+                continue
+            if char == "{":
+                if depth == 0:
+                    start_idx = index
+                depth += 1
+            elif char == "}" and depth > 0:
+                depth -= 1
+                if depth == 0 and start_idx is not None:
+                    balanced_candidates.append(stripped[start_idx : index + 1])
+                    start_idx = None
+
+        for candidate in reversed(balanced_candidates):
+            if candidate not in candidates:
+                candidates.append(candidate)
         for candidate in candidates:
             try:
                 return json.loads(candidate)
@@ -1256,9 +2317,63 @@ class ReasoningAgent:
                 rf"(?m)(?:^|\n)\s*{part_id}\s*[\.\)、:：]\s*\S+",
                 rf"\b{part_id}\s*[\.\)、:：]\s*\S+",
             ]
-            if not any(re.search(pattern, answer) for pattern in patterns):
+            part_text = ReasoningAgent._numbered_part_text(answer, part_id)
+            if ReasoningAgent._part_allows_none_value(route, part_id, part_text):
+                continue
+            if (
+                not any(re.search(pattern, answer) for pattern in patterns)
+                or ReasoningAgent._part_is_unknown_or_empty(part_text)
+                or ReasoningAgent._part_is_unknown_placeholder(part_text)
+            ):
                 missing_parts.append(part_id)
         return {"complete": not missing_parts and bool(answer.strip()), "missing_parts": missing_parts}
+
+    @staticmethod
+    def _numbered_part_text(answer: str, part_id: int) -> str:
+        pattern = re.compile(
+            rf"(?ms)(?:^|\n)\s*{part_id}\s*[\.\)、:：]\s*(.*?)(?=(?:\n\s*\d+\s*[\.\)、:：])|\Z)"
+        )
+        match = pattern.search(answer)
+        return match.group(1).strip() if match else ""
+
+    @staticmethod
+    def _part_is_unknown_or_empty(value: str) -> bool:
+        cleaned = value.strip()
+        if not cleaned:
+            return True
+        return cleaned.lower() in {"unknown", "unk", "n/a", "none", "null", "-"}
+
+    @staticmethod
+    def _part_is_unknown_placeholder(value: str) -> bool:
+        cleaned = re.sub(r"\s+", " ", value.strip().lower())
+        if not cleaned:
+            return True
+        placeholder_patterns = [
+            r"answer for sub-?question \d+",
+            r"answer for sub-?problem \d+",
+            r"answer for part \d+",
+            r"answer for item \d+",
+            r"sub-?question \d+",
+            r"sub-?problem \d+",
+        ]
+        return any(re.fullmatch(pattern, cleaned) for pattern in placeholder_patterns)
+
+    @staticmethod
+    def _part_allows_none_value(route: RouteDecision, part_id: int, part_text: str) -> bool:
+        if part_id <= 0 or part_id > len(route.part_formats):
+            return False
+        answer_type = str(route.part_formats[part_id - 1]).lower()
+        if answer_type not in {"classification_or_points", "classification", "points", "classification_or_set"}:
+            return False
+        cleaned = part_text.strip().lower()
+        if cleaned in {"none", "null", "n/a", "-", "no", "no answer"}:
+            return True
+        return bool(
+            re.search(
+                r"\bnone\b|\bnull\b|\bno (?:relative )?(?:minimum|maximum|saddle point|solution|root|roots|points?)\b",
+                cleaned,
+            )
+        )
 
     @classmethod
     def _validate_answer_structure(cls, answer: str, route: RouteDecision) -> Dict[str, Any]:
@@ -1472,186 +2587,61 @@ class ReasoningAgent:
 
     @classmethod
     def _extract_final_answer_details(cls, text: str) -> Tuple[str, str]:
-        candidates: List[Tuple[str, str]] = []
-
-        final_block = cls._final_answer_block(text)
-        if final_block:
-            answer = cls._answer_from_explicit_fragment(final_block)
-            candidates.append((final_block.strip(), answer))
-
-        inline_patterns = [
-            r"^\s*FINAL ANSWER\s+(?:IS|SEEMS TO BE)\s+(.+?)\s*$",
-            r"^\s*最终答案\s*[:：为是]\s*(.+?)\s*$",
-        ]
-        for pattern in inline_patterns:
-            for match in re.finditer(pattern, text, flags=re.IGNORECASE | re.MULTILINE):
-                raw = match.group(1).strip()
-                answer = cls._answer_from_explicit_fragment(raw)
-                candidates.append((raw, answer))
-
-        for raw in cls._conclusion_answer_candidates(text):
-            answer = cls._answer_from_explicit_fragment(raw)
-            candidates.append((raw, answer))
-
-        for raw, candidate in candidates:
-            cleaned = cls._clean_answer(candidate)
-            if cleaned:
-                return raw, cleaned
+        raw_protocol, protocol_answer = cls._extract_protocol_answer_details(text, None)
+        if protocol_answer:
+            return raw_protocol, protocol_answer
         return "", ""
 
     @classmethod
-    def _conclusion_answer_candidates(cls, text: str) -> List[str]:
-        candidates: List[str] = []
-        lines = [line.strip() for line in text.splitlines() if line.strip()]
-        markers = (
-            "therefore",
-            "thus",
-            "hence",
-            "so ",
-            "result",
-            "conclusion",
-            "final result",
-            "最终答案",
-            "因此",
-            "所以",
-            "故",
-            "结论",
-            "结果",
-            "答案为",
-            "得到",
-            "可得",
-            "于是",
+    def _extract_protocol_answer_details(cls, text: str, route: RouteDecision | None = None) -> Tuple[str, str]:
+        raw_block = cls._answer_protocol_block(text)
+        if not raw_block:
+            return "", ""
+        parts = cls._parse_answer_protocol_parts(raw_block)
+        if not parts:
+            return raw_block.strip(), ""
+        expected_count = route.part_count if route and route.part_count > 0 else max(parts)
+        formatted_parts = []
+        for part_id in range(1, expected_count + 1):
+            value = cls._clean_answer(parts.get(part_id, ""))
+            if not value:
+                value = "UNKNOWN"
+            formatted_parts.append((part_id, value))
+        if route and route.is_multi_part:
+            answer = "\n".join(f"{part_id}. {value}" for part_id, value in formatted_parts)
+        elif expected_count > 1:
+            answer = "\n".join(f"{part_id}. {value}" for part_id, value in formatted_parts)
+        else:
+            answer = formatted_parts[0][1]
+        return raw_block.strip(), cls._clean_answer(answer)
+
+    @staticmethod
+    def _answer_protocol_block(text: str) -> str:
+        match = re.search(
+            r"\[\[ANSWER_BEGIN\]\](.*?)\[\[ANSWER_END\]\]",
+            text,
+            flags=re.IGNORECASE | re.DOTALL,
         )
-        strong_markers = (
-            "final answer",
-            "final result",
-            "result",
-            "最终答案",
-            "答案为",
-        )
-        for index, line in enumerate(lines):
-            lower = line.lower()
-            if any(marker in lower for marker in markers):
-                strong = any(marker in lower for marker in strong_markers)
-                tail = line
-                if ":" in tail:
-                    tail = tail.split(":", 1)[1].strip()
-                elif "：" in tail:
-                    tail = tail.split("：", 1)[1].strip()
-                if tail and cls._is_reliable_fallback_answer(tail, allow_plain_number=strong):
-                    candidates.append(tail)
-                    continue
-                if index + 1 < len(lines) and cls._is_reliable_fallback_answer(lines[index + 1], allow_plain_number=strong):
-                    candidates.append(lines[index + 1])
-
-        display_blocks = cls._display_math_blocks(text)
-        if display_blocks:
-            candidates.extend(
-                block
-                for block in display_blocks[-3:]
-                if cls._is_reliable_fallback_answer(block, allow_plain_number=False)
-            )
-
-        inline_blocks = cls._inline_math_blocks(text)
-        if inline_blocks:
-            candidates.extend(
-                block
-                for block in inline_blocks[-5:]
-                if cls._is_reliable_fallback_answer(block, allow_plain_number=False)
-            )
-
-        equation_lines = [
-            line
-            for line in lines
-            if re.search(r"[=:：]\s*(?:\$|\\|\(|\[|[-+]?\d|[A-Za-z])", line)
-        ]
-        if equation_lines:
-            candidates.extend(
-                line
-                for line in equation_lines[-3:]
-                if cls._is_reliable_fallback_answer(line, allow_plain_number=False)
-            )
-
-        return cls._dedupe_preserve_order(candidates)
-
-    @classmethod
-    def _is_reliable_fallback_answer(cls, value: str, allow_plain_number: bool = False) -> bool:
-        cleaned = cls._clean_answer(value)
-        if not cleaned or cls._needs_answer_repair(cleaned):
-            return False
-        if not allow_plain_number and cls._parse_number(cleaned) is not None:
-            return False
-        if len(cleaned.split()) > 40 and not re.search(r"\\|=|\\sum|\\int|\\frac|\\ln|\\cos|\\sin", cleaned):
-            return False
-        math_markers = [
-            "\\",
-            "=",
-            "^",
-            "_",
-            "sum",
-            "ln",
-            "sin",
-            "cos",
-            "tan",
-            "pi",
-            "(",
-            ")",
-        ]
-        return allow_plain_number or any(marker in cleaned for marker in math_markers)
-
-    @staticmethod
-    def _display_math_blocks(text: str) -> List[str]:
-        blocks = []
-        for pattern in (r"\$\$(.+?)\$\$", r"\\\[(.+?)\\\]"):
-            blocks.extend(match.group(1).strip() for match in re.finditer(pattern, text, flags=re.DOTALL))
-        return blocks
-
-    @staticmethod
-    def _inline_math_blocks(text: str) -> List[str]:
-        blocks = []
-        for match in re.finditer(r"(?<!\\)\$(?!\$)(.+?)(?<!\\)\$(?!\$)", text, flags=re.DOTALL):
-            content = match.group(1).strip()
-            if content:
-                blocks.append(content)
-        return blocks
-
-    @staticmethod
-    def _dedupe_preserve_order(items: List[str]) -> List[str]:
-        seen = set()
-        result = []
-        for item in items:
-            key = re.sub(r"\s+", " ", item).strip()
-            if not key or key in seen:
-                continue
-            seen.add(key)
-            result.append(item)
-        return result
-
-    @classmethod
-    def _final_answer_block(cls, text: str) -> str:
-        pattern = re.compile(r"^[ \t]*FINAL[_ ]ANSWER[ \t]*[:：][ \t]*(.*)$", flags=re.IGNORECASE | re.MULTILINE)
-        matches = list(pattern.finditer(text))
-        if not matches:
+        if not match:
             return ""
-        match = matches[-1]
-        first_line = match.group(1).strip()
-        rest = text[match.end() :]
-        block_lines = [first_line] if first_line else []
-        for raw_line in rest.splitlines():
-            line = raw_line.rstrip()
-            stripped = line.strip()
-            if not stripped:
-                if block_lines:
-                    break
-                continue
-            if re.match(
-                r"^(?:SOLUTION|EXPLANATION|VERIFICATION|REASONING|CHECK|解答|解释|验证|推导|步骤|step)\b",
-                stripped,
-                flags=re.IGNORECASE,
-            ):
-                break
-            block_lines.append(stripped)
-        return "\n".join(block_lines).strip()
+        return match.group(1).strip()
+
+    @classmethod
+    def _parse_answer_protocol_parts(cls, block: str) -> Dict[int, str]:
+        pattern = re.compile(r"\[\[PART_(\d+)\]\]", flags=re.IGNORECASE)
+        matches = list(pattern.finditer(block))
+        if not matches:
+            cleaned = cls._clean_answer(block)
+            return {1: cleaned} if cleaned else {}
+        parts: Dict[int, str] = {}
+        for index, match in enumerate(matches):
+            part_id = cls._safe_int(match.group(1), index + 1)
+            start = match.end()
+            end = matches[index + 1].start() if index + 1 < len(matches) else len(block)
+            value = cls._clean_answer(block[start:end].strip())
+            if part_id > 0:
+                parts[part_id] = value
+        return parts
 
     @staticmethod
     def _preview(text: str, limit: int = 800) -> str:
@@ -1674,31 +2664,6 @@ class ReasoningAgent:
             or cls._has_dangling_ending(answer)
         )
 
-    @classmethod
-    def _answer_from_explicit_fragment(cls, value: str) -> str:
-        value = value.strip()
-        if cls._is_placeholder_answer(value):
-            return ""
-        value = re.split(
-            r"\s+(?:Wait,|Let me|I should|The format requires|Double check|Check:)",
-            value,
-            maxsplit=1,
-            flags=re.IGNORECASE,
-        )[0].strip()
-        value = re.sub(r"^(?:the\s+)?(?:final\s+)?answer\s*(?:is|=)\s*", "", value, flags=re.IGNORECASE).strip()
-        value = re.sub(r"^(?:最终)?答案\s*[:：为是]?\s*", "", value).strip()
-        return cls._clean_answer(value)
-
-    @classmethod
-    def _answer_from_fragment(cls, value: str) -> str:
-        value = value.strip()
-        value = re.split(r"[\n\r]", value, maxsplit=1)[0]
-        if cls._is_placeholder_answer(value):
-            return ""
-        if cls._looks_like_structured_answer(value):
-            return cls._clean_answer(value)
-        return cls._clean_answer(value)
-
     @staticmethod
     def _looks_like_structured_answer(value: str) -> bool:
         text = value.strip()
@@ -1707,35 +2672,6 @@ class ReasoningAgent:
         if re.fullmatch(r"[\[\(]\s*[+\-]?\d+(?:\.\d+)?\s*,\s*[+\-]?\d+(?:\.\d+)?\s*[\]\)]", text):
             return True
         return False
-
-    @staticmethod
-    def _boxed_contents(text: str) -> Iterable[str]:
-        for command in ("boxed", "fbox"):
-            pattern = "\\" + command + "{"
-            start = 0
-            while True:
-                pos = text.find(pattern, start)
-                if pos == -1:
-                    break
-                content_start = pos + len(pattern)
-                depth = 1
-                i = content_start
-                while i < len(text) and depth:
-                    if text[i] == "{":
-                        depth += 1
-                    elif text[i] == "}":
-                        depth -= 1
-                    i += 1
-                if depth == 0:
-                    yield text[content_start : i - 1]
-                start = content_start
-
-    @classmethod
-    def _numeric_fragments(cls, text: str) -> List[str]:
-        return re.findall(
-            r"[+\-]?\d+(?:\.\d+)?\s*/\s*[+\-]?\d+(?:\.\d+)?|[+\-]?\d+(?:\.\d+)?",
-            text,
-        )
 
     @classmethod
     def _clean_answer(cls, value: str) -> str:
@@ -1818,6 +2754,12 @@ class ReasoningAgent:
             "最后一行必须",
             "final answer line",
             "final_答案",
+            "answer for sub-question",
+            "answer for sub-problem",
+            "answer for part",
+            "answer for item",
+            "sub-question",
+            "sub-problem",
         ]
         if any(marker in lowered for marker in placeholder_markers):
             return True
