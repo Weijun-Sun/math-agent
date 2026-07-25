@@ -1,4 +1,4 @@
-﻿"""閿欒妫€娴嬫牳蹇冩ā鍧楋細12 绫婚敊璇垎绫?+ suspected_error 妫€娴嬨€?
+"""閿欒妫€娴嬫牳蹇冩ā鍧楋細12 绫婚敊璇垎绫?+ suspected_error 妫€娴嬨€?
 
 鎸変紭鍏堢骇閾鹃€愪竴妫€鏌ワ紝绗竴涓懡涓殑绫诲瀷鍗充负鏈€缁堝綊鍥犮€?
 浼樺厛绾э細runtime 鈫?data 鈫?route 鈫?subfield 鈫?rule_missing 鈫?rule_not_triggered
@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from math_agent.verification.answer_check import AnswerCheckResult, answers_match, extract_answer
-from math_agent.knowledge.capabilities.router_taxonomy import (
+from math_agent.knowledge.taxonomy.router_taxonomy import (
     classify_subfield,
     normalize_problem_type,
     rule_priority_for_subfield,

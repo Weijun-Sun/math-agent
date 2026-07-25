@@ -1,6 +1,6 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
-from math_agent import rule_solvers
+from math_agent.rule_tools import rule_solvers
 
 
 def solve_combinatorics_rule(problem: str, rule_name: str = "combinatorics_counting", subject: str = "combinatorics"):

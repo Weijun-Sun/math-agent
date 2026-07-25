@@ -1,19 +1,19 @@
-"""类比检索模块：双指纹构�?+ 优先级链打分 + 去重多样性�?
+"""类比检索模块：双指纹构�?+ 优先级链打分 + 去重多样性�?
 
 优先级链:
-L1 (1.0): �?subfield AND �?failure_type
-L2 (0.8): �?subject AND �?failure_type
-L3 (0.7): �?subfield AND 不同 failure_type
+L1 (1.0): �?subfield AND �?failure_type
+L2 (0.8): �?subject AND �?failure_type
+L3 (0.7): �?subfield AND 不同 failure_type
 L4 (0.6): 指纹 hash 完全匹配
-L5 (0.0~0.5): 关键�?Jaccard 相似�?
-最�?similarity = max(L1..L5) + 0.05 * (关键词交�?>= 3)，截断到 [0, 1]
+L5 (0.0~0.5): 关键�?Jaccard 相似�?
+最�?similarity = max(L1..L5) + 0.05 * (关键词交�?>= 3)，截断到 [0, 1]
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from math_agent.knowledge.capabilities.router_taxonomy import get_subfield_spec
+from math_agent.knowledge.taxonomy.router_taxonomy import get_subfield_spec
 from tools.problem_pipeline.normalize import (
     compute_content_hash,
     extract_expression_structure,
@@ -35,12 +35,12 @@ def build_problem_fingerprint(
     subfield: str,
     parsed: dict[str, Any] | None,
 ) -> ProblemFingerprint:
-    """构造题目指纹�?
+    """构造题目指纹�?
 
     参数:
         problem_text: 题面文本
-        subfield: 子领�?
-        parsed: extract_agent �?content dict（可�?None�?
+        subfield: 子领�?
+        parsed: extract_agent �?content dict（可�?None�?
 
     返回:
         ProblemFingerprint 对象
@@ -50,7 +50,7 @@ def build_problem_fingerprint(
     expression_structure = extract_expression_structure(parsed, problem_text)
     target_format = get_target_format(subfield)
 
-    # �?extract_agent.conditions 提取关键约束
+    # �?extract_agent.conditions 提取关键约束
     conditions = parsed.get("conditions", [])
     if isinstance(conditions, list):
         key_constraints = [str(c) for c in conditions[:5]]
@@ -70,7 +70,7 @@ def build_problem_fingerprint(
 
 
 def build_error_fingerprint(error_case: ErrorCase) -> ErrorFingerprint:
-    """�?ErrorCase 字段直接构造错误指纹�?""
+    """�?ErrorCase 字段直接构造错误指纹�?""
     # error_signature
     if error_case.failure_type == "runtime_error":
         error_signature = error_case.evidence.get("error_type", "runtime")
@@ -105,11 +105,11 @@ def compute_similarity(
     target_pf: ProblemFingerprint,
     target_ef: ErrorFingerprint | None,
 ) -> float:
-    """优先级链打分�?
+    """优先级链打分�?
 
-    取最高命中级别的分数 + 关键词交集微调，截断�?[0, 1]�?
+    取最高命中级别的分数 + 关键词交集微调，截断�?[0, 1]�?
     """
-    # 计算关键词集合（math_operations + expression_structure�?
+    # 计算关键词集合（math_operations + expression_structure�?
     query_keywords = set(query_pf.math_operations + query_pf.expression_structure)
     target_keywords = set(target_pf.math_operations + target_pf.expression_structure)
     keyword_intersection = query_keywords & target_keywords
@@ -117,14 +117,14 @@ def compute_similarity(
 
     similarity = 0.0
 
-    # L1 (1.0): �?subfield AND �?failure_type
+    # L1 (1.0): �?subfield AND �?failure_type
     query_ft = query_ef.failure_type if query_ef else ""
     target_ft = target_ef.failure_type if target_ef else ""
     if query_pf.subfield == target_pf.subfield and query_ft and target_ft and query_ft == target_ft:
         similarity = 1.0
 
-    # L2 (0.8): �?subject AND �?failure_type
-    # subject �?subfield 推断（查 SubfieldSpec�?
+    # L2 (0.8): �?subject AND �?failure_type
+    # subject �?subfield 推断（查 SubfieldSpec�?
     query_subject = _get_subject_for_subfield(query_pf.subfield)
     target_subject = _get_subject_for_subfield(target_pf.subfield)
     if similarity < 0.8:
@@ -133,7 +133,7 @@ def compute_similarity(
                 and query_ft and target_ft and query_ft == target_ft):
             similarity = 0.8
 
-    # L3 (0.7): �?subfield AND 不同 failure_type
+    # L3 (0.7): �?subfield AND 不同 failure_type
     if similarity < 0.7:
         if query_pf.subfield == target_pf.subfield:
             if not query_ft or not target_ft or query_ft != target_ft:
@@ -144,12 +144,12 @@ def compute_similarity(
         if query_pf.content_hash and query_pf.content_hash == target_pf.content_hash:
             similarity = 0.6
 
-    # L5 (0.0~0.5): 关键�?Jaccard 相似�?
+    # L5 (0.0~0.5): 关键�?Jaccard 相似�?
     if similarity < 0.5 and keyword_union:
         jaccard = len(keyword_intersection) / len(keyword_union)
         similarity = jaccard * 0.5
 
-    # 关键词交集微�?
+    # 关键词交集微�?
     if len(keyword_intersection) >= 3:
         similarity = min(similarity + 0.05, 1.0)
 
@@ -157,7 +157,7 @@ def compute_similarity(
 
 
 def _get_subject_for_subfield(subfield: str) -> str:
-    """通过 subfield 查询对应�?subject�?""
+    """通过 subfield 查询对应�?subject�?""
     spec = get_subfield_spec(subfield)
     if spec is not None:
         return spec.subject
@@ -171,11 +171,11 @@ def retrieve_similar(
     correct_cases: list[CorrectCase],
     top_k: int = 5,
 ) -> list[AnalogyResult]:
-    """主入口：构造双指纹 �?优先级链打分 �?返回 top-k�?
+    """主入口：构造双指纹 �?优先级链打分 �?返回 top-k�?
 
     参数:
         query_problem_id: 查询题目 ID
-        problem_text: 查询题目的题面文�?
+        problem_text: 查询题目的题面文�?
         error_cases: 历史错误案例列表
         correct_cases: 历史正确案例列表
         top_k: 返回的最大结果数
@@ -183,9 +183,9 @@ def retrieve_similar(
     返回:
         AnalogyResult 列表，按 similarity 降序排列
     """
-    # 构�?query 的题目指纹（不构造错误指纹，因为查询题可能是新题�?
+    # 构�?query 的题目指纹（不构造错误指纹，因为查询题可能是新题�?
     query_pf = build_problem_fingerprint(problem_text, "general", None)
-    # 尝试�?error_cases 中找�?query �?ErrorCase 来构造错误指�?
+    # 尝试�?error_cases 中找�?query �?ErrorCase 来构造错误指�?
     query_ef: ErrorFingerprint | None = None
     for ec in error_cases:
         if ec.problem_id == query_problem_id:
@@ -193,15 +193,15 @@ def retrieve_similar(
             query_pf = build_problem_fingerprint(problem_text, ec.subfield, None)
             break
     if not query_ef:
-        # 如果 query 不在 error_cases 中，�?problem_text 推断 subfield
-        from math_agent.knowledge.capabilities.router_taxonomy import classify_subject, classify_subfield
+        # 如果 query 不在 error_cases 中，�?problem_text 推断 subfield
+        from math_agent.knowledge.taxonomy.router_taxonomy import classify_subject, classify_subfield
         subject = classify_subject(problem_text)
         subfield = classify_subfield(problem_text, subject)
         query_pf = build_problem_fingerprint(problem_text, subfield, None)
 
     results: list[AnalogyResult] = []
 
-    # 对每个错误案例打�?
+    # 对每个错误案例打�?
     for ec in error_cases:
         if ec.problem_id == query_problem_id:
             continue  # 不和自己比较
@@ -229,7 +229,7 @@ def retrieve_similar(
             case_type="failure",
         ))
 
-    # 对每个正确案例打�?
+    # 对每个正确案例打�?
     for cc in correct_cases:
         if cc.problem_id == query_problem_id:
             continue
@@ -254,14 +254,14 @@ def retrieve_similar(
             case_type="success",
         ))
 
-    # �?similarity 降序排列
+    # �?similarity 降序排列
     results.sort(key=lambda r: r.similarity, reverse=True)
 
-    # 去重 + 多样性保证：同一聚类（同 subfield + �?case_type）最�?2 �?
+    # 去重 + 多样性保证：同一聚类（同 subfield + �?case_type）最�?2 �?
     diversified: list[AnalogyResult] = []
     cluster_counts: dict[str, int] = {}
     for result in results:
-        # �?matched_problem_id 的前缀作为聚类标识（简化版�?
+        # �?matched_problem_id 的前缀作为聚类标识（简化版�?
         cluster_key = result.case_type
         count = cluster_counts.get(cluster_key, 0)
         if count >= top_k:
@@ -275,9 +275,9 @@ def retrieve_similar(
 
 
 def _reconstruct_problem_text(error_case: ErrorCase) -> str:
-    """�?ErrorCase �?evidence 字段重建伪题面文本�?
+    """�?ErrorCase �?evidence 字段重建伪题面文本�?
 
-    ErrorCase 不存储完整题面，�?evidence 中的关键词重建�?
+    ErrorCase 不存储完整题面，�?evidence 中的关键词重建�?
     """
     parts: list[str] = []
     matched = error_case.evidence.get("matched_keywords", [])

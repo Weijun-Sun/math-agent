@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from math_agent import answer_check, rule_solvers
+from math_agent.verification import answer_check, rule_solvers
 
 
 DEFAULT_INPUT = ROOT / "data" / "dev_extra.jsonl"

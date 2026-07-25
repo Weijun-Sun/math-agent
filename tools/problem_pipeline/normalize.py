@@ -1,7 +1,7 @@
-"""文本归一化、subject/subfield 归一化、content_hash 计算、关键词提取�?
+"""文本归一化、subject/subfield 归一化、content_hash 计算、关键词提取�?
 
-委托 router_taxonomy 完成中英�?subject 归一化，
-自行实现题面关键词正则提取和缺失知识点推断�?
+委托 router_taxonomy 完成中英�?subject 归一化，
+自行实现题面关键词正则提取和缺失知识点推断�?
 """
 
 from __future__ import annotations
@@ -10,13 +10,13 @@ import hashlib
 import re
 from typing import Any
 
-from math_agent.knowledge.capabilities.router_taxonomy import (
+from math_agent.knowledge.taxonomy.router_taxonomy import (
     get_subfield_spec,
     normalize_problem_type,
     normalize_subfield as _normalize_subfield_raw,
 )
 
-# 数学操作关键词正则表（中英文混合�?
+# 数学操作关键词正则表（中英文混合�?
 _MATH_KEYWORD_PATTERNS: list[tuple[str, str]] = [
     ("derivative", r"导数|derivative|f['′]\s*\(|微分"),
     ("integral", r"积分|integral|\\int"),
@@ -57,7 +57,7 @@ _MATH_KEYWORD_PATTERNS: list[tuple[str, str]] = [
     ("cauchy", r"Cauchy"),
 ]
 
-# 表达式结构关键词正则�?
+# 表达式结构关键词正则�?
 _STRUCTURE_PATTERNS: list[tuple[str, str]] = [
     ("matrix", r"\\begin\{.*?matrix\}|pmatrix|bmatrix|vmatrix|smallmatrix"),
     ("polynomial", r"多项式|polynomial|\\frac\{[^}]+\}\{[^}]+\}.*x"),
@@ -66,7 +66,7 @@ _STRUCTURE_PATTERNS: list[tuple[str, str]] = [
     ("integral_expr", r"\\int|积分"),
     ("derivative_expr", r"导数|derivative|f['′]"),
     ("limit_expr", r"\\lim|极限"),
-    ("congruence_expr", r"\\equiv|\\pmod|\\bmod|�?),
+    ("congruence_expr", r"\\equiv|\\pmod|\\bmod|�?),
     ("matrix_expr", r"矩阵|matrix"),
     ("complex_expr", r"复数|complex|\\mathbb\{C\}"),
     ("series_expr", r"级数|series|\\sum"),
@@ -75,18 +75,18 @@ _STRUCTURE_PATTERNS: list[tuple[str, str]] = [
 
 
 def compute_content_hash(problem_text: str) -> str:
-    """计算题目文本�?content_hash�?
+    """计算题目文本�?content_hash�?
 
-    归一化方式：去除所有空白字�?+ 转小写，然后�?sha256 �?16 位�?
+    归一化方式：去除所有空白字�?+ 转小写，然后�?sha256 �?16 位�?
     """
     normalized = re.sub(r"\s+", "", problem_text.strip().lower())
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:16]
 
 
 def normalize_subject(value: str) -> str:
-    """中英�?subject 归一化为规范英文 ID�?
+    """中英�?subject 归一化为规范英文 ID�?
 
-    委托 router_taxonomy.normalize_problem_type 完成�?
+    委托 router_taxonomy.normalize_problem_type 完成�?
     """
     if not value:
         return "general"
@@ -94,9 +94,9 @@ def normalize_subject(value: str) -> str:
 
 
 def normalize_subfield(value: str, subject: str | None = None) -> str:
-    """subfield 归一化�?
+    """subfield 归一化�?
 
-    委托 router_taxonomy.normalize_subfield 完成�?
+    委托 router_taxonomy.normalize_subfield 完成�?
     """
     if not value:
         return "general"
@@ -104,22 +104,22 @@ def normalize_subfield(value: str, subject: str | None = None) -> str:
 
 
 def normalize_problem_text(text: str) -> str:
-    """归一化题面文本：去多余空白、统一标点�?""
+    """归一化题面文本：去多余空白、统一标点�?""
     if not text:
         return ""
     text = text.strip()
     text = re.sub(r"\s+", " ", text)
-    # 统一中文标点为英文标�?
-    text = text.replace("�?, ",").replace("�?, ".")
-    text = text.replace("�?, ":").replace("�?, ";")
-    text = text.replace("�?, "(").replace("�?, ")")
+    # 统一中文标点为英文标�?
+    text = text.replace("�?, ",").replace("�?, ".")
+    text = text.replace("�?, ":").replace("�?, ";")
+    text = text.replace("�?, "(").replace("�?, ")")
     return text
 
 
 def extract_math_keywords(text: str) -> list[str]:
-    """从题面文本中正则提取数学操作关键词�?
+    """从题面文本中正则提取数学操作关键词�?
 
-    返回去重后的关键词列表，�?["derivative", "eigenvalue"]�?
+    返回去重后的关键词列表，�?["derivative", "eigenvalue"]�?
     """
     if not text:
         return []
@@ -134,19 +134,19 @@ def extract_math_keywords(text: str) -> list[str]:
 
 
 def extract_expression_structure(parsed: dict, text: str) -> list[str]:
-    """�?extract_agent 的解析结果和题面推断表达式结构标签�?
+    """�?extract_agent 的解析结果和题面推断表达式结构标签�?
 
     参数:
-        parsed: trace_content(trace, "extract_agent") 返回�?dict
+        parsed: trace_content(trace, "extract_agent") 返回�?dict
         text: 题面文本
 
     返回:
-        表达式结构标签列表，�?["matrix", "polynomial"]
+        表达式结构标签列表，�?["matrix", "polynomial"]
     """
     structures: list[str] = []
     seen: set[str] = set()
 
-    # �?extract_agent �?problem_type 推断
+    # �?extract_agent �?problem_type 推断
     problem_types = parsed.get("problem_type", [])
     if isinstance(problem_types, str):
         problem_types = [problem_types]
@@ -168,7 +168,7 @@ def extract_expression_structure(parsed: dict, text: str) -> list[str]:
             structures.append("limit_expr")
             seen.add("limit_expr")
 
-    # �?possible_methods 推断
+    # �?possible_methods 推断
     possible_methods = parsed.get("possible_methods", [])
     if isinstance(possible_methods, str):
         possible_methods = [possible_methods]
@@ -200,17 +200,17 @@ def infer_missing_knowledge(
     rule_name: str = "",
     subject: str = "",
 ) -> str:
-    """根据错误类型和子领域推断缺失的知识点�?
+    """根据错误类型和子领域推断缺失的知识点�?
 
     参数:
-        failure_type: 错误类型�?2 类之一�?
+        failure_type: 错误类型�?2 类之一�?
         subfield: 期望的子领域
-        route_subfield: 实际路由到的子领�?
+        route_subfield: 实际路由到的子领�?
         rule_name: 触发的规则名（无则空串）
         subject: 题目 subject
 
     返回:
-        推断的缺失知识点描述字符�?
+        推断的缺失知识点描述字符�?
     """
     knowledge_map: dict[str, str] = {
         "route_error": f"{subject}_routing" if subject else "subject_routing",
@@ -230,7 +230,7 @@ def infer_missing_knowledge(
 
 
 def get_target_format(subfield: str) -> str:
-    """查询子领域对应的答案格式�?""
+    """查询子领域对应的答案格式�?""
     spec = get_subfield_spec(subfield)
     if spec is not None:
         return spec.answer_format

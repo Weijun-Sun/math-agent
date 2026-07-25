@@ -1,6 +1,6 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
-from math_agent import answer_extractor
+from math_agent.answering import answer_extractor
 
 
 def extract(text, route=None):  # noqa: ANN001

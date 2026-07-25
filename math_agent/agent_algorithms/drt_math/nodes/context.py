@@ -3,5 +3,21 @@ from __future__ import annotations
 from typing import Any, Dict
 
 
-def run(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
-    return agent._graph_rule_context(state)
+def build_rule_context_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
+    parsed = agent._parsed_problem_from_graph_state(state)
+    route = agent._route_from_graph_state(state)
+    rule_context = agent._retrieve_rules(parsed, route)
+    payload = {
+        "applicable_rules": rule_context.applicable_rules,
+        "forbidden_steps": rule_context.forbidden_steps,
+    }
+    solve_state = agent._merge_solve_state(
+        state.get("solve_state", {}),
+        current_phase="rule_context",
+    )
+    return {
+        "solve_state": solve_state,
+        "rule_context": payload,
+        "rules": [payload],
+        "trace": [{"step": "rule_agent", "content": payload}],
+    }

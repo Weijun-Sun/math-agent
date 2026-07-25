@@ -1,7 +1,7 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
-from math_agent import answer_compiler
-from math_agent import mathmcp_protocol as mcp
+from math_agent.answering import compiler as answer_compiler
+from math_agent.mathmcp import protocol as mcp
 from math_agent.mathmcp import ClaimVerifier, ERROR_CODES, MathMCPState, ProblemResource
 
 
