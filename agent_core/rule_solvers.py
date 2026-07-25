@@ -359,6 +359,24 @@ def solve_by_rules(problem: str, subject: str, rule_priority: list[str]) -> Stru
     return None
 
 
+def solve_problem_by_rule(problem: str, rule_name: str, subject: str = "general") -> dict[str, Any] | None:
+    """Run one deterministic rule as a callable math tool."""
+
+    result = _solve_one_rule(problem, subject, rule_name)
+    return result.to_dict() if result else None
+
+
+def solve_problem_by_priority(
+    problem: str,
+    subject: str = "general",
+    rule_priority: list[str] | None = None,
+) -> dict[str, Any] | None:
+    """Run prioritized deterministic rules as a callable math tool."""
+
+    result = solve_by_rules(problem, subject, list(rule_priority or []))
+    return result.to_dict() if result else None
+
+
 def _solve_one_rule(problem: str, subject: str, rule_name: str) -> StructuredResult | None:
     solvers: dict[str, list[tuple[str, Callable[[str], str | None]]]] = {
         "elementary_calculus": [

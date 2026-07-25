@@ -1,7 +1,11 @@
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.docx_render_check/
 .venv/
 .venv*/
+tmp/
+output/
 sample_outputs/
 sample_outputs_*/
 sample_outputs_v*/
@@ -17,3 +21,5 @@ reports/error_analysis/
 reports/ledgers/
 *.tmp
 .DS_Store
+.env
+.env.local

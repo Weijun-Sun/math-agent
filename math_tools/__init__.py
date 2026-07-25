@@ -4,6 +4,6 @@
 可测试的独立能力维护，而不是混进智能体调度代码里。
 """
 
-from math_tools import fourier_tools, sympy_tools
+from math_tools import fourier_tools, sympy_tools, tool_catalog
 
-__all__ = ["sympy_tools", "fourier_tools"]
+__all__ = ["sympy_tools", "fourier_tools", "tool_catalog"]
