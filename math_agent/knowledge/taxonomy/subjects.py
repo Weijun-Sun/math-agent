@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from math_agent.knowledge.capabilities.router_taxonomy import (
+from math_agent.knowledge.taxonomy.router_taxonomy import (
     classify_subfield,
     classify_subject,
     fallback_methods,

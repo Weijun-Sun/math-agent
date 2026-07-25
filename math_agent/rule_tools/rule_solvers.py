@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import re
 from dataclasses import dataclass
@@ -7,7 +7,7 @@ from typing import Any, Callable
 
 import sympy
 
-from math_agent.knowledge.capabilities import router_taxonomy
+from math_agent.knowledge.taxonomy import router_taxonomy
 from math_agent.schemas import StructuredResult
 from math_agent.math_tools import sympy_tools
 

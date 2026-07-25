@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from dataclasses import dataclass
 import inspect
@@ -20,7 +20,7 @@ from math_agent.math_tools import (
     trig_exp_log_tools,
 )
 from math_agent.math_tools.tool_catalog import build_formula_catalog
-from math_agent import rule_solvers
+from math_agent.rule_tools import rule_solvers
 from math_agent.math_tools.common.runtime import run_with_timeout
 
 

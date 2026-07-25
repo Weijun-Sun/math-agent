@@ -1,5 +1,5 @@
 from __future__ import annotations
 
-from . import capabilities, skills
+from . import skills, taxonomy
 
-__all__ = ["capabilities", "skills"]
+__all__ = ["skills", "taxonomy"]

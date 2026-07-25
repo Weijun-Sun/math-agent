@@ -1,4 +1,4 @@
-﻿"""QA 工程师独立边界情况测试�?
+"""QA 工程师独立边界情况测试�?
 
 补充原有测试套件未覆盖的边界场景�?
 - 空题�?/ �?outputs 目录
@@ -248,8 +248,8 @@ class TestImportPaths:
         assert callable(extract_answer)
 
     def test_import_router_taxonomy(self) -> None:
-        """math_agent.knowledge.capabilities.router_taxonomy 导入路径正确�?""
-        from math_agent.knowledge.capabilities.router_taxonomy import normalize_problem_type, normalize_subfield, get_subfield_spec, classify_subfield, rule_priority_for_subfield
+        """math_agent.knowledge.taxonomy.router_taxonomy 导入路径正确�?""
+        from math_agent.knowledge.taxonomy.router_taxonomy import normalize_problem_type, normalize_subfield, get_subfield_spec, classify_subfield, rule_priority_for_subfield
         assert callable(normalize_problem_type)
         assert callable(normalize_subfield)
         assert callable(get_subfield_spec)
