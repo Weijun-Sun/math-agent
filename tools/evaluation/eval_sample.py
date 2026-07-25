@@ -1,4 +1,4 @@
-import argparse
+﻿import argparse
 import json
 import re
 import sys
@@ -11,15 +11,15 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from agent_core.answer_check import answers_match as check_answers
+from math_agent.verification.answer_check import answers_match as check_answers
 
 
 FINAL_ANSWER_PATTERNS = [
-    r"FINAL_ANSWER\s*[:：]\s*(.+)",
-    r"FINAL ANSWER\s*[:：]\s*(.+)",
+    r"FINAL_ANSWER\s*[:锛歖\s*(.+)",
+    r"FINAL ANSWER\s*[:锛歖\s*(.+)",
     r"FINAL ANSWER\s+(?:IS|SEEMS TO BE)\s+(.+)",
-    r"最终答案\s*[:：为是]?\s*(.+)",
-    r"答案\s*[:：为是]?\s*(.+)",
+    r"鏈€缁堢瓟妗圽s*[:锛氫负鏄痌?\s*(.+)",
+    r"绛旀\s*[:锛氫负鏄痌?\s*(.+)",
 ]
 
 
@@ -48,8 +48,8 @@ def normalize_text(value: str) -> str:
     value = strip_latex_wrappers(value)
     value = value.replace("\\,", "")
     value = value.replace(",", "")
-    value = value.replace("，", "")
-    value = value.replace("。", "")
+    value = value.replace("锛?, "")
+    value = value.replace("銆?, "")
     value = value.replace(".", "")
     value = re.sub(r"\s+", "", value)
     return value.lower()
@@ -86,7 +86,7 @@ def parse_number(value: str) -> Optional[Fraction]:
     value = strip_latex_wrappers(value)
     value = latex_frac_to_plain(value)
     value = value.replace(",", "")
-    value = value.strip("`*_：:，,。.;；!！?？ ")
+    value = value.strip("`*_锛?锛?銆?;锛?锛?锛?")
 
     if not value:
         return None
@@ -133,9 +133,9 @@ def trim_answer_fragment(value: str) -> str:
     numbers = numeric_fragments(value)
     if numbers:
         return normalize_number_text(numbers[-1])
-    value = re.split(r"[。；;]", value, maxsplit=1)[0]
+    value = re.split(r"[銆傦紱;]", value, maxsplit=1)[0]
     value = value.strip()
-    value = value.strip("`*_：:，,。.;；!！?？ ")
+    value = value.strip("`*_锛?锛?銆?;锛?锛?锛?")
     return strip_latex_wrappers(value)
 
 
@@ -369,3 +369,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

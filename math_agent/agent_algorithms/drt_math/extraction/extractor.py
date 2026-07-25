@@ -1,0 +1,8 @@
+﻿from __future__ import annotations
+
+from math_agent import answer_extractor
+
+
+def extract(text, route=None):  # noqa: ANN001
+    return answer_extractor.extract_final_answer_details(text, route)
+

@@ -1,0 +1,31 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from .constants import (
+    ANSWER_REPAIR_MAX_TOKENS,
+    POLICY_MAX_TOKENS_COMPLEX,
+    POLICY_MAX_TOKENS_MULTI,
+    POLICY_MAX_TOKENS_SINGLE,
+)
+
+
+@dataclass
+class AgentConfig:
+    policy_sample_times: int = 3
+    verifier_voting_times: int = 2
+    policy_temperature: float = 0.6
+    verifier_temperature: float = 0.0
+    max_tokens: int = 4096
+    policy_max_tokens: int = POLICY_MAX_TOKENS_SINGLE
+    extractor_max_tokens: int = ANSWER_REPAIR_MAX_TOKENS
+    enable_rules: bool = True
+    enable_dynamic_tools: bool = True
+    enable_verifier: bool = True
+    max_rounds: int = 2
+    max_tool_rounds: int = 2
+    max_tool_calls_per_round: int = 3
+    verifier_accept_threshold: float = 0.5
+
+
+DRTMathConfig = AgentConfig

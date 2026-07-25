@@ -1,4 +1,4 @@
-"""schemas.py 测试：数据结构和常量枚举。"""
+﻿"""schemas.py 娴嬭瘯锛氭暟鎹粨鏋勫拰甯搁噺鏋氫妇銆?""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from tools.problem_pipeline.schemas import (
 
 
 class TestConstants:
-    """常量枚举测试。"""
+    """甯搁噺鏋氫妇娴嬭瘯銆?""
 
     def test_confirmed_error_types_count(self) -> None:
         assert len(CONFIRMED_ERROR_TYPES) == 12
@@ -35,7 +35,7 @@ class TestConstants:
         assert SUSPECTED_ERROR_TYPE in ALL_ERROR_TYPES
 
     def test_confirmed_error_types_order(self) -> None:
-        """验证优先级链顺序。"""
+        """楠岃瘉浼樺厛绾ч摼椤哄簭銆?""
         assert CONFIRMED_ERROR_TYPES[0] == "runtime_error"
         assert CONFIRMED_ERROR_TYPES[1] == "data_error"
         assert CONFIRMED_ERROR_TYPES[2] == "route_error"
@@ -66,12 +66,12 @@ class TestConstants:
 
 
 class TestProblemRecord:
-    """ProblemRecord 测试。"""
+    """ProblemRecord 娴嬭瘯銆?""
 
     def test_to_dict_and_from_dict(self, sample_item: dict) -> None:
         record = ProblemRecord(
             id="test:001",
-            problem="测试题目",
+            problem="娴嬭瘯棰樼洰",
             answer="42",
             subject="linear_algebra",
             subfield="eigen_diagonalization",
@@ -98,7 +98,7 @@ class TestProblemRecord:
 
 
 class TestErrorCase:
-    """ErrorCase 测试。"""
+    """ErrorCase 娴嬭瘯銆?""
 
     def test_roundtrip(self, sample_error_case: dict) -> None:
         ec = ErrorCase.from_dict(sample_error_case)
@@ -112,7 +112,7 @@ class TestErrorCase:
 
 
 class TestCorrectCase:
-    """CorrectCase 测试。"""
+    """CorrectCase 娴嬭瘯銆?""
 
     def test_roundtrip(self, sample_correct_case: dict) -> None:
         cc = CorrectCase.from_dict(sample_correct_case)
@@ -124,7 +124,7 @@ class TestCorrectCase:
 
 
 class TestSuspectedError:
-    """SuspectedError 测试。"""
+    """SuspectedError 娴嬭瘯銆?""
 
     def test_roundtrip(self) -> None:
         se = SuspectedError(
@@ -142,15 +142,15 @@ class TestSuspectedError:
 
 
 class TestRuleCandidate:
-    """RuleCandidate 测试。"""
+    """RuleCandidate 娴嬭瘯銆?""
 
     def test_roundtrip(self) -> None:
         rc = RuleCandidate(
             rule_id="eigen_route_001",
             scope="eigen_diagonalization",
             failure_type="subfield_error",
-            trigger="题目含矩阵和特征值时优先路由到 eigen_diagonalization",
-            proposed_action={"target_file": "agent_core/router_taxonomy.py", "target_component": "SubfieldSpec.patterns"},
+            trigger="棰樼洰鍚煩闃靛拰鐗瑰緛鍊兼椂浼樺厛璺敱鍒?eigen_diagonalization",
+            proposed_action={"target_file": "math_agent/router_taxonomy.py", "target_component": "SubfieldSpec.patterns"},
             supporting_cases=["101", "117", "209"],
             counterexamples=["305"],
             support=3,
@@ -167,7 +167,7 @@ class TestRuleCandidate:
 
 
 class TestFingerprints:
-    """ProblemFingerprint / ErrorFingerprint 测试。"""
+    """ProblemFingerprint / ErrorFingerprint 娴嬭瘯銆?""
 
     def test_problem_fingerprint_roundtrip(self) -> None:
         pf = ProblemFingerprint(
@@ -198,7 +198,7 @@ class TestFingerprints:
 
 
 class TestClusterAndAnalogyResult:
-    """Cluster / AnalogyResult 测试。"""
+    """Cluster / AnalogyResult 娴嬭瘯銆?""
 
     def test_cluster_roundtrip(self) -> None:
         c = Cluster(
@@ -220,10 +220,11 @@ class TestClusterAndAnalogyResult:
             matched_problem_id="101",
             similarity=0.85,
             shared_pattern=["eigenvalue", "matrix"],
-            historical_fix="历史错误: 子领域路由错误",
+            historical_fix="鍘嗗彶閿欒: 瀛愰鍩熻矾鐢遍敊璇?,
             case_type="failure",
         )
         d = ar.to_dict()
         restored = AnalogyResult.from_dict(d)
         assert restored.similarity == 0.85
         assert restored.case_type == "failure"
+

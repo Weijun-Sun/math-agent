@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import json
 from pathlib import Path
@@ -7,7 +7,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from agent_core import router_taxonomy, rule_solvers
+from math_agent import router_taxonomy, rule_solvers
 
 SEED_FILE = ROOT / "data" / "candidates" / "subfield_router_seed.jsonl"
 BOARD_FILE = ROOT / "docs" / "issues" / "team_assignment_board.md"
@@ -73,10 +73,10 @@ def check_board() -> tuple[bool, list[str]]:
         return False, [f"Missing board file: {BOARD_FILE}"]
     text = BOARD_FILE.read_text(encoding="utf-8")
     required = [
-        "A 组：Router / Extract",
-        "B 组：Rule / CAS",
-        "C 组：Generator / Verifier",
-        "D 组：Evaluation / Ledger",
+        "A 缁勶細Router / Extract",
+        "B 缁勶細Rule / CAS",
+        "C 缁勶細Generator / Verifier",
+        "D 缁勶細Evaluation / Ledger",
     ]
     missing = [item for item in required if item not in text]
     if missing:
@@ -110,3 +110,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

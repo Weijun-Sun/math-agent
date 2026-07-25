@@ -1,10 +1,10 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 from dataclasses import asdict
 import json
 
-from agent_core.tool_dispatcher import MathToolDispatcher
-from math_tools.tool_catalog import build_formula_catalog
+from math_agent.mathmcp.tool_dispatcher import MathToolDispatcher
+from math_agent.math_tools.tool_catalog import build_formula_catalog
 from user_agent import AgentConfig, ReasoningAgent
 
 
@@ -196,6 +196,7 @@ def test_action_router_handles_reroute_action() -> None:
         "policy_current_step": 2,
         "round_id": 0,
         "repair_hint": "",
+        "solve_state": {"remaining_budget": {"reroutes": 1, "reasoning_rounds": 1}},
     }
     routed = agent._graph_action_router(state)
     assert routed["repair_hint"] == "need residue tools"
@@ -225,6 +226,7 @@ def test_action_router_finalizes_submit_answer() -> None:
         "policy_plan": ["submit"],
         "policy_current_step": 3,
         "round_id": 0,
+        "verification_report": {"passed": True},
     }
     routed = agent._graph_action_router(state)
     assert agent._graph_after_action(routed) == "finalize"
@@ -263,3 +265,4 @@ def test_route_and_state_summary_carry_shared_state_fields() -> None:
     assert summary["active_tools_count"] >= 0
     assert summary["verified_facts_count"] >= 1
     assert summary["policy_action"] == "call_tools"
+

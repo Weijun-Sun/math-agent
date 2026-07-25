@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import argparse
 import json
@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from agent_core.answer_check import answers_match
+from math_agent.verification.answer_check import answers_match
 from tools.evaluation.eval_sample import load_jsonl, load_output
 
 
@@ -104,3 +104,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
