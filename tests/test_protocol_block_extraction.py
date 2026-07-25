@@ -1,8 +1,8 @@
-"""Tests for [[ANSWER_BEGIN]]...[[ANSWER_END]] protocol block extraction."""
+﻿"""Tests for [[ANSWER_BEGIN]]...[[ANSWER_END]] protocol block extraction."""
 
 import pytest
 
-from agent_core.answer_check import (
+from math_agent.verification.answer_check import (
     extract_answer,
     extract_protocol_block_content,
     normalize_text,
@@ -15,16 +15,16 @@ class TestProtocolBlockExtraction:
     def test_simple_protocol_block(self) -> None:
         """Simple protocol block without PART markers."""
         text = """Some reasoning text here.
-[[ANSWER_BEGIN]]R是等价关系[[ANSWER_END]]
+[[ANSWER_BEGIN]]R鏄瓑浠峰叧绯籟[ANSWER_END]]
 More text after."""
         result = extract_protocol_block_content(text)
-        assert result == "R是等价关系"
+        assert result == "R鏄瓑浠峰叧绯?
 
     def test_multi_part_protocol_block(self) -> None:
         """Protocol block with multiple [[PART_N]] sections."""
-        text = """[[ANSWER_BEGIN]][[PART_1]]R是等价关系[[PART_2]]等价类为{0,2,4,6}和{1,3,5,7}[[ANSWER_END]]"""
+        text = """[[ANSWER_BEGIN]][[PART_1]]R鏄瓑浠峰叧绯籟[PART_2]]绛変环绫讳负{0,2,4,6}鍜寋1,3,5,7}[[ANSWER_END]]"""
         result = extract_protocol_block_content(text)
-        assert result == "R是等价关系\n等价类为{0,2,4,6}和{1,3,5,7}"
+        assert result == "R鏄瓑浠峰叧绯籠n绛変环绫讳负{0,2,4,6}鍜寋1,3,5,7}"
 
     def test_no_protocol_block(self) -> None:
         """Text without protocol block returns None."""
@@ -40,21 +40,21 @@ More text after."""
 
     def test_case_insensitive(self) -> None:
         """Protocol markers are case insensitive."""
-        text = "[[answer_begin]]R是等价关系[[answer_end]]"
+        text = "[[answer_begin]]R鏄瓑浠峰叧绯籟[answer_end]]"
         result = extract_protocol_block_content(text)
-        assert result == "R是等价关系"
+        assert result == "R鏄瓑浠峰叧绯?
 
     def test_protocol_block_with_whitespace(self) -> None:
         """Protocol block with extra whitespace is handled."""
         text = """
         [[ANSWER_BEGIN]]
         
-        R是等价关系
+        R鏄瓑浠峰叧绯?
         
         [[ANSWER_END]]
         """
         result = extract_protocol_block_content(text)
-        assert result == "R是等价关系"
+        assert result == "R鏄瓑浠峰叧绯?
 
 
 class TestExtractAnswerPrefersProtocol:
@@ -64,10 +64,10 @@ class TestExtractAnswerPrefersProtocol:
         """Protocol block content is preferred over last line."""
         text = """This is reasoning text.
 More reasoning.
-[[ANSWER_BEGIN]]R是等价关系[[ANSWER_END]]
+[[ANSWER_BEGIN]]R鏄瓑浠峰叧绯籟[ANSWER_END]]
 Last line that should not be extracted."""
         result = extract_answer(text)
-        assert result == "R是等价关系"
+        assert result == "R鏄瓑浠峰叧绯?
 
     def test_protocol_before_numbered_parts(self) -> None:
         """Protocol block content is preferred over numbered parts."""
@@ -80,13 +80,13 @@ Last line that should not be extracted."""
 
     def test_multi_part_protocol_before_last_line(self) -> None:
         """Multi-part protocol block is preferred over last line."""
-        text = """推理过程...
-[[ANSWER_BEGIN]][[PART_1]]R是等价关系[[PART_2]]等价类是012346和1357[[ANSWER_END]]
+        text = """鎺ㄧ悊杩囩▼...
+[[ANSWER_BEGIN]][[PART_1]]R鏄瓑浠峰叧绯籟[PART_2]]绛変环绫绘槸012346鍜?357[[ANSWER_END]]
 This is the last line."""
         result = extract_answer(text)
         # The multi-part content should be extracted and joined
-        assert "R是等价关系" in result
-        assert "等价类是012346和1357" in result
+        assert "R鏄瓑浠峰叧绯? in result
+        assert "绛変环绫绘槸012346鍜?357" in result
 
     def test_no_protocol_falls_back_to_last_line(self) -> None:
         """Without protocol block, falls back to last line."""
@@ -119,46 +119,46 @@ class TestRegressionFromTaskDescription:
 
     def test_idx_306_like_case(self) -> None:
         """idx=306 case: protocol block should be extracted correctly."""
-        text = """是等价关系，等价类为{0,2,4,6}和{1,3,5,7}。
+        text = """鏄瓑浠峰叧绯伙紝绛変环绫讳负{0,2,4,6}鍜寋1,3,5,7}銆?
     
     [[ANSWER_BEGIN]]
-    R是等价关系，等价类是012346和1357
+    R鏄瓑浠峰叧绯伙紝绛変环绫绘槸012346鍜?357
     [[ANSWER_END]]
     
-    经过计算，确定解... (推理片段泄漏)"""
+    缁忚繃璁＄畻锛岀‘瀹氳В... (鎺ㄧ悊鐗囨娉勬紡)"""
         result = extract_answer(text)
         # Should extract the protocol block content, not the reasoning
         # Note: commas are removed by normalize_text
-        assert result == "R是等价关系等价类是012346和1357"
-        # The result should NOT contain "推理"
-        assert "推理" not in result
+        assert result == "R鏄瓑浠峰叧绯荤瓑浠风被鏄?12346鍜?357"
+        # The result should NOT contain "鎺ㄧ悊"
+        assert "鎺ㄧ悊" not in result
 
     def test_idx_308_like_case(self) -> None:
         """idx=308 case: no protocol block, reasoning fragment is unavoidable."""
         text = """Step 2: Assign vertices...
 
-继续推理...
+缁х画鎺ㄧ悊...
 
-最后一个推理步骤。"""
+鏈€鍚庝竴涓帹鐞嗘楠ゃ€?""
         result = extract_answer(text)
         # No protocol block available, so last line is extracted
-        assert "推理" in result or "最后一个" in result
+        assert "鎺ㄧ悊" in result or "鏈€鍚庝竴涓? in result
 
     def test_multi_question_with_protocol(self) -> None:
         """Multi-question answer with protocol block."""
-        text = """第一问和第二问的解答...
+        text = """绗竴闂拰绗簩闂殑瑙ｇ瓟...
     
-    [[ANSWER_BEGIN]][[PART_1]]R是等价关系[[PART_2]]等价类是012346和1357[[ANSWER_END]]
+    [[ANSWER_BEGIN]][[PART_1]]R鏄瓑浠峰叧绯籟[PART_2]]绛変环绫绘槸012346鍜?357[[ANSWER_END]]
     
-    中间推理过程...
+    涓棿鎺ㄧ悊杩囩▼...
     
-    最后的推理。"""
+    鏈€鍚庣殑鎺ㄧ悊銆?""
         result = extract_answer(text)
         # Should have both parts
-        assert "R是等价关系" in result
-        assert "等价类是012346和1357" in result
+        assert "R鏄瓑浠峰叧绯? in result
+        assert "绛変环绫绘槸012346鍜?357" in result
         # Should NOT have the reasoning
-        assert "推理" not in result
+        assert "鎺ㄧ悊" not in result
 
 
 class TestProtocolBlockVsReasoningFragments:
@@ -169,35 +169,36 @@ class TestProtocolBlockVsReasoningFragments:
         text = """
 Some reasoning steps...
 
-[[ANSWER_BEGIN]]最终答案[[ANSWER_END]]
+[[ANSWER_BEGIN]]鏈€缁堢瓟妗圼[ANSWER_END]]
 
-最后的推理步骤，不应该被提取。
+鏈€鍚庣殑鎺ㄧ悊姝ラ锛屼笉搴旇琚彁鍙栥€?
 """
         result = extract_answer(text)
-        assert result == "最终答案"
-        assert "推理" not in result
+        assert result == "鏈€缁堢瓟妗?
+        assert "鎺ㄧ悊" not in result
 
     def test_complex_reasoning_with_protocol(self) -> None:
         """Complex multi-line reasoning with protocol block."""
         text = """
-经过详细分析...
+缁忚繃璇︾粏鍒嗘瀽...
 
-我们得出以下结论：
+鎴戜滑寰楀嚭浠ヤ笅缁撹锛?
 
 [[ANSWER_BEGIN]]
-R是等价关系
-等价类为012346和1357
+R鏄瓑浠峰叧绯?
+绛変环绫讳负012346鍜?357
 [[ANSWER_END]]
 
-验证过程：
-1. 检查自反性
-2. 检查对称性
-3. 检查传递性
+楠岃瘉杩囩▼锛?
+1. 妫€鏌ヨ嚜鍙嶆€?
+2. 妫€鏌ュ绉版€?
+3. 妫€鏌ヤ紶閫掓€?
 
-这是最后的验证步骤。
+杩欐槸鏈€鍚庣殑楠岃瘉姝ラ銆?
 """
         result = extract_answer(text)
         # Should extract from protocol block, not reasoning
-        assert "R是等价关系" in result
-        assert "等价类为012346和1357" in result
-        assert "验证" not in result
+        assert "R鏄瓑浠峰叧绯? in result
+        assert "绛変环绫讳负012346鍜?357" in result
+        assert "楠岃瘉" not in result
+

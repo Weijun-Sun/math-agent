@@ -1,6 +1,6 @@
-"""候选规则挖掘模块：聚类 → 统计高频特征 → 生成 trigger/action → 找反例 → 算置信度。
+﻿"""鍊欓€夎鍒欐寲鎺樻ā鍧楋細鑱氱被 鈫?缁熻楂橀鐗瑰緛 鈫?鐢熸垚 trigger/action 鈫?鎵惧弽渚?鈫?绠楃疆淇″害銆?
 
-候选规则只生成建议（status=needs_review），绝不自动修改生产代码。
+鍊欓€夎鍒欏彧鐢熸垚寤鸿锛坰tatus=needs_review锛夛紝缁濅笉鑷姩淇敼鐢熶骇浠ｇ爜銆?
 """
 
 from __future__ import annotations
@@ -18,46 +18,46 @@ from tools.problem_pipeline.schemas import (
 )
 
 
-# proposed_action 映射表：failure_type → (target_file, target_component)
+# proposed_action 鏄犲皠琛細failure_type 鈫?(target_file, target_component)
 _PROPOSED_ACTION_MAP: dict[str, dict[str, str]] = {
     "route_error": {
-        "target_file": "agent_core/router_taxonomy.py",
+        "target_file": "math_agent/router_taxonomy.py",
         "target_component": "SubjectSpec.patterns",
     },
     "subfield_error": {
-        "target_file": "agent_core/router_taxonomy.py",
+        "target_file": "math_agent/router_taxonomy.py",
         "target_component": "SubfieldSpec.patterns",
     },
     "rule_missing": {
-        "target_file": "agent_core/rule_solvers.py",
+        "target_file": "math_agent/rule_solvers.py",
         "target_component": "RULE_CATALOG",
     },
     "rule_not_triggered": {
-        "target_file": "agent_core/router_taxonomy.py",
+        "target_file": "math_agent/router_taxonomy.py",
         "target_component": "SubfieldSpec.patterns",
     },
     "rule_error": {
-        "target_file": "agent_core/rule_solvers.py",
+        "target_file": "math_agent/rule_solvers.py",
         "target_component": "solver_function",
     },
     "parse_error": {
-        "target_file": "agent_core/router_taxonomy.py",
+        "target_file": "math_agent/router_taxonomy.py",
         "target_component": "SubjectSpec.patterns",
     },
     "model_reasoning_error": {
-        "target_file": "agent_core/user_agent.py",
+        "target_file": "user_agent.py",
         "target_component": "policy_call",
     },
     "verify_error": {
-        "target_file": "agent_core/user_agent.py",
+        "target_file": "user_agent.py",
         "target_component": "verifier_call",
     },
     "extract_error": {
-        "target_file": "agent_core/answer_check.py",
+        "target_file": "math_agent/answer_check.py",
         "target_component": "extract_answer",
     },
     "format_error": {
-        "target_file": "agent_core/answer_check.py",
+        "target_file": "math_agent/answer_check.py",
         "target_component": "normalize_text",
     },
     "data_error": {
@@ -65,36 +65,36 @@ _PROPOSED_ACTION_MAP: dict[str, dict[str, str]] = {
         "target_component": "pipeline",
     },
     "runtime_error": {
-        "target_file": "agent_core/",
+        "target_file": "math_agent/",
         "target_component": "error_handling",
     },
 }
 
-# 进入门槛
+# 杩涘叆闂ㄦ
 _MIN_SUPPORT: int = 3
 _MIN_CONFIDENCE: float = 0.5
 _MAX_CONFIDENCE: float = 0.95
-# 路由信号稀疏（答案正确题本就少），支持度阈值低于普通错误的 3
+# 璺敱淇″彿绋€鐤忥紙绛旀姝ｇ‘棰樻湰灏卞皯锛夛紝鏀寔搴﹂槇鍊间綆浜庢櫘閫氶敊璇殑 3
 _MIN_ROUTE_SUPPORT: int = 2
 
 
 def generate_trigger(cluster_subfield: str, failure_type: str,
                      common_features: dict[str, Any]) -> str:
-    """根据聚类特征生成可程序化判定的触发条件描述。
+    """鏍规嵁鑱氱被鐗瑰緛鐢熸垚鍙▼搴忓寲鍒ゅ畾鐨勮Е鍙戞潯浠舵弿杩般€?
 
-    参数:
-        cluster_subfield: 聚类的子领域
-        failure_type: 错误类型
-        common_features: 共同特征 dict
+    鍙傛暟:
+        cluster_subfield: 鑱氱被鐨勫瓙棰嗗煙
+        failure_type: 閿欒绫诲瀷
+        common_features: 鍏卞悓鐗瑰緛 dict
 
-    返回:
-        触发条件描述字符串
+    杩斿洖:
+        瑙﹀彂鏉′欢鎻忚堪瀛楃涓?
     """
     common_route = common_features.get("common_route_subfield", "")
     common_rule = common_features.get("common_rule_name", "")
     keyword_freq = common_features.get("keyword_frequency", {})
 
-    # 取频率最高的关键词
+    # 鍙栭鐜囨渶楂樼殑鍏抽敭璇?
     top_keywords: list[str] = []
     if keyword_freq:
         sorted_keywords = sorted(keyword_freq.items(), key=lambda x: x[1], reverse=True)
@@ -102,49 +102,49 @@ def generate_trigger(cluster_subfield: str, failure_type: str,
 
     parts: list[str] = []
     if failure_type == "subfield_error" and common_route:
-        parts.append(f"题目路由到 {common_route} 但应属于 {cluster_subfield}")
+        parts.append(f"棰樼洰璺敱鍒?{common_route} 浣嗗簲灞炰簬 {cluster_subfield}")
     elif failure_type == "route_error" and common_route:
-        parts.append(f"在 {cluster_subfield} 领域题目大类路由错误（路由到 {common_route}）")
+        parts.append(f"鍦?{cluster_subfield} 棰嗗煙棰樼洰澶х被璺敱閿欒锛堣矾鐢卞埌 {common_route}锛?)
     elif failure_type == "rule_missing":
-        parts.append(f"子领域 {cluster_subfield} 缺少规则定义")
+        parts.append(f"瀛愰鍩?{cluster_subfield} 缂哄皯瑙勫垯瀹氫箟")
     elif failure_type == "rule_not_triggered" and common_rule:
-        parts.append(f"规则 {common_rule} 因 pattern 不匹配未被触发")
+        parts.append(f"瑙勫垯 {common_rule} 鍥?pattern 涓嶅尮閰嶆湭琚Е鍙?)
     elif failure_type == "rule_error" and common_rule:
-        parts.append(f"规则 {common_rule} 计算结果错误")
+        parts.append(f"瑙勫垯 {common_rule} 璁＄畻缁撴灉閿欒")
     elif failure_type == "parse_error":
-        parts.append(f"题目解析失败，problem_type 含 unknown")
+        parts.append(f"棰樼洰瑙ｆ瀽澶辫触锛宲roblem_type 鍚?unknown")
     elif failure_type == "extract_error":
-        parts.append("答案抽取失败，正确答案在文本中但未被抽取")
+        parts.append("绛旀鎶藉彇澶辫触锛屾纭瓟妗堝湪鏂囨湰涓絾鏈鎶藉彇")
     elif failure_type == "format_error":
-        parts.append("答案格式不匹配（仅格式差异）")
+        parts.append("绛旀鏍煎紡涓嶅尮閰嶏紙浠呮牸寮忓樊寮傦級")
     elif failure_type == "verify_error":
-        parts.append("验证器判断与实际答案正确性矛盾")
+        parts.append("楠岃瘉鍣ㄥ垽鏂笌瀹為檯绛旀姝ｇ‘鎬х煕鐩?)
     elif failure_type == "model_reasoning_error":
-        parts.append(f"LLM 在 {cluster_subfield} 推理错误")
+        parts.append(f"LLM 鍦?{cluster_subfield} 鎺ㄧ悊閿欒")
     else:
-        parts.append(f"在 {cluster_subfield} 领域出现 {failure_type}")
+        parts.append(f"鍦?{cluster_subfield} 棰嗗煙鍑虹幇 {failure_type}")
 
     if top_keywords:
-        parts.append(f"（关键词: {', '.join(top_keywords)}）")
+        parts.append(f"锛堝叧閿瘝: {', '.join(top_keywords)}锛?)
 
     return " ".join(parts)
 
 
 def generate_proposed_action(failure_type: str, scope: str) -> dict[str, str]:
-    """根据 failure_type 从映射表生成 proposed_action。
+    """鏍规嵁 failure_type 浠庢槧灏勮〃鐢熸垚 proposed_action銆?
 
-    参数:
-        failure_type: 错误类型
-        scope: 规则作用范围（通常是 subfield）
+    鍙傛暟:
+        failure_type: 閿欒绫诲瀷
+        scope: 瑙勫垯浣滅敤鑼冨洿锛堥€氬父鏄?subfield锛?
 
-    返回:
-        包含 target_file 和 target_component 的 dict
+    杩斿洖:
+        鍖呭惈 target_file 鍜?target_component 鐨?dict
     """
     action = _PROPOSED_ACTION_MAP.get(failure_type, {
-        "target_file": "agent_core/",
+        "target_file": "math_agent/",
         "target_component": "general",
     })
-    # 深拷贝避免修改映射表
+    # 娣辨嫹璐濋伩鍏嶄慨鏀规槧灏勮〃
     return {
         "target_file": action["target_file"],
         "target_component": action["target_component"],
@@ -158,33 +158,33 @@ def find_counterexamples(
     scope: str,
     correct_cases: list[CorrectCase],
 ) -> list[str]:
-    """在历史正确题中找反例。
+    """鍦ㄥ巻鍙叉纭涓壘鍙嶄緥銆?
 
-    如果正确案例中存在满足触发条件但答案正确的题，即为反例。
+    濡傛灉姝ｇ‘妗堜緥涓瓨鍦ㄦ弧瓒宠Е鍙戞潯浠朵絾绛旀姝ｇ‘鐨勯锛屽嵆涓哄弽渚嬨€?
 
-    参数:
-        trigger_keywords: 触发条件关键词
-        failure_type: 错误类型
-        scope: 规则作用范围
-        correct_cases: 历史正确案例
+    鍙傛暟:
+        trigger_keywords: 瑙﹀彂鏉′欢鍏抽敭璇?
+        failure_type: 閿欒绫诲瀷
+        scope: 瑙勫垯浣滅敤鑼冨洿
+        correct_cases: 鍘嗗彶姝ｇ‘妗堜緥
 
-    返回:
-        反例的 problem_id 列表
+    杩斿洖:
+        鍙嶄緥鐨?problem_id 鍒楄〃
     """
     counterexamples: list[str] = []
     for cc in correct_cases:
-        # 检查是否在同一 scope（subfield）中
+        # 妫€鏌ユ槸鍚﹀湪鍚屼竴 scope锛坰ubfield锛変腑
         if cc.subfield != scope:
             continue
 
-        # 检查是否满足触发条件（关键词匹配）
-        # 如果正确案例在同一子领域且包含触发关键词，说明触发条件不够精确
+        # 妫€鏌ユ槸鍚︽弧瓒宠Е鍙戞潯浠讹紙鍏抽敭璇嶅尮閰嶏級
+        # 濡傛灉姝ｇ‘妗堜緥鍦ㄥ悓涓€瀛愰鍩熶笖鍖呭惈瑙﹀彂鍏抽敭璇嶏紝璇存槑瑙﹀彂鏉′欢涓嶅绮剧‘
         problem_lower = cc.problem.lower()
         matched_any = any(kw.lower() in problem_lower for kw in trigger_keywords)
         if matched_any:
             counterexamples.append(cc.problem_id)
             if len(counterexamples) >= 5:
-                break  # 最多找 5 个反例
+                break  # 鏈€澶氭壘 5 涓弽渚?
 
     return counterexamples
 
@@ -194,18 +194,18 @@ def compute_rule_confidence(
     counterexample_count: int,
     avg_case_confidence: float,
 ) -> float:
-    """计算候选规则的置信度。
+    """璁＄畻鍊欓€夎鍒欑殑缃俊搴︺€?
 
-    公式: confidence = (support / (support + counterexample_count)) * avg_case_confidence
-    截断到 [0, _MAX_CONFIDENCE]。
+    鍏紡: confidence = (support / (support + counterexample_count)) * avg_case_confidence
+    鎴柇鍒?[0, _MAX_CONFIDENCE]銆?
 
-    参数:
-        support: 支持案例数
-        counterexample_count: 反例数
-        avg_case_confidence: 案例平均置信度
+    鍙傛暟:
+        support: 鏀寔妗堜緥鏁?
+        counterexample_count: 鍙嶄緥鏁?
+        avg_case_confidence: 妗堜緥骞冲潎缃俊搴?
 
-    返回:
-        规则置信度 [0, 0.95]
+    杩斿洖:
+        瑙勫垯缃俊搴?[0, 0.95]
     """
     if support == 0:
         return 0.0
@@ -219,38 +219,38 @@ def mine_rules(
     correct_cases: list[CorrectCase],
     route_mismatches: list[RouteMismatch] | None = None,
 ) -> list[RuleCandidate]:
-    """主入口：从错误案例挖掘候选规则。
+    """涓诲叆鍙ｏ細浠庨敊璇渚嬫寲鎺樺€欓€夎鍒欍€?
 
-    流程:
-    1. 对 error_cases 聚类
-    2. 对每个聚类统计高频特征
-    3. 生成 trigger 和 proposed_action
-    4. 在 correct_cases 中找反例
-    5. 计算置信度
-    6. 门槛检查（support >= 3, confidence >= 0.5）
-    7. 输出 status=needs_review 的 RuleCandidate
+    娴佺▼:
+    1. 瀵?error_cases 鑱氱被
+    2. 瀵规瘡涓仛绫荤粺璁￠珮棰戠壒寰?
+    3. 鐢熸垚 trigger 鍜?proposed_action
+    4. 鍦?correct_cases 涓壘鍙嶄緥
+    5. 璁＄畻缃俊搴?
+    6. 闂ㄦ妫€鏌ワ紙support >= 3, confidence >= 0.5锛?
+    7. 杈撳嚭 status=needs_review 鐨?RuleCandidate
 
-    此外，若存在 route_mismatches（答案正确但 router 误路由的信号），则独立
-    聚合为 router 改进候选规则（failure_type="route_mismatch"），与支持度阈值
-    _MIN_ROUTE_SUPPORT 判定，即使 error_cases 为空也能产出候选。
+    姝ゅ锛岃嫢瀛樺湪 route_mismatches锛堢瓟妗堟纭絾 router 璇矾鐢辩殑淇″彿锛夛紝鍒欑嫭绔?
+    鑱氬悎涓?router 鏀硅繘鍊欓€夎鍒欙紙failure_type="route_mismatch"锛夛紝涓庢敮鎸佸害闃堝€?
+    _MIN_ROUTE_SUPPORT 鍒ゅ畾锛屽嵆浣?error_cases 涓虹┖涔熻兘浜у嚭鍊欓€夈€?
 
-    参数:
-        error_cases: 错误案例列表
-        correct_cases: 正确案例列表（用于找反例）
-        route_mismatches: 「答案正确但路由错」信号列表（可选）
+    鍙傛暟:
+        error_cases: 閿欒妗堜緥鍒楄〃
+        correct_cases: 姝ｇ‘妗堜緥鍒楄〃锛堢敤浜庢壘鍙嶄緥锛?
+        route_mismatches: 銆岀瓟妗堟纭絾璺敱閿欍€嶄俊鍙峰垪琛紙鍙€夛級
 
-    返回:
-        RuleCandidate 列表
+    杩斿洖:
+        RuleCandidate 鍒楄〃
     """
     candidates: list[RuleCandidate] = []
-    # rule_seq 在路由分支与错误分支间共用，避免 rule_id 冲突
+    # rule_seq 鍦ㄨ矾鐢卞垎鏀笌閿欒鍒嗘敮闂村叡鐢紝閬垮厤 rule_id 鍐茬獊
     rule_seq = 0
 
     # ============================================================
-    # 路由分支：聚合 route_mismatch 信号（独立于 error-case 聚类路径）
+    # 璺敱鍒嗘敮锛氳仛鍚?route_mismatch 淇″彿锛堢嫭绔嬩簬 error-case 鑱氱被璺緞锛?
     # ============================================================
     if route_mismatches:
-        # 按 (expected_subject, route_subject) 分组
+        # 鎸?(expected_subject, route_subject) 鍒嗙粍
         groups: dict[tuple[str, str], list[RouteMismatch]] = defaultdict(list)
         for m in route_mismatches:
             groups[(m.expected_subject, m.route_subject)].append(m)
@@ -263,16 +263,16 @@ def mine_rules(
             scope = expected_subject or "general"
 
             trigger = (
-                f"{member_count} 个 {expected_subject or '未知大类'} 类题被错误路由到 "
-                f"{route_subject}（答案正确但路由错）"
+                f"{member_count} 涓?{expected_subject or '鏈煡澶х被'} 绫婚琚敊璇矾鐢卞埌 "
+                f"{route_subject}锛堢瓟妗堟纭絾璺敱閿欙級"
             )
             if expected_subject == "general":
-                trigger += "，建议确认是否需在 router_taxonomy.py 新增 subject 覆盖该中文大类"
+                trigger += "锛屽缓璁‘璁ゆ槸鍚﹂渶鍦?router_taxonomy.py 鏂板 subject 瑕嗙洊璇ヤ腑鏂囧ぇ绫?
             else:
-                trigger += f"，建议为 {expected_subject} 在 SubjectSpec.patterns 中新增/扩充关键词"
+                trigger += f"锛屽缓璁负 {expected_subject} 鍦?SubjectSpec.patterns 涓柊澧?鎵╁厖鍏抽敭璇?
 
             proposed_action = {
-                "target_file": "agent_core/router_taxonomy.py",
+                "target_file": "math_agent/router_taxonomy.py",
                 "target_component": "SubjectSpec.patterns",
                 "scope": scope,
             }
@@ -294,17 +294,17 @@ def mine_rules(
                 status="needs_review",
             ))
 
-    # 无错误案例时，仅产出路由候选规则（若有）
+    # 鏃犻敊璇渚嬫椂锛屼粎浜у嚭璺敱鍊欓€夎鍒欙紙鑻ユ湁锛?
     if not error_cases:
         candidates.sort(key=lambda r: r.confidence, reverse=True)
         return candidates
 
-    # 1. 聚类
+    # 1. 鑱氱被
     clusters = cluster_errors(error_cases)
 
-    # 如果聚类后仍有不足 2 人的单题，降级为按 (subfield, failure_type) 分组
+    # 濡傛灉鑱氱被鍚庝粛鏈変笉瓒?2 浜虹殑鍗曢锛岄檷绾т负鎸?(subfield, failure_type) 鍒嗙粍
     if not clusters:
-        # 降级处理：不按指纹 hash，直接按 subfield + failure_type 聚
+        # 闄嶇骇澶勭悊锛氫笉鎸夋寚绾?hash锛岀洿鎺ユ寜 subfield + failure_type 鑱?
         groups: dict[tuple[str, str], list[ErrorCase]] = defaultdict(list)
         for ec in error_cases:
             groups[(ec.subfield, ec.failure_type)].append(ec)
@@ -325,7 +325,7 @@ def mine_rules(
             ))
 
     for cluster in clusters:
-        # 2. 门槛检查：support >= 3
+        # 2. 闂ㄦ妫€鏌ワ細support >= 3
         support = cluster.member_count
         if support < _MIN_SUPPORT:
             continue
@@ -334,30 +334,30 @@ def mine_rules(
         failure_type = cluster.failure_type
         common_features = cluster.common_features
 
-        # 3. 生成 trigger
+        # 3. 鐢熸垚 trigger
         trigger = generate_trigger(scope, failure_type, common_features)
 
-        # 4. 生成 proposed_action
+        # 4. 鐢熸垚 proposed_action
         proposed_action = generate_proposed_action(failure_type, scope)
 
-        # 5. 找反例
+        # 5. 鎵惧弽渚?
         keyword_freq = common_features.get("keyword_frequency", {})
         trigger_keywords = list(keyword_freq.keys()) if keyword_freq else [scope]
         counterexamples = find_counterexamples(
             trigger_keywords, failure_type, scope, correct_cases,
         )
 
-        # 6. 计算置信度
+        # 6. 璁＄畻缃俊搴?
         avg_confidence = common_features.get("avg_confidence", 0.5)
         confidence = compute_rule_confidence(
             support, len(counterexamples), avg_confidence,
         )
 
-        # 7. 门槛检查：confidence >= 0.5
+        # 7. 闂ㄦ妫€鏌ワ細confidence >= 0.5
         if confidence < _MIN_CONFIDENCE:
             continue
 
-        # 生成 rule_id
+        # 鐢熸垚 rule_id
         rule_seq += 1
         rule_id = f"{scope}_{failure_type}_{rule_seq:03d}"
 
@@ -374,6 +374,7 @@ def mine_rules(
             status="needs_review",
         ))
 
-    # 按 confidence 降序排列
+    # 鎸?confidence 闄嶅簭鎺掑垪
     candidates.sort(key=lambda r: r.confidence, reverse=True)
     return candidates
+

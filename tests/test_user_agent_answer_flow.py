@@ -122,6 +122,180 @@ class TestProblemParts:
         assert route.part_count == 2
         assert route.is_multi_part is True
 
+    def test_derivatives_extrema_route_exposes_hessian_tools(self) -> None:
+        agent = make_agent()
+        parsed = ParsedProblem(
+            problem_type=["calculus"],
+            variables=["x", "y"],
+            conditions=[],
+            target="classify critical points",
+            domain="real",
+            difficulty="easy",
+            possible_methods=["critical_points"],
+            parts=[
+                ProblemPart(id=1, label="1", target="a Relative Minimum(s)", answer_type="classification_or_points"),
+                ProblemPart(id=2, label="2", target="a Relative Maximum(s)", answer_type="classification_or_points"),
+                ProblemPart(id=3, label="3", target="a Saddle Point(s)", answer_type="classification_or_points"),
+            ],
+            part_count=3,
+            is_multi_part=True,
+            answer_format="multi_part",
+        )
+        route = agent._route_problem(
+            "Determine the coordinates for which f(x,y) has relative minimum, maximum, or saddle points.",
+            parsed,
+        )
+        assert route.subfield == "derivatives_extrema"
+        assert "hessian_matrix" in route.need_tools
+        assert "hessian_determinant" in route.need_tools
+        assert "critical_points" in route.required_evidence
+        assert any(cap.startswith("calculus.") for cap in route.capabilities)
+
+    def test_evidence_gate_blocks_submit_without_tool_feedback(self) -> None:
+        agent = make_agent()
+        route = agent._route_problem(
+            "Determine the coordinates for which f(x,y) has relative minimum, maximum, or saddle points.",
+            ParsedProblem(
+                problem_type=["calculus"],
+                variables=["x", "y"],
+                conditions=[],
+                target="classify critical points",
+                domain="real",
+                difficulty="easy",
+                possible_methods=["critical_points"],
+                parts=[
+                    ProblemPart(id=1, label="1", target="a Relative Minimum(s)", answer_type="classification_or_points"),
+                    ProblemPart(id=2, label="2", target="a Relative Maximum(s)", answer_type="classification_or_points"),
+                    ProblemPart(id=3, label="3", target="a Saddle Point(s)", answer_type="classification_or_points"),
+                ],
+                part_count=3,
+                is_multi_part=True,
+                answer_format="multi_part",
+            ),
+        )
+        gate = agent._evidence_gate(route, [])
+        assert gate["blocked"] is True
+        assert gate["missing"]
+
+    def test_evidence_gate_blocks_computational_claim_without_tools(self) -> None:
+        agent = make_agent()
+        route = agent._route_problem(
+            "Determine the coordinates for which f(x,y) has relative minimum, maximum, or saddle points.",
+            ParsedProblem(
+                problem_type=["calculus"],
+                variables=["x", "y"],
+                conditions=[],
+                target="classify critical points",
+                domain="real",
+                difficulty="easy",
+                possible_methods=["critical_points"],
+                parts=[
+                    ProblemPart(id=1, label="1", target="a Relative Minimum(s)", answer_type="classification_or_points"),
+                ],
+                part_count=1,
+                is_multi_part=False,
+                answer_format="single",
+            ),
+        )
+        gate = agent._evidence_gate(
+            route,
+            [],
+            policy_artifact={
+                "derived_conclusions": [
+                    {
+                        "part_id": 1,
+                        "status": "complete",
+                        "claim_type": "calculus_computation",
+                        "conclusion": "(0,0)",
+                        "evidence": "",
+                    }
+                ]
+            },
+        )
+        assert gate["blocked"] is True
+        assert gate["claims"][0]["claim_type"] == "calculus_computation"
+        assert gate["claims"][0]["missing"]
+
+    def test_evidence_gate_accepts_integral_family_tool(self) -> None:
+        agent = make_agent()
+        route = agent._route_problem(
+            "Compute the integral of 1/(sin(x)^7 * cos(x)).",
+            ParsedProblem(
+                problem_type=["calculus"],
+                variables=["x"],
+                conditions=[],
+                target="compute the integral",
+                domain="real",
+                difficulty="easy",
+                possible_methods=["indefinite_integral"],
+                parts=[ProblemPart(id=1, label="1", target="compute the integral", answer_type="expression")],
+                part_count=1,
+                is_multi_part=False,
+                answer_format="single",
+            ),
+        )
+        gate = agent._evidence_gate(
+            route,
+            [
+                {
+                    "tool_name": "indefinite_integral",
+                    "status": "success",
+                    "result": "foo",
+                }
+            ],
+            policy_artifact={
+                "derived_conclusions": [
+                    {
+                        "part_id": 1,
+                        "status": "complete",
+                        "claim_type": "calculus_computation",
+                        "conclusion": "antiderivative",
+                        "evidence": "",
+                    }
+                ]
+            },
+        )
+        assert gate["blocked"] is False
+        assert gate["missing"] == []
+
+    def test_evidence_gate_allows_logical_claim_without_tools(self) -> None:
+        agent = make_agent()
+        route = agent._route_problem(
+            "Determine the coordinates for which f(x,y) has relative minimum, maximum, or saddle points.",
+            ParsedProblem(
+                problem_type=["calculus"],
+                variables=["x", "y"],
+                conditions=[],
+                target="classify critical points",
+                domain="real",
+                difficulty="easy",
+                possible_methods=["critical_points"],
+                parts=[
+                    ProblemPart(id=1, label="1", target="a Relative Minimum(s)", answer_type="classification"),
+                ],
+                part_count=1,
+                is_multi_part=False,
+                answer_format="single",
+            ),
+        )
+        gate = agent._evidence_gate(
+            route,
+            [],
+            policy_artifact={
+                "derived_conclusions": [
+                    {
+                        "part_id": 1,
+                        "status": "complete",
+                        "claim_type": "logical",
+                        "conclusion": "There is no relative minimum.",
+                        "evidence": "The Hessian test already established saddle behavior.",
+                    }
+                ]
+            },
+        )
+        assert gate["blocked"] is False
+        assert gate["claims"][0]["requires_evidence"] is False
+
 
 class TestCandidatePool:
     def test_selects_best_observed_without_overwriting_accepted(self) -> None:
@@ -187,12 +361,81 @@ class TestCandidatePool:
         assert result["final_response"] == "8"
         assert result["structured_result"]["metadata"]["unverified_fallback"] is True
 
+    def test_finalize_prefers_verified_claims_over_unverified_candidates(self) -> None:
+        agent = make_agent()
+        route = make_route(subject="calculus", subfield="integrals_methods")
+        candidate = {
+            "round": 0,
+            "candidate_id": 0,
+            "answer": "99",
+            "answer_valid": True,
+            "precheck_valid": True,
+            "passed_threshold": False,
+            "confidence_score": 0.4,
+            "verifier_score": 0.0,
+            "consensus_score": 1.0,
+            "route_subject": route.subject,
+            "route_subfield": route.subfield,
+        }
+        verified_claim = {
+            "part_id": 1,
+            "status": "verified",
+            "claim_type": "numeric",
+            "conclusion": "3",
+            "evidence": "obs_001",
+            "claim_id": "claim_001",
+        }
+        result = agent._graph_finalize(
+            {
+                "route": agent._route_to_dict(route),
+                "routes": [agent._route_to_dict(route)],
+                "candidate_pool": [candidate],
+                "best_observed_candidate": candidate,
+                "verified_claims": [verified_claim],
+                "verification_report": {"passed": True},
+            }
+        )
+        assert result["final_response"] == "3"
+        assert result["structured_result"]["source"] == "verified_claims"
+        assert result["verification_report"]["has_verified_solution"] is True
+
+    def test_commit_claim_requires_valid_observation_for_computed_claim(self) -> None:
+        agent = make_agent()
+        updated, claim = agent._commit_claim(
+            {},
+            part_id=1,
+            content="(0,0)",
+            role="computed",
+            claim_type="calculus_computation",
+            evidence_refs=["obs_001"],
+            status="verified",
+            verification_kind="calculus_computation",
+            claim_id="claim_001",
+        )
+        assert claim["status"] == "unresolved"
+        assert "claim_001" in updated["unresolved_claims"]
+        assert "claim_001" not in updated.get("verified_claims", {})
+
 
 class TestPolicyArtifactValidation:
     def test_rejects_prompt_example_as_placeholder(self) -> None:
         value = 'value (e.g., "-1", not "F\'(5) = -1")'
         assert ReasoningAgent._is_placeholder_answer(value) is True
         assert ReasoningAgent._is_plausible_conclusion_text(value) is False
+
+    def test_outer_policy_json_is_preferred_over_nested_tool_json(self) -> None:
+        agent = make_agent()
+        response = (
+            '{"action":"call_tools","decision_summary":"need tool","plan":[],"current_step":1,'
+            '"status":"partial","method":"critical_points","confidence":0.8,'
+            '"derived_conclusions":[{"part_id":1,"status":"partial","claim_type":"logical","conclusion":"Need tool","evidence":"x"}],'
+            '"tool_requests":[{"id":"t1","tool_name":"critical_points","arguments":{"expression":"x^2","variables":["x"]},"purpose":"find"}]}'
+        )
+        parsed = agent._extract_json_object(response)
+        assert isinstance(parsed, dict)
+        assert parsed.get("action") == "call_tools"
+        assert "tool_requests" in parsed
+        assert "derived_conclusions" in parsed
 
     def test_conflicting_explicit_result_triggers_unknown(self) -> None:
         agent = make_agent()

@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import argparse
 import json
@@ -11,12 +11,12 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from agent_core import router_taxonomy
+from math_agent import router_taxonomy
 
 
 
 
-#专门测试题型分类器 router_taxonomy.py 准不准。
+#涓撻棬娴嬭瘯棰樺瀷鍒嗙被鍣?router_taxonomy.py 鍑嗕笉鍑嗐€?
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
     rows = []
     with path.open("r", encoding="utf-8") as file:
@@ -106,3 +106,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

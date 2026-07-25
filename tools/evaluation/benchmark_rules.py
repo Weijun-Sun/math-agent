@@ -1,7 +1,7 @@
 """Benchmark the current deterministic rule-solver layer.
 
 This script does not call the LLM and does not require an API key. It loads
-``data/dev_extra.jsonl``, runs ``agent_core.rule_solvers.solve_by_rules`` for
+``data/dev_extra.jsonl``, runs ``math_agent.rule_tools.rule_solvers.solve_by_rules`` for
 each problem, and reports hit/correct statistics.
 
 Usage:
@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from agent_core import answer_check, rule_solvers
+from math_agent import answer_check, rule_solvers
 
 
 DEFAULT_INPUT = ROOT / "data" / "dev_extra.jsonl"
@@ -99,3 +99,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

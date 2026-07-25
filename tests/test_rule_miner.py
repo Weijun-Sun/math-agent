@@ -1,4 +1,4 @@
-"""rule_miner.py 测试：候选规则挖掘流程。"""
+﻿"""rule_miner.py 娴嬭瘯锛氬€欓€夎鍒欐寲鎺樻祦绋嬨€?""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def _make_error_case(
 def _make_correct_case(
     problem_id: str = "c001",
     subfield: str = "eigen_diagonalization",
-    problem: str = "求矩阵的特征值 eigenvalue",
+    problem: str = "姹傜煩闃电殑鐗瑰緛鍊?eigenvalue",
 ) -> CorrectCase:
     return CorrectCase(
         problem_id=problem_id,
@@ -56,7 +56,7 @@ def _make_correct_case(
 
 
 class TestGenerateTrigger:
-    """触发条件生成测试。"""
+    """瑙﹀彂鏉′欢鐢熸垚娴嬭瘯銆?""
 
     def test_route_error_trigger(self) -> None:
         features = {"common_route_subfield": "determinant_matrix_ops", "keyword_frequency": {"eigenvalue": 3}}
@@ -73,26 +73,26 @@ class TestGenerateTrigger:
         features = {}
         trigger = generate_trigger("eigen_diagonalization", "rule_missing", features)
         assert "eigen_diagonalization" in trigger
-        assert "缺少规则" in trigger
+        assert "缂哄皯瑙勫垯" in trigger
 
 
 class TestGenerateProposedAction:
-    """proposed_action 生成测试。"""
+    """proposed_action 鐢熸垚娴嬭瘯銆?""
 
     def test_route_error_action(self) -> None:
         action = generate_proposed_action("route_error", "eigen_diagonalization")
-        assert action["target_file"] == "agent_core/router_taxonomy.py"
+        assert action["target_file"] == "math_agent/router_taxonomy.py"
         assert action["target_component"] == "SubjectSpec.patterns"
         assert action["scope"] == "eigen_diagonalization"
 
     def test_rule_missing_action(self) -> None:
         action = generate_proposed_action("rule_missing", "test_subfield")
-        assert action["target_file"] == "agent_core/rule_solvers.py"
+        assert action["target_file"] == "math_agent/rule_solvers.py"
         assert action["target_component"] == "RULE_CATALOG"
 
     def test_extract_error_action(self) -> None:
         action = generate_proposed_action("extract_error", "general")
-        assert action["target_file"] == "agent_core/answer_check.py"
+        assert action["target_file"] == "math_agent/answer_check.py"
 
     def test_unknown_failure_type(self) -> None:
         action = generate_proposed_action("nonexistent_type", "general")
@@ -101,7 +101,7 @@ class TestGenerateProposedAction:
 
 
 class TestFindCounterexamples:
-    """反例查找测试。"""
+    """鍙嶄緥鏌ユ壘娴嬭瘯銆?""
 
     def test_no_counterexamples(self) -> None:
         corrects = [_make_correct_case(problem_id="c1")]
@@ -109,7 +109,7 @@ class TestFindCounterexamples:
         assert result == []
 
     def test_find_counterexample(self) -> None:
-        corrects = [_make_correct_case(problem_id="c1", problem="eigenvalue 矩阵问题")]
+        corrects = [_make_correct_case(problem_id="c1", problem="eigenvalue 鐭╅樀闂")]
         result = find_counterexamples(["eigenvalue"], "route_error", "eigen_diagonalization", corrects)
         assert "c1" in result
 
@@ -120,7 +120,7 @@ class TestFindCounterexamples:
 
 
 class TestComputeRuleConfidence:
-    """规则置信度计算测试。"""
+    """瑙勫垯缃俊搴﹁绠楁祴璇曘€?""
 
     def test_no_counterexamples(self) -> None:
         conf = compute_rule_confidence(5, 0, 0.9)
@@ -137,24 +137,24 @@ class TestComputeRuleConfidence:
 
     def test_max_confidence(self) -> None:
         conf = compute_rule_confidence(10, 0, 1.0)
-        assert conf <= 0.95  # 不超过 _MAX_CONFIDENCE
+        assert conf <= 0.95  # 涓嶈秴杩?_MAX_CONFIDENCE
 
 
 class TestMineRules:
-    """mine_rules 主入口测试。"""
+    """mine_rules 涓诲叆鍙ｆ祴璇曘€?""
 
     def test_empty_input(self) -> None:
         rules = mine_rules([], [])
         assert rules == []
 
     def test_below_threshold(self) -> None:
-        """少于 3 个支持案例不生成规则。"""
+        """灏戜簬 3 涓敮鎸佹渚嬩笉鐢熸垚瑙勫垯銆?""
         ecs = [_make_error_case(problem_id="001"), _make_error_case(problem_id="002")]
         rules = mine_rules(ecs, [])
         assert rules == []
 
     def test_generates_rule(self) -> None:
-        """3 个相似错误应生成候选规则。"""
+        """3 涓浉浼奸敊璇簲鐢熸垚鍊欓€夎鍒欍€?""
         ecs = [
             _make_error_case(problem_id=f"e{i}", confidence=0.9)
             for i in range(3)
@@ -175,10 +175,11 @@ class TestMineRules:
             assert rules[0].rule_id.startswith("eigen_diagonalization")
 
     def test_with_counterexamples(self) -> None:
-        """正确案例中存在反例时降低置信度。"""
+        """姝ｇ‘妗堜緥涓瓨鍦ㄥ弽渚嬫椂闄嶄綆缃俊搴︺€?""
         ecs = [_make_error_case(problem_id=f"e{i}") for i in range(3)]
-        corrects = [_make_correct_case(problem_id=f"c{i}", problem="eigenvalue 矩阵") for i in range(2)]
+        corrects = [_make_correct_case(problem_id=f"c{i}", problem="eigenvalue 鐭╅樀") for i in range(2)]
         rules = mine_rules(ecs, corrects)
         if rules:
-            # 有反例时置信度应低于无反例
+            # 鏈夊弽渚嬫椂缃俊搴﹀簲浣庝簬鏃犲弽渚?
             assert rules[0].confidence < 1.0
+

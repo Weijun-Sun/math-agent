@@ -1,4 +1,4 @@
-"""Tests for lenient answer checking mode in answer_check.py.
+﻿"""Tests for lenient answer checking mode in answer_check.py.
 
 The lenient mode adds these capabilities beyond strict mode:
 1. Partial inclusion: extracted answer is contained in expected answer
@@ -11,7 +11,7 @@ The lenient mode adds these capabilities beyond strict mode:
 import pytest
 from fractions import Fraction
 
-from agent_core.answer_check import (
+from math_agent.verification.answer_check import (
     AnswerCheckResult,
     answers_match,
     extract_answer,
@@ -31,38 +31,38 @@ class TestGreekLetterConversion:
     """
 
     def test_alpha_conversion(self) -> None:
-        """\\alpha should match α."""
-        result = answers_match(r"x = \alpha + 1", "x = α + 1", strict=False)
+        """\\alpha should match 伪."""
+        result = answers_match(r"x = \alpha + 1", "x = 伪 + 1", strict=False)
         assert result.gold_match is True
 
     def test_alpha_conversion_strict(self) -> None:
-        """\\alpha should also match α in strict mode (after LaTeX stripping)."""
-        result = answers_match(r"x = \alpha + 1", "x = α + 1", strict=True)
+        """\\alpha should also match 伪 in strict mode (after LaTeX stripping)."""
+        result = answers_match(r"x = \alpha + 1", "x = 伪 + 1", strict=True)
         assert result.gold_match is True
 
     def test_beta_conversion(self) -> None:
-        """\\beta should match β."""
-        result = answers_match(r"\beta = 0.5", "β = 0.5", strict=False)
+        """\\beta should match 尾."""
+        result = answers_match(r"\beta = 0.5", "尾 = 0.5", strict=False)
         assert result.gold_match is True
 
     def test_gamma_conversion(self) -> None:
-        """\\gamma should match γ."""
-        result = answers_match(r"\gamma(t)", "γ(t)", strict=False)
+        """\\gamma should match 纬."""
+        result = answers_match(r"\gamma(t)", "纬(t)", strict=False)
         assert result.gold_match is True
 
     def test_mu_in_expression(self) -> None:
         """\\mu in expression should match."""
-        result = answers_match(r"x = \mu + 1", "x = μ + 1", strict=False)
+        result = answers_match(r"x = \mu + 1", "x = 渭 + 1", strict=False)
         assert result.gold_match is True
 
     def test_pi_conversion(self) -> None:
-        """\\pi should match π."""
-        result = answers_match(r"周长 = 2\pi r", "周长 = 2πr", strict=False)
+        """\\pi should match 蟺."""
+        result = answers_match(r"鍛ㄩ暱 = 2\pi r", "鍛ㄩ暱 = 2蟺r", strict=False)
         assert result.gold_match is True
 
     def test_multiple_greek_letters(self) -> None:
         """Multiple Greek letters in same expression."""
-        result = answers_match(r"\alpha + \beta", "α + β", strict=False)
+        result = answers_match(r"\alpha + \beta", "伪 + 尾", strict=False)
         assert result.gold_match is True
 
 
@@ -86,28 +86,28 @@ class TestPartialInclusion:
 
     def test_partial_answer_subset(self) -> None:
         """Extracted answer that is a subset of expected should match in lenient mode."""
-        expected = "最优解(3,3/2)，最优值21"
-        extracted = "最优值21"
+        expected = "鏈€浼樿В(3,3/2)锛屾渶浼樺€?1"
+        extracted = "鏈€浼樺€?1"
         result = answers_match(extracted, expected, strict=False)
         assert result.gold_match is True
         assert result.match_type == "lenient_partial"
 
     def test_partial_subset_strict_fails(self) -> None:
         """Partial answer should NOT match in strict mode."""
-        expected = "最优解(3,3/2)，最优值21"
-        extracted = "最优值21"
+        expected = "鏈€浼樿В(3,3/2)锛屾渶浼樺€?1"
+        extracted = "鏈€浼樺€?1"
         result = answers_match(extracted, expected, strict=True)
         assert result.gold_match is False
 
     def test_partial_number_in_text(self) -> None:
         """Partial number found in longer text."""
-        result = answers_match("答案是 42", "答案是 42，步骤如下", strict=False)
+        result = answers_match("绛旀鏄?42", "绛旀鏄?42锛屾楠ゅ涓?, strict=False)
         assert result.gold_match is True
 
     def test_extracted_part_of_multiple_parts(self) -> None:
         """When expected has multiple parts and only one is extracted."""
-        expected = "最小值: 5, 最大值: 10"
-        extracted = "最小值: 5"
+        expected = "鏈€灏忓€? 5, 鏈€澶у€? 10"
+        extracted = "鏈€灏忓€? 5"
         result = answers_match(extracted, expected, strict=False)
         assert result.gold_match is True
 
@@ -134,7 +134,7 @@ class TestMultiAnswerSupport:
 
     def test_multi_answer_three_options(self) -> None:
         """Three alternatives."""
-        result = answers_match("选项 B", "选项 A | 选项 B | 选项 C", strict=False)
+        result = answers_match("閫夐」 B", "閫夐」 A | 閫夐」 B | 閫夐」 C", strict=False)
         assert result.gold_match is True
 
     def test_multi_answer_with_different_formats(self) -> None:
@@ -203,7 +203,7 @@ class TestNumberSetComparison:
 
     def test_complete_vs_partial_numbers(self) -> None:
         """All numbers same, just subset extracted."""
-        expected = "点 (1,2), (3,4)"
+        expected = "鐐?(1,2), (3,4)"
         extracted = "(1,2)"
         result = answers_match(extracted, expected, strict=False)
         assert result.gold_match is True
@@ -215,7 +215,7 @@ class TestStrictModeBackwardCompatibility:
     def test_strict_mode_default(self) -> None:
         """Default behavior should be strict for new features."""
         # Greek letters work because of strip_latex
-        result = answers_match(r"\alpha", "α")
+        result = answers_match(r"\alpha", "伪")
         assert result.gold_match is True
 
     def test_strict_mode_explicit_true(self) -> None:
@@ -226,12 +226,12 @@ class TestStrictModeBackwardCompatibility:
     def test_strict_mode_false_allows_lenient(self) -> None:
         """strict=False should enable lenient matching for new features."""
         # Greek letters work in both, but partial inclusion only in lenient
-        result = answers_match("答案是 42", "答案是 42，详细步骤...", strict=False)
+        result = answers_match("绛旀鏄?42", "绛旀鏄?42锛岃缁嗘楠?..", strict=False)
         assert result.gold_match is True
 
     def test_strict_mode_partial_fails(self) -> None:
         """Partial inclusion should NOT work in strict mode."""
-        result = answers_match("答案是 42", "答案是 42，详细步骤...", strict=True)
+        result = answers_match("绛旀鏄?42", "绛旀鏄?42锛岃缁嗘楠?..", strict=True)
         assert result.gold_match is False
 
 
@@ -252,7 +252,7 @@ class TestLenientHelperFunctions:
     def test_normalize_text_lenient_converts_greek(self) -> None:
         """normalize_text_lenient should convert LaTeX Greek to Unicode."""
         result = normalize_text_lenient(r"\alpha \beta")
-        assert result == "αβ"
+        assert result == "伪尾"
 
     def test_extract_all_numbers_fractions(self) -> None:
         """_extract_all_numbers should handle fractions."""
@@ -274,7 +274,7 @@ class TestComplexMathExpressions:
         """Matrix determinant with Greek letters."""
         result = answers_match(
             r"det = \alpha",
-            "det = α",
+            "det = 伪",
             strict=False,
         )
         assert result.gold_match is True
@@ -282,8 +282,8 @@ class TestComplexMathExpressions:
     def test_complex_expression_with_numbers(self) -> None:
         """Complex expression with numbers in both - use lenient mode for partial match."""
         result = answers_match(
-            "面积 = π * r^2 = 3.14 * 25 = 78.5",
-            "面积 = π * r^2 = 3.14 * 25 = 78.5",
+            "闈㈢Н = 蟺 * r^2 = 3.14 * 25 = 78.5",
+            "闈㈢Н = 蟺 * r^2 = 3.14 * 25 = 78.5",
             strict=True,
         )
         # Exact same expression should match
@@ -326,7 +326,7 @@ class TestLenientCheckDirectly:
 
     def test_greek_in_check_lenient(self) -> None:
         """Test Greek letter conversion via _check_lenient_match."""
-        result = _check_lenient_match(r"\alpha", "α", r"\alpha", "α")
+        result = _check_lenient_match(r"\alpha", "伪", r"\alpha", "伪")
         assert result is not None
         assert result.gold_match is True
 
@@ -362,3 +362,4 @@ class TestRegressionFromOriginalBehavior:
         # This may or may not match depending on sympy_equivalent
         # Just ensure it doesn't crash and returns a valid result
         assert isinstance(result, AnswerCheckResult)
+

@@ -1,7 +1,7 @@
-"""problem_pipeline 离线题目研发工具包。
+﻿"""problem_pipeline 绂荤嚎棰樼洰鐮斿彂宸ュ叿鍖呫€?
 
-提供题目采集、错误检测、聚类、候选规则挖掘和类比检索能力。
-所有模块均为纯标准库实现，复用 agent_core 和 tools.evaluation 的现有接口。
+鎻愪緵棰樼洰閲囬泦銆侀敊璇娴嬨€佽仛绫汇€佸€欓€夎鍒欐寲鎺樺拰绫绘瘮妫€绱㈣兘鍔涖€?
+鎵€鏈夋ā鍧楀潎涓虹函鏍囧噯搴撳疄鐜帮紝澶嶇敤 math_agent 鍜?tools.evaluation 鐨勭幇鏈夋帴鍙ｃ€?
 """
 
 from __future__ import annotations
@@ -18,3 +18,4 @@ __all__: list[str] = [
     "report",
     "cli",
 ]
+
