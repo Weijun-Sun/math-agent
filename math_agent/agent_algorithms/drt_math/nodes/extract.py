@@ -1,3 +1,4 @@
+# DRT-Math 题意抽取节点：调用读题能力并生成结构化 ParsedProblem。
 from __future__ import annotations
 
 from dataclasses import asdict

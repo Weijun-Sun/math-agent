@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from user_agent import ReasoningAgent
+from math_agent.agent_algorithms.drt_math.bootstrap import DRTMathEnvironment
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,7 +48,7 @@ def test_idx_302_descriptive_answer_survives_protocol() -> None:
 
     marker = "FINAL_ANSWER:"
     answer = candidate.rsplit(marker, 1)[-1].strip() if marker in candidate else candidate
-    extracted = ReasoningAgent._extract_final_answer(_protocol(answer))
+    extracted = DRTMathEnvironment._extract_final_answer(_protocol(answer))
 
     assert extracted not in {"11/16", "0.6875"}
     assert "稳定" in extracted
@@ -66,7 +66,7 @@ def test_idx_302_descriptive_answer_survives_protocol() -> None:
     ],
 )
 def test_protocol_preserves_complete_answer(answer: str, expected: str) -> None:
-    assert ReasoningAgent._extract_final_answer(_protocol(answer)) == expected
+    assert DRTMathEnvironment._extract_final_answer(_protocol(answer)) == expected
 
 
 @pytest.mark.parametrize(
@@ -80,7 +80,7 @@ def test_protocol_preserves_complete_answer(answer: str, expected: str) -> None:
     ],
 )
 def test_uncompiled_text_is_not_guessed(text: str) -> None:
-    assert ReasoningAgent._extract_final_answer(text) == ""
+    assert DRTMathEnvironment._extract_final_answer(text) == ""
 
 
 def test_multi_part_protocol_preserves_all_parts() -> None:
@@ -90,4 +90,4 @@ def test_multi_part_protocol_preserves_all_parts() -> None:
         "[[PART_2]]\n最优值21\n"
         "[[ANSWER_END]]"
     )
-    assert ReasoningAgent._extract_final_answer(text) == "1. 最优解(3,3/2)\n2. 最优值21"
+    assert DRTMathEnvironment._extract_final_answer(text) == "1. 最优解(3,3/2)\n2. 最优值21"

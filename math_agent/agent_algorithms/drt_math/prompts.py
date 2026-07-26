@@ -1,3 +1,4 @@
+# DRT-Math 提示词模块：维护题意抽取、策略推理、修复、验证和答案编排 Prompt。
 from __future__ import annotations
 
 POLICY_PROMPT = """你是一个严谨的数学解题 policy agent。

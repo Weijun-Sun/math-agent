@@ -1,3 +1,4 @@
+# DRT-Math 验证节点：对候选答案进行证据门控、评分和校验决策。
 from __future__ import annotations
 
 from typing import Any, Dict, List

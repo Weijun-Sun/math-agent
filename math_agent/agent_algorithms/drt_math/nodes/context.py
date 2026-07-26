@@ -1,3 +1,4 @@
+# DRT-Math 上下文节点：组装规则上下文、能力资源和推理阶段可用信息。
 from __future__ import annotations
 
 from typing import Any, Dict

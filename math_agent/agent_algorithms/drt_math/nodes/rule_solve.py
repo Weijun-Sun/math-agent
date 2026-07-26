@@ -1,3 +1,4 @@
+# DRT-Math 规则节点：尝试确定性规则能力，并把结果纳入后续推理流程。
 from __future__ import annotations
 
 from typing import Any, Dict

@@ -1,3 +1,4 @@
+# DRT-Math 恢复节点：处理协议修复、重路由和验证失败后的控制分支。
 from __future__ import annotations
 
 from dataclasses import asdict
@@ -64,7 +65,14 @@ def action_router_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def after_action(state: Dict[str, Any]) -> str:
-    return str(state.get("policy_action") or "").strip().lower() or "finalize"
+    action = str(state.get("policy_action") or "").strip().lower()
+    if action == "call_tools":
+        return "policy_generate"
+    if action == "request_reroute":
+        return "route_adjust"
+    if action in {"submit_answer", "stop"}:
+        return "finalize"
+    return "finalize"
 
 
 def protocol_repair_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:

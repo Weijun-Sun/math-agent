@@ -1,3 +1,4 @@
+# DRT-Math 常量模块：保存 token 预算、证据类型和路由提示映射。
 from __future__ import annotations
 
 POLICY_MAX_TOKENS_SINGLE = 1024

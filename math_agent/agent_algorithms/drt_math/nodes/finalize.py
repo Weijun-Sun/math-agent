@@ -1,3 +1,4 @@
+# DRT-Math 终结节点：汇总验证结果、候选答案和结构化输出。
 from __future__ import annotations
 
 from typing import Any, Dict
