@@ -1,11 +1,16 @@
 # reasoning 目录说明
 
-这里处理模型侧的推理控制，把“动作、计划、候选答案、协议修复”分开。
+这里放模型侧推理行为，负责把当前题目状态整理成模型输入，调用 Intern-S，并把模型输出解析成标准动作或候选结论。
+
+## 与 policies 的边界
+
+- `reasoning/`：模型相关行为，包括构造模型输入、调用 LLM、解析模型输出、生成 `ActionRequest`
+- `policies/`：代码确定性决策，包括预算控制、证据要求、失败后修复或重路由、是否需要更多候选
 
 ## 文件说明
 
-- `policy_agent.py`：推理策略主入口。
-- `action_parser.py`：把模型输出解析为标准动作。
-- `candidate_manager.py`：候选答案池管理。
-- `protocol_repair.py`：协议格式修复。
-- `__init__.py`：包入口。
+- `reasoner.py`：模型推理入口
+- `action_parser.py`：把模型输出解析为标准动作
+- `candidate_manager.py`：候选答案池管理
+- `protocol_repair.py`：协议格式修复
+- `__init__.py`：包入口
