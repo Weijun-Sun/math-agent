@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Competition entrypoint and solver assembly.
 
 The official runner imports ``ReasoningAgent`` from this file. Keep that
@@ -8,9 +6,10 @@ MathMCP state control, verification, and answer compilation inside
 ``math_agent``.
 """
 
+from __future__ import annotations
+
 import importlib
 import json
-import os
 import traceback
 from dataclasses import dataclass, replace
 from typing import Any, Mapping
@@ -19,14 +18,12 @@ from math_agent.agent_algorithms.drt_math.config import AgentConfig
 
 
 DEFAULT_ALGORITHM = "drt_math"
-ENV_ALGORITHM = "MATH_AGENT_ALGORITHM"
 
 
 @dataclass(frozen=True)
 class _SolverSpec:
     """Declarative description of an available online solving algorithm."""
 
-    name: str
     version: str
     target: str
     description: str = ""
@@ -44,31 +41,14 @@ class _EntryConfig:
 
 _ALGORITHM_REGISTRY: dict[str, _SolverSpec] = {
     "drt_math": _SolverSpec(
-        name="drt_math",
         version="1.0",
-        target="math_agent.agent_algorithms.drt_math.solver:ReasoningAgent",
+        target="math_agent.agent_algorithms.drt_math.solver:DRTMathSolver",
         description="Dynamic Routing and Tool-augmented Math reasoning workflow.",
     ),
     "baseline": _SolverSpec(
-        name="baseline",
         version="1.0",
-        target="math_agent.agent_algorithms.drt_math.solver:ReasoningAgent",
+        target="math_agent.agent_algorithms.baseline.solver:BaselineSolver",
         description="Minimal fallback mode with rules, dynamic tools, and verifier disabled.",
-        config_overrides={
-            "enable_rules": False,
-            "enable_dynamic_tools": False,
-            "enable_verifier": False,
-            "policy_sample_times": 1,
-            "max_rounds": 1,
-            "max_tool_rounds": 0,
-            "max_tool_calls_per_round": 1,
-        },
-    ),
-    "drt_solver": _SolverSpec(
-        name="drt_solver",
-        version="1.0",
-        target="math_agent.agent_algorithms.drt_math.solver:DRTMathSolver",
-        description="Compatibility wrapper around the DRT-Math solver object.",
     ),
 }
 
@@ -78,21 +58,9 @@ _ALGORITHM_ALIASES: dict[str, str] = {
     "drtmath": "drt_math",
     "mathmcp": "drt_math",
     "mcp": "drt_math",
-    "solver": "drt_solver",
+    "solver": "drt_math",
     "simple": "baseline",
     "base": "baseline",
-}
-
-_COMPAT_EXPORTS: dict[str, tuple[str, str]] = {
-    "DRTMathSolver": ("math_agent.agent_algorithms.drt_math.solver", "DRTMathSolver"),
-    "SimpleAgent": ("math_agent.agent_algorithms.drt_math.solver", "SimpleAgent"),
-    "MathGraphState": ("math_agent.schemas", "MathGraphState"),
-    "MathState": ("math_agent.schemas", "MathState"),
-    "ParsedProblem": ("math_agent.schemas", "ParsedProblem"),
-    "ProblemPart": ("math_agent.schemas", "ProblemPart"),
-    "RouteDecision": ("math_agent.schemas", "RouteDecision"),
-    "SolveState": ("math_agent.schemas", "SolveState"),
-    "VerificationResult": ("math_agent.schemas", "VerificationResult"),
 }
 
 
@@ -122,7 +90,7 @@ def _normalize_algorithm_name(value: str | None) -> str:
 
 
 def _select_algorithm(requested: str | None, entry_config: _EntryConfig) -> str:
-    return _normalize_algorithm_name(requested or os.environ.get(ENV_ALGORITHM) or entry_config.algorithm)
+    return _normalize_algorithm_name(requested or entry_config.algorithm)
 
 
 def _build_solver(client: Any, config: AgentConfig, spec: _SolverSpec) -> Any:
@@ -268,34 +236,6 @@ class ReasoningAgent:
                 }
             ],
         }
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._solver, name)
-
-
-def _install_legacy_class_helpers() -> None:
-    """Expose old class-level test helpers without wrapping the entry class."""
-
-    implementation_class = _load_object(_ALGORITHM_REGISTRY[DEFAULT_ALGORITHM].target)
-    for name, value in implementation_class.__dict__.items():
-        if not name.startswith("_") or name.startswith("__"):
-            continue
-        if hasattr(ReasoningAgent, name):
-            continue
-        setattr(ReasoningAgent, name, value)
-
-
-def __getattr__(name: str) -> Any:
-    if name in _COMPAT_EXPORTS:
-        module_name, object_name = _COMPAT_EXPORTS[name]
-        value = getattr(importlib.import_module(module_name), object_name)
-        globals()[name] = value
-        return value
-    raise AttributeError(name)
-
-
-_install_legacy_class_helpers()
-
 
 __all__ = [
     "AgentConfig",

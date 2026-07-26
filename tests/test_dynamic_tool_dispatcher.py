@@ -3,9 +3,10 @@
 from dataclasses import asdict
 import json
 
+from math_agent.agent_algorithms.drt_math.solver import DRTMathSolver
 from math_agent.mathmcp.tool_dispatcher import MathToolDispatcher
 from math_agent.math_tools.tool_catalog import build_formula_catalog
-from user_agent import AgentConfig, ReasoningAgent
+from user_agent import AgentConfig
 
 
 class SequenceClient:
@@ -157,7 +158,7 @@ def test_policy_loop_executes_tool_and_reprompts() -> None:
             },
         ]
     )
-    agent = ReasoningAgent(client, AgentConfig(policy_sample_times=1, enable_verifier=False))
+    agent = DRTMathSolver(client, AgentConfig(policy_sample_times=1, enable_verifier=False))
     artifact, events = agent._obtain_tool_augmented_policy_artifact("Compute lim sin(x)/x as x -> 0.", 0, 0)
     assert artifact["derived_conclusions"][0]["conclusion"] == "1"
     assert artifact["tool_feedback"][0]["result"] == "1"
@@ -166,7 +167,7 @@ def test_policy_loop_executes_tool_and_reprompts() -> None:
 
 
 def test_rule_solve_node_no_longer_finalizes_directly() -> None:
-    agent = ReasoningAgent(SequenceClient([]), AgentConfig(enable_rules=True))
+    agent = DRTMathSolver(SequenceClient([]), AgentConfig(enable_rules=True))
     parsed = agent._heuristic_extract_problem(r"计算极限 $\lim_{x\to 0}\frac{\sin x}{x}$。")
     route = agent._route_problem(r"计算极限 $\lim_{x\to 0}\frac{\sin x}{x}$。", parsed)
     output = agent._graph_rule_solve({"raw_problem": r"计算极限 $\lim_{x\to 0}\frac{\sin x}{x}$。", "route": agent._route_to_dict(route)})
@@ -175,7 +176,7 @@ def test_rule_solve_node_no_longer_finalizes_directly() -> None:
 
 
 def test_route_plan_contains_capability_package() -> None:
-    agent = ReasoningAgent(SequenceClient([]), AgentConfig())
+    agent = DRTMathSolver(SequenceClient([]), AgentConfig())
     parsed = agent._heuristic_extract_problem(r"计算极限 $\lim_{x\to 0}\frac{\sin x}{x}$。")
     route = agent._route_problem(r"计算极限 $\lim_{x\to 0}\frac{\sin x}{x}$。", parsed)
     assert route.subject_candidates
@@ -187,7 +188,7 @@ def test_route_plan_contains_capability_package() -> None:
 
 
 def test_action_router_handles_reroute_action() -> None:
-    agent = ReasoningAgent(SequenceClient([]), AgentConfig())
+    agent = DRTMathSolver(SequenceClient([]), AgentConfig())
     state = {
         "policy_action": "request_reroute",
         "policy_decision_summary": "missing complex-analysis capability",
@@ -204,7 +205,7 @@ def test_action_router_handles_reroute_action() -> None:
 
 
 def test_action_router_loops_call_tools_when_budget_remains() -> None:
-    agent = ReasoningAgent(SequenceClient([]), AgentConfig(max_rounds=3))
+    agent = DRTMathSolver(SequenceClient([]), AgentConfig(max_rounds=3))
     state = {
         "policy_action": "call_tools",
         "policy_decision_summary": "need exact symbolic limit",
@@ -219,7 +220,7 @@ def test_action_router_loops_call_tools_when_budget_remains() -> None:
 
 
 def test_action_router_finalizes_submit_answer() -> None:
-    agent = ReasoningAgent(SequenceClient([]), AgentConfig())
+    agent = DRTMathSolver(SequenceClient([]), AgentConfig())
     state = {
         "policy_action": "submit_answer",
         "policy_decision_summary": "answer ready",
@@ -233,7 +234,7 @@ def test_action_router_finalizes_submit_answer() -> None:
 
 
 def test_route_and_state_summary_carry_shared_state_fields() -> None:
-    agent = ReasoningAgent(SequenceClient([]), AgentConfig())
+    agent = DRTMathSolver(SequenceClient([]), AgentConfig())
     parsed = agent._heuristic_extract_problem(r"璁＄畻鏋侀檺 $\lim_{x\to 0}\frac{\sin x}{x}$銆?")
     route = agent._route_problem(r"璁＄畻鏋侀檺 $\lim_{x\to 0}\frac{\sin x}{x}$銆?", parsed)
     route_state = agent._graph_route({"raw_problem": r"璁＄畻鏋侀檺 $\lim_{x\to 0}\frac{\sin x}{x}$銆?", "parsed": asdict(parsed)})

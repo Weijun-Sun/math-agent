@@ -1,3 +1,4 @@
+# DRT-Math 路由节点：根据题意选择能力、工具、证据要求和候选解法资源。
 from __future__ import annotations
 
 from dataclasses import asdict

@@ -1,3 +1,4 @@
+# DRT-Math 答案校验辅助模块：检查抽取出的答案是否为空、占位或结构异常。
 from __future__ import annotations
 
 from typing import Any, Dict

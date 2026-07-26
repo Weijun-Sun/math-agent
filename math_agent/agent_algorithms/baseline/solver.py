@@ -6,7 +6,7 @@ from typing import Any, Dict
 from llm_client import InternChatClient
 
 from math_agent.agent_algorithms.drt_math.config import AgentConfig
-from math_agent.agent_algorithms.drt_math.solver import ReasoningAgent as DRTReasoningAgent
+from math_agent.agent_algorithms.drt_math.solver import DRTMathSolver
 
 
 @dataclass
@@ -28,7 +28,7 @@ class BaselineSolver:
             max_tool_rounds=0,
             max_tool_calls_per_round=1,
         )
-        self._agent = DRTReasoningAgent(self.client, cfg)
+        self._solver = DRTMathSolver(self.client, cfg)
 
     def solve(self, problem: str, metadata: Dict[str, Any] | None = None) -> Dict[str, Any]:
-        return self._agent.solve(problem, metadata or {})
+        return self._solver.solve(problem, metadata or {})

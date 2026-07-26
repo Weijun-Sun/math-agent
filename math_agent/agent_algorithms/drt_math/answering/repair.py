@@ -1,3 +1,4 @@
+# DRT-Math 答案修复模块：对损坏 JSON、残缺协议和异常答案片段做兜底恢复。
 from __future__ import annotations
 
 from typing import Any

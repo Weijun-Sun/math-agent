@@ -1,6 +1,9 @@
 from __future__ import annotations
 
-from user_agent import AgentConfig, ParsedProblem, ProblemPart, ReasoningAgent, RouteDecision
+from math_agent.agent_algorithms.drt_math.bootstrap import DRTMathEnvironment
+from math_agent.agent_algorithms.drt_math.solver import DRTMathSolver
+from math_agent.schemas import ParsedProblem, ProblemPart, RouteDecision
+from user_agent import AgentConfig
 
 
 class DummyClient:
@@ -8,8 +11,8 @@ class DummyClient:
         return ""
 
 
-def make_agent() -> ReasoningAgent:
-    return ReasoningAgent(DummyClient(), AgentConfig())
+def make_agent() -> DRTMathSolver:
+    return DRTMathSolver(DummyClient(), AgentConfig())
 
 
 def make_route(**overrides) -> RouteDecision:
@@ -36,30 +39,30 @@ def make_route(**overrides) -> RouteDecision:
 class TestAnswerExtraction:
     def test_single_part_protocol_answer(self) -> None:
         text = "[[ANSWER_BEGIN]]\n[[PART_1]]\n-1/8\n[[ANSWER_END]]"
-        assert ReasoningAgent._extract_final_answer(text) == "-1/8"
+        assert DRTMathEnvironment._extract_final_answer(text) == "-1/8"
 
     def test_multi_part_protocol_answer(self) -> None:
         route = make_route(answer_format="multi_part", part_count=2, is_multi_part=True)
         text = "[[ANSWER_BEGIN]]\n[[PART_1]]\n2\n[[PART_2]]\n-3\n[[ANSWER_END]]"
-        _, answer = ReasoningAgent._extract_protocol_answer_details(text, route)
-        assert ReasoningAgent._extract_final_answer(text) == "1. 2\n2. -3"
+        _, answer = DRTMathEnvironment._extract_protocol_answer_details(text, route)
+        assert DRTMathEnvironment._extract_final_answer(text) == "1. 2\n2. -3"
         assert answer == "1. 2\n2. -3"
 
     def test_latex_structure_preserved(self) -> None:
         text = "[[ANSWER_BEGIN]]\n[[PART_1]]\n" + r"\ln|\tan x|-\frac{1}{2\sin^2x}-\frac{1}{4\sin^4x}+C" + "\n[[ANSWER_END]]"
-        assert ReasoningAgent._extract_final_answer(text) == r"\ln|\tan x|-\frac{1}{2\sin^2x}-\frac{1}{4\sin^4x}+C"
+        assert DRTMathEnvironment._extract_final_answer(text) == r"\ln|\tan x|-\frac{1}{2\sin^2x}-\frac{1}{4\sin^4x}+C"
 
     def test_coordinates_preserved(self) -> None:
         text = "[[ANSWER_BEGIN]]\n[[PART_1]]\n(0,0), (2,2), (-2,2)\n[[ANSWER_END]]"
-        assert ReasoningAgent._extract_final_answer(text) == "(0,0), (2,2), (-2,2)"
+        assert DRTMathEnvironment._extract_final_answer(text) == "(0,0), (2,2), (-2,2)"
 
     def test_no_protocol_returns_empty(self) -> None:
         text = "这是推导过程，没有明确的最终结论。"
-        assert ReasoningAgent._extract_final_answer(text) == ""
+        assert DRTMathEnvironment._extract_final_answer(text) == ""
 
     def test_conclusion_fallback_is_not_used(self) -> None:
         text = "推导结束。Therefore, the final answer is: \\frac{5}{2} \\ln\\left(\\frac{5}{4}\\right)."
-        assert ReasoningAgent._extract_final_answer(text) == ""
+        assert DRTMathEnvironment._extract_final_answer(text) == ""
 
 
 class TestPolicyArtifactCompilation:
@@ -420,8 +423,8 @@ class TestCandidatePool:
 class TestPolicyArtifactValidation:
     def test_rejects_prompt_example_as_placeholder(self) -> None:
         value = 'value (e.g., "-1", not "F\'(5) = -1")'
-        assert ReasoningAgent._is_placeholder_answer(value) is True
-        assert ReasoningAgent._is_plausible_conclusion_text(value) is False
+        assert DRTMathEnvironment._is_placeholder_answer(value) is True
+        assert DRTMathEnvironment._is_plausible_conclusion_text(value) is False
 
     def test_outer_policy_json_is_preferred_over_nested_tool_json(self) -> None:
         agent = make_agent()

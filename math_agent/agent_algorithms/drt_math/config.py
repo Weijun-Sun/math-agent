@@ -1,3 +1,4 @@
+# DRT-Math 配置模块：集中定义推理轮数、采样次数、工具预算和阶段开关。
 from __future__ import annotations
 
 from dataclasses import dataclass

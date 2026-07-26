@@ -1,4 +1,5 @@
-﻿from __future__ import annotations
+# DRT-Math 验证管理模块：协调结构检查、证据检查和数学一致性校验。
+from __future__ import annotations
 
 from typing import Any, Dict
 

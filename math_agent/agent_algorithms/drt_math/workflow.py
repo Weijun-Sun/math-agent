@@ -1,3 +1,4 @@
+# DRT-Math 工作流定义模块：描述 LangGraph 节点、边和条件分支，不实现节点内部业务。
 from __future__ import annotations
 
 from typing import Any
