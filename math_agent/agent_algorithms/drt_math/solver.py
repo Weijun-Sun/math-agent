@@ -1003,9 +1003,17 @@ class ReasoningAgent:
         state: MathState | None = None,
         structured_result: StructuredResult | None = None,
     ) -> Dict:
-        final_answer = cls._clean_answer(answer)
+        _, protocol_answer = cls._extract_final_answer_details(answer)
+        final_answer = cls._clean_answer(protocol_answer or answer)
         if not final_answer:
             final_answer = "UNKNOWN"
+        final_response = cls._clean_answer(final_answer) or "UNKNOWN"
+        if isinstance(structured_result, StructuredResult):
+            _, structured_protocol_answer = cls._extract_final_answer_details(getattr(structured_result, "final_answer", ""))
+            candidate_answer = cls._clean_answer(structured_protocol_answer or getattr(structured_result, "final_answer", ""))
+            if candidate_answer:
+                final_answer = candidate_answer
+                final_response = cls._clean_answer(final_answer) or "UNKNOWN"
         if structured_result is None:
             structured_result = StructuredResult.llm(
                 final_answer,
@@ -1018,18 +1026,20 @@ class ReasoningAgent:
             )
         else:
             structured_result.final_answer = final_answer
+            structured_result.metadata = dict(structured_result.metadata or {})
+            structured_result.metadata.setdefault("final_response", final_response)
         trace.append(
             {
                 "step": "finalize",
                 "content": {
-                    "final_response": final_answer,
+                    "final_response": final_response,
                     "structured_result": structured_result.to_dict(),
                     "state_summary": cls._state_summary(state) if state else {},
                 },
             }
         )
         return {
-            "final_response": final_answer,
+            "final_response": final_response,
             "structured_result": structured_result.to_dict(),
             "trace": trace,
         }
