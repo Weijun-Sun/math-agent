@@ -9,5 +9,5 @@
 - `context_assembler.py`：组装路由所需上下文。
 - `tool_selector.py`：挑选可用工具。
 - `scorer.py`：路由评分。
-- `route_adjuster.py`：路由修正。
+- `rerouter.py`：根据失败反馈或能力缺口重新生成路由。
 - `__init__.py`：包入口。

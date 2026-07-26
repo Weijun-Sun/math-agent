@@ -185,6 +185,9 @@ def extract_json_object(text: str) -> Any:
         "open_questions",
         "notes",
         "tool_requests",
+        "tool_calls",
+        "claims",
+        "reroute",
         "final_answer",
         "answer",
         "candidate_answer",
@@ -200,7 +203,7 @@ def extract_json_object(text: str) -> Any:
             keys = set(parsed.keys())
             score = len(keys) * 2
             score += sum(8 for key in preferred_keys if key in keys)
-            score += 6 if {"action", "tool_requests"} <= keys else 0
+            score += 6 if {"action", "tool_requests"} <= keys or {"action", "tool_calls"} <= keys else 0
             score += 6 if {"final_answer", "answer"} & keys else 0
             score += 4 if "derived_conclusions" in keys else 0
             score += 1 if len(candidate) > 0 else 0

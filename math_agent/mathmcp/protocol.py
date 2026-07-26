@@ -9,17 +9,35 @@ from ..answering import answer_extractor
 PROTOCOL_VERSION = "mathmcp/0.1"
 
 MODEL_ACTIONS = {
-    "search_tools",
-    "read_resource",
-    "call_tool",
     "call_tools",
-    "submit_claims",
-    "submit_candidate",
     "submit_answer",
     "request_reroute",
+    "stop",
 }
 
-SYSTEM_ACTIONS = {"stop", "finalize", "accept_answer"}
+SYSTEM_ACTIONS = {"finalize", "accept_answer"}
+
+MODEL_ACTION_SCHEMA: Dict[str, Any] = {
+    "action": "call_tools | submit_answer | request_reroute | stop",
+    "tool_calls": [
+        {
+            "request_id": "t1",
+            "tool_name": "registered_tool_name",
+            "arguments": {},
+        }
+    ],
+    "claims": [
+        {
+            "part_id": 1,
+            "role": "computed | inferred | logical",
+            "claim_type": "numeric | symbolic | equation_solution | matrix_computation | calculus_computation | logical",
+            "content": "mathematical conclusion",
+            "evidence_refs": [],
+            "depends_on": [],
+        }
+    ],
+    "reroute": {"reason": "why current capabilities are insufficient", "capability": "required capability"},
+}
 
 CLAIM_TYPES_REQUIRING_EVIDENCE = {
     "numeric",
@@ -63,6 +81,22 @@ class MathMCPMessage:
 @dataclass
 class MathMCPActionRequest(MathMCPMessage):
     message_type: str = "action_request"
+    action: str = ""
+    tool_calls: List[Dict[str, Any]] = field(default_factory=list)
+    claims: List[Dict[str, Any]] = field(default_factory=list)
+    reroute: Dict[str, Any] | None = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "protocol_version": self.protocol_version,
+            "session_id": self.session_id,
+            "message_id": self.message_id,
+            "message_type": self.message_type,
+            "action": self.action,
+            "tool_calls": list(self.tool_calls),
+            "claims": list(self.claims),
+            "reroute": dict(self.reroute) if isinstance(self.reroute, dict) else None,
+        }
 
 
 @dataclass
@@ -175,6 +209,73 @@ def normalize_policy_action(data: Dict[str, Any], tool_requests: List[Dict[str, 
     if status == "complete":
         return "submit_answer"
     return "stop"
+
+
+def build_action_request(
+    data: Dict[str, Any],
+    *,
+    session_id: str = "",
+    message_id: str = "",
+) -> MathMCPActionRequest:
+    """Wrap the model action body in a host-owned MathMCP envelope."""
+
+    raw_tool_calls = data.get("tool_calls")
+    if not isinstance(raw_tool_calls, list):
+        raw_tool_calls = data.get("tool_requests")
+    tool_calls: List[Dict[str, Any]] = []
+    for index, item in enumerate(raw_tool_calls if isinstance(raw_tool_calls, list) else [], start=1):
+        if not isinstance(item, dict):
+            continue
+        tool_name = str(item.get("tool_name") or item.get("name") or "").strip()
+        arguments = item.get("arguments")
+        tool_calls.append(
+            {
+                "request_id": str(item.get("request_id") or item.get("id") or f"tool_{index}"),
+                "tool_name": tool_name,
+                "arguments": arguments if isinstance(arguments, dict) else arguments,
+            }
+        )
+
+    raw_claims = data.get("claims")
+    if not isinstance(raw_claims, list):
+        raw_claims = data.get("derived_conclusions")
+    claims: List[Dict[str, Any]] = []
+    for index, item in enumerate(raw_claims if isinstance(raw_claims, list) else [], start=1):
+        if not isinstance(item, dict):
+            continue
+        try:
+            part_id = int(item.get("part_id") or index)
+        except (TypeError, ValueError):
+            part_id = index
+        raw_evidence_refs = item.get("evidence_refs")
+        raw_dependencies = item.get("depends_on")
+        claims.append(
+            {
+                "claim_id": str(item.get("claim_id") or "").strip(),
+                "part_id": part_id,
+                "role": str(item.get("role") or "").strip().lower(),
+                "claim_type": normalize_claim_type(item.get("claim_type")) or "logical",
+                "content": str(item.get("content") or item.get("conclusion") or "").strip(),
+                "evidence_refs": [str(ref).strip() for ref in raw_evidence_refs if str(ref).strip()]
+                if isinstance(raw_evidence_refs, list)
+                else [],
+                "depends_on": [str(ref).strip() for ref in raw_dependencies if str(ref).strip()]
+                if isinstance(raw_dependencies, list)
+                else [],
+            }
+        )
+
+    reroute = data.get("reroute")
+    if not isinstance(reroute, dict):
+        reroute = data.get("reroute_request")
+    return MathMCPActionRequest(
+        session_id=str(session_id or ""),
+        message_id=str(message_id or new_protocol_id("action")),
+        action=canonical_action(data.get("action")),
+        tool_calls=tool_calls,
+        claims=claims,
+        reroute=dict(reroute) if isinstance(reroute, dict) else None,
+    )
 
 
 def normalize_claim_type(value: Any) -> str:
@@ -394,7 +495,7 @@ def route_after_policy(action: str) -> str:
         return "route"
     if action == "submit_answer":
         return "evidence_gate"
-    return "protocol_repair"
+    return "repair"
 
 
 def route_after_verification(
@@ -404,9 +505,9 @@ def route_after_verification(
     remaining_reroutes: int,
 ) -> str:
     if verification_status == "passed":
-        return "answer_compiler"
+        return "answer_compile"
     if remaining_reasoning_rounds > 0:
-        return "policy_repair"
+        return "repair"
     if remaining_reroutes > 0:
         return "route"
     return "best_effort_finalize"
@@ -595,6 +696,7 @@ def evidence_gate(
 __all__ = [
     "PROTOCOL_VERSION",
     "MODEL_ACTIONS",
+    "MODEL_ACTION_SCHEMA",
     "SYSTEM_ACTIONS",
     "CLAIM_TYPES_REQUIRING_EVIDENCE",
     "ROUTE_CLAIM_TYPE_HINTS",
@@ -608,6 +710,7 @@ __all__ = [
     "canonical_action",
     "extract_json_object",
     "normalize_policy_action",
+    "build_action_request",
     "normalize_claim_type",
     "route_claim_type_hint",
     "infer_claim_type",

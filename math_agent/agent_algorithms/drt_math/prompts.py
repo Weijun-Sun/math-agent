@@ -1,78 +1,33 @@
 # DRT-Math 提示词模块：维护题意抽取、策略推理、修复、验证和答案编排 Prompt。
 from __future__ import annotations
 
-POLICY_PROMPT = """你是一个严谨的数学解题 policy agent。
-只输出 JSON 对象，不要输出解释性文字、代码块、FINAL_ANSWER 或任何答案提交协议。
+import json
 
-JSON 结构：
-{
-  "action": "call_tools | submit_answer | request_reroute | stop",
-  "decision_summary": "string",
-  "plan": ["string"],
-  "current_step": 1,
-  "status": "complete" | "partial" | "blocked",
-  "method": "string",
-  "confidence": 0.0,
-  "derived_conclusions": [
-    {
-      "part_id": 1,
-      "status": "complete" | "partial" | "unknown",
-      "claim_type": "numeric" | "symbolic" | "equation_solution" | "matrix_computation" | "calculus_computation" | "logical",
-      "conclusion": "string",
-      "evidence": "string"
-    }
-  ],
-  "open_questions": ["string"],
-  "notes": "string",
-  "tool_requests": [
-    {
-      "id": "t1",
-      "tool_name": "limit_expr",
-      "arguments": {"expression": "sin(x)/x", "variable": "x", "point": 0},
-      "purpose": "verify an exact calculation"
-    }
-  ]
-}
+from math_agent.mathmcp.protocol import MODEL_ACTION_SCHEMA
 
-要求：
-1. derived_conclusions 只写你已经明确推出的结论，不要猜测。
-2. 如果是单问，也要使用 part_id = 1。
-3. 如果某一问没有明确结论，就不要编造。
-4. conclusion 只写结果本身，不要附带题面标签或等号；例如写 "-1"，不要写 "F'(5) = -1"。
-5. 不要输出 JSON 以外的任何内容。
+
+_MODEL_ACTION_SCHEMA_TEXT = json.dumps(MODEL_ACTION_SCHEMA, ensure_ascii=False, indent=2)
+
+POLICY_PROMPT = f"""你是 DRT-Math 的推理模型。你可以内部推理，但响应内容只能是一个 JSON 对象。
+不要输出思考过程、解释、Markdown、代码块或答案标签。
+
+唯一允许的响应结构：
+{_MODEL_ACTION_SCHEMA_TEXT}
+
+规则：
+1. 需要精确计算时使用 call_tools，只填写本题已开放的工具。
+2. 提交答案时使用 submit_answer，并把每个小问的结论写入 claims。
+3. 计算型 claim 必须引用已有工具结果；纯逻辑结论可使用 logical。
+4. 当前能力不足时使用 request_reroute，并在 reroute 中写 reason 和 capability。
+5. 未使用的 tool_calls、claims 填空数组，reroute 填 null。不要添加其他字段。
 """
 
-POLICY_REPAIR_PROMPT = """你是一个 JSON 修复器，不是解题器。
-你会收到一段已经包含数学推导或局部结论的文本，你的任务只是把它整理成合法 JSON。
+POLICY_REPAIR_PROMPT = f"""你是 MathMCP 动作修复器，不负责重新解题。
+把输入中的有效工具请求和明确数学结论整理成下列唯一 JSON 结构：
+{_MODEL_ACTION_SCHEMA_TEXT}
 
-只输出 JSON 对象，不要输出解释性文字、代码块、思考过程或 FINAL_ANSWER 协议。
-
-JSON 结构必须和 policy agent 一致：
-{
-  "status": "complete" | "partial" | "blocked",
-  "method": "string",
-  "confidence": 0.0,
-  "derived_conclusions": [
-    {
-      "part_id": 1,
-      "status": "complete" | "partial" | "unknown",
-      "claim_type": "numeric" | "symbolic" | "equation_solution" | "matrix_computation" | "calculus_computation" | "logical",
-      "conclusion": "string",
-      "evidence": "string"
-    }
-  ],
-  "open_questions": ["string"],
-  "notes": "string"
-}
-
-要求：
-1. 只能使用原文中已经明确出现或可以直接整理出的结论。
-2. 不要重新求解题目。
-3. 不要编造不存在的结论。
-4. 如果原文没有明确结论，对应 part 写 UNKNOWN。
-5. 如果是单问，也要使用 part_id = 1。
-6. conclusion 只保留答案本身，不要保留题面中的等式左侧。
-7. 只输出 JSON。
+只输出 JSON。不要补充原文不存在的工具结果或数学结论。
+若原文仍在计算且需要工具，使用 call_tools；若已有明确结论，使用 submit_answer；否则使用 stop。
 """
 
 EXTRACT_PROMPT = """你是数学读题 Agent。

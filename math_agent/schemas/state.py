@@ -74,12 +74,19 @@ class MathGraphState(TypedDict, total=False):
     budgets: Dict[str, int]
     verification_report: Dict[str, Any]
     policy_artifact: Dict[str, Any]
+    action_request: Dict[str, Any]
+    action_request_error: Dict[str, Any]
     policy_action: str
     policy_plan: List[str]
     policy_current_step: int
     policy_decision_summary: str
     policy_candidate_answer: str
     policy_reroute_request: Dict[str, Any]
+    pending_tool_requests: List[Dict[str, Any]]
+    executed_tool_request_ids: List[str]
+    tool_round_id: int
+    fallback_calls_used: int
+    fallback_reason_used: bool
     tool_feedback: List[Dict[str, Any]]
     compiled_artifact: Dict[str, Any]
     round_id: int

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .action_validator import validate_action
+from .action_validator import validate_action, validate_action_request
 from .claim_verifier import ClaimVerifier
 from .error_codes import ERROR_CODES, MathMCPError, build_error
 from .event_log import MathMCPEventLog, MathMCPEvent

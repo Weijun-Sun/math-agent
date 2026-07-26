@@ -3,8 +3,10 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
+from math_agent.agent_algorithms.drt_math.reasoning import action_parser
 
-def generate_policy_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
+
+def reason_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
     parsed = agent._parsed_problem_from_graph_state(state)
     route = agent._route_from_graph_state(state)
     rule_context = agent._rule_context_from_graph_state(state)
@@ -27,40 +29,135 @@ def generate_policy_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
         rule_context,
         parsed,
         round_id,
+        tool_feedback=list(state.get("tool_feedback", []) or []),
     )
+    primary_candidate = candidates[0] if candidates else {}
+    primary_artifact = primary_candidate.get("policy_artifact", {}) if isinstance(primary_candidate, dict) else {}
+    if not isinstance(primary_artifact, dict):
+        primary_artifact = {}
+    remaining_tool_calls = solve_state.get("remaining_budget", {}).get("tool_calls")
+    action_request, action_request_error = action_parser.parse_action_request(
+        primary_artifact,
+        session_id=str(solve_state.get("session_id") or state.get("session_id") or ""),
+        active_tools=active_tools,
+        remaining_tool_calls=int(remaining_tool_calls) if remaining_tool_calls is not None else None,
+    )
+    action_request_data = action_request.to_dict()
+    primary_artifact["action_request"] = action_request_data
+    protocol_error = action_request_error.to_dict() if action_request_error is not None else {}
+    if protocol_error:
+        primary_artifact["protocol_error"] = protocol_error
+        policy_action = "stop"
+        pending_tool_requests = []
+        generation_trace.append(
+            {
+                "step": f"mathmcp_action_rejected_{round_id}",
+                "content": {
+                    "action_request": action_request_data,
+                    "error": protocol_error,
+                },
+            }
+        )
+    else:
+        policy_action = action_request.action
+        pending_tool_requests = [
+            {
+                "id": call.get("request_id"),
+                "tool_name": call.get("tool_name"),
+                "arguments": call.get("arguments"),
+            }
+            for call in action_request.tool_calls
+        ]
+    evidence_gate = agent._evidence_gate(route, list(state.get("tool_feedback", []) or []), policy_artifact=primary_artifact)
+    evidence_blocked = False
+    updated_tool_feedback = list(state.get("tool_feedback", []) or [])
+    if policy_action == "submit_answer" and evidence_gate.get("blocked"):
+        evidence_blocked = True
+        gate_feedback = {
+            "request_id": f"evidence_gate_{round_id}",
+            "tool_name": "evidence_gate",
+            "status": "failed",
+            "result": None,
+            "result_type": "gate",
+            "evidence": "",
+            "retryable": True,
+            "error_type": "missing_required_evidence",
+            "message": f"missing required evidence: {', '.join(evidence_gate.get('missing', []))}",
+            "cached": False,
+            "cache_key": "",
+        }
+        updated_tool_feedback.append(gate_feedback)
+        primary_artifact["tool_feedback"] = updated_tool_feedback
+        generation_trace.append(
+            {
+                "step": f"evidence_gate_{round_id}",
+                "content": {
+                    "round": round_id,
+                    "required": evidence_gate.get("required", []),
+                    "satisfied": evidence_gate.get("satisfied", []),
+                    "missing": evidence_gate.get("missing", []),
+                    "next_action": "repair",
+                },
+            }
+        )
     solve_state, observation = agent._commit_observation(
         solve_state,
-        request_id=f"policy_{round_id}",
-        source={"type": "policy", "name": "policy_generate"},
+        request_id=f"reason_{round_id}",
+        source={"type": "reason", "name": "reason"},
         status="success",
         result={
             "round": round_id,
             "candidate_count": len(candidates),
             "active_tools": active_tools,
             "required_evidence": route.required_evidence,
+            "action_request": action_request_data,
+            "action_accepted": not bool(protocol_error),
         },
-        result_type="policy_candidates",
+        result_type="reason_candidates",
         verified=False,
         phase="reasoning",
     )
     return {
-        "policy_artifact": {
-            "round": round_id,
-            "candidate_count": len(candidates),
-            "route_subject": route.subject,
-            "route_subfield": route.subfield,
-            "part_count": route.part_count,
-            "is_multi_part": route.is_multi_part,
-            "active_tools": active_tools,
-            "budgets": dict(route.budgets),
-            "reasoning_preview": agent._preview(candidates[0]["raw_response"], limit=400) if candidates else "",
-        },
         "solve_state": solve_state,
         "active_tools": active_tools,
         "budgets": dict(route.budgets),
         "latest_observations": [observation],
+        "pending_tool_requests": pending_tool_requests,
+        "action_request": action_request_data,
+        "action_request_error": protocol_error,
+        "policy_action": policy_action,
+        "policy_plan": list(primary_artifact.get("plan", [])) if isinstance(primary_artifact.get("plan"), list) else [],
+        "policy_current_step": agent._safe_int(primary_artifact.get("current_step"), 0),
+        "policy_decision_summary": str(primary_artifact.get("decision_summary") or "").strip(),
+        "policy_candidate_answer": str(primary_artifact.get("candidate_answer") or "").strip(),
+        "policy_reroute_request": primary_artifact.get("reroute_request") if isinstance(primary_artifact.get("reroute_request"), dict) else {},
+        "policy_artifact": primary_artifact,
+        "evidence_blocked": evidence_blocked,
+        "tool_feedback": updated_tool_feedback,
         "policy_candidates": candidates,
         "attempts": candidates,
         "compiled_candidates": candidates,
+        "errors": [protocol_error] if protocol_error else [],
         "trace": generation_trace,
     }
+
+
+def after_reason(agent: Any, state: Dict[str, Any]) -> str:
+    if state.get("action_request_error"):
+        return "verify" if state.get("compiled_candidates") else "finalize"
+    action = str(state.get("policy_action") or "").strip().lower()
+    evidence_blocked = bool(state.get("evidence_blocked", False))
+    if action == "call_tools":
+        pending_requests = state.get("pending_tool_requests", [])
+        if isinstance(pending_requests, list) and pending_requests:
+            return "execute"
+        return "repair"
+    if evidence_blocked:
+        return "repair"
+    if action == "submit_answer":
+        return "verify"
+    if action == "request_reroute":
+        return "reroute"
+    if state.get("compiled_candidates"):
+        return "verify"
+    return "finalize"

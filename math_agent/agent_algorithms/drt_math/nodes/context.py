@@ -14,11 +14,11 @@ def build_rule_context_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]
     }
     solve_state = agent._merge_solve_state(
         state.get("solve_state", {}),
-        current_phase="rule_context",
+        current_phase="context",
     )
     return {
         "solve_state": solve_state,
         "rule_context": payload,
         "rules": [payload],
-        "trace": [{"step": "rule_agent", "content": payload}],
+        "trace": [{"step": "context", "content": payload}],
     }

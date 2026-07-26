@@ -46,7 +46,7 @@ class StructuredResult:
             solution_summary=summary,
             learning_hint=hint,
             checks=checks or [],
-            source="rule_agent",
+            source="rule_tool",
             rule=rule,
             engine=engine,
             metadata=metadata or {},
@@ -74,7 +74,7 @@ class StructuredResult:
             solution_summary=summary,
             learning_hint=hint,
             checks=checks or [],
-            source="policy_agent",
+            source="reason",
             metadata=metadata or {},
         )
 

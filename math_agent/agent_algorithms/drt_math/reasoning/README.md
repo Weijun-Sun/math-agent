@@ -13,5 +13,6 @@
 - `reasoner.py`：模型推理入口
 - `action_parser.py`：把模型输出解析为标准动作
 - `candidate_manager.py`：候选答案池管理
-- `protocol_repair.py`：协议格式修复
+- `output_repair.py`：修复模型输出中的 JSON 或动作格式问题
+- `fallback_reasoner.py`：主循环失败时基于已有证据生成受验证的保底候选
 - `__init__.py`：包入口
