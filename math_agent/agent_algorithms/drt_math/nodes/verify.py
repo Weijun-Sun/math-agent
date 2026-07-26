@@ -6,7 +6,7 @@ from typing import Any, Dict, List
 from math_agent.agent_algorithms.drt_math.constants import CLAIM_TYPES_REQUIRING_EVIDENCE
 
 
-def score_candidates_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
+def verify_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
     route = agent._route_from_graph_state(state)
     candidates = list(state.get("compiled_candidates", []))
     if not candidates:
@@ -20,7 +20,7 @@ def score_candidates_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
             "trace": [{"step": "verification_failed", "content": error}],
         }
 
-    scored_candidates, scoring_trace = agent._score_candidates(
+    scored_candidates, scoring_trace = agent._verify_candidates(
         state["raw_problem"],
         candidates,
         state.get("idx", 0),
@@ -111,6 +111,7 @@ def score_candidates_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
             continue
         tool_feedback = candidate.get("tool_feedback", [])
         candidate_obs_ids: List[str] = []
+        candidate_obs_by_request: Dict[str, str] = {}
         for fb_index, fb in enumerate(tool_feedback if isinstance(tool_feedback, list) else [], start=1):
             if not isinstance(fb, dict):
                 continue
@@ -119,9 +120,10 @@ def score_candidates_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
                 "type": "tool",
                 "name": fb.get("tool_name", ""),
             }
+            request_id = str(fb.get("request_id") or fb.get("id") or f"tool_{candidate.get('candidate_id', 0)}_{fb_index}")
             solve_state, obs = agent._commit_observation(
                 solve_state,
-                request_id=str(fb.get("request_id") or fb.get("id") or f"tool_{candidate.get('candidate_id', 0)}_{fb_index}"),
+                request_id=request_id,
                 source=observation_source,
                 status=status,
                 result=fb.get("result"),
@@ -130,7 +132,10 @@ def score_candidates_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
                 error=str(fb.get("message") or fb.get("error") or ""),
                 phase="verification",
             )
-            candidate_obs_ids.append(str(obs.get("observation_id") or ""))
+            observation_id = str(obs.get("observation_id") or "")
+            candidate_obs_ids.append(observation_id)
+            if request_id and observation_id:
+                candidate_obs_by_request[request_id] = observation_id
 
         successful_obs_ids = [obs_id for obs_id in candidate_obs_ids if obs_id]
         claim_list = content.get("derived_conclusions", []) if isinstance(content.get("derived_conclusions"), list) else []
@@ -148,6 +153,7 @@ def score_candidates_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
                     if isinstance(item, dict) and item.get("claim_id")
                 ]
             evidence_refs = [str(ref).strip() for ref in claim.get("evidence_refs", []) if str(ref).strip()] if isinstance(claim.get("evidence_refs"), list) else []
+            evidence_refs = [candidate_obs_by_request.get(ref, ref) for ref in evidence_refs]
             if role == "computed" and not evidence_refs:
                 evidence_refs = successful_obs_ids
             claim_status = "verified" if selected_is_accepted and candidate.get("candidate_id") == selected.get("candidate_id") else "failed"
@@ -190,7 +196,7 @@ def score_candidates_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
         "failed_claims": failed_claim_entries,
         "latest_observations": [
             {
-                "step": "score_candidates",
+                "step": "verify",
                 "content": {
                     "candidate_count": len(scored_candidates),
                     "accepted_count": len(accepted),

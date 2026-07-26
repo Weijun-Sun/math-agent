@@ -49,7 +49,7 @@ def build_route_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
         "latest_observations": [observation],
         "trace": [
             {
-                "step": "meta_route",
+                "step": "route_summary",
                 "content": {
                     "subject": route.subject,
                     "subfield": route.subfield,
@@ -64,10 +64,6 @@ def build_route_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
                     "fallback": route.fallback,
                 },
             },
-            {"step": "route_agent", "content": payload},
+            {"step": "route", "content": payload},
         ],
     }
-
-
-def after_rule(state: Dict[str, Any]) -> str:
-    return "policy_generate"

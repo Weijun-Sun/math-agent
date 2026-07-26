@@ -17,7 +17,7 @@ from typing import Any, Mapping
 from math_agent.agent_algorithms.drt_math.config import AgentConfig
 
 
-DEFAULT_ALGORITHM = "drt_math"
+DEFAULT_ALGORITHM = "openai_math"
 
 
 @dataclass(frozen=True)
@@ -50,10 +50,15 @@ _ALGORITHM_REGISTRY: dict[str, _SolverSpec] = {
         target="math_agent.agent_algorithms.baseline.solver:BaselineSolver",
         description="Minimal fallback mode with rules, dynamic tools, and verifier disabled.",
     ),
+    "openai_math": _SolverSpec(
+        version="1.0",
+        target="math_agent.agent_algorithms.openai_math.solver:OpenAIMathSolver",
+        description="DRT-Math workflow using the OpenAI Python SDK chat-completions transport.",
+    ),
 }
 
 _ALGORITHM_ALIASES: dict[str, str] = {
-    "default": "drt_math",
+    "default": "openai_math",
     "drt": "drt_math",
     "drtmath": "drt_math",
     "mathmcp": "drt_math",
@@ -61,6 +66,8 @@ _ALGORITHM_ALIASES: dict[str, str] = {
     "solver": "drt_math",
     "simple": "baseline",
     "base": "baseline",
+    "openai": "openai_math",
+    "openai_sdk": "openai_math",
 }
 
 

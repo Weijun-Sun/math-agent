@@ -1,11 +1,10 @@
 # DRT-Math 恢复节点：处理协议修复、重路由和验证失败后的控制分支。
 from __future__ import annotations
 
-from dataclasses import asdict
 from typing import Any, Dict
 
 
-def action_router_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
+def recover_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
     action = str(state.get("policy_action") or "").strip().lower()
     round_id = int(state.get("round_id", 0))
     active_tools = list(state.get("active_tools", []))
@@ -28,6 +27,7 @@ def action_router_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
         "policy_action": action or "stop",
         "policy_candidate_answer": str(state.get("policy_candidate_answer") or "").strip(),
         "policy_reroute_request": reroute_request,
+        "pending_tool_requests": list(state.get("pending_tool_requests", []) or []),
         "repair_hint": repair_hint,
         "active_tools": active_tools,
         "budgets": budgets,
@@ -37,7 +37,7 @@ def action_router_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
         payload["round_id"] = round_id + 1
     solve_state = agent._merge_solve_state(
         state.get("solve_state", {}),
-        current_phase="action_router",
+        current_phase="recover",
         loaded_tools=active_tools,
         active_tools=active_tools,
         remaining_budget=budgets,
@@ -47,7 +47,7 @@ def action_router_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
         **payload,
         "latest_observations": [
             {
-                "step": "action_router",
+                "step": "recover",
                 "content": {
                     "action": payload["action"],
                     "current_step": payload["current_step"],
@@ -57,41 +57,115 @@ def action_router_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
         ],
         "trace": [
             {
-                "step": "action_router",
+                "step": "recover",
                 "content": payload,
             }
         ],
     }
 
 
-def after_action(state: Dict[str, Any]) -> str:
+def _fallback_reason_available(agent: Any, state: Dict[str, Any]) -> bool:
+    if not bool(getattr(agent.config, "enable_fallback_reason", True)):
+        return False
+    used = agent._safe_int(state.get("fallback_calls_used"), 0)
+    if used >= agent._safe_int(getattr(agent.config, "max_fallback_calls", 1), 1):
+        return False
+    report = state.get("verification_report", {})
+    if isinstance(report, dict) and bool(report.get("passed")):
+        return False
+    if bool(state.get("fallback_reason_used", False)):
+        return False
+    return _fallback_reason_has_material(agent, state) and _fallback_reason_needed(agent, state)
+
+
+def _fallback_reason_has_material(agent: Any, state: Dict[str, Any]) -> bool:
+    has_candidate = bool(state.get("compiled_candidates") or state.get("candidate_pool") or state.get("attempts"))
+    has_tool_feedback = bool(state.get("tool_feedback"))
+    has_repair_hint = bool(str(state.get("repair_hint") or "").strip())
+    has_raw_response = False
+    for collection_name in ("compiled_candidates", "policy_candidates", "attempts", "candidate_pool"):
+        for item in list(state.get(collection_name, []) or []):
+            if not isinstance(item, dict):
+                continue
+            artifact = item.get("policy_artifact", {})
+            if isinstance(artifact, dict) and str(artifact.get("raw_response") or artifact.get("normalized_response") or "").strip():
+                has_raw_response = True
+                break
+            if str(item.get("raw_response") or item.get("content") or "").strip():
+                has_raw_response = True
+                break
+        if has_raw_response:
+            break
+    policy_artifact = state.get("policy_artifact", {})
+    if isinstance(policy_artifact, dict) and str(policy_artifact.get("raw_response") or "").strip():
+        has_raw_response = True
+    return has_candidate or has_tool_feedback or has_repair_hint or has_raw_response
+
+
+def _fallback_reason_needed(agent: Any, state: Dict[str, Any]) -> bool:
+    report = state.get("verification_report", {})
+    verification_failed = isinstance(report, dict) and report.get("passed") is False
+    errors = list(state.get("errors", []) or [])
+    if verification_failed or errors:
+        return True
+
+    for collection_name in ("compiled_candidates", "policy_candidates", "attempts", "candidate_pool"):
+        for item in list(state.get(collection_name, []) or []):
+            if not isinstance(item, dict):
+                continue
+            answer = str(item.get("answer") or "").strip()
+            if not answer or agent._is_bad_short_answer(answer) or agent._needs_answer_repair(answer):
+                return True
+            if item.get("precheck_valid") is False or item.get("answer_valid") is False:
+                return True
+            artifact = item.get("policy_artifact", {})
+            if isinstance(artifact, dict) and artifact.get("parse_ok") is False:
+                return True
+
+    policy_artifact = state.get("policy_artifact", {})
+    if isinstance(policy_artifact, dict):
+        if policy_artifact.get("parse_ok") is False:
+            return True
+        answer = str(policy_artifact.get("candidate_answer") or "").strip()
+        if answer and agent._needs_answer_repair(answer):
+            return True
+
+    return False
+
+
+def after_recover(agent: Any, state: Dict[str, Any]) -> str:
     action = str(state.get("policy_action") or "").strip().lower()
     if action == "call_tools":
-        return "policy_generate"
+        pending_requests = state.get("pending_tool_requests", [])
+        if isinstance(pending_requests, list) and pending_requests:
+            return "execute"
+        return "repair"
     if action == "request_reroute":
-        return "route_adjust"
+        return "reroute"
+    if _fallback_reason_available(agent, state):
+        return "fallback_reason"
     if action in {"submit_answer", "stop"}:
         return "finalize"
     return "finalize"
 
 
-def protocol_repair_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
+def repair_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
     repair_hint = str(state.get("repair_hint") or state.get("policy_decision_summary") or "").strip()
     solve_state = agent._merge_solve_state(
         state.get("solve_state", {}),
-        current_phase="protocol_repair",
+        current_phase="repair",
     )
     solve_state["used_reasoning_rounds"] = int(solve_state.get("used_reasoning_rounds", 0)) + 1
     solve_state = agent._refresh_remaining_budget(solve_state)
     solve_state, observation = agent._commit_observation(
         solve_state,
         request_id=f"repair_{state.get('round_id', 0)}",
-        source={"type": "controller", "name": "protocol_repair"},
+        source={"type": "controller", "name": "repair"},
         status="success",
         result={"repair_hint": repair_hint},
         result_type="repair_plan",
         verified=False,
-        phase="protocol_repair",
+        phase="repair",
     )
     return {
         "solve_state": solve_state,
@@ -99,7 +173,7 @@ def protocol_repair_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
         "latest_observations": [observation],
         "trace": [
             {
-                "step": "protocol_repair",
+                "step": "repair",
                 "content": {
                     "repair_hint": repair_hint,
                     "policy_action": state.get("policy_action", ""),
@@ -109,7 +183,7 @@ def protocol_repair_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def route_adjust_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
+def reroute_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
     route = agent._route_from_graph_state(state)
     repair_hint = str(state.get("repair_hint", ""))
     adjusted_route = agent._adjust_route(route, repair_hint)
@@ -131,7 +205,7 @@ def route_adjust_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
     solve_state, observation = agent._commit_observation(
         solve_state,
         request_id=f"reroute_{state.get('round_id', 0)}",
-        source={"type": "controller", "name": "route_adjust"},
+        source={"type": "controller", "name": "reroute"},
         status="success",
         result={
             "repair_hint": repair_hint,
@@ -156,7 +230,7 @@ def route_adjust_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
         "round_id": int(state.get("round_id", 0)) + 1,
         "trace": [
             {
-                "step": "route_adjust",
+                "step": "reroute",
                 "content": {
                     "round": int(state.get("round_id", 0)) + 1,
                     "repair_hint": repair_hint,

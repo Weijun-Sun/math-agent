@@ -130,7 +130,7 @@ def compile_answer(
         "policy_notes": sanitize(policy_artifact.get("notes") or "") if isinstance(policy_artifact, dict) else "",
     }
     event = {
-        "step": "answer_compiler",
+        "step": "answer_compile",
         "content": {
             "raw_answer": raw_answer,
             "answer": answer,
@@ -175,7 +175,7 @@ def compile_from_verified_claims(
         "tool_requests": [],
     }
     compiler_artifact, event = compile_answer(synthetic_policy_artifact, route, parsed)
-    event["step"] = "answer_compiler_verified_claims"
+    event["step"] = "answer_compile_verified_claims"
     if isinstance(event.get("content"), dict):
         event["content"].update(
             {

@@ -1,21 +1,35 @@
-import json
+"""OpenAI-compatible client for the Intern Chat API.
+
+The competition runner imports only :class:`InternChatClient` from this file.
+The client deliberately follows the documented OpenAI SDK contract:
+
+    response = client.chat.completions.create(...)
+
+``chat`` returns that response unchanged.  Callers that need text can use
+``chat_text``; callers that need native tool calls can inspect the response
+message directly or use the small accessors provided by this class.
+"""
+
+from __future__ import annotations
+
 import os
-import random
-from pathlib import Path
 import time
-from datetime import datetime, timezone
-from email.utils import parsedate_to_datetime
-from typing import Dict, List, Optional, Tuple
+from pathlib import Path
+from typing import Any, Iterable, Mapping, Optional, Sequence
 
-import requests
+try:
+    from openai import OpenAI
+except ImportError:  # pragma: no cover - dependency is installed in production.
+    OpenAI = None  # type: ignore[assignment,misc]
 
 
-DEFAULT_API_BASE = "https://chat.intern-ai.org.cn/api/v1/chat/completions"
-DEFAULT_MODEL = "intern-s2-preview"
+DEFAULT_BASE_URL = "https://chat.intern-ai.org.cn/api/v1/"
+DEFAULT_MODEL = "intern-latest"
 
 
 def _load_dotenv(path: Optional[Path] = None) -> None:
-    """读取项目根目录 .env，已存在的系统环境变量优先。"""
+    """Load simple KEY=VALUE entries without overriding the environment."""
+
     env_path = path or Path(__file__).resolve().parent / ".env"
     if not env_path.exists():
         return
@@ -31,168 +45,175 @@ def _load_dotenv(path: Optional[Path] = None) -> None:
 
 
 class InternChatClient:
-    """Small OpenAI-compatible chat client for the competition sample."""
+    """One project-facing client backed by the official OpenAI Python SDK."""
+
+    SUPPORTED_PARAMETERS = frozenset(
+        {
+            "model",
+            "messages",
+            "n",
+            "temperature",
+            "top_p",
+            "stream",
+            "max_tokens",
+            "tools",
+        }
+    )
 
     def __init__(
         self,
-        timeout: int = 120,
+        timeout: float = 120.0,
         retry: int = 3,
-        rate_limit_retry: int = 5,
-        rate_limit_base_delay: float = 10.0,
+        api_key: Optional[str] = None,
+        base_url: Optional[str] = None,
+        model: Optional[str] = None,
+        sdk_client: Any = None,
     ) -> None:
         _load_dotenv()
-        raw_api_key = os.environ.get("INTERN_API_KEY")
-        if not raw_api_key:
-            raise RuntimeError("Missing API key. Set INTERN_API_KEY or create a local .env file.")
-        self.authorization = (
-            raw_api_key if raw_api_key.startswith("Bearer ") else f"Bearer {raw_api_key}"
+        self.api_key = (
+            api_key
+            or os.environ.get("INTERN_API_KEY")
+            or os.environ.get("OPENAI_API_KEY")
         )
-        self.api_base = os.environ.get("INTERN_API_BASE", DEFAULT_API_BASE)
-        self.model = os.environ.get("INTERN_MODEL", DEFAULT_MODEL)
-        self.timeout = timeout
-        self.retry = retry
-        self.rate_limit_retry = rate_limit_retry
-        self.rate_limit_base_delay = rate_limit_base_delay
+        self.base_url = (
+            base_url
+            or os.environ.get("INTERN_OPENAI_BASE_URL")
+            or os.environ.get("OPENAI_BASE_URL")
+            or DEFAULT_BASE_URL
+        )
+        self.model = (
+            model
+            or os.environ.get("INTERN_OPENAI_MODEL")
+            or os.environ.get("OPENAI_MODEL")
+            or DEFAULT_MODEL
+        )
+        self.timeout = float(timeout)
+        self.retry = max(1, int(retry))
+        self.last_response: Any = None
 
-    @staticmethod
-    def _jittered_backoff(base: float, attempt: int) -> float:
-        """Return exponential backoff with 20 percent jitter."""
-        return base * (2 ** attempt) * random.uniform(0.8, 1.2)
+        if sdk_client is not None:
+            self.client = sdk_client
+            return
+        if OpenAI is None:
+            raise RuntimeError("The openai package is required for InternChatClient.")
+        if not self.api_key:
+            raise RuntimeError("Missing API key. Set INTERN_API_KEY or OPENAI_API_KEY.")
 
-    @staticmethod
-    def _retry_after_seconds(response: requests.Response) -> Optional[float]:
-        raw_value = response.headers.get("Retry-After")
-        if not raw_value:
-            return None
-        try:
-            return max(0.0, float(raw_value))
-        except ValueError:
-            try:
-                retry_at = parsedate_to_datetime(raw_value)
-                if retry_at.tzinfo is None:
-                    retry_at = retry_at.replace(tzinfo=timezone.utc)
-                return max(0.0, (retry_at - datetime.now(timezone.utc)).total_seconds())
-            except (TypeError, ValueError, OverflowError):
-                return None
-
-    def _is_rate_limited(
-        self,
-        response: requests.Response,
-        data: Optional[dict] = None,
-    ) -> Tuple[bool, Optional[float]]:
-        retry_after = self._retry_after_seconds(response)
-        if response.status_code == 429:
-            return True, retry_after
-
-        code = None
-        if isinstance(data, dict):
-            code = data.get("code")
-            error = data.get("error")
-            if code is None and isinstance(error, dict):
-                code = error.get("code")
-        if str(code) == "-20048":
-            return True, retry_after
-
-        if response.status_code >= 500:
-            return True, retry_after
-        return False, None
+        # The SDK expects the raw token. Do not add the HTTP Bearer prefix here.
+        self.client = OpenAI(
+            api_key=self.api_key,
+            base_url=self.base_url,
+            timeout=self.timeout,
+            max_retries=0,
+        )
 
     def chat(
         self,
-        messages: List[Dict[str, str]],
-        temperature: float = 0.2,
-        max_tokens: int = 4096,
-        **extra_params,
-    ) -> str:
-        payload = {
-            "model": self.model,
-            "messages": messages,
-            "temperature": temperature,
-            "max_tokens": max_tokens,
-        }
-        payload.update({key: value for key, value in extra_params.items() if value is not None})
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": self.authorization,
-        }
+        messages: Sequence[Mapping[str, Any]],
+        temperature: Optional[float] = 0.2,
+        max_tokens: Optional[int] = 4096,
+        *,
+        model: Optional[str] = None,
+        n: Optional[int] = None,
+        top_p: Optional[float] = None,
+        stream: bool = False,
+        tools: Optional[Sequence[Mapping[str, Any]]] = None,
+    ) -> Any:
+        """Call ``chat.completions.create`` and return its native response.
 
-        request_payloads = [payload]
-        if "response_format" in payload:
-            fallback_payload = dict(payload)
-            fallback_payload.pop("response_format", None)
-            request_payloads.append(fallback_payload)
+        Only parameters documented by the Intern Chat API are sent. The API
+        documents tool calls as non-streaming, so combining ``tools`` and
+        ``stream=True`` is rejected before a request is made.
+        """
+
+        if stream and tools:
+            raise ValueError("The Intern Chat API does not support tools with stream=True.")
+
+        request: dict[str, Any] = {
+            "model": model or self.model,
+            "messages": [dict(message) for message in messages],
+        }
+        optional_values = {
+            "n": n,
+            "temperature": temperature,
+            "top_p": top_p,
+            "stream": stream,
+            "max_tokens": max_tokens,
+            "tools": list(tools) if tools else None,
+        }
+        request.update(
+            {key: value for key, value in optional_values.items() if value is not None}
+        )
 
         last_error: Optional[Exception] = None
-        for request_payload in request_payloads:
-            rate_limit_attempts = 0
-            normal_attempts = 0
-            while normal_attempts < self.retry:
-                try:
-                    response = requests.post(
-                        self.api_base,
-                        headers=headers,
-                        data=json.dumps(request_payload, ensure_ascii=False).encode("utf-8"),
-                        timeout=self.timeout,
-                    )
-
-                    # Inspect the body before HTTP error handling because Intern
-                    # reports rate limiting as HTTP 400 with code -20048.
-                    data: Optional[dict] = None
-                    try:
-                        parsed = response.json()
-                        if isinstance(parsed, dict):
-                            data = parsed
-                    except ValueError:
-                        pass
-
-                    is_rate_limited, retry_after = self._is_rate_limited(response, data)
-                    if is_rate_limited:
-                        rate_limit_attempts += 1
-                        if rate_limit_attempts > self.rate_limit_retry:
-                            raise RuntimeError(
-                                f"Rate limited after {self.rate_limit_retry} retries: "
-                                f"status={response.status_code}"
-                            )
-                        delay = (
-                            retry_after
-                            if retry_after is not None
-                            else self._jittered_backoff(
-                                self.rate_limit_base_delay, rate_limit_attempts - 1
-                            )
-                        )
-                        print(
-                            f"  [rate-limit] attempt {rate_limit_attempts}/"
-                            f"{self.rate_limit_retry}, sleeping {delay:.1f}s "
-                            f"(status={response.status_code})"
-                        )
-                        time.sleep(delay)
-                        continue
-
-                    if response.status_code >= 400:
-                        normal_attempts += 1
-                        last_error = RuntimeError(
-                            f"HTTP {response.status_code}: {data or response.reason}"
-                        )
-                    elif data and "choices" in data:
-                        return data["choices"][0]["message"]["content"]
-                    else:
-                        normal_attempts += 1
-                        code = data.get("code", "unknown") if data else "unknown"
-                        message = (
-                            data.get("msg") or data.get("message") or data
-                            if data
-                            else "no JSON body"
-                        )
-                        last_error = RuntimeError(
-                            f"Unexpected chat response: code={code}, message={message}"
-                        )
-                except requests.RequestException as exc:
-                    last_error = exc
-                    normal_attempts += 1
-
-                if normal_attempts < self.retry:
-                    time.sleep(2 ** (normal_attempts - 1))
+        for attempt in range(self.retry):
+            try:
+                response = self.client.chat.completions.create(**request)
+                self.last_response = response
+                return response
+            except Exception as exc:  # noqa: BLE001 - preserve retry behavior for API errors.
+                last_error = exc
+                if attempt + 1 < self.retry:
+                    time.sleep(2**attempt)
 
         raise RuntimeError(
-            f"Chat completion failed after trying all payload variants: {last_error}"
-        )
+            f"Chat completion failed after {self.retry} attempts: {last_error}"
+        ) from last_error
+
+    def chat_text(self, messages: Sequence[Mapping[str, Any]], **kwargs: Any) -> str:
+        """Call ``chat`` and extract the first non-streaming content string."""
+
+        response = self.chat(messages, **kwargs)
+        if kwargs.get("stream"):
+            return self.collect_stream_text(response)
+        return self.message_content(response)
+
+    @staticmethod
+    def first_choice(response: Any) -> Any:
+        choices = getattr(response, "choices", None)
+        if not choices:
+            raise RuntimeError("Chat completion returned no choices.")
+        return choices[0]
+
+    @classmethod
+    def first_message(cls, response: Any) -> Any:
+        message = getattr(cls.first_choice(response), "message", None)
+        if message is None:
+            raise RuntimeError("Chat completion returned no assistant message.")
+        return message
+
+    @classmethod
+    def message_content(cls, response: Any) -> str:
+        """Return ``choices[0].message.content`` without altering tool calls."""
+
+        content = getattr(cls.first_message(response), "content", None)
+        return content if isinstance(content, str) else ""
+
+    @classmethod
+    def message_tool_calls(cls, response: Any) -> list[Any]:
+        """Return native ``choices[0].message.tool_calls`` objects."""
+
+        calls = getattr(cls.first_message(response), "tool_calls", None)
+        return list(calls or [])
+
+    @classmethod
+    def finish_reason(cls, response: Any) -> Optional[str]:
+        return getattr(cls.first_choice(response), "finish_reason", None)
+
+    @staticmethod
+    def collect_stream_text(chunks: Iterable[Any]) -> str:
+        """Collect text deltas from a documented streaming response."""
+
+        parts: list[str] = []
+        for chunk in chunks:
+            choices = getattr(chunk, "choices", None) or []
+            if not choices:
+                continue
+            delta = getattr(choices[0], "delta", None)
+            content = getattr(delta, "content", None) if delta is not None else None
+            if isinstance(content, str):
+                parts.append(content)
+        return "".join(parts)
+
+
+__all__ = ["InternChatClient"]

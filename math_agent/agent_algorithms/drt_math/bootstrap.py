@@ -59,7 +59,7 @@ class SimpleAgent:
             {"role": "system", "content": self.system_prompt},
             {"role": "user", "content": user_content},
         ]
-        return self.client.chat(messages, **kwargs)
+        return self.client.chat_text(messages, **kwargs)
 
 
 class DRTMathEnvironment:
@@ -67,9 +67,9 @@ class DRTMathEnvironment:
 
     def __init__(self, client: InternChatClient, config: AgentConfig | None = None) -> None:
         self.config = config or AgentConfig()
-        self.policy_agent = SimpleAgent(client, POLICY_PROMPT, "policy_agent")
-        self.policy_repair_agent = SimpleAgent(client, POLICY_REPAIR_PROMPT, "policy_repair_agent")
-        self.extract_agent = SimpleAgent(client, EXTRACT_PROMPT, "extract_agent")
+        self.reason_llm = SimpleAgent(client, POLICY_PROMPT, "reason_llm")
+        self.repair_llm = SimpleAgent(client, POLICY_REPAIR_PROMPT, "repair_llm")
+        self.extract_llm = SimpleAgent(client, EXTRACT_PROMPT, "extract_llm")
         self.verifier_agent = SimpleAgent(client, VERIFIER_PROMPT, "verifier_agent")
         self.tool_dispatcher = MathToolDispatcher()
 
@@ -235,11 +235,10 @@ class DRTMathEnvironment:
     def _extract_problem(self, problem: str, idx: int) -> ParsedProblem:
         fallback = self._heuristic_extract_problem(problem)
         try:
-            response = self.extract_agent(
+            response = self.extract_llm(
                 f"题目：\n{problem}\n\n请只输出结构化 JSON。",
                 temperature=0.0,
                 max_tokens=768,
-                response_format={"type": "json_object"},
             )
         except Exception:
             return fallback
@@ -932,21 +931,15 @@ class DRTMathEnvironment:
 
         return route_node.build_route_node(self, state)
 
-    def _graph_rule_solve(self, state: Dict[str, Any]) -> Dict[str, Any]:
-        from math_agent.agent_algorithms.drt_math.nodes import rule_solve as rule_solve_node
-
-        return rule_solve_node.apply_rule_solve_node(self, state)
-
-    def _graph_action_router(self, state: Dict[str, Any]) -> Dict[str, Any]:
+    def _graph_recover(self, state: Dict[str, Any]) -> Dict[str, Any]:
         from math_agent.agent_algorithms.drt_math.nodes import recover as recover_node
 
-        return recover_node.action_router_node(self, state)
+        return recover_node.recover_node(self, state)
 
-    @staticmethod
-    def _graph_after_action(state: Dict[str, Any]) -> str:
+    def _graph_after_recover(self, state: Dict[str, Any]) -> str:
         from math_agent.agent_algorithms.drt_math.nodes import recover as recover_node
 
-        return recover_node.after_action(state)
+        return recover_node.after_recover(self, state)
 
     def _graph_finalize(self, state: Dict[str, Any]) -> Dict[str, Any]:
         route = self._route_from_graph_state(state)
@@ -1039,7 +1032,7 @@ class DRTMathEnvironment:
     def _rule_priority_for_subfield(subfield: str) -> List[str]:
         return router_taxonomy.rule_priority_for_subfield(subfield)
 
-    def _score_candidates(
+    def _verify_candidates(
         self,
         problem: str,
         candidates: List[Dict],
@@ -1075,7 +1068,7 @@ class DRTMathEnvironment:
                             "failure_type": failure_type,
                             "missing_parts": structure["missing_parts"],
                             "issues": structure["issues"],
-                            "repair_hint": "重新调用 answer_compiler，生成完整 ANSWER 协议块。",
+                            "repair_hint": "重新调用 answer_compile，生成完整 ANSWER 协议块。",
                         },
                     }
                 )
@@ -1107,7 +1100,7 @@ class DRTMathEnvironment:
                 {
                     "round": round_id,
                     "candidate_id": stable_candidate_id,
-                    "source": candidate.get("source", "policy_agent"),
+                    "source": candidate.get("source", "reason"),
                     "raw_response": candidate.get("raw_response", candidate.get("content", "")),
                     "raw_answer": candidate.get("raw_answer", ""),
                     "raw_policy_answer": candidate.get("raw_policy_answer", ""),
@@ -1310,12 +1303,14 @@ class DRTMathEnvironment:
         rule_context: RuleContext | None = None,
         parsed: ParsedProblem | None = None,
         round_id: int = 0,
+        tool_feedback: List[Dict[str, Any]] | None = None,
     ) -> Tuple[List[Dict], List[Dict]]:
         candidates = []
         trace = []
         sample_times = route.candidate_count if route else self.config.policy_sample_times
         for sample_id in range(sample_times):
-            policy_artifact, policy_events = self._obtain_tool_augmented_policy_artifact(
+            feedback_snapshot = list(tool_feedback or [])
+            policy_artifact, policy_event = self._obtain_policy_artifact(
                 problem,
                 idx,
                 sample_id,
@@ -1323,7 +1318,10 @@ class DRTMathEnvironment:
                 rule_context,
                 parsed,
                 round_id,
+                tool_feedback=feedback_snapshot,
             )
+            policy_artifact["tool_feedback"] = feedback_snapshot
+            policy_artifact["active_tools"] = self._active_tool_names_for_policy(route, parsed)
             compiler_artifact, compiler_event = self._compile_answer(problem, policy_artifact, idx, sample_id, route, parsed, round_id)
             raw_answer = str(compiler_artifact.get("raw_protocol", "") or "")
             answer = str(compiler_artifact.get("answer", "") or "")
@@ -1333,7 +1331,7 @@ class DRTMathEnvironment:
                 {
                     "round": round_id,
                     "candidate_id": sample_id,
-                    "source": "answer_compiler",
+                    "source": "answer_compile",
                     "raw_response": policy_artifact.get("original_raw_response", policy_artifact.get("raw_response", "")),
                     "raw_policy_answer": raw_policy_answer,
                     "raw_answer": raw_answer,
@@ -1349,7 +1347,7 @@ class DRTMathEnvironment:
                     "route_subfield": route.subfield if route else "general",
                 }
             )
-            trace.extend(policy_events)
+            trace.append(policy_event)
             trace.append(compiler_event)
             trace.append(
                 {
@@ -1368,148 +1366,6 @@ class DRTMathEnvironment:
                 }
             )
         return candidates, trace
-
-    def _obtain_tool_augmented_policy_artifact(
-        self,
-        problem: str,
-        idx: int,
-        sample_id: int,
-        route: RouteDecision | None = None,
-        rule_context: RuleContext | None = None,
-        parsed: ParsedProblem | None = None,
-        round_id: int = 0,
-    ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
-        tool_feedback: List[Dict[str, Any]] = []
-        events: List[Dict[str, Any]] = []
-        policy_artifact, policy_event = self._obtain_policy_artifact(
-            problem,
-            idx,
-            sample_id,
-            route,
-            rule_context,
-            parsed,
-            round_id,
-            tool_feedback=tool_feedback,
-        )
-        events.append(policy_event)
-        if not self.config.enable_dynamic_tools:
-            return policy_artifact, events
-
-        active_tools = self._active_tool_names_for_policy(route, parsed)
-        seen_request_ids: set[str] = set()
-        evidence_gate = self._evidence_gate(route, tool_feedback, policy_artifact=policy_artifact)
-        for tool_round in range(max(0, self.config.max_tool_rounds)):
-            action = str(policy_artifact.get("action") or "").strip().lower()
-            if action == "submit_answer" and evidence_gate["blocked"]:
-                gate_feedback = {
-                    "request_id": f"evidence_gate_{round_id}_{sample_id}_{tool_round}",
-                    "tool_name": "evidence_gate",
-                    "status": "failed",
-                    "result": None,
-                    "result_type": "gate",
-                    "evidence": "",
-                    "retryable": True,
-                    "error_type": "missing_required_evidence",
-                    "message": f"missing required evidence: {', '.join(evidence_gate['missing'])}",
-                    "cached": False,
-                    "cache_key": "",
-                }
-                tool_feedback.append(gate_feedback)
-                events.append(
-                    {
-                        "step": f"evidence_gate_{round_id}_{sample_id}_{tool_round}",
-                        "content": {
-                            "round": round_id,
-                            "candidate_id": sample_id,
-                            "tool_round": tool_round,
-                            "action": action,
-                            "required_evidence": evidence_gate["required"],
-                            "satisfied": evidence_gate["satisfied"],
-                            "missing": evidence_gate["missing"],
-                        },
-                    }
-                )
-                if tool_round + 1 < max(0, self.config.max_tool_rounds):
-                    policy_artifact, policy_event = self._obtain_policy_artifact(
-                        problem,
-                        idx,
-                        sample_id,
-                        route,
-                        rule_context,
-                        parsed,
-                        round_id,
-                        tool_feedback=tool_feedback,
-                    )
-                    events.append(policy_event)
-                    evidence_gate = self._evidence_gate(route, tool_feedback, policy_artifact=policy_artifact)
-                    continue
-                policy_artifact["action"] = "request_reroute"
-                policy_artifact["reroute_requested"] = True
-                action = "request_reroute"
-            if action in {"submit_answer", "request_reroute", "stop"}:
-                policy_artifact["tool_feedback"] = tool_feedback
-                policy_artifact["active_tools"] = active_tools
-                if action == "request_reroute":
-                    policy_artifact["reroute_requested"] = True
-                events.append(
-                    {
-                        "step": f"policy_action_short_circuit_{round_id}_{sample_id}_{tool_round}",
-                        "content": {
-                            "round": round_id,
-                            "candidate_id": sample_id,
-                            "tool_round": tool_round,
-                            "action": action,
-                            "decision_summary": policy_artifact.get("decision_summary", ""),
-                        },
-                    }
-                )
-                break
-            requests = policy_artifact.get("tool_requests", [])
-            if not isinstance(requests, list) or not requests:
-                break
-            pending = [
-                request
-                for request in requests
-                if isinstance(request, dict) and str(request.get("id") or request.get("request_id") or request.get("tool_name")) not in seen_request_ids
-            ]
-            if not pending:
-                break
-            for request in pending:
-                seen_request_ids.add(str(request.get("id") or request.get("request_id") or request.get("tool_name")))
-            results = self.tool_dispatcher.execute_many(
-                pending,
-                max_calls=self.config.max_tool_calls_per_round,
-                active_tools=active_tools,
-            )
-            tool_feedback.extend(results)
-            events.append(
-                {
-                    "step": f"math_tool_dispatch_{round_id}_{sample_id}_{tool_round}",
-                    "content": {
-                        "round": round_id,
-                        "candidate_id": sample_id,
-                        "tool_round": tool_round,
-                        "active_tools": active_tools,
-                        "requests": pending,
-                        "results": results,
-                    },
-                }
-            )
-            policy_artifact, policy_event = self._obtain_policy_artifact(
-                problem,
-                idx,
-                sample_id,
-                route,
-                rule_context,
-                parsed,
-                round_id,
-                tool_feedback=tool_feedback,
-            )
-            events.append(policy_event)
-
-        policy_artifact["tool_feedback"] = tool_feedback
-        policy_artifact["active_tools"] = active_tools
-        return policy_artifact, events
 
     @staticmethod
     def _policy_max_tokens_for_route(route: RouteDecision | None) -> int:
@@ -1578,35 +1434,12 @@ class DRTMathEnvironment:
         sample_id: int,
     ) -> str:
         route_summary = self._policy_route_summary(route, parsed, rule_context)
-        json_schema_hint = (
-            '{\n'
-            '  "status": "complete" | "partial" | "blocked",\n'
-            '  "method": "string",\n'
-            '  "confidence": 0.0,\n'
-            '  "derived_conclusions": [\n'
-            '    {\n'
-            '      "part_id": 1,\n'
-            '      "status": "complete" | "partial" | "unknown",\n'
-            '      "claim_type": "numeric" | "symbolic" | "equation_solution" | "matrix_computation" | "calculus_computation" | "logical",\n'
-            '      "conclusion": "string",\n'
-            '      "evidence": "string"\n'
-            '    }\n'
-            '  ],\n'
-            '  "open_questions": ["string"],\n'
-            '  "notes": "string"\n'
-            '}'
-        )
         return (
             f"题目：\n{problem}\n\n"
             f"{route_summary}"
             f"当前轮次：{round_id}，候选编号：{sample_id}\n"
-            "请直接输出 policy JSON，对每一问写出你已经明确推出的最终结论。\n"
-            "不要输出 Thinking Process、任务分析、计划、检查、元解释、草稿、FINAL_ANSWER 或 [[ANSWER_BEGIN]] 协议块。\n"
-            "不要输出 JSON 以外的任何字符。\n"
-            "如果某一问无法明确推出，status 写 unknown，conclusion 写 UNKNOWN。\n"
-            "能直接由逻辑推出的结论标注 claim_type 为 logical；涉及数值、符号、方程、矩阵或微积分计算的结论标注对应 claim_type。\n"
-            "如果本题列出了必需证据而你还没有得到这些证据，不能直接 submit_answer，必须先 call_tools。\n"
-            f"JSON 结构：\n{json_schema_hint}\n"
+            "返回一条符合系统消息中唯一 Schema 的 MathMCP 动作。\n"
+            "若缺少必需计算证据，使用 call_tools；已有完整结论时使用 submit_answer。\n"
         )
 
     def _build_policy_repair_prompt(
@@ -1625,10 +1458,8 @@ class DRTMathEnvironment:
             f"题目：\n{problem}\n\n"
             f"{route_summary}"
             f"当前轮次：{round_id}，候选编号：{sample_id}\n"
-            "下面是原始输出的尾部，请只把其中已经明确出现的数学结论整理成合法 JSON。\n"
-            "不要重新解题，不要补充原文没有的信息，不要输出解释性文字或推导。\n"
-            "如果原文已经标注了 claim_type，就保留；如果没有标注，请根据原文结论类型补上。\n"
-            "只输出 JSON 对象。\n\n"
+            "下面是原始输出尾部。请按系统消息中的唯一 MathMCP Schema 修复动作。\n"
+            "只整理已经出现的工具请求和数学结论，不要重新解题或补充新信息。\n\n"
             f"原始输出尾部：\n{response_tail}\n"
         )
 
@@ -1643,25 +1474,11 @@ class DRTMathEnvironment:
         tool_manual = self.tool_dispatcher.manual_for(tool_hints, limit=8)
         return (
             f"{prompt}\n\n"
-            "Dynamic math tools available for this problem:\n"
+            "本题已开放的数学工具：\n"
             f"{json.dumps(tool_manual, ensure_ascii=False, indent=2)}\n\n"
-            "Optional tool request field:\n"
-            '{\n'
-            '  "tool_requests": [\n'
-            '    {\n'
-            '      "id": "t1",\n'
-            '      "tool_name": "limit_expr",\n'
-            '      "arguments": {"expression": "sin(x)/x", "variable": "x", "point": 0},\n'
-            '      "purpose": "verify exact calculation"\n'
-            '    }\n'
-            '  ]\n'
-            '}\n\n'
-            "Previous tool feedback. Trust these local execution results; do not invent tool results:\n"
+            "已有工具反馈：\n"
             f"{json.dumps(tool_feedback or [], ensure_ascii=False, indent=2)}\n\n"
-            "Tool feedback fields are standardized: status, result_type, evidence, retryable, error_type, message, cached.\n"
-            "If exact calculation is needed, return tool_requests and leave uncertain conclusions as UNKNOWN.\n"
-            "If tool feedback is already present, use it as evidence and produce final derived_conclusions.\n"
-            "If required evidence is not yet satisfied, keep action at call_tools and request the missing evidence first.\n"
+            "只能调用上述工具。不得伪造工具结果。需要计算时把请求写入 tool_calls。\n"
         )
 
     def _active_tool_names_for_policy(
@@ -1721,11 +1538,10 @@ class DRTMathEnvironment:
         if self.config.enable_dynamic_tools:
             prompt = self._augment_policy_prompt_with_tools(prompt, route, parsed, tool_feedback)
         try:
-            response = self.policy_agent(
+            response = self.reason_llm(
                 prompt,
                 temperature=self.config.policy_temperature,
                 max_tokens=self._policy_max_tokens_for_route(route),
-                response_format={"type": "json_object"},
             )
         except Exception as exc:
             policy_artifact = {
@@ -1754,7 +1570,7 @@ class DRTMathEnvironment:
                 "normalized_response": "",
             }
             event = {
-                "step": f"policy_agent_{round_id}_{sample_id}",
+                "step": f"reason_llm_{round_id}_{sample_id}",
                 "content": {
                     "idx": idx,
                     "round": round_id,
@@ -1785,9 +1601,9 @@ class DRTMathEnvironment:
         has_tool_requests = isinstance(requested_tools, list) and bool(requested_tools)
         action = str(policy_artifact.get("action") or "").strip().lower()
         quick_mode = not self.config.enable_dynamic_tools and not self.config.enable_verifier
-        needs_repair = (
+        needs_repair = not policy_artifact.get("parse_ok", False) or (
             action not in {"stop", "request_reroute"}
-            and ((not policy_artifact.get("parse_ok", False)) or not meaningful_conclusions)
+            and not meaningful_conclusions
             and not has_tool_requests
         )
         if quick_mode:
@@ -1795,11 +1611,10 @@ class DRTMathEnvironment:
         if needs_repair:
             repair_prompt = self._build_policy_repair_prompt(problem, route, rule_context, parsed, round_id, sample_id, response)
             try:
-                repair_response = self.policy_repair_agent(
+                repair_response = self.repair_llm(
                     repair_prompt,
                     temperature=0.0,
                     max_tokens=max(2048, self.config.extractor_max_tokens),
-                    response_format={"type": "json_object"},
                 )
             except Exception as exc:
                 repair_response = ""
@@ -1809,7 +1624,7 @@ class DRTMathEnvironment:
                 policy_artifact["repair_error"] = f"{type(exc).__name__}: {exc}"
                 repair_artifact = None
                 event = {
-                    "step": f"policy_agent_{round_id}_{sample_id}",
+                    "step": f"reason_llm_{round_id}_{sample_id}",
                     "content": {
                         "idx": idx,
                         "round": round_id,
@@ -1841,7 +1656,7 @@ class DRTMathEnvironment:
                 policy_artifact["repair_raw_response"] = repair_response
                 policy_artifact["repair_parse_ok"] = False
         event = {
-            "step": f"policy_agent_{round_id}_{sample_id}",
+            "step": f"reason_llm_{round_id}_{sample_id}",
             "content": {
                 "idx": idx,
                 "round": round_id,
@@ -1919,11 +1734,13 @@ class DRTMathEnvironment:
 
         conclusions = []
         notes = str(data.get("notes") or "").strip()
-        raw_conclusions = data.get("derived_conclusions") if isinstance(data.get("derived_conclusions"), list) else []
+        raw_conclusions = data.get("claims") if isinstance(data.get("claims"), list) else data.get("derived_conclusions")
+        if not isinstance(raw_conclusions, list):
+            raw_conclusions = []
         for index, item in enumerate(raw_conclusions, start=1):
             if not isinstance(item, dict):
                 continue
-            conclusion = str(item.get("conclusion") or "").strip()
+            conclusion = str(item.get("content") or item.get("conclusion") or "").strip()
             evidence = str(item.get("evidence") or "").strip()
             status = str(item.get("status") or "unknown").lower()
             if self._conclusion_conflicts_with_support(conclusion, evidence, notes):
@@ -1943,11 +1760,16 @@ class DRTMathEnvironment:
                 }
             )
         conclusions = self._enrich_policy_conclusions(conclusions, route, parsed)
-        tool_requests = self._normalize_tool_requests(data.get("tool_requests"))
+        raw_tool_calls = data.get("tool_calls") if isinstance(data.get("tool_calls"), list) else data.get("tool_requests")
+        tool_requests = self._normalize_tool_requests(raw_tool_calls)
         action = self._normalize_policy_action(data, tool_requests)
+        reroute_request = data.get("reroute") if isinstance(data.get("reroute"), dict) else data.get("reroute_request")
 
         normalized = {
+            "protocol_version": mathmcp_protocol.PROTOCOL_VERSION,
+            "message_type": "action_request",
             "action": action,
+            "action_explicit": bool(str(data.get("action") or "").strip()),
             "decision_summary": str(data.get("decision_summary") or "").strip(),
             "plan": self._normalize_plan_steps(data.get("plan")),
             "current_step": self._safe_int(data.get("current_step"), 0),
@@ -1959,7 +1781,7 @@ class DRTMathEnvironment:
             "notes": str(data.get("notes") or "").strip(),
             "tool_requests": tool_requests,
             "candidate_answer": data.get("candidate_answer"),
-            "reroute_request": data.get("reroute_request"),
+            "reroute_request": reroute_request,
             "parse_ok": True,
             "route_subject": route.subject if route else "general",
             "route_subfield": route.subfield if route else "general",
@@ -2006,7 +1828,8 @@ class DRTMathEnvironment:
         confidence = self._safe_float(self._extract_textual_field(response, ["confidence", "Confidence"], default=""), 0.85)
         notes = self._extract_textual_field(response, ["notes", "Notes"], default="")
         return {
-            "action": "submit_answer" if conclusions else "stop",
+            "action": "stop",
+            "action_explicit": False,
             "status": status,
             "method": method or "unknown",
             "confidence": confidence,
@@ -2019,7 +1842,7 @@ class DRTMathEnvironment:
             "tool_requests": [],
             "candidate_answer": None,
             "reroute_request": None,
-            "parse_ok": True,
+            "parse_ok": False,
             "parse_source": "text_fallback",
             "route_subject": route.subject if route else "general",
             "route_subfield": route.subfield if route else "general",
@@ -2281,7 +2104,7 @@ class DRTMathEnvironment:
         round_id: int = 0,
     ) -> Tuple[Dict[str, Any], Dict]:
         compiler_artifact, event = answer_compiler.compile_answer(policy_artifact, route, parsed)
-        event["step"] = f"answer_compiler_{round_id}_{sample_id}"
+        event["step"] = f"answer_compile_{round_id}_{sample_id}"
         if isinstance(event.get("content"), dict):
             event["content"].update(
                 {
@@ -2453,7 +2276,7 @@ class DRTMathEnvironment:
                                 "message": "Candidate final answer is empty, incomplete, or a process word.",
                             }
                         ],
-                        "repair_hint": "重新调用 answer_compiler，生成明确的 ANSWER 协议块。",
+                        "repair_hint": "重新调用 answer_compile，生成明确的 ANSWER 协议块。",
                     },
                 }
             ]
@@ -2500,7 +2323,6 @@ class DRTMathEnvironment:
                     "请严格输出 JSON，不要输出 JSON 外的解释。",
                     temperature=self.config.verifier_temperature,
                     max_tokens=1024,
-                    response_format={"type": "json_object"},
                 )
             except Exception as exc:  # noqa: BLE001 - keep one bad vote from aborting the whole problem.
                 verdict = ""
@@ -2910,10 +2732,6 @@ class DRTMathEnvironment:
         if "INCORRECT" in words:
             return False
         return "CORRECT" in words
-
-    @classmethod
-    def _try_rule_solve(cls, problem: str, route: RouteDecision) -> StructuredResult | None:
-        return rule_solvers.solve_by_rules(problem, route.subject, route.rule_priority)
 
     @classmethod
     def _extract_final_answer(cls, text: str) -> str:

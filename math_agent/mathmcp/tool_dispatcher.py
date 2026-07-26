@@ -184,6 +184,12 @@ class MathToolDispatcher:
             for spec in selected
         ]
 
+    def openai_tools(self, tool_hints: list[str] | None = None, limit: int = 8) -> list[JsonDict]:
+        """Return OpenAI-compatible function-tool definitions for the active tools."""
+
+        selected = self._select_tools(tool_hints or [], limit=limit)
+        return [self._openai_tool(spec) for spec in selected]
+
     def active_tool_names(self, tool_hints: list[str] | None = None, limit: int = 8) -> list[str]:
         return [spec.name for spec in self._select_tools(tool_hints or [], limit=limit)]
 
@@ -266,6 +272,62 @@ class MathToolDispatcher:
             else:
                 hint[name] = MathToolDispatcher._json_safe_value(param.default)
         return hint
+
+    @classmethod
+    def _openai_tool(cls, spec: ToolSpec) -> JsonDict:
+        return {
+            "type": "function",
+            "function": {
+                "name": spec.name,
+                "description": spec.description,
+                "parameters": cls._openai_parameters(spec),
+            },
+        }
+
+    @classmethod
+    def _openai_parameters(cls, spec: ToolSpec) -> JsonDict:
+        raw_schema = spec.input_schema or cls._signature_hint(spec.func)
+        if not isinstance(raw_schema, dict):
+            raw_schema = {}
+        properties: dict[str, Any] = {}
+        required: list[str] = []
+        for name, info in raw_schema.items():
+            if isinstance(info, dict):
+                prop_type = cls._openai_type_from_annotation(info.get("annotation"), info.get("default"))
+                prop: dict[str, Any] = {"type": prop_type}
+                if info.get("default") is not None:
+                    prop["default"] = cls._json_safe_value(info.get("default"))
+                if prop_type == "array":
+                    prop.setdefault("items", {"type": "string"})
+                properties[str(name)] = prop
+                if info.get("required", False):
+                    required.append(str(name))
+            else:
+                properties[str(name)] = {"type": "string"}
+                required.append(str(name))
+        return {
+            "type": "object",
+            "properties": properties,
+            "required": required,
+            "additionalProperties": False,
+        }
+
+    @staticmethod
+    def _openai_type_from_annotation(annotation: Any, default: Any = None) -> str:
+        annotation_text = str(annotation or "").lower()
+        if isinstance(default, bool) or "bool" in annotation_text:
+            return "boolean"
+        if isinstance(default, int) and not isinstance(default, bool):
+            return "integer"
+        if isinstance(default, float):
+            return "number"
+        if isinstance(default, (list, tuple, set)) or any(token in annotation_text for token in ("list", "tuple", "set", "array")):
+            return "array"
+        if isinstance(default, dict) or any(token in annotation_text for token in ("dict", "mapping", "object")):
+            return "object"
+        if isinstance(default, (int, float)) or any(token in annotation_text for token in ("int", "float", "decimal", "fraction", "number")):
+            return "number" if "float" in annotation_text or "number" in annotation_text or isinstance(default, float) else "integer"
+        return "string"
 
     @staticmethod
     def _json_safe(value: Any) -> bool:

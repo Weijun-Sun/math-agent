@@ -51,7 +51,6 @@
 - `outputs/`：运行结果
 - `reports/`：汇报材料、PDF 和展示文件
 - `scripts/`：脚本工具
-- `tests/`：测试用例
 - `tools/`：离线分析、评测、题目流水线与覆盖率工具
 
 ## 开发逻辑
@@ -95,7 +94,6 @@ python main.py --input_file data\sample_data\dev.jsonl --output_dir outputs\loca
 运行测试：
 
 ```powershell
-python -m pytest tests -q
 ```
 
 ## 环境配置

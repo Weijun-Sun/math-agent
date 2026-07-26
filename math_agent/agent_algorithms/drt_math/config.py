@@ -23,9 +23,11 @@ class AgentConfig:
     enable_rules: bool = True
     enable_dynamic_tools: bool = True
     enable_verifier: bool = True
+    enable_fallback_reason: bool = True
     max_rounds: int = 2
     max_tool_rounds: int = 2
     max_tool_calls_per_round: int = 3
+    max_fallback_calls: int = 1
     verifier_accept_threshold: float = 0.5
 
 

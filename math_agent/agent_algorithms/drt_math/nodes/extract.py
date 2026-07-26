@@ -44,5 +44,5 @@ def extract_problem_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
         "parsed": payload,
         "verified_facts": agent._facts_from_parsed(parsed),
         "latest_observations": [observation],
-        "trace": [{"step": "extract_agent", "content": payload}],
+        "trace": [{"step": "extract_llm", "content": payload}],
     }

@@ -8,12 +8,13 @@ from langgraph.graph import END, START, StateGraph
 from math_agent.schemas import MathGraphState
 
 from .nodes import context as node_context
+from .nodes import execute as node_execute
+from .nodes import fallback_reason as node_fallback_reason
 from .nodes import extract as node_extract
 from .nodes import finalize as node_finalize
 from .nodes import recover as node_recover
 from .nodes import reason as node_reason
 from .nodes import route as node_route
-from .nodes import rule_solve as node_rule_solve
 from .nodes import verify as node_verify
 
 
@@ -27,40 +28,47 @@ def build_workflow(agent: Any):
     graph = StateGraph(MathGraphState)
     graph.add_node("extract", lambda state: node_extract.extract_problem_node(agent, state))
     graph.add_node("route", lambda state: node_route.build_route_node(agent, state))
-    graph.add_node("rule_context", lambda state: node_context.build_rule_context_node(agent, state))
-    graph.add_node("rule_solve", lambda state: node_rule_solve.apply_rule_solve_node(agent, state))
-    graph.add_node("policy_generate", lambda state: node_reason.generate_policy_node(agent, state))
-    graph.add_node("score_candidates", lambda state: node_verify.score_candidates_node(agent, state))
-    graph.add_node("action_router", lambda state: node_recover.action_router_node(agent, state))
-    graph.add_node("protocol_repair", lambda state: node_recover.protocol_repair_node(agent, state))
-    graph.add_node("route_adjust", lambda state: node_recover.route_adjust_node(agent, state))
+    graph.add_node("context", lambda state: node_context.build_rule_context_node(agent, state))
+    graph.add_node("reason", lambda state: node_reason.reason_node(agent, state))
+    graph.add_node("execute", lambda state: node_execute.execute_node(agent, state))
+    graph.add_node("verify", lambda state: node_verify.verify_node(agent, state))
+    graph.add_node("recover", lambda state: node_recover.recover_node(agent, state))
+    graph.add_node("fallback_reason", lambda state: node_fallback_reason.fallback_reason_node(agent, state))
+    graph.add_node("repair", lambda state: node_recover.repair_node(agent, state))
+    graph.add_node("reroute", lambda state: node_recover.reroute_node(agent, state))
     graph.add_node("finalize", lambda state: node_finalize.finalize_answer_node(agent, state))
 
     graph.add_edge(START, "extract")
     graph.add_edge("extract", "route")
-    graph.add_edge("route", "rule_context")
-    graph.add_edge("rule_context", "rule_solve")
+    graph.add_edge("route", "context")
+    graph.add_edge("context", "reason")
     graph.add_conditional_edges(
-        "rule_solve",
-        lambda state: node_route.after_rule(state),
+        "reason",
+        lambda state: node_reason.after_reason(agent, state),
         {
-            "policy_generate": "policy_generate",
+            "execute": "execute",
+            "verify": "verify",
+            "repair": "repair",
+            "reroute": "reroute",
             "finalize": "finalize",
         },
     )
-    graph.add_edge("policy_generate", "score_candidates")
-    graph.add_edge("score_candidates", "action_router")
+    graph.add_edge("execute", "reason")
+    graph.add_edge("verify", "recover")
     graph.add_conditional_edges(
-        "action_router",
-        lambda state: node_recover.after_action(state),
+        "recover",
+        lambda state: node_recover.after_recover(agent, state),
         {
-            "policy_generate": "policy_generate",
-            "protocol_repair": "protocol_repair",
-            "route_adjust": "route_adjust",
+            "execute": "execute",
+            "reason": "reason",
+            "fallback_reason": "fallback_reason",
+            "repair": "repair",
+            "reroute": "reroute",
             "finalize": "finalize",
         },
     )
-    graph.add_edge("route_adjust", "policy_generate")
-    graph.add_edge("protocol_repair", "policy_generate")
+    graph.add_edge("fallback_reason", "verify")
+    graph.add_edge("reroute", "reason")
+    graph.add_edge("repair", "reason")
     graph.add_edge("finalize", END)
     return graph.compile()
