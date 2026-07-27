@@ -189,7 +189,13 @@ class ReasoningAgent:
             return {
                 "final_response": str(result).strip() or "UNKNOWN",
                 "structured_result": {},
-                "trace": [{"step": "entry_normalize", "content": "solver returned a non-dict result"}],
+                "trace": [
+                    {
+                        "step": "entry",
+                        "event_type": "result_normalized",
+                        "content": "solver returned a non-dict result",
+                    }
+                ],
             }
 
         normalized = dict(result)
@@ -208,7 +214,8 @@ class ReasoningAgent:
     def _prepend_entry_trace(self, trace: list[Any]) -> list[Any]:
         return [
             {
-                "step": "entry_select_algorithm",
+                "step": "entry",
+                "event_type": "algorithm_selected",
                 "content": {
                     "algorithm": self.algorithm_name,
                     "version": self.algorithm_version,
@@ -232,7 +239,8 @@ class ReasoningAgent:
             },
             "trace": [
                 {
-                    "step": "entry_error",
+                    "step": "entry",
+                    "event_type": "error",
                     "content": {
                         "algorithm": self.algorithm_name,
                         "algorithm_version": self.algorithm_version,

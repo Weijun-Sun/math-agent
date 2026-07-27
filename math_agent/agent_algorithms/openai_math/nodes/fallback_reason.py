@@ -5,6 +5,7 @@ import json
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.reasoning import fallback_reasoner
+from math_agent.agent_algorithms.openai_math.reasoning import conversation
 from ..state import NodeResult
 
 
@@ -18,6 +19,19 @@ def fallback_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     policy_artifact, fallback_event = fallback_reasoner.generate(agent, state)
     if not isinstance(policy_artifact, dict):
         policy_artifact = {}
+    conversation_messages = list(agent._state_value(state, "conversation_messages", []) or [])
+    conversation_turn = policy_artifact.pop("_conversation_turn", {})
+    if isinstance(conversation_turn, dict):
+        user_content = str(conversation_turn.get("user_content") or "")
+        model_response = conversation_turn.get("model_response")
+        if user_content and model_response is not None:
+            conversation_messages = conversation.append_turn(
+                conversation_messages,
+                user_content=user_content,
+                response=model_response,
+                max_messages=int(agent.config.max_conversation_messages),
+                max_chars=int(agent.config.max_conversation_chars),
+            )
     policy_artifact.setdefault("action", "submit_answer")
     policy_artifact.setdefault("status", "best_effort")
     policy_artifact.setdefault("method", "fallback_reasoning")
@@ -34,7 +48,8 @@ def fallback_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         parsed,
         round_id,
     )
-    raw_answer = str(compiler_artifact.get("raw_protocol", "") or "")
+    compiler_event["step"] = f"fallback_reason_{round_id}"
+    compiler_event["event_type"] = "answer_compiled"
     answer = str(compiler_artifact.get("answer", "") or "")
     precheck_valid = bool(answer) and not agent._is_bad_short_answer(answer) and not agent._needs_answer_repair(answer)
     candidate = {
@@ -43,7 +58,6 @@ def fallback_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "source": "fallback_reason",
         "raw_response": policy_artifact.get("raw_response", ""),
         "raw_policy_answer": policy_artifact.get("notes", ""),
-        "raw_answer": raw_answer,
         "policy_artifact": policy_artifact,
         "compiled_artifact": compiler_artifact,
         "tool_feedback": policy_artifact.get("tool_feedback", []),
@@ -75,6 +89,7 @@ def fallback_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         compiled_candidates=[candidate],
         tool_feedback=list(policy_artifact.get("tool_feedback", []) or []),
         round_id=round_id,
+        conversation_messages=conversation_messages,
     )
     solve_state["used_reasoning_rounds"] = int(solve_state.get("used_reasoning_rounds", 0) or 0) + 1
     solve_state = agent._refresh_remaining_budget(solve_state)

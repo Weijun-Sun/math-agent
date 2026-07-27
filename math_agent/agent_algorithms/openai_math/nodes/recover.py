@@ -58,6 +58,7 @@ def recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "trace": [
             {
                 "step": "recover",
+                "event_type": "recovery_selected",
                 "content": {
                     "action": payload["action"],
                     "round": payload.get("round_id", round_id),
@@ -164,6 +165,7 @@ def after_recover(agent: Any, state: Dict[str, Any]) -> str:
 
 
 def repair_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
+    next_round_id = int(agent._state_value(state, "round_id", 0) or 0) + 1
     repair_hint = str(
         agent._state_value(state, "repair_hint", "")
         or agent._state_value(state, "policy_decision_summary", "")
@@ -172,6 +174,7 @@ def repair_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     solve_state = agent._merge_solve_state(
         state.get("solve_state", {}),
         current_phase="repair",
+        round_id=next_round_id,
     )
     solve_state["used_reasoning_rounds"] = int(solve_state.get("used_reasoning_rounds", 0)) + 1
     solve_state = agent._refresh_remaining_budget(solve_state)
@@ -190,7 +193,9 @@ def repair_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "trace": [
             {
                 "step": "repair",
+                "event_type": "repair_planned",
                 "content": {
+                    "round": next_round_id,
                     "repair_hint": repair_hint,
                     "policy_action": agent._state_value(state, "policy_action", ""),
                 },
@@ -244,6 +249,7 @@ def reroute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "trace": [
             {
                 "step": "reroute",
+                "event_type": "route_adjusted",
                 "content": {
                     "round": int(agent._state_value(state, "round_id", 0) or 0) + 1,
                     "repair_hint": repair_hint,

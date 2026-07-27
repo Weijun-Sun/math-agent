@@ -13,6 +13,8 @@
 - `reasoner.py`：模型推理入口
 - `action_parser.py`：把模型输出解析为标准动作
 - `candidate_manager.py`：候选答案池管理
+- `conversation.py`：保留最近的 OpenAI 工具调用链，压缩旧 Prompt、模型长文本和超长工具返回
+- `progress_context.py`：从 `SolveState` 动态构造只读上下文，只发送题目、目标、当前方法、已验证事实、最近观察、最近失败和预算
 - `output_repair.py`：修复模型输出中的 JSON 或动作格式问题
 - `fallback_reasoner.py`：主循环失败时基于已有证据生成受验证的保底候选
 - `__init__.py`：包入口

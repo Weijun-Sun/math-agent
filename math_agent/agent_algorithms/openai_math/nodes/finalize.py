@@ -3,21 +3,12 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-from math_agent.answering import answer_extractor, compiler as answer_compiler
+from math_agent.agent_algorithms.openai_math.answering import compiler as answer_compiler
 from ..state import NodeResult
 
 
-def _final_answer_from_compiler_artifact(compiler_artifact: Dict[str, Any], route: Any) -> str:
-    raw_protocol = str(compiler_artifact.get("raw_protocol", "") or "")
-    _, final_answer = answer_extractor.extract_final_answer_details(raw_protocol, route)
-    if final_answer:
-        return final_answer
-    fallback_answer = str(compiler_artifact.get("answer", "") or "")
-    _, final_answer = answer_extractor.extract_final_answer_details(fallback_answer, route)
-    if final_answer:
-        return final_answer
-    cleaned = answer_extractor.sanitize(fallback_answer)
-    return cleaned or "UNKNOWN"
+def _final_answer_from_compiler_artifact(compiler_artifact: Dict[str, Any]) -> str:
+    return str(compiler_artifact.get("answer") or "").strip() or "UNKNOWN"
 
 
 def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
@@ -35,8 +26,8 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             route=route,
             parsed=agent._state_value(state, "parsed", {}),
         )
-        final_answer = _final_answer_from_compiler_artifact(compiler_artifact, route)
-        final_response = answer_extractor.sanitize(final_answer) or "UNKNOWN"
+        final_answer = _final_answer_from_compiler_artifact(compiler_artifact)
+        final_response = final_answer
         structured_result = {
             "final_answer": final_answer,
             "answer": final_response,
@@ -53,6 +44,7 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         }
         finalize_event = {
             "step": "finalize",
+            "event_type": "answer_finalized",
             "content": {
                 "source": "verified_claims",
                 "claims_count": len(verified_claims),
@@ -72,8 +64,8 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         route=route,
         parsed=agent._state_value(state, "parsed", {}),
     )
-    final_answer = _final_answer_from_compiler_artifact(compiler_artifact, route)
-    final_response = answer_extractor.sanitize(final_answer) or "UNKNOWN"
+    final_answer = _final_answer_from_compiler_artifact(compiler_artifact)
+    final_response = final_answer
     if not final_response.strip():
         final_response = "UNKNOWN"
     structured_result = {
@@ -92,6 +84,7 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     }
     finalize_event = {
         "step": "finalize",
+        "event_type": "answer_finalized",
         "content": {
             "source": "policy_artifact",
             "claims_count": 0,

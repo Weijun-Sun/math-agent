@@ -47,7 +47,8 @@ def extract_problem_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "solve_state": solve_state,
         "trace": [
             {
-                "step": "openai_extract_llm",
+                "step": "extract",
+                "event_type": "problem_understood",
                 "content": {
                     **payload,
                     **diagnostics,
