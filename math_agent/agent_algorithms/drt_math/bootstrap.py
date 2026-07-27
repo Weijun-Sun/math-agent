@@ -2,12 +2,11 @@
 from __future__ import annotations
 
 import json
-import operator
 import re
 from dataclasses import asdict, dataclass
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
-from typing import Annotated, Any, Dict, List, Tuple, TypedDict
+from typing import Any, Dict, List, Tuple
 
 from llm_client import InternChatClient
 from math_agent.answering import answer_extractor, compiler as answer_compiler
@@ -33,15 +32,14 @@ from math_agent.agent_algorithms.drt_math.prompts import (
     POLICY_REPAIR_PROMPT,
     VERIFIER_PROMPT,
 )
+from math_agent.agent_algorithms.drt_math.state import MathGraphState
 from math_agent.schemas import (
-    MathGraphState,
     MathState,
     MethodRoute,
     ParsedProblem,
     ProblemPart,
     RouteDecision,
     RuleContext,
-    SolveState,
     VerificationResult,
 )
 
@@ -127,7 +125,6 @@ class DRTMathEnvironment:
         best_observed_candidate = state.get("best_observed_candidate") or None
         verified_solution = state.get("verified_solution") or None
         return MathState(
-            raw_problem=str(state.get("raw_problem", "")),
             parsed=dict(state.get("parsed", {}) or {}),
             routes=list(routes),
             rules=list(rules),
@@ -153,7 +150,6 @@ class DRTMathEnvironment:
             policy_decision_summary=str(state.get("policy_decision_summary") or ""),
             tool_feedback=list(state.get("tool_feedback", [])),
             errors=list(errors),
-            history=list(state.get("trace", [])),
         )
 
     @staticmethod
@@ -689,11 +685,6 @@ class DRTMathEnvironment:
             "capabilities": route.capabilities,
             "required_evidence": route.required_evidence,
         }
-
-    @staticmethod
-    def _record_state_event(trace: List[Dict], state: MathState, step: str, content: Dict[str, Any]) -> None:
-        state.history.append({"step": step, "content": content})
-        trace.append({"step": step, "content": content})
 
     @staticmethod
     def _merge_solve_state(solve_state: Dict[str, Any] | None, **updates: Any) -> Dict[str, Any]:

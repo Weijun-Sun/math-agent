@@ -99,15 +99,6 @@ def fallback_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "trace": [
             fallback_event,
             compiler_event,
-            {
-                "step": f"fallback_candidate_{round_id}_{candidate_id}",
-                "content": {
-                    "candidate_id": candidate_id,
-                    "answer": answer,
-                    "precheck_valid": precheck_valid,
-                    "compiled_artifact": compiler_artifact,
-                },
-            },
         ],
     }
 

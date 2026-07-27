@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from typing import List
 
 
+
+#表示一个小问
 @dataclass
 class ProblemPart:
     id: int
@@ -12,6 +14,9 @@ class ProblemPart:
     answer_type: str = "expression"
 
 
+
+
+#表示整道题的结构化题意
 @dataclass
 class ParsedProblem:
     problem_type: List[str]

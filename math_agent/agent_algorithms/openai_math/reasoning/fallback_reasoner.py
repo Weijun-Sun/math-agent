@@ -99,12 +99,13 @@ def generate(agent: Any, state: Dict[str, Any]) -> tuple[Dict[str, Any], Dict[st
         repair_hint=repair_hint,
     )
     try:
-        response = agent.openai_reason_llm(
+        model_response = agent.openai_reason_llm(
             prompt,
             temperature=min(0.4, float(agent.config.policy_temperature)),
             max_tokens=agent._policy_max_tokens_for_route(route),
         )
-        artifact = agent._parse_policy_artifact(response, route, parsed)
+        response = model_response.content or ""
+        artifact = agent._parse_model_action(model_response, route, parsed)
         artifact["fallback_reason_used"] = True
         artifact["fallback_source"] = "llm"
         artifact["fallback_raw_response"] = raw_response
@@ -114,7 +115,8 @@ def generate(agent: Any, state: Dict[str, Any]) -> tuple[Dict[str, Any], Dict[st
                 "repair_hint": repair_hint,
                 "tool_feedback_count": len(tool_feedback),
                 "raw_response_available": bool(raw_response),
-                "policy_artifact": artifact,
+                "policy": agent._policy_trace_summary(artifact),
+                "model": agent._model_response_trace(model_response),
                 "response_preview": agent._preview(response, limit=800),
             },
         }
@@ -143,7 +145,8 @@ def generate(agent: Any, state: Dict[str, Any]) -> tuple[Dict[str, Any], Dict[st
                 "repair_hint": repair_hint,
                 "tool_feedback_count": len(tool_feedback),
                 "raw_response_available": bool(raw_response),
-                "policy_artifact": artifact,
+                "policy": agent._policy_trace_summary(artifact),
+                "model": {},
                 "response_preview": "",
                 "error": artifact["fallback_error"],
             },

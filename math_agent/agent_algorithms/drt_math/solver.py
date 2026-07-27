@@ -10,7 +10,9 @@ from math_agent.agent_algorithms.drt_math.bootstrap import DRTMathEnvironment, b
 from math_agent.agent_algorithms.drt_math.config import AgentConfig
 from math_agent.agent_algorithms.drt_math.workflow import build_workflow
 from math_agent.mathmcp import protocol as mathmcp_protocol
-from math_agent.schemas import MathGraphState, StructuredResult
+from math_agent.schemas import StructuredResult
+
+from .state import MathGraphState
 
 
 @dataclass

@@ -2,18 +2,18 @@
 from __future__ import annotations
 
 import json
-import operator
 import re
 from dataclasses import asdict, dataclass
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
-from typing import Annotated, Any, Dict, List, Tuple, TypedDict
+from typing import Any, Dict, List, Tuple
 
 from llm_client import InternChatClient
 from math_agent.answering import answer_extractor, compiler as answer_compiler
 from math_agent.verification import answer_check
 from math_agent.mathmcp import protocol as mathmcp_protocol
 from math_agent.schemas import StructuredResult
+from math_agent.schemas.model_response_adapter import ModelResponse, normalize_chat_completion
 import math_agent.rule_tools as rule_solvers
 from math_agent.knowledge.taxonomy import subjects as router_taxonomy
 from math_agent.mathmcp.tool_executor import MathToolDispatcher
@@ -40,26 +40,25 @@ from math_agent.schemas import (
     ProblemPart,
     RouteDecision,
     RuleContext,
-    SolveState,
     VerificationResult,
 )
 from math_agent.agent_algorithms.openai_math.state import OpenAIMathGraphState
 
 
-class SimpleAgent:
-    """Prompt wrapper that converts the native SDK response to text."""
+class OpenAIModelAgent:
+    """Build one model request and normalize the native SDK response."""
 
     def __init__(self, client: InternChatClient, system_prompt: str, name: str = "") -> None:
         self.client = client
         self.system_prompt = system_prompt
         self.name = name
 
-    def __call__(self, user_content: str, **kwargs) -> str:
+    def __call__(self, user_content: str, **kwargs: Any) -> ModelResponse:
         messages = [
             {"role": "system", "content": self.system_prompt},
             {"role": "user", "content": user_content},
         ]
-        return self.client.chat_text(messages, **kwargs)
+        return normalize_chat_completion(self.client.chat(messages, **kwargs))
 
 
 class OpenAIMathEnvironment:
@@ -67,10 +66,10 @@ class OpenAIMathEnvironment:
 
     def __init__(self, client: InternChatClient, config: AgentConfig | None = None) -> None:
         self.config = config or AgentConfig()
-        self.openai_reason_llm = SimpleAgent(client, POLICY_PROMPT, "openai_reason_llm")
-        self.openai_repair_llm = SimpleAgent(client, POLICY_REPAIR_PROMPT, "openai_repair_llm")
-        self.openai_extract_llm = SimpleAgent(client, EXTRACT_PROMPT, "openai_extract_llm")
-        self.openai_verifier_agent = SimpleAgent(client, VERIFIER_PROMPT, "openai_verifier_agent")
+        self.openai_reason_llm = OpenAIModelAgent(client, POLICY_PROMPT, "openai_reason_llm")
+        self.openai_repair_llm = OpenAIModelAgent(client, POLICY_REPAIR_PROMPT, "openai_repair_llm")
+        self.openai_extract_llm = OpenAIModelAgent(client, EXTRACT_PROMPT, "openai_extract_llm")
+        self.openai_verifier_agent = OpenAIModelAgent(client, VERIFIER_PROMPT, "openai_verifier_agent")
         self.tool_dispatcher = MathToolDispatcher()
 
     @staticmethod
@@ -144,7 +143,6 @@ class OpenAIMathEnvironment:
         best_observed_candidate = OpenAIMathEnvironment._state_value(state, "best_observed_candidate") or None
         verified_solution = OpenAIMathEnvironment._state_value(state, "verified_solution") or None
         return MathState(
-            raw_problem=str(state.get("raw_problem", "")),
             parsed=dict(OpenAIMathEnvironment._state_value(state, "parsed", {}) or {}),
             routes=list(routes),
             rules=list(rules),
@@ -170,7 +168,6 @@ class OpenAIMathEnvironment:
             policy_decision_summary=str(OpenAIMathEnvironment._state_value(state, "policy_decision_summary", "") or ""),
             tool_feedback=list(OpenAIMathEnvironment._state_value(state, "tool_feedback", []) or []),
             errors=list(errors),
-            history=list(OpenAIMathEnvironment._state_value(state, "trace", []) or []),
         )
 
     @staticmethod
@@ -256,20 +253,31 @@ class OpenAIMathEnvironment:
             forbidden_steps=list(data.get("forbidden_steps", [])),
         )
 
-    def _extract_problem(self, problem: str, idx: int) -> ParsedProblem:
+    def _extract_problem(self, problem: str, idx: int) -> Tuple[ParsedProblem, Dict[str, Any]]:
         fallback = self._heuristic_extract_problem(problem)
         try:
-            response = self.openai_extract_llm(
+            model_response = self.openai_extract_llm(
                 f"题目：\n{problem}\n\n请只输出结构化 JSON。",
                 temperature=0.0,
                 max_tokens=768,
             )
-        except Exception:
-            return fallback
+        except Exception as exc:
+            return fallback, {
+                "model": {},
+                "parse_ok": False,
+                "fallback_used": True,
+                "parse_error": f"model_request_failed: {type(exc).__name__}",
+            }
 
+        response = model_response.content or ""
         parsed_json = self._extract_json_object(response)
         if not isinstance(parsed_json, dict):
-            return fallback
+            return fallback, {
+                "model": self._model_response_trace(model_response),
+                "parse_ok": False,
+                "fallback_used": True,
+                "parse_error": "no_valid_problem_json",
+            }
 
         parts = self._parts_from_json(parsed_json.get("parts"))
         if not parts:
@@ -283,7 +291,7 @@ class OpenAIMathEnvironment:
         if is_multi_part:
             answer_format = "multi_part"
 
-        return ParsedProblem(
+        parsed = ParsedProblem(
             problem_type=self._string_list(parsed_json.get("problem_type")) or fallback.problem_type,
             variables=self._string_list(parsed_json.get("variables")) or fallback.variables,
             conditions=self._string_list(parsed_json.get("conditions")) or fallback.conditions,
@@ -296,6 +304,12 @@ class OpenAIMathEnvironment:
             is_multi_part=is_multi_part,
             answer_format=answer_format,
         )
+        return parsed, {
+            "model": self._model_response_trace(model_response),
+            "parse_ok": True,
+            "fallback_used": False,
+            "parse_error": "",
+        }
 
     def _heuristic_extract_problem(self, problem: str) -> ParsedProblem:
         subject = self._classify_subject(problem)
@@ -715,11 +729,6 @@ class OpenAIMathEnvironment:
         }
 
     @staticmethod
-    def _record_state_event(trace: List[Dict], state: MathState, step: str, content: Dict[str, Any]) -> None:
-        state.history.append({"step": step, "content": content})
-        trace.append({"step": step, "content": content})
-
-    @staticmethod
     def _merge_solve_state(solve_state: Dict[str, Any] | None, **updates: Any) -> Dict[str, Any]:
         merged = dict(solve_state or {})
         for key, value in updates.items():
@@ -881,11 +890,17 @@ class OpenAIMathEnvironment:
         policy_artifact: Dict[str, Any] | None = None,
     ) -> Dict[str, Any]:
         required = list(route.required_evidence if route else [])
-        successful_tools = [
-            str(item.get("tool_name") or "")
+        successful_feedback = [
+            item
             for item in (tool_feedback or [])
             if isinstance(item, dict) and str(item.get("status") or "").lower() == "success"
         ]
+        successful_tools = [str(item.get("tool_name") or "") for item in successful_feedback]
+        successful_request_ids = {
+            str(item.get("request_id") or item.get("id") or "").strip()
+            for item in successful_feedback
+            if str(item.get("request_id") or item.get("id") or "").strip()
+        }
         satisfied = [
             requirement
             for requirement in required
@@ -900,8 +915,15 @@ class OpenAIMathEnvironment:
                 continue
             claim_type = self._normalize_claim_type(claim.get("claim_type"))
             needs_evidence = claim_type in CLAIM_TYPES_REQUIRING_EVIDENCE
-            claim_missing = []
-            if needs_evidence and not any(self._tool_satisfies_requirement(tool_name, claim_type) for tool_name in successful_tools):
+            evidence_refs = [
+                str(ref).strip()
+                for ref in claim.get("evidence_refs", [])
+                if str(ref).strip()
+            ] if isinstance(claim.get("evidence_refs"), list) else []
+            claim_missing = [
+                ref for ref in evidence_refs if ref not in successful_request_ids
+            ]
+            if needs_evidence and not evidence_refs:
                 claim_missing.append(claim_type)
             if claim_missing:
                 missing.extend(item for item in claim_missing if item not in missing)
@@ -909,6 +931,7 @@ class OpenAIMathEnvironment:
                 {
                     "part_id": self._safe_int(claim.get("part_id"), 1),
                     "claim_type": claim_type,
+                    "evidence_refs": evidence_refs,
                     "missing": claim_missing,
                     "requires_evidence": needs_evidence,
                 }
@@ -1137,6 +1160,9 @@ class OpenAIMathEnvironment:
                     "raw_answer": candidate.get("raw_answer", ""),
                     "raw_policy_answer": candidate.get("raw_policy_answer", ""),
                     "content": candidate["content"],
+                    "policy_artifact": candidate.get("policy_artifact", {}),
+                    "compiled_artifact": candidate.get("compiled_artifact", {}),
+                    "tool_feedback": list(candidate.get("tool_feedback", []) or []),
                     "answer": answer,
                     "answer_valid": answer_valid,
                     "precheck_valid": precheck_valid,
@@ -1381,22 +1407,6 @@ class OpenAIMathEnvironment:
             )
             trace.append(policy_event)
             trace.append(compiler_event)
-            trace.append(
-                {
-                    "step": f"compiled_answer_{round_id}_{sample_id}",
-                    "content": {
-                        "round": round_id,
-                        "candidate_id": sample_id,
-                        "raw_answer": raw_answer,
-                        "answer": answer,
-                        "compiled_artifact": compiler_artifact,
-                        "precheck_valid": precheck_valid,
-                        "route_subject": route.subject if route else "general",
-                        "route_subfield": route.subfield if route else "general",
-                        "answer_format": route.answer_format if route else "auto",
-                    },
-                }
-            )
         return candidates, trace
 
     @staticmethod
@@ -1555,6 +1565,67 @@ class OpenAIMathEnvironment:
     def _normalize_policy_action(data: Dict[str, Any], tool_requests: List[Dict[str, Any]]) -> str:
         return mathmcp_protocol.normalize_policy_action(data, tool_requests)
 
+    def _policy_trace_summary(self, artifact: Dict[str, Any] | None) -> Dict[str, Any]:
+        """Keep diagnostic traces useful without copying the full policy state."""
+
+        data = artifact if isinstance(artifact, dict) else {}
+        tool_calls = []
+        for request in data.get("tool_requests", []) if isinstance(data.get("tool_requests"), list) else []:
+            if not isinstance(request, dict):
+                continue
+            tool_calls.append(
+                {
+                    "request_id": str(request.get("request_id") or request.get("id") or ""),
+                    "tool_name": str(request.get("tool_name") or request.get("name") or ""),
+                }
+            )
+        claims = []
+        for claim in data.get("derived_conclusions", []) if isinstance(data.get("derived_conclusions"), list) else []:
+            if not isinstance(claim, dict):
+                continue
+            claims.append(
+                {
+                    "part_id": self._safe_int(claim.get("part_id"), 1),
+                    "claim_type": str(claim.get("claim_type") or "logical"),
+                    "evidence_refs": list(claim.get("evidence_refs", []) or []),
+                }
+            )
+        summary = {
+            "status": str(data.get("status") or ""),
+            "method": str(data.get("method") or ""),
+            "action": str(data.get("action") or ""),
+            "parse_ok": bool(data.get("parse_ok", False)),
+            "request_failed": bool(data.get("request_failed", False)),
+            "tool_calls": tool_calls,
+            "claims": claims,
+        }
+        if data.get("request_error"):
+            summary["request_error"] = self._preview(str(data["request_error"]), limit=300)
+        if data.get("repair_error"):
+            summary["repair_error"] = self._preview(str(data["repair_error"]), limit=300)
+        if data.get("parse_error"):
+            summary["parse_error"] = str(data["parse_error"])
+        if data.get("parse_source"):
+            summary["parse_source"] = str(data["parse_source"])
+        return summary
+
+    @staticmethod
+    def _model_response_trace(response: ModelResponse | None) -> Dict[str, Any]:
+        """Return the minimal transport diagnostics needed to explain one model turn."""
+
+        if response is None:
+            return {}
+        content = response.content or ""
+        return {
+            "finish_reason": response.finish_reason or "",
+            "content_length": len(content),
+            "tool_call_count": len(response.tool_calls),
+            "argument_error_count": sum(
+                1 for call in response.tool_calls if call.argument_parse_error is not None
+            ),
+            "usage": response.usage.to_dict(),
+        }
+
     def _obtain_policy_artifact(
         self,
         problem: str,
@@ -1578,7 +1649,7 @@ class OpenAIMathEnvironment:
             }
             if openai_tools:
                 request_kwargs["tools"] = openai_tools
-            response = self.openai_reason_llm(prompt, **request_kwargs)
+            model_response = self.openai_reason_llm(prompt, **request_kwargs)
         except Exception as exc:
             policy_artifact = {
                 "status": "partial",
@@ -1614,16 +1685,17 @@ class OpenAIMathEnvironment:
                     "route_subject": route.subject if route else "general",
                     "route_subfield": route.subfield if route else "general",
                     "answer_format": route.answer_format if route else "auto",
-                    "policy_artifact": policy_artifact,
+                    "policy": self._policy_trace_summary(policy_artifact),
+                    "model": {},
                     "response_preview": "",
                     "repair_preview": "",
                     "repair_used": False,
                     "repair_reason": "request_failed",
-                    "repair_artifact": None,
                 },
             }
             return policy_artifact, event
-        policy_artifact = self._parse_policy_artifact(response, route, parsed)
+        response = model_response.content or ""
+        policy_artifact = self._parse_model_action(model_response, route, parsed)
         repair_response = ""
         repair_artifact = None
         meaningful_conclusions = [
@@ -1647,7 +1719,7 @@ class OpenAIMathEnvironment:
         if needs_repair:
             repair_prompt = self._build_policy_repair_prompt(problem, route, rule_context, parsed, round_id, sample_id, response)
             try:
-                repair_response = self.openai_repair_llm(
+                repair_model_response = self.openai_repair_llm(
                     repair_prompt,
                     temperature=0.0,
                     max_tokens=max(2048, self.config.extractor_max_tokens),
@@ -1668,16 +1740,18 @@ class OpenAIMathEnvironment:
                         "route_subject": route.subject if route else "general",
                         "route_subfield": route.subfield if route else "general",
                         "answer_format": route.answer_format if route else "auto",
-                        "policy_artifact": policy_artifact,
-                        "response_preview": self._preview(response),
+                        "policy": self._policy_trace_summary(policy_artifact),
+                        "model": self._model_response_trace(model_response),
+                        "repair_model": {},
+                        "response_preview": self._preview(response, limit=400),
                         "repair_preview": "",
                         "repair_used": False,
                         "repair_reason": "repair_request_failed",
-                        "repair_artifact": repair_artifact,
                     },
                 }
                 return policy_artifact, event
-            repair_artifact = self._parse_policy_artifact(repair_response, route, parsed)
+            repair_response = repair_model_response.content or ""
+            repair_artifact = self._parse_model_action(repair_model_response, route, parsed)
             if repair_artifact.get("parse_ok", False):
                 policy_artifact = repair_artifact
                 policy_artifact["repair_attempted"] = True
@@ -1700,15 +1774,63 @@ class OpenAIMathEnvironment:
                 "route_subject": route.subject if route else "general",
                 "route_subfield": route.subfield if route else "general",
                 "answer_format": route.answer_format if route else "auto",
-                "policy_artifact": policy_artifact,
-                "response_preview": self._preview(response),
-                "repair_preview": self._preview(repair_response) if repair_response else "",
+                "policy": self._policy_trace_summary(policy_artifact),
+                "model": self._model_response_trace(model_response),
+                "repair_model": self._model_response_trace(repair_model_response) if needs_repair else {},
+                "response_preview": self._preview(response, limit=400),
+                "repair_preview": self._preview(repair_response, limit=400) if repair_response else "",
                 "repair_used": bool(policy_artifact.get("repair_used", False)),
                 "repair_reason": "parse_failed_or_empty_conclusions" if needs_repair else "",
-                "repair_artifact": repair_artifact,
+                "repair_parse_ok": bool(repair_artifact and repair_artifact.get("parse_ok", False)),
             },
         }
         return policy_artifact, event
+
+    def _parse_model_action(
+        self,
+        response: ModelResponse,
+        route: RouteDecision | None = None,
+        parsed: ParsedProblem | None = None,
+    ) -> Dict[str, Any]:
+        """Convert native function calls or textual JSON into one policy artifact."""
+
+        if not response.tool_calls:
+            artifact = self._parse_policy_artifact(response.content or "", route, parsed)
+            artifact["model_response"] = response.to_dict()
+            return artifact
+
+        tool_calls = [
+            {
+                "request_id": call.call_id or f"tool_{index}",
+                "tool_name": call.name,
+                "arguments": call.arguments,
+            }
+            for index, call in enumerate(response.tool_calls, start=1)
+        ]
+        action_data = {
+            "action": "call_tools",
+            "tool_calls": tool_calls,
+            "claims": [],
+            "reroute": None,
+        }
+        serialized_action = json.dumps(action_data, ensure_ascii=False)
+        artifact = self._parse_policy_artifact(serialized_action, route, parsed)
+        artifact["raw_response"] = response.content or serialized_action
+        artifact["model_response"] = response.to_dict()
+        if response.has_argument_errors:
+            artifact["parse_ok"] = False
+            artifact["parse_error"] = "invalid_tool_arguments"
+            artifact["tool_argument_errors"] = [
+                {
+                    "request_id": call.call_id,
+                    "tool_name": call.name,
+                    "error": call.argument_parse_error,
+                    "raw_arguments": call.raw_arguments,
+                }
+                for call in response.tool_calls
+                if call.argument_parse_error is not None
+            ]
+        return artifact
 
     @staticmethod
     def _normalize_tool_requests(value: Any) -> List[Dict[str, Any]]:
@@ -1760,6 +1882,8 @@ class OpenAIMathEnvironment:
                 "candidate_answer": None,
                 "reroute_request": None,
                 "parse_ok": False,
+                "parse_error": "no_valid_action_json",
+                "parse_source": "unparsed_text",
                 "route_subject": route.subject if route else "general",
                 "route_subfield": route.subfield if route else "general",
                 "part_count": route.part_count if route else 1,
@@ -1788,6 +1912,7 @@ class OpenAIMathEnvironment:
                     "part_id": self._safe_int(item.get("part_id"), index),
                     "status": status,
                     "role": str(item.get("role") or "").strip().lower(),
+                    "claim_type": str(item.get("claim_type") or "").strip().lower(),
                     "depends_on": list(item.get("depends_on", [])) if isinstance(item.get("depends_on"), list) else [],
                     "evidence_refs": list(item.get("evidence_refs", [])) if isinstance(item.get("evidence_refs"), list) else [],
                     "answer_type": str(item.get("answer_type") or "").strip(),
@@ -1879,6 +2004,7 @@ class OpenAIMathEnvironment:
             "candidate_answer": None,
             "reroute_request": None,
             "parse_ok": False,
+            "parse_error": "text_response_not_valid_action_json",
             "parse_source": "text_fallback",
             "route_subject": route.subject if route else "general",
             "route_subfield": route.subfield if route else "general",
@@ -2142,16 +2268,15 @@ class OpenAIMathEnvironment:
         compiler_artifact, event = answer_compiler.compile_answer(policy_artifact, route, parsed)
         event["step"] = f"answer_compile_{round_id}_{sample_id}"
         if isinstance(event.get("content"), dict):
-            event["content"].update(
-                {
-                    "round": round_id,
-                    "candidate_id": sample_id,
-                    "policy_artifact": policy_artifact,
-                    "response_preview": self._preview(str(policy_artifact.get("raw_response", "")), limit=600)
-                    if isinstance(policy_artifact, dict)
-                    else "",
-                }
-            )
+            event["content"] = {
+                "round": round_id,
+                "candidate_id": sample_id,
+                "answer": str(compiler_artifact.get("answer") or ""),
+                "part_count": int(compiler_artifact.get("part_count") or 0),
+                "missing_parts": list(compiler_artifact.get("missing_parts", []) or []),
+                "answer_valid": bool(compiler_artifact.get("answer_valid", False)),
+                "needs_repair": bool(compiler_artifact.get("needs_repair", False)),
+            }
         return compiler_artifact, event
 
     def _repair_answer(
@@ -2343,7 +2468,7 @@ class OpenAIMathEnvironment:
         votes = []
         for vote_id in range(self.config.verifier_voting_times):
             try:
-                verdict = self.openai_verifier_agent(
+                verifier_response = self.openai_verifier_agent(
                     "题目：\n"
                     f"{problem}\n\n"
                     "候选最终答案：\n"
@@ -2360,6 +2485,7 @@ class OpenAIMathEnvironment:
                     temperature=self.config.verifier_temperature,
                     max_tokens=1024,
                 )
+                verdict = verifier_response.content or ""
             except Exception as exc:  # noqa: BLE001 - keep one bad vote from aborting the whole problem.
                 verdict = ""
                 parsed = VerificationResult(
@@ -2387,6 +2513,7 @@ class OpenAIMathEnvironment:
                             "valid": parsed.valid,
                             "issues": parsed.issues,
                             "repair_hint": parsed.repair_hint,
+                            "model": {},
                             "response_preview": f"{type(exc).__name__}: {exc}",
                             "verification_mode": "llm_fallback",
                         },
@@ -2410,6 +2537,7 @@ class OpenAIMathEnvironment:
                         "valid": parsed.valid,
                         "issues": parsed.issues,
                         "repair_hint": parsed.repair_hint,
+                        "model": self._model_response_trace(verifier_response),
                         "response_preview": self._preview(verdict, limit=500),
                         "verification_mode": "llm_fallback",
                     },
@@ -2938,7 +3066,7 @@ def build_environment(client: InternChatClient, config: AgentConfig | None = Non
     return OpenAIMathEnvironment(client=client, config=config)
 
 
-__all__ = ["OpenAIMathEnvironment", "SimpleAgent", "build_environment"]
+__all__ = ["OpenAIModelAgent", "OpenAIMathEnvironment", "build_environment"]
 
 
 # ===================== PARTICIPANT DESIGN AREA END =====================

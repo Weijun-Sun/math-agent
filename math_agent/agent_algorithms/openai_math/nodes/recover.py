@@ -58,7 +58,17 @@ def recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "trace": [
             {
                 "step": "recover",
-                "content": payload,
+                "content": {
+                    "action": payload["action"],
+                    "round": payload.get("round_id", round_id),
+                    "repair_hint": repair_hint,
+                    "pending_tool_count": len(payload["pending_tool_requests"]),
+                    "verification_passed": bool(
+                        isinstance(payload["verification_report"], dict)
+                        and payload["verification_report"].get("passed")
+                    ),
+                    "budgets": budgets,
+                },
             }
         ],
     }
