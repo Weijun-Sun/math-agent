@@ -22,6 +22,18 @@ def build_rule_context_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     )
     return {
         "solve_state": solve_state,
-        "trace": [{"step": "context", "content": payload}],
+        "trace": [
+            {
+                "step": "context",
+                "content": {
+                    "applicable_rules": [
+                        str(rule.get("name") or "")
+                        for rule in rule_context.applicable_rules
+                        if isinstance(rule, dict) and str(rule.get("name") or "").strip()
+                    ],
+                    "forbidden_step_count": len(rule_context.forbidden_steps),
+                },
+            }
+        ],
     }
 

@@ -9,7 +9,7 @@ from ..state import NodeResult
 
 def extract_problem_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     idx = state.get("idx", 0)
-    parsed = agent._extract_problem(state["raw_problem"], idx)
+    parsed, diagnostics = agent._extract_problem(state["raw_problem"], idx)
     payload = asdict(parsed)
     solve_state = agent._merge_solve_state(
         state.get("solve_state", {}),
@@ -45,6 +45,14 @@ def extract_problem_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     )
     return {
         "solve_state": solve_state,
-        "trace": [{"step": "openai_extract_llm", "content": payload}],
+        "trace": [
+            {
+                "step": "openai_extract_llm",
+                "content": {
+                    **payload,
+                    **diagnostics,
+                },
+            }
+        ],
     }
 

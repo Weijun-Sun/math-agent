@@ -60,8 +60,12 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             {
                 "step": f"mathmcp_action_rejected_{round_id}",
                 "content": {
-                    "action_request": action_request_data,
-                    "error": protocol_error,
+                    "action": action_request_data.get("action", ""),
+                    "tool_call_count": len(action_request_data.get("tool_calls", []) or []),
+                    "claim_count": len(action_request_data.get("claims", []) or []),
+                    "error_code": protocol_error.get("error_code", ""),
+                    "recoverable": bool(protocol_error.get("recoverable", False)),
+                    "suggested_action": protocol_error.get("suggested_action", ""),
                 },
             }
         )

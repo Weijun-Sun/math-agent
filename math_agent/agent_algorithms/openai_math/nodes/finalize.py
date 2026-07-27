@@ -23,9 +23,13 @@ def _final_answer_from_compiler_artifact(compiler_artifact: Dict[str, Any], rout
 def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     math_state = agent._math_state_from_graph_state(state)
     route = agent._route_from_graph_state(state)
-    verified_claims = list(agent._state_value(state, "verified_claims", []) or [])
+    raw_verified_claims = agent._state_value(state, "verified_claims", {}) or {}
+    if isinstance(raw_verified_claims, dict):
+        verified_claims = [item for item in raw_verified_claims.values() if isinstance(item, dict)]
+    else:
+        verified_claims = [item for item in raw_verified_claims if isinstance(item, dict)]
     if verified_claims:
-        compiler_artifact, compiler_event = answer_compiler.compile(
+        compiler_artifact, _ = answer_compiler.compile(
             problem=math_state.solve_state.get("problem_spec", {}) if isinstance(math_state.solve_state, dict) else {},
             claims=verified_claims,
             route=route,
@@ -50,10 +54,10 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         finalize_event = {
             "step": "finalize",
             "content": {
-                "final_response": final_response,
-                "structured_result": structured_result,
-                "compiler_event": compiler_event,
-                "state_summary": agent._state_summary(math_state),
+                "source": "verified_claims",
+                "claims_count": len(verified_claims),
+                "verification_status": agent._state_value(state, "verification_status", "pending"),
+                "answer_valid": bool(final_response and final_response != "UNKNOWN"),
             },
         }
         return {
@@ -62,7 +66,7 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             "trace": [finalize_event],
         }
 
-    compiler_artifact, compiler_event = answer_compiler.compile(
+    compiler_artifact, _ = answer_compiler.compile(
         problem=math_state.solve_state.get("problem_spec", {}) if isinstance(math_state.solve_state, dict) else {},
         policy_artifact=agent._state_value(state, "policy_artifact", {}) or {},
         route=route,
@@ -89,10 +93,10 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     finalize_event = {
         "step": "finalize",
         "content": {
-            "final_response": final_response,
-            "structured_result": structured_result,
-            "compiler_event": compiler_event,
-            "state_summary": agent._state_summary(math_state),
+            "source": "policy_artifact",
+            "claims_count": 0,
+            "verification_status": agent._state_value(state, "verification_status", "pending"),
+            "answer_valid": bool(final_response and final_response != "UNKNOWN"),
         },
     }
     return {

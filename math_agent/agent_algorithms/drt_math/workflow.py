@@ -5,7 +5,7 @@ from typing import Any
 
 from langgraph.graph import END, START, StateGraph
 
-from math_agent.schemas import MathGraphState
+from .state import MathGraphState
 
 from .nodes import context as node_context
 from .nodes import execute as node_execute

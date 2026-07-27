@@ -15,13 +15,11 @@ from math_agent.agent_algorithms.openai_math.state import OpenAIMathGraphState
 
 
 def _adapt_client(client: Any) -> InternChatClient | Any:
-    """Normalize either an SDK client or an existing chat wrapper."""
+    """Validate the competition client's model communication interface."""
 
     if callable(getattr(client, "chat", None)):
         return client
-    if getattr(getattr(client, "chat", None), "completions", None) is not None:
-        return InternChatClient(sdk_client=client)
-    raise TypeError("OpenAIMathSolver requires InternChatClient or an OpenAI SDK client.")
+    raise TypeError("OpenAIMathSolver requires a client with a callable chat() method.")
 
 
 @dataclass

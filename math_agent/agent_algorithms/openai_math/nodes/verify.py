@@ -111,7 +111,9 @@ def verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     failed_claim_entries: List[Dict[str, Any]] = []
     selected_is_accepted = bool(selected) and any(candidate.get("candidate_id") == selected.get("candidate_id") for candidate in accepted)
     for candidate in scored_candidates:
-        content = candidate.get("content", {})
+        content = candidate.get("policy_artifact", {})
+        if not isinstance(content, dict):
+            content = candidate.get("content", {})
         if not isinstance(content, dict):
             continue
         tool_feedback = candidate.get("tool_feedback", [])
@@ -142,7 +144,14 @@ def verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             if request_id and observation_id:
                 candidate_obs_by_request[request_id] = observation_id
 
-        successful_obs_ids = [obs_id for obs_id in candidate_obs_ids if obs_id]
+        successful_obs_ids = [
+            obs_id
+            for obs_id in candidate_obs_ids
+            if obs_id
+            and isinstance(solve_state.get("observations", {}).get(obs_id), dict)
+            and solve_state["observations"][obs_id].get("status") == "success"
+            and solve_state["observations"][obs_id].get("verified")
+        ]
         claim_list = content.get("derived_conclusions", []) if isinstance(content.get("derived_conclusions"), list) else []
         for claim_index, claim in enumerate(claim_list, start=1):
             if not isinstance(claim, dict):
@@ -195,9 +204,9 @@ def verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         verified_solution=verified_solution,
         verification_report=verification_report,
         verified_facts=verified_facts,
-        claims=claim_entries,
-        verified_claims=verified_claim_entries,
-        failed_claims=failed_claim_entries,
+        claims={str(item["claim_id"]): item for item in claim_entries if item.get("claim_id")},
+        verified_claims={str(item["claim_id"]): item for item in verified_claim_entries if item.get("claim_id")},
+        failed_claims={str(item["claim_id"]): item for item in failed_claim_entries if item.get("claim_id")},
         policy_action=policy_action,
         policy_plan=policy_plan,
         policy_current_step=policy_current_step,

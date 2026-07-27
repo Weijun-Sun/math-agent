@@ -4,9 +4,6 @@ from __future__ import annotations
 import operator
 from typing import Annotated, Any, Dict, TypedDict
 
-from math_agent.schemas import MathState, SolveState
-
-
 class OpenAIMathGraphState(TypedDict, total=False):
     """OpenAI-Math 的 LangGraph 外层状态。
 
@@ -26,4 +23,4 @@ class OpenAIMathGraphState(TypedDict, total=False):
 
 NodeResult = Dict[str, Any]
 
-__all__ = ["OpenAIMathGraphState", "NodeResult", "MathState", "SolveState"]
+__all__ = ["OpenAIMathGraphState", "NodeResult"]

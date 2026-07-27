@@ -1,7 +1,6 @@
 ﻿# OpenAI-Math 路由节点：根据题意选择能力、工具、证据要求和候选解法资源。
 from __future__ import annotations
 
-from dataclasses import asdict
 from typing import Any, Dict
 
 from ..state import NodeResult
@@ -45,22 +44,19 @@ def build_route_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "solve_state": solve_state,
         "trace": [
             {
-                "step": "route_summary",
+                "step": "route",
                 "content": {
                     "subject": route.subject,
                     "subfield": route.subfield,
                     "difficulty": route.difficulty,
-                    "rule_priority": route.rule_priority,
-                    "candidate_count": route.candidate_count,
-                    "verifier_enabled": route.verifier_enabled,
-                    "verifier_profile": route.verifier_profile,
                     "answer_format": route.answer_format,
-                    "subroutes": [asdict(subroute) for subroute in route.subroutes],
-                    "need_tools": route.need_tools,
-                    "fallback": route.fallback,
+                    "part_count": route.part_count,
+                    "active_tools": active_tools,
+                    "required_evidence": route.required_evidence,
+                    "verifier_profile": route.verifier_profile,
+                    "budgets": dict(route.budgets),
                 },
-            },
-            {"step": "route", "content": payload},
+            }
         ],
     }
 
