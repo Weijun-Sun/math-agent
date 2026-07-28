@@ -1,0 +1,14 @@
+# schemas 目录说明
+
+这里定义全系统共享的数据结构，供路由、状态、结果、验证统一使用。
+
+## 文件说明
+
+- `action.py`：动作请求结构。
+- `evidence.py`：证据和结论结构。
+- `problem.py`：题目与题面结构。
+- `result.py`：最终结果结构。
+- `route.py`：路由结果结构。
+- `state.py`：求解状态结构。
+- `verification.py`：验证结果结构。
+- `__init__.py`：包入口。

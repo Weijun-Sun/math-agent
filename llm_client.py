@@ -1,18 +1,27 @@
-import json
+"""Intern OpenAI SDK compatible client.
+
+This module is responsible only for constructing requests and returning the
+native OpenAI SDK response. Response parsing, tool execution, conversation
+state, and answer extraction belong to the upper layers.
+"""
+
+from __future__ import annotations
+
 import os
 from pathlib import Path
-import time
-from typing import Dict, List, Optional
+from typing import Any
 
-import requests
-
-
-DEFAULT_API_BASE = "https://chat.intern-ai.org.cn/api/v1/chat/completions"
-DEFAULT_MODEL = "intern-s2-preview"
+from openai import OpenAI
+from openai.types.chat import ChatCompletion
 
 
-def _load_dotenv(path: Optional[Path] = None) -> None:
-    """读取项目根目录 .env，已存在的系统环境变量优先。"""
+DEFAULT_BASE_URL = "https://chat.intern-ai.org.cn/api/v1/"
+DEFAULT_MODEL = "intern-latest"
+
+
+def _load_dotenv(path: Path | None = None) -> None:
+    """Load simple project-level environment settings without overriding them."""
+
     env_path = path or Path(__file__).resolve().parent / ".env"
     if not env_path.exists():
         return
@@ -28,168 +37,84 @@ def _load_dotenv(path: Optional[Path] = None) -> None:
 
 
 class InternChatClient:
-    """Small OpenAI-compatible chat client for the competition sample."""
+    """Intern OpenAI SDK client responsible only for model communication."""
 
     def __init__(
         self,
-        timeout: int = 120,
-        retry: int = 3,
-        rate_limit_retry: int = 5,
-        rate_limit_base_delay: float = 10.0,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        model: str | None = None,
+        timeout: float = 120.0,
+        max_retries: int = 2,
     ) -> None:
         _load_dotenv()
-        raw_api_key = os.environ.get("INTERN_API_KEY")
-        if not raw_api_key:
-            raise RuntimeError("Missing API key. Set INTERN_API_KEY or create a local .env file.")
-        self.authorization = (
-            raw_api_key if raw_api_key.startswith("Bearer ") else f"Bearer {raw_api_key}"
+
+        resolved_api_key = (
+            api_key
+            or os.environ.get("INTERN_API_KEY")
+            or os.environ.get("OPENAI_API_KEY")
         )
-        self.api_base = os.environ.get("INTERN_API_BASE", DEFAULT_API_BASE)
-        self.model = os.environ.get("INTERN_MODEL", DEFAULT_MODEL)
-        self.timeout = timeout
-        self.retry = retry
-        self.rate_limit_retry = rate_limit_retry
-        self.rate_limit_base_delay = rate_limit_base_delay
+        if not resolved_api_key:
+            raise RuntimeError("Missing API key. Set INTERN_API_KEY or OPENAI_API_KEY.")
 
-    @staticmethod
-    def _jittered_backoff(base: float, attempt: int) -> float:
-        """Return exponential backoff with 20 percent jitter."""
-        return base * (2 ** attempt) * random.uniform(0.8, 1.2)
+        self.model = (
+            model
+            or os.environ.get("INTERN_OPENAI_MODEL")
+            or os.environ.get("OPENAI_MODEL")
+            or DEFAULT_MODEL
+        )
+        resolved_base_url = (
+            base_url
+            or os.environ.get("INTERN_OPENAI_BASE_URL")
+            or os.environ.get("OPENAI_BASE_URL")
+            or DEFAULT_BASE_URL
+        )
 
-    @staticmethod
-    def _retry_after_seconds(response: requests.Response) -> Optional[float]:
-        raw_value = response.headers.get("Retry-After")
-        if not raw_value:
-            return None
-        try:
-            return max(0.0, float(raw_value))
-        except ValueError:
-            try:
-                retry_at = parsedate_to_datetime(raw_value)
-                if retry_at.tzinfo is None:
-                    retry_at = retry_at.replace(tzinfo=timezone.utc)
-                return max(0.0, (retry_at - datetime.now(timezone.utc)).total_seconds())
-            except (TypeError, ValueError, OverflowError):
-                return None
-
-    def _is_rate_limited(
-        self,
-        response: requests.Response,
-        data: Optional[dict] = None,
-    ) -> Tuple[bool, Optional[float]]:
-        retry_after = self._retry_after_seconds(response)
-        if response.status_code == 429:
-            return True, retry_after
-
-        code = None
-        if isinstance(data, dict):
-            code = data.get("code")
-            error = data.get("error")
-            if code is None and isinstance(error, dict):
-                code = error.get("code")
-        if str(code) == "-20048":
-            return True, retry_after
-
-        if response.status_code >= 500:
-            return True, retry_after
-        return False, None
+        self.client = OpenAI(
+            api_key=resolved_api_key,
+            base_url=resolved_base_url,
+            timeout=timeout,
+            max_retries=max_retries,
+        )
 
     def chat(
         self,
-        messages: List[Dict[str, str]],
-        temperature: float = 0.2,
-        max_tokens: int = 4096,
-        **extra_params,
-    ) -> str:
-        payload = {
-            "model": self.model,
+        messages: list[dict[str, Any]],
+        *,
+        model: str | None = None,
+        thinking_mode: bool | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | dict[str, Any] | None = None,
+        temperature: float | None = None,
+        top_p: float | None = None,
+        max_tokens: int | None = None,
+        stream: bool = False,
+    ) -> ChatCompletion:
+        """Send one Intern-compatible chat request and return the SDK response."""
+
+        if tools and stream:
+            raise ValueError("Intern does not support stream=True when tools are used.")
+
+        request: dict[str, Any] = {
+            "model": model or self.model,
             "messages": messages,
-            "temperature": temperature,
-            "max_tokens": max_tokens,
-        }
-        payload.update({key: value for key, value in extra_params.items() if value is not None})
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": self.authorization,
+            "stream": False,
         }
 
-        request_payloads = [payload]
-        if "response_format" in payload:
-            fallback_payload = dict(payload)
-            fallback_payload.pop("response_format", None)
-            request_payloads.append(fallback_payload)
+        if tools is not None:
+            request["tools"] = tools
+        if tool_choice is not None:
+            request["tool_choice"] = tool_choice
+        if temperature is not None:
+            request["temperature"] = temperature
+        if top_p is not None:
+            request["top_p"] = top_p
+        if max_tokens is not None:
+            request["max_tokens"] = max_tokens
+        if thinking_mode is not None:
+            request["extra_body"] = {"thinking_mode": thinking_mode}
 
-        last_error: Optional[Exception] = None
-        for request_payload in request_payloads:
-            rate_limit_attempts = 0
-            normal_attempts = 0
-            while normal_attempts < self.retry:
-                try:
-                    response = requests.post(
-                        self.api_base,
-                        headers=headers,
-                        data=json.dumps(request_payload, ensure_ascii=False).encode("utf-8"),
-                        timeout=self.timeout,
-                    )
+        return self.client.chat.completions.create(**request)
 
-                    # Inspect the body before HTTP error handling because Intern
-                    # reports rate limiting as HTTP 400 with code -20048.
-                    data: Optional[dict] = None
-                    try:
-                        parsed = response.json()
-                        if isinstance(parsed, dict):
-                            data = parsed
-                    except ValueError:
-                        pass
 
-                    is_rate_limited, retry_after = self._is_rate_limited(response, data)
-                    if is_rate_limited:
-                        rate_limit_attempts += 1
-                        if rate_limit_attempts > self.rate_limit_retry:
-                            raise RuntimeError(
-                                f"Rate limited after {self.rate_limit_retry} retries: "
-                                f"status={response.status_code}"
-                            )
-                        delay = (
-                            retry_after
-                            if retry_after is not None
-                            else self._jittered_backoff(
-                                self.rate_limit_base_delay, rate_limit_attempts - 1
-                            )
-                        )
-                        print(
-                            f"  [rate-limit] attempt {rate_limit_attempts}/"
-                            f"{self.rate_limit_retry}, sleeping {delay:.1f}s "
-                            f"(status={response.status_code})"
-                        )
-                        time.sleep(delay)
-                        continue
-
-                    if response.status_code >= 400:
-                        normal_attempts += 1
-                        last_error = RuntimeError(
-                            f"HTTP {response.status_code}: {data or response.reason}"
-                        )
-                    elif data and "choices" in data:
-                        return data["choices"][0]["message"]["content"]
-                    else:
-                        normal_attempts += 1
-                        code = data.get("code", "unknown") if data else "unknown"
-                        message = (
-                            data.get("msg") or data.get("message") or data
-                            if data
-                            else "no JSON body"
-                        )
-                        last_error = RuntimeError(
-                            f"Unexpected chat response: code={code}, message={message}"
-                        )
-                except requests.RequestException as exc:
-                    last_error = exc
-                    normal_attempts += 1
-
-                if normal_attempts < self.retry:
-                    time.sleep(2 ** (normal_attempts - 1))
-
-        raise RuntimeError(
-            f"Chat completion failed after trying all payload variants: {last_error}"
-        )
+__all__ = ["InternChatClient"]

@@ -1,14 +1,14 @@
-"""错误检测核心模块：12 类错误分类 + suspected_error 检测。
+"""閿欒妫€娴嬫牳蹇冩ā鍧楋細12 绫婚敊璇垎绫?+ suspected_error 妫€娴嬨€?
 
-按优先级链逐一检查，第一个命中的类型即为最终归因。
-优先级：runtime → data → route → subfield → rule_missing → rule_not_triggered
-→ rule_error → parse → extract → format → verify → model_reasoning（兜底）。
+鎸変紭鍏堢骇閾鹃€愪竴妫€鏌ワ紝绗竴涓懡涓殑绫诲瀷鍗充负鏈€缁堝綊鍥犮€?
+浼樺厛绾э細runtime 鈫?data 鈫?route 鈫?subfield 鈫?rule_missing 鈫?rule_not_triggered
+鈫?rule_error 鈫?parse 鈫?extract 鈫?format 鈫?verify 鈫?model_reasoning锛堝厹搴曪級銆?
 
-关键设计决策：
-- subject 中英文混用：用 normalize_problem_type() 归一化后再比较
-- suspected_error 物理分离：无标准答案时单独检测，不混入已确认错题集
-- 复用 build_ledger 的 trace_events / trace_content / trace_contents_prefix
-- 复用 answer_check 的 answers_match / extract_answer / AnswerCheckResult
+鍏抽敭璁捐鍐崇瓥锛?
+- subject 涓嫳鏂囨贩鐢細鐢?normalize_problem_type() 褰掍竴鍖栧悗鍐嶆瘮杈?
+- suspected_error 鐗╃悊鍒嗙锛氭棤鏍囧噯绛旀鏃跺崟鐙娴嬶紝涓嶆贩鍏ュ凡纭閿欓闆?
+- 澶嶇敤 build_ledger 鐨?trace_events / trace_content / trace_contents_prefix
+- 澶嶇敤 answer_check 鐨?answers_match / extract_answer / AnswerCheckResult
 """
 
 from __future__ import annotations
@@ -17,13 +17,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from agent_core.answer_check import AnswerCheckResult, answers_match, extract_answer
-from agent_core.router_taxonomy import (
+from math_agent.verification.answer_check import AnswerCheckResult, answers_match, extract_answer
+from math_agent.knowledge.taxonomy.router_taxonomy import (
     classify_subfield,
     normalize_problem_type,
     rule_priority_for_subfield,
 )
-from agent_core.rule_solvers import RULE_CATALOG
+from math_agent.rule_tools.rule_solvers import RULE_CATALOG
 from tools.evaluation.build_ledger import (
     trace_content,
     trace_contents_prefix,
@@ -45,12 +45,12 @@ from tools.problem_pipeline.schemas import (
 
 
 # ============================================================
-# 检测上下文
+# 妫€娴嬩笂涓嬫枃
 # ============================================================
 
 @dataclass
 class _DetectionContext:
-    """错误检测上下文，持有 classify_error 提取的所有 trace 数据。"""
+    """閿欒妫€娴嬩笂涓嬫枃锛屾寔鏈?classify_error 鎻愬彇鐨勬墍鏈?trace 鏁版嵁銆?""
 
     item: dict[str, Any]
     output: dict[str, Any] | None
@@ -79,7 +79,7 @@ def _build_error_case(
     evidence: dict[str, Any],
     confidence: float,
 ) -> ErrorCase:
-    """从上下文和检测结果构建完整的 ErrorCase。"""
+    """浠庝笂涓嬫枃鍜屾娴嬬粨鏋滄瀯寤哄畬鏁寸殑 ErrorCase銆?""
     prediction = ""
     if ctx.check is not None:
         prediction = ctx.check.extracted_answer
@@ -103,13 +103,13 @@ def _build_error_case(
 
 
 # ============================================================
-# 置信度计算
+# 缃俊搴﹁绠?
 # ============================================================
 
 def _compute_confidence(failure_type: str, evidence: dict[str, Any]) -> float:
-    """根据错误类型和证据强度计算置信度。
+    """鏍规嵁閿欒绫诲瀷鍜岃瘉鎹己搴﹁绠楃疆淇″害銆?
 
-    基础置信度按错误类型确定，证据字段越多越高。
+    鍩虹缃俊搴︽寜閿欒绫诲瀷纭畾锛岃瘉鎹瓧娈佃秺澶氳秺楂樸€?
     """
     base_confidence: dict[str, float] = {
         "runtime_error": 0.95,
@@ -126,17 +126,17 @@ def _compute_confidence(failure_type: str, evidence: dict[str, Any]) -> float:
         "model_reasoning_error": 0.50,
     }
     base = base_confidence.get(failure_type, 0.5)
-    # 证据字段越多，置信度越高（每个字段 +0.01，上限 +0.05）
+    # 璇佹嵁瀛楁瓒婂锛岀疆淇″害瓒婇珮锛堟瘡涓瓧娈?+0.01锛屼笂闄?+0.05锛?
     evidence_bonus = min(len(evidence) * 0.01, 0.05)
     return min(base + evidence_bonus, 1.0)
 
 
 # ============================================================
-# 12 类错误检测函数（按优先级链顺序）
+# 12 绫婚敊璇娴嬪嚱鏁帮紙鎸変紭鍏堢骇閾鹃『搴忥級
 # ============================================================
 
 def _check_runtime_error(ctx: _DetectionContext) -> ErrorCase | None:
-    """优先级 1: runtime_error — output.status == "error"。"""
+    """浼樺厛绾?1: runtime_error 鈥?output.status == "error"銆?""
     output = ctx.output
     if output is None:
         return None
@@ -152,13 +152,13 @@ def _check_runtime_error(ctx: _DetectionContext) -> ErrorCase | None:
     confidence = _compute_confidence("runtime_error", evidence)
     return _build_error_case(
         ctx, "runtime_error", "runtime",
-        f"运行时异常: {error_info.get('message', '未知错误')}",
+        f"杩愯鏃跺紓甯? {error_info.get('message', '鏈煡閿欒')}",
         evidence, confidence,
     )
 
 
 def _check_data_error(ctx: _DetectionContext) -> ErrorCase | None:
-    """优先级 2: data_error — 输出缺失、题面缺失、数据未验证。"""
+    """浼樺厛绾?2: data_error 鈥?杈撳嚭缂哄け銆侀闈㈢己澶便€佹暟鎹湭楠岃瘉銆?""
     item = ctx.item
     problem_text = item.get("problem", "")
     verification_status = item.get("verification_status", "verified")
@@ -171,7 +171,7 @@ def _check_data_error(ctx: _DetectionContext) -> ErrorCase | None:
         confidence = _compute_confidence("data_error", evidence)
         return _build_error_case(
             ctx, "data_error", "data",
-            "输出文件缺失",
+            "杈撳嚭鏂囦欢缂哄け",
             evidence, confidence,
         )
 
@@ -183,7 +183,7 @@ def _check_data_error(ctx: _DetectionContext) -> ErrorCase | None:
         confidence = _compute_confidence("data_error", evidence)
         return _build_error_case(
             ctx, "data_error", "data",
-            "题面文本缺失",
+            "棰橀潰鏂囨湰缂哄け",
             evidence, confidence,
         )
 
@@ -191,7 +191,7 @@ def _check_data_error(ctx: _DetectionContext) -> ErrorCase | None:
 
 
 def _check_route_error(ctx: _DetectionContext) -> ErrorCase | None:
-    """优先级 3: route_error — 归一化后的 subject 与 meta_route.subject 不一致。"""
+    """浼樺厛绾?3: route_error 鈥?褰掍竴鍖栧悗鐨?subject 涓?meta_route.subject 涓嶄竴鑷淬€?""
     meta_route = ctx.meta_route
     route_subject = meta_route.get("subject", "")
     expected_subject = ctx.normalized_subject
@@ -209,20 +209,20 @@ def _check_route_error(ctx: _DetectionContext) -> ErrorCase | None:
     confidence = _compute_confidence("route_error", evidence)
     return _build_error_case(
         ctx, "route_error", "route",
-        f"大类路由错误: 期望 {expected_subject}，实际路由到 {route_subject}",
+        f"澶х被璺敱閿欒: 鏈熸湜 {expected_subject}锛屽疄闄呰矾鐢卞埌 {route_subject}",
         evidence, confidence,
     )
 
 
 def _check_subfield_error(ctx: _DetectionContext) -> ErrorCase | None:
-    """优先级 4: subfield_error — subject 正确但 subfield 不一致。"""
+    """浼樺厛绾?4: subfield_error 鈥?subject 姝ｇ‘浣?subfield 涓嶄竴鑷淬€?""
     meta_route = ctx.meta_route
     route_subfield = meta_route.get("subfield", "")
     expected_subfield = ctx.expected_subfield
 
     if not route_subfield:
         return None
-    # subject 必须正确（已通过 route_error 检查）
+    # subject 蹇呴』姝ｇ‘锛堝凡閫氳繃 route_error 妫€鏌ワ級
     if route_subfield == expected_subfield:
         return None
 
@@ -234,19 +234,19 @@ def _check_subfield_error(ctx: _DetectionContext) -> ErrorCase | None:
     confidence = _compute_confidence("subfield_error", evidence)
     return _build_error_case(
         ctx, "subfield_error", "route",
-        f"子领域路由错误: 期望 {expected_subfield}，实际路由到 {route_subfield}",
+        f"瀛愰鍩熻矾鐢遍敊璇? 鏈熸湜 {expected_subfield}锛屽疄闄呰矾鐢卞埌 {route_subfield}",
         evidence, confidence,
     )
 
 
 def _check_rule_missing(ctx: _DetectionContext) -> ErrorCase | None:
-    """优先级 5: rule_missing — rule_priority 为空或规则不在 RULE_CATALOG 中。"""
+    """浼樺厛绾?5: rule_missing 鈥?rule_priority 涓虹┖鎴栬鍒欎笉鍦?RULE_CATALOG 涓€?""
     meta_route = ctx.meta_route
     rule_priority = meta_route.get("rule_priority", [])
     if not isinstance(rule_priority, list):
         rule_priority = list(rule_priority) if rule_priority else []
 
-    # rule_priority 为空
+    # rule_priority 涓虹┖
     if not rule_priority:
         evidence = {
             "route_rule_priority": [],
@@ -255,11 +255,11 @@ def _check_rule_missing(ctx: _DetectionContext) -> ErrorCase | None:
         confidence = _compute_confidence("rule_missing", evidence)
         return _build_error_case(
             ctx, "rule_missing", "rule",
-            f"子领域 {ctx.expected_subfield} 缺少规则定义（rule_priority 为空）",
+            f"瀛愰鍩?{ctx.expected_subfield} 缂哄皯瑙勫垯瀹氫箟锛坮ule_priority 涓虹┖锛?,
             evidence, confidence,
         )
 
-    # 检查 rule_priority 中的规则是否在 RULE_CATALOG 中
+    # 妫€鏌?rule_priority 涓殑瑙勫垯鏄惁鍦?RULE_CATALOG 涓?
     missing_in_catalog = [r for r in rule_priority if r not in RULE_CATALOG]
     if missing_in_catalog:
         evidence = {
@@ -269,7 +269,7 @@ def _check_rule_missing(ctx: _DetectionContext) -> ErrorCase | None:
         confidence = _compute_confidence("rule_missing", evidence)
         return _build_error_case(
             ctx, "rule_missing", "rule",
-            f"规则 {missing_in_catalog} 未在 RULE_CATALOG 中定义",
+            f"瑙勫垯 {missing_in_catalog} 鏈湪 RULE_CATALOG 涓畾涔?,
             evidence, confidence,
         )
 
@@ -277,10 +277,10 @@ def _check_rule_missing(ctx: _DetectionContext) -> ErrorCase | None:
 
 
 def _check_rule_not_triggered(ctx: _DetectionContext) -> ErrorCase | None:
-    """优先级 6: rule_not_triggered — rule_priority 非空但 trace 中无 rule_solver step。
+    """浼樺厛绾?6: rule_not_triggered 鈥?rule_priority 闈炵┖浣?trace 涓棤 rule_solver step銆?
 
-    特例：如果 problem_type 含 unknown，则解析失败是根因，
-    应由 parse_error（优先级 8）处理，此处返回 None 让出。
+    鐗逛緥锛氬鏋?problem_type 鍚?unknown锛屽垯瑙ｆ瀽澶辫触鏄牴鍥狅紝
+    搴旂敱 parse_error锛堜紭鍏堢骇 8锛夊鐞嗭紝姝ゅ杩斿洖 None 璁╁嚭銆?
     """
     meta_route = ctx.meta_route
     rule_priority = meta_route.get("rule_priority", [])
@@ -290,17 +290,17 @@ def _check_rule_not_triggered(ctx: _DetectionContext) -> ErrorCase | None:
     if not rule_priority:
         return None
 
-    # rule_solver 存在说明规则被触发了
+    # rule_solver 瀛樺湪璇存槑瑙勫垯琚Е鍙戜簡
     if ctx.rule_solver:
         return None
 
-    # 如果 problem_type 含 unknown，parse_error 是根因
+    # 濡傛灉 problem_type 鍚?unknown锛宲arse_error 鏄牴鍥?
     problem_type = ctx.extract_agent.get("problem_type", [])
     if isinstance(problem_type, str):
         problem_type = [problem_type]
     problem_type_text = ",".join(str(t) for t in problem_type).lower()
     if not problem_type_text or "unknown" in problem_type_text:
-        return None  # 让 parse_error 处理
+        return None  # 璁?parse_error 澶勭悊
 
     evidence = {
         "rule_priority": rule_priority,
@@ -309,13 +309,13 @@ def _check_rule_not_triggered(ctx: _DetectionContext) -> ErrorCase | None:
     confidence = _compute_confidence("rule_not_triggered", evidence)
     return _build_error_case(
         ctx, "rule_not_triggered", "rule",
-        "规则优先级非空但 rule_solver 未被触发（pattern 不匹配）",
+        "瑙勫垯浼樺厛绾ч潪绌轰絾 rule_solver 鏈瑙﹀彂锛坧attern 涓嶅尮閰嶏級",
         evidence, confidence,
     )
 
 
 def _check_rule_error(ctx: _DetectionContext) -> ErrorCase | None:
-    """优先级 7: rule_error — rule_solver 被触发但答案错误。"""
+    """浼樺厛绾?7: rule_error 鈥?rule_solver 琚Е鍙戜絾绛旀閿欒銆?""
     if not ctx.rule_solver:
         return None
     if ctx.check is None or ctx.check.gold_match:
@@ -332,15 +332,15 @@ def _check_rule_error(ctx: _DetectionContext) -> ErrorCase | None:
     confidence = _compute_confidence("rule_error", evidence)
     return _build_error_case(
         ctx, "rule_error", "rule",
-        f"规则 {rule_name} 计算错误: 规则给出 {rule_answer}，期望 {ctx.expected}",
+        f"瑙勫垯 {rule_name} 璁＄畻閿欒: 瑙勫垯缁欏嚭 {rule_answer}锛屾湡鏈?{ctx.expected}",
         evidence, confidence,
     )
 
 
 def _check_parse_error(ctx: _DetectionContext) -> ErrorCase | None:
-    """优先级 8: parse_error — 无 rule_solver 且 problem_type 含 unknown 或为空。"""
+    """浼樺厛绾?8: parse_error 鈥?鏃?rule_solver 涓?problem_type 鍚?unknown 鎴栦负绌恒€?""
     if ctx.rule_solver:
-        return None  # 有 rule_solver 不走 LLM 路径
+        return None  # 鏈?rule_solver 涓嶈蛋 LLM 璺緞
 
     parsed = ctx.extract_agent
     problem_type = parsed.get("problem_type", [])
@@ -357,7 +357,7 @@ def _check_parse_error(ctx: _DetectionContext) -> ErrorCase | None:
         confidence = _compute_confidence("parse_error", evidence)
         return _build_error_case(
             ctx, "parse_error", "model",
-            f"题目解析失败: problem_type={problem_type}",
+            f"棰樼洰瑙ｆ瀽澶辫触: problem_type={problem_type}",
             evidence, confidence,
         )
 
@@ -365,18 +365,18 @@ def _check_parse_error(ctx: _DetectionContext) -> ErrorCase | None:
 
 
 def _check_extract_error(ctx: _DetectionContext) -> ErrorCase | None:
-    """优先级 9: extract_error — 答案在文本中但抽取失败。"""
+    """浼樺厛绾?9: extract_error 鈥?绛旀鍦ㄦ枃鏈腑浣嗘娊鍙栧け璐ャ€?""
     if ctx.check is None or ctx.check.gold_match:
         return None
     if ctx.check.match_type != "none":
         return None
 
     expected = ctx.expected
-    # 答案太短容易误判
+    # 绛旀澶煭瀹规槗璇垽
     if len(expected.strip()) <= 2:
         return None
 
-    # 检查答案是否在 final_response 中（大小写不敏感）
+    # 妫€鏌ョ瓟妗堟槸鍚﹀湪 final_response 涓紙澶у皬鍐欎笉鏁忔劅锛?
     final_response_lower = ctx.final_response.lower()
     expected_lower = expected.strip().lower()
     if expected_lower not in final_response_lower:
@@ -390,13 +390,13 @@ def _check_extract_error(ctx: _DetectionContext) -> ErrorCase | None:
     confidence = _compute_confidence("extract_error", evidence)
     return _build_error_case(
         ctx, "extract_error", "extract",
-        f"答案抽取失败: 正确答案 '{expected}' 在输出文本中但未被正确抽取",
+        f"绛旀鎶藉彇澶辫触: 姝ｇ‘绛旀 '{expected}' 鍦ㄨ緭鍑烘枃鏈腑浣嗘湭琚纭娊鍙?,
         evidence, confidence,
     )
 
 
 def _check_format_error(ctx: _DetectionContext) -> ErrorCase | None:
-    """优先级 10: format_error — 仅格式差异，归一化后可匹配。"""
+    """浼樺厛绾?10: format_error 鈥?浠呮牸寮忓樊寮傦紝褰掍竴鍖栧悗鍙尮閰嶃€?""
     if ctx.check is None or ctx.check.gold_match:
         return None
     if ctx.check.match_type != "text":
@@ -404,14 +404,14 @@ def _check_format_error(ctx: _DetectionContext) -> ErrorCase | None:
     if ctx.check.failure_type != "text_mismatch":
         return None
 
-    # 尝试额外格式归一化
+    # 灏濊瘯棰濆鏍煎紡褰掍竴鍖?
     norm_pred = ctx.check.normalized_prediction
     norm_gold = ctx.check.normalized_gold
 
-    # 去括号
+    # 鍘绘嫭鍙?
     pred_clean = norm_pred.strip("[](){}")
     gold_clean = norm_gold.strip("[](){}")
-    # 统一分隔符
+    # 缁熶竴鍒嗛殧绗?
     pred_clean = pred_clean.replace(",", ", ").replace("  ", " ")
     gold_clean = gold_clean.replace(",", ", ").replace("  ", " ")
 
@@ -424,7 +424,7 @@ def _check_format_error(ctx: _DetectionContext) -> ErrorCase | None:
         confidence = _compute_confidence("format_error", evidence)
         return _build_error_case(
             ctx, "format_error", "format",
-            f"答案格式差异: 预测 '{norm_pred}' 与期望 '{norm_gold}' 仅格式不同",
+            f"绛旀鏍煎紡宸紓: 棰勬祴 '{norm_pred}' 涓庢湡鏈?'{norm_gold}' 浠呮牸寮忎笉鍚?,
             evidence, confidence,
         )
 
@@ -432,22 +432,22 @@ def _check_format_error(ctx: _DetectionContext) -> ErrorCase | None:
 
 
 def _check_verify_error(ctx: _DetectionContext) -> ErrorCase | None:
-    """优先级 11: verify_error — verifier 判断与实际答案正确性矛盾。"""
+    """浼樺厛绾?11: verify_error 鈥?verifier 鍒ゆ柇涓庡疄闄呯瓟妗堟纭€х煕鐩俱€?""
     if not ctx.verifier_calls:
         return None
     if ctx.check is None or ctx.check.gold_match:
         return None
 
-    # 检查 verifier 是否放行了错误候选
+    # 妫€鏌?verifier 鏄惁鏀捐浜嗛敊璇€欓€?
     selected = ctx.selected
     verifier_score = selected.get("verifier_score", "")
     issue_count = sum(len(v.get("issues", [])) for v in ctx.verifier_calls)
     valid_verdicts = [v for v in ctx.verifier_calls if v.get("valid") is True]
     invalid_verdicts = [v for v in ctx.verifier_calls if v.get("valid") is False]
 
-    # 条件 1: 有 valid=True 但答案错误
-    # 条件 2: verifier_issue_count > 0 且答案错误
-    # 条件 3: verifier 否决了正确候选
+    # 鏉′欢 1: 鏈?valid=True 浣嗙瓟妗堥敊璇?
+    # 鏉′欢 2: verifier_issue_count > 0 涓旂瓟妗堥敊璇?
+    # 鏉′欢 3: verifier 鍚﹀喅浜嗘纭€欓€?
     is_verify_error = bool(valid_verdicts) or issue_count > 0
 
     if not is_verify_error:
@@ -463,13 +463,13 @@ def _check_verify_error(ctx: _DetectionContext) -> ErrorCase | None:
     confidence = _compute_confidence("verify_error", evidence)
     return _build_error_case(
         ctx, "verify_error", "verify",
-        f"验证器判断异常: issue_count={issue_count}, valid={len(valid_verdicts)}, invalid={len(invalid_verdicts)}",
+        f"楠岃瘉鍣ㄥ垽鏂紓甯? issue_count={issue_count}, valid={len(valid_verdicts)}, invalid={len(invalid_verdicts)}",
         evidence, confidence,
     )
 
 
 def _check_model_reasoning_error(ctx: _DetectionContext) -> ErrorCase | None:
-    """优先级 12: model_reasoning_error — 兜底：LLM 推理本身出错。"""
+    """浼樺厛绾?12: model_reasoning_error 鈥?鍏滃簳锛歀LM 鎺ㄧ悊鏈韩鍑洪敊銆?""
     if ctx.check is None or ctx.check.gold_match:
         return None
 
@@ -484,17 +484,17 @@ def _check_model_reasoning_error(ctx: _DetectionContext) -> ErrorCase | None:
     confidence = _compute_confidence("model_reasoning_error", evidence)
     return _build_error_case(
         ctx, "model_reasoning_error", "model",
-        "LLM 推理错误（兜底归因）",
+        "LLM 鎺ㄧ悊閿欒锛堝厹搴曞綊鍥狅級",
         evidence, confidence,
     )
 
 
 # ============================================================
-# 主入口函数
+# 涓诲叆鍙ｅ嚱鏁?
 # ============================================================
 
 def _prepare_context(item: dict[str, Any], output: dict[str, Any] | None) -> _DetectionContext:
-    """从 item 和 output 提取所有 trace 数据，构建检测上下文。"""
+    """浠?item 鍜?output 鎻愬彇鎵€鏈?trace 鏁版嵁锛屾瀯寤烘娴嬩笂涓嬫枃銆?""
     idx = item.get("idx", "")
     problem_id = str(idx) if idx != "" else item.get("id", "")
     problem_text = item.get("problem", "")
@@ -515,7 +515,7 @@ def _prepare_context(item: dict[str, Any], output: dict[str, Any] | None) -> _De
     if output is not None:
         final_response = output.get("final_response", "")
 
-    # 计算 expected_subfield
+    # 璁＄畻 expected_subfield
     item_subfield = item.get("subfield", "")
     if item_subfield:
         expected_subfield = normalize_subfield(item_subfield, normalized_subject)
@@ -548,100 +548,100 @@ def classify_error(
     output: dict[str, Any] | None,
     trace: list[dict[str, Any]],
 ) -> ErrorCase | None:
-    """单题错误分类核心逻辑，按 12 类优先级链逐一检查。
+    """鍗曢閿欒鍒嗙被鏍稿績閫昏緫锛屾寜 12 绫讳紭鍏堢骇閾鹃€愪竴妫€鏌ャ€?
 
-    参数:
-        item: 题目记录（含 idx, problem, answer, subject 等）
-        output: load_output 返回的输出 dict（None 表示输出缺失）
-        trace: trace_events 返回的 trace 列表
+    鍙傛暟:
+        item: 棰樼洰璁板綍锛堝惈 idx, problem, answer, subject 绛夛級
+        output: load_output 杩斿洖鐨勮緭鍑?dict锛圢one 琛ㄧず杈撳嚭缂哄け锛?
+        trace: trace_events 杩斿洖鐨?trace 鍒楄〃
 
-    返回:
-        ErrorCase（若分类为错误）或 None（若答案正确）
+    杩斿洖:
+        ErrorCase锛堣嫢鍒嗙被涓洪敊璇級鎴?None锛堣嫢绛旀姝ｇ‘锛?
     """
     ctx = _prepare_context(item, output)
 
-    # 优先级 1: runtime_error
+    # 浼樺厛绾?1: runtime_error
     result = _check_runtime_error(ctx)
     if result is not None:
         return result
 
-    # 优先级 2: data_error（输出缺失、题面缺失）
+    # 浼樺厛绾?2: data_error锛堣緭鍑虹己澶便€侀闈㈢己澶憋級
     result = _check_data_error(ctx)
     if result is not None:
         return result
 
-    # 题面存在且有输出，进行 answers_match
+    # 棰橀潰瀛樺湪涓旀湁杈撳嚭锛岃繘琛?answers_match
     options = item.get("options") or item.get("metadata", {}).get("options") if isinstance(item.get("metadata"), dict) else item.get("options")
     ctx.check = answers_match(ctx.final_response, ctx.expected, options=options)
 
-    # 答案正确，不是错误
+    # 绛旀姝ｇ‘锛屼笉鏄敊璇?
     if ctx.check.gold_match:
         return None
 
-    # 优先级 3: route_error
+    # 浼樺厛绾?3: route_error
     result = _check_route_error(ctx)
     if result is not None:
         return result
 
-    # 优先级 4: subfield_error
+    # 浼樺厛绾?4: subfield_error
     result = _check_subfield_error(ctx)
     if result is not None:
         return result
 
-    # 优先级 5: rule_missing
+    # 浼樺厛绾?5: rule_missing
     result = _check_rule_missing(ctx)
     if result is not None:
         return result
 
-    # 优先级 6: rule_not_triggered
+    # 浼樺厛绾?6: rule_not_triggered
     result = _check_rule_not_triggered(ctx)
     if result is not None:
         return result
 
-    # 优先级 7: rule_error
+    # 浼樺厛绾?7: rule_error
     result = _check_rule_error(ctx)
     if result is not None:
         return result
 
-    # 优先级 8: parse_error
+    # 浼樺厛绾?8: parse_error
     result = _check_parse_error(ctx)
     if result is not None:
         return result
 
-    # 优先级 9: extract_error
+    # 浼樺厛绾?9: extract_error
     result = _check_extract_error(ctx)
     if result is not None:
         return result
 
-    # 优先级 10: format_error
+    # 浼樺厛绾?10: format_error
     result = _check_format_error(ctx)
     if result is not None:
         return result
 
-    # 优先级 11: verify_error
+    # 浼樺厛绾?11: verify_error
     result = _check_verify_error(ctx)
     if result is not None:
         return result
 
-    # 优先级 12: model_reasoning_error（兜底）
+    # 浼樺厛绾?12: model_reasoning_error锛堝厹搴曪級
     result = _check_model_reasoning_error(ctx)
     if result is not None:
         return result
 
-    # 理论上不会走到这里（兜底总会命中），但防御性返回 None
+    # 鐞嗚涓婁笉浼氳蛋鍒拌繖閲岋紙鍏滃簳鎬讳細鍛戒腑锛夛紝浣嗛槻寰℃€ц繑鍥?None
     return None
 
 
 def detect_errors(items: list[dict[str, Any]], output_dir: Path) -> list[ErrorCase]:
-    """主入口：遍历 items，对每题分类错误类型，返回 ErrorCase 列表。
+    """涓诲叆鍙ｏ細閬嶅巻 items锛屽姣忛鍒嗙被閿欒绫诲瀷锛岃繑鍥?ErrorCase 鍒楄〃銆?
 
-    跳过无标准答案的题（由 detect_suspected_errors 处理）。
+    璺宠繃鏃犳爣鍑嗙瓟妗堢殑棰橈紙鐢?detect_suspected_errors 澶勭悊锛夈€?
     """
     error_cases: list[ErrorCase] = []
     for item in items:
         expected = item.get("answer")
         if not expected:
-            continue  # 无标准答案 → detect_suspected_errors 处理
+            continue  # 鏃犳爣鍑嗙瓟妗?鈫?detect_suspected_errors 澶勭悊
 
         idx = item.get("idx", "")
         output = load_output(output_dir, idx)
@@ -655,25 +655,25 @@ def detect_errors(items: list[dict[str, Any]], output_dir: Path) -> list[ErrorCa
 def detect_suspected_errors(
     items: list[dict[str, Any]], output_dir: Path,
 ) -> list[SuspectedError]:
-    """无标准答案场景：检测疑似错误。
+    """鏃犳爣鍑嗙瓟妗堝満鏅細妫€娴嬬枒浼奸敊璇€?
 
-    检测手段（全部触发则 confidence 更高）：
-    1. 双求解器不一致（rule_solver vs select_final_response）
-    2. verifier 约束未满足
-    3. 多次采样不一致
-    4. finalize 异常
+    妫€娴嬫墜娈碉紙鍏ㄩ儴瑙﹀彂鍒?confidence 鏇撮珮锛夛細
+    1. 鍙屾眰瑙ｅ櫒涓嶄竴鑷达紙rule_solver vs select_final_response锛?
+    2. verifier 绾︽潫鏈弧瓒?
+    3. 澶氭閲囨牱涓嶄竴鑷?
+    4. finalize 寮傚父
     """
     suspected: list[SuspectedError] = []
     for item in items:
         expected = item.get("answer")
         if expected:
-            continue  # 有标准答案的题由 detect_errors 处理
+            continue  # 鏈夋爣鍑嗙瓟妗堢殑棰樼敱 detect_errors 澶勭悊
 
         idx = item.get("idx", "")
         problem_id = str(idx) if idx != "" else item.get("id", "")
         output = load_output(output_dir, idx)
         if output is None:
-            continue  # 输出缺失不归为疑似错误
+            continue  # 杈撳嚭缂哄け涓嶅綊涓虹枒浼奸敊璇?
 
         trace = trace_events(output)
         rule_solver = trace_content(trace, "rule_solver")
@@ -685,7 +685,7 @@ def detect_suspected_errors(
         detection_methods: list[str] = []
         evidence: dict[str, Any] = {}
 
-        # 手段 1: 双求解器不一致
+        # 鎵嬫 1: 鍙屾眰瑙ｅ櫒涓嶄竴鑷?
         rule_answer = rule_solver.get("answer", "")
         llm_answer = selected.get("answer", "")
         if rule_answer and llm_answer and rule_answer != llm_answer:
@@ -693,7 +693,7 @@ def detect_suspected_errors(
             evidence["rule_answer"] = rule_answer
             evidence["llm_answer"] = llm_answer
 
-        # 手段 2: verifier 约束未满足
+        # 鎵嬫 2: verifier 绾︽潫鏈弧瓒?
         verifier_issues: list[str] = []
         for v in verifier_calls:
             issues = v.get("issues", [])
@@ -705,7 +705,7 @@ def detect_suspected_errors(
             detection_methods.append("verifier_constraint_unmet")
             evidence["verifier_issues"] = verifier_issues
 
-        # 手段 3: 多次采样不一致
+        # 鎵嬫 3: 澶氭閲囨牱涓嶄竴鑷?
         sample_answers = [
             str(p.get("answer", "")) for p in policy_calls if p.get("answer")
         ]
@@ -715,7 +715,7 @@ def detect_suspected_errors(
             evidence["sample_answers"] = unique_answers
             evidence["unique_count"] = len(unique_answers)
 
-        # 手段 4: finalize 异常
+        # 鎵嬫 4: finalize 寮傚父
         final_response = finalize.get("final_response", "")
         if not final_response or final_response.upper() == "UNKNOWN":
             detection_methods.append("finalize_anomaly")
@@ -724,7 +724,7 @@ def detect_suspected_errors(
         if not detection_methods:
             continue
 
-        # confidence = 0.4 + 0.15 * 触发手段数（最多 1.0）
+        # confidence = 0.4 + 0.15 * 瑙﹀彂鎵嬫鏁帮紙鏈€澶?1.0锛?
         confidence = min(0.4 + 0.15 * len(detection_methods), 1.0)
 
         suspected.append(SuspectedError(
@@ -739,47 +739,47 @@ def detect_suspected_errors(
 def detect_route_mismatches(
     items: list[dict[str, Any]], output_dir: Path,
 ) -> list[RouteMismatch]:
-    """检测「答案正确但 router 误路由」的信号（route mismatch）。
+    """妫€娴嬨€岀瓟妗堟纭絾 router 璇矾鐢便€嶇殑淇″彿锛坮oute mismatch锛夈€?
 
-    与 detect_errors / detect_suspected_errors 平行、独立运行：
-    classify_error 在答案正确时直接 return None（L576-578），导致 route_error
-    检查（L580-583）永远不被触发，使「答案对但路由错」的题被漏报。本函数专门
-    捕捉这类盲区，作为 router 改进候选规则的来源信号，不改动既有返回语义。
+    涓?detect_errors / detect_suspected_errors 骞宠銆佺嫭绔嬭繍琛岋細
+    classify_error 鍦ㄧ瓟妗堟纭椂鐩存帴 return None锛圠576-578锛夛紝瀵艰嚧 route_error
+    妫€鏌ワ紙L580-583锛夋案杩滀笉琚Е鍙戯紝浣裤€岀瓟妗堝浣嗚矾鐢遍敊銆嶇殑棰樿婕忔姤銆傛湰鍑芥暟涓撻棬
+    鎹曟崏杩欑被鐩插尯锛屼綔涓?router 鏀硅繘鍊欓€夎鍒欑殑鏉ユ簮淇″彿锛屼笉鏀瑰姩鏃㈡湁杩斿洖璇箟銆?
 
-    仅针对有标准答案且答案正确的题；若 router 实际路由到的 subject 与归一化后的
-    期望 subject 不一致，则记录一条 RouteMismatch。
+    浠呴拡瀵规湁鏍囧噯绛旀涓旂瓟妗堟纭殑棰橈紱鑻?router 瀹為檯璺敱鍒扮殑 subject 涓庡綊涓€鍖栧悗鐨?
+    鏈熸湜 subject 涓嶄竴鑷达紝鍒欒褰曚竴鏉?RouteMismatch銆?
     """
     mismatches: list[RouteMismatch] = []
     for item in items:
         expected = item.get("answer")
         if not expected:
-            continue  # 无标准答案 → 无法确认 gold_match（由 detect_suspected_errors 处理）
+            continue  # 鏃犳爣鍑嗙瓟妗?鈫?鏃犳硶纭 gold_match锛堢敱 detect_suspected_errors 澶勭悊锛?
 
         idx = item.get("idx", "")
         output = load_output(output_dir, idx)
         if output is None:
-            continue  # 输出缺失无法判断答案是否匹配
+            continue  # 杈撳嚭缂哄け鏃犳硶鍒ゆ柇绛旀鏄惁鍖归厤
 
         trace = trace_events(output)
         ctx = _prepare_context(item, output)
 
-        # 完全复用 classify_error（L573-574）的 answers_match 写法，避免行为漂移
+        # 瀹屽叏澶嶇敤 classify_error锛圠573-574锛夌殑 answers_match 鍐欐硶锛岄伩鍏嶈涓烘紓绉?
         options = item.get("options") or item.get("metadata", {}).get("options") if isinstance(item.get("metadata"), dict) else item.get("options")
         ctx.check = answers_match(ctx.final_response, ctx.expected, options=options)
 
-        # 只收集「答案正确」的题（答案错误已由 detect_errors 处理为 route_error 等）
+        # 鍙敹闆嗐€岀瓟妗堟纭€嶇殑棰橈紙绛旀閿欒宸茬敱 detect_errors 澶勭悊涓?route_error 绛夛級
         if not ctx.check.gold_match:
             continue
 
         route_subject = ctx.meta_route.get("subject", "")
-        # router 必须确实路由到了某个 subject，且该 subject 与期望不一致
+        # router 蹇呴』纭疄璺敱鍒颁簡鏌愪釜 subject锛屼笖璇?subject 涓庢湡鏈涗笉涓€鑷?
         if not route_subject:
             continue
         if route_subject == ctx.normalized_subject:
             continue
 
-        # severity：已知真实 subject（非 general）→ high（确认 router 漏了）；
-        # 否则 low（expected 是 general，无法确认 router 是否真错，仅软信号）。
+        # severity锛氬凡鐭ョ湡瀹?subject锛堥潪 general锛夆啋 high锛堢‘璁?router 婕忎簡锛夛紱
+        # 鍚﹀垯 low锛坋xpected 鏄?general锛屾棤娉曠‘璁?router 鏄惁鐪熼敊锛屼粎杞俊鍙凤級銆?
         severity = "high" if ctx.normalized_subject != "general" else "low"
 
         evidence = {
@@ -809,7 +809,7 @@ def detect_route_mismatches(
 def extract_correct_cases(
     items: list[dict[str, Any]], output_dir: Path,
 ) -> list[CorrectCase]:
-    """提取正确案例（answers_match 判定正确），供 rule_miner 找反例和 analogy 检索。"""
+    """鎻愬彇姝ｇ‘妗堜緥锛坅nswers_match 鍒ゅ畾姝ｇ‘锛夛紝渚?rule_miner 鎵惧弽渚嬪拰 analogy 妫€绱€?""
     correct_cases: list[CorrectCase] = []
     for item in items:
         expected = item.get("answer")
@@ -859,3 +859,4 @@ def extract_correct_cases(
             content_hash=content_hash,
         ))
     return correct_cases
+

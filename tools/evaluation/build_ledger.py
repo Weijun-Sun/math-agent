@@ -12,12 +12,12 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from agent_core import router_taxonomy
-from agent_core.answer_check import answers_match, normalize_numeric_sequence, parse_number
+from math_agent.knowledge.taxonomy import router_taxonomy
+from math_agent.verification.answer_check import answers_match, normalize_numeric_sequence, parse_number
 from tools.evaluation.eval_sample import load_jsonl, load_output
 
 
-#生成逐题账本和错题分析报告。
+#鐢熸垚閫愰璐︽湰鍜岄敊棰樺垎鏋愭姤鍛娿€?
 def trace_events(output: dict[str, Any] | None) -> list[dict[str, Any]]:
     if not output:
         return []
@@ -46,19 +46,19 @@ def trace_content_last_prefix(trace: list[dict[str, Any]], prefix: str) -> dict[
 
 
 PLACEHOLDER_GOLD_PREFIXES = (
-    "标准定义",
-    "给出定义",
-    "给出判断",
-    "给出结果",
-    "得到积分",
-    "得到表达式",
-    "得到总变差",
-    "得到边界层",
-    "得到近似",
-    "得到两个单调函数",
-    "完成匹配",
-    "满足（或不满足）",
-    "属于（或不属于）",
+    "鏍囧噯瀹氫箟",
+    "缁欏嚭瀹氫箟",
+    "缁欏嚭鍒ゆ柇",
+    "缁欏嚭缁撴灉",
+    "寰楀埌绉垎",
+    "寰楀埌琛ㄨ揪寮?,
+    "寰楀埌鎬诲彉宸?,
+    "寰楀埌杈圭晫灞?,
+    "寰楀埌杩戜技",
+    "寰楀埌涓や釜鍗曡皟鍑芥暟",
+    "瀹屾垚鍖归厤",
+    "婊¤冻锛堟垨涓嶆弧瓒筹級",
+    "灞炰簬锛堟垨涓嶅睘浜庯級",
 )
 
 
@@ -66,13 +66,13 @@ def classify_grading_mode(expected: Any, options: list[str] | None = None) -> st
     text = str(expected or "").strip()
     if not text:
         return "missing_gold"
-    if text.startswith(PLACEHOLDER_GOLD_PREFIXES) or "（或不" in text:
+    if text.startswith(PLACEHOLDER_GOLD_PREFIXES) or "锛堟垨涓? in text:
         return "placeholder_gold"
     if options:
         return "auto_choice"
     if parse_number(text) is not None or normalize_numeric_sequence(text) is not None:
         return "auto_numeric"
-    if re.search(r"[=<>≤≥≡∈∩∪]|\\(?:frac|sqrt|sum|int|lim|ln|sin|cos)|[\[\]{}^]", text):
+    if re.search(r"[=<>鈮も墺鈮♀垐鈭┾埅]|\\(?:frac|sqrt|sum|int|lim|ln|sin|cos)|[\[\]{}^]", text):
         return "symbolic"
     return "semantic_review"
 
@@ -96,7 +96,7 @@ def infer_failure_type(row: dict[str, Any]) -> str:
         return "rule_error"
     # Compare route subject against the expected subject only after normalising
     # both sides to canonical English ids. Comparing a raw Chinese gold label
-    # (e.g. "复分析") directly with an English route id (e.g.
+    # (e.g. "澶嶅垎鏋?) directly with an English route id (e.g.
     # "complex_analysis") used to flag ~every row as a mismatch.
     if row.get("answer_failure_type"):
         return str(row["answer_failure_type"])
@@ -111,7 +111,7 @@ def build_row(item: dict[str, Any], output_dir: Path) -> dict[str, Any]:
     subject = item.get("subject", "unknown")
     options = item.get("options") or item.get("metadata", {}).get("options")
     grading_mode = classify_grading_mode(expected, options)
-    # Normalise the gold subject to a canonical English route id (e.g. "复分析"
+    # Normalise the gold subject to a canonical English route id (e.g. "澶嶅垎鏋?
     # -> "complex_analysis") so it can be compared against route_subject. The
     # raw Chinese label is retained in the "subject" field for human review.
     route_subject_expected = router_taxonomy.normalize_problem_type(subject)
@@ -367,3 +367,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
