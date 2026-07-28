@@ -8,6 +8,7 @@ from langgraph.graph import END, START, StateGraph
 from .nodes import context as node_context
 from .nodes import execute as node_execute
 from .nodes import fallback_reason as node_fallback_reason
+from .nodes import format_answer as node_format_answer
 from .nodes import extract as node_extract
 from .nodes import finalize as node_finalize
 from .nodes import recover as node_recover
@@ -33,6 +34,7 @@ def build_workflow(agent: Any):
     graph.add_node("verify", lambda state: node_verify.verify_node(agent, state))
     graph.add_node("recover", lambda state: node_recover.recover_node(agent, state))
     graph.add_node("fallback_reason", lambda state: node_fallback_reason.fallback_reason_node(agent, state))
+    graph.add_node("format_answer", lambda state: node_format_answer.format_answer_node(agent, state))
     graph.add_node("repair", lambda state: node_recover.repair_node(agent, state))
     graph.add_node("reroute", lambda state: node_recover.reroute_node(agent, state))
     graph.add_node("finalize", lambda state: node_finalize.finalize_answer_node(agent, state))
@@ -46,7 +48,7 @@ def build_workflow(agent: Any):
         lambda state: node_reason.after_reason(agent, state),
         {
             "execute": "execute",
-            "verify": "verify",
+            "format_answer": "format_answer",
             "repair": "repair",
             "reroute": "reroute",
             "finalize": "finalize",
@@ -66,7 +68,8 @@ def build_workflow(agent: Any):
             "finalize": "finalize",
         },
     )
-    graph.add_edge("fallback_reason", "verify")
+    graph.add_edge("fallback_reason", "format_answer")
+    graph.add_edge("format_answer", "verify")
     graph.add_edge("reroute", "reason")
     graph.add_edge("repair", "reason")
     graph.add_edge("finalize", END)

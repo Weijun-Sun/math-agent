@@ -27,8 +27,6 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         active_tools=active_tools,
         capabilities=route.capabilities,
         required_evidence=route.required_evidence,
-        remaining_budget=dict(route.budgets),
-        budgets=dict(route.budgets),
     )
     solve_state["used_reasoning_rounds"] = int(solve_state.get("used_reasoning_rounds", 0)) + 1
     solve_state = agent._refresh_remaining_budget(solve_state)
@@ -195,21 +193,29 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
     action_error = agent._state_value(state, "action_request_error", {})
     compiled_candidates = list(agent._state_value(state, "compiled_candidates", []) or [])
     if action_error:
-        return "verify" if compiled_candidates else "finalize"
+        return "format_answer" if compiled_candidates else "finalize"
     action = str(agent._state_value(state, "policy_action", "") or "").strip().lower()
     evidence_blocked = bool(agent._state_value(state, "evidence_blocked", False))
+    remaining = dict(agent._state_value(state, "remaining_budget", {}) or {})
+    remaining_tools = int(remaining.get("tool_calls", 0) or 0)
+    remaining_reasoning = int(remaining.get("reasoning_rounds", 0) or 0)
+    remaining_reroutes = int(remaining.get("reroutes", 0) or 0)
     if action == "call_tools":
         pending_requests = agent._state_value(state, "pending_tool_requests", [])
+        if remaining_tools <= 0:
+            return "format_answer" if compiled_candidates else "finalize"
         if isinstance(pending_requests, list) and pending_requests:
             return "execute"
         return "repair"
     if evidence_blocked:
+        if remaining_reasoning <= 0:
+            return "format_answer" if compiled_candidates else "finalize"
         return "repair"
     if action == "submit_answer":
-        return "verify"
+        return "format_answer"
     if action == "request_reroute":
-        return "reroute"
+        return "reroute" if remaining_reroutes > 0 else ("format_answer" if compiled_candidates else "finalize")
     if compiled_candidates:
-        return "verify"
+        return "format_answer"
     return "finalize"
 

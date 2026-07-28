@@ -29,6 +29,7 @@ from math_agent.agent_algorithms.openai_math.constants import (
 )
 from math_agent.agent_algorithms.openai_math.prompts import (
     EXTRACT_PROMPT,
+    FINAL_ANSWER_FORMATTER_PROMPT,
     POLICY_PROMPT,
     POLICY_REPAIR_PROMPT,
     VERIFIER_PROMPT,
@@ -78,6 +79,11 @@ class OpenAIMathEnvironment:
         self.openai_reason_llm = OpenAIModelAgent(client, POLICY_PROMPT, "openai_reason_llm")
         self.openai_repair_llm = OpenAIModelAgent(client, POLICY_REPAIR_PROMPT, "openai_repair_llm")
         self.openai_extract_llm = OpenAIModelAgent(client, EXTRACT_PROMPT, "openai_extract_llm")
+        self.openai_answer_formatter_llm = OpenAIModelAgent(
+            client,
+            FINAL_ANSWER_FORMATTER_PROMPT,
+            "openai_answer_formatter_llm",
+        )
         self.openai_verifier_agent = OpenAIModelAgent(client, VERIFIER_PROMPT, "openai_verifier_agent")
         self.tool_dispatcher = MathToolDispatcher()
 
@@ -1132,7 +1138,10 @@ class OpenAIMathEnvironment:
                     }
                 )
             elif route.verifier_enabled:
-                verification_content = candidate.get("content", "")
+                # Verify the answer that will actually be returned. Feeding the
+                # full policy artifact lets correct reasoning hide a bad or
+                # truncated final answer from the verifier.
+                verification_content = answer
                 verifier_score, verify_trace = self._verify_candidate(
                     problem,
                     verification_content,

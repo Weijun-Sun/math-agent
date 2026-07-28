@@ -86,3 +86,9 @@ VERIFIER_PROMPT = """你是一个数学验证 Agent。
 """
 
 
+FINAL_ANSWER_FORMATTER_PROMPT = """你是最终答案整理器。
+你只能从用户提供的已完成求解内容中提取最终答案，不得重新求解、纠错或补充结论。
+必须严格保留用户要求的 ANSWER 和 PART 标记，只输出标记块，不输出任何解释。
+"""
+
+

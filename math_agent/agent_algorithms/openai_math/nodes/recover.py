@@ -10,7 +10,7 @@ def recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     action = str(agent._state_value(state, "policy_action", "") or "").strip().lower()
     round_id = int(agent._state_value(state, "round_id", 0) or 0)
     active_tools = list(agent._state_value(state, "active_tools", []) or [])
-    budgets = dict(agent._state_value(state, "budgets", {}) or {})
+    budgets = dict(agent._state_value(state, "remaining_budget", {}) or {})
     reroute_request = agent._state_value(state, "policy_reroute_request", {}) or {}
     if not isinstance(reroute_request, dict):
         reroute_request = {}
@@ -50,7 +50,6 @@ def recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         repair_hint=repair_hint,
         loaded_tools=active_tools,
         active_tools=active_tools,
-        remaining_budget=budgets,
         round_id=payload.get("round_id", round_id),
     )
     return {
@@ -176,8 +175,6 @@ def repair_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         current_phase="repair",
         round_id=next_round_id,
     )
-    solve_state["used_reasoning_rounds"] = int(solve_state.get("used_reasoning_rounds", 0)) + 1
-    solve_state = agent._refresh_remaining_budget(solve_state)
     solve_state, observation = agent._commit_observation(
         solve_state,
         request_id=f"repair_{agent._state_value(state, 'round_id', 0)}",

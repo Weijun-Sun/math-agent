@@ -25,6 +25,7 @@ class AgentConfig:
     enable_verifier: bool = True
     enable_fallback_reason: bool = True
     fallback_max_tokens: int = 4096
+    answer_formatter_max_tokens: int = 2048
     max_conversation_messages: int = 12
     max_conversation_chars: int = 16000
     max_rounds: int = 2

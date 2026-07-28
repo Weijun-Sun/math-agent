@@ -103,7 +103,6 @@ def verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         state.get("solve_state", {}),
         current_phase="verification",
         verification_status="passed" if accepted else "failed",
-        remaining_budget=dict(route.budgets),
     )
 
     claim_entries: List[Dict[str, Any]] = []
@@ -185,6 +184,7 @@ def verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             )
             claim_record["source_candidate_id"] = candidate.get("candidate_id", 0)
             claim_record["round"] = candidate.get("round", 0)
+            claim_record["answer_formatter_used"] = bool(candidate.get("answer_formatter_used", False))
             claim_entries.append(claim_record)
             if claim_record.get("status") == "verified":
                 verified_claim_entries.append(claim_record)

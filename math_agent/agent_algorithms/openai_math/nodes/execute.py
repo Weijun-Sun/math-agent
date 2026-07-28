@@ -30,9 +30,11 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         fresh_requests.append(request)
         executed_ids.add(request_id)
 
+    remaining_budget = dict(agent._state_value(state, "remaining_budget", {}) or {})
+    remaining_tool_calls = max(0, int(remaining_budget.get("tool_calls", 0) or 0))
     results = agent.tool_dispatcher.execute_many(
         fresh_requests,
-        max_calls=agent.config.max_tool_calls_per_round,
+        max_calls=min(agent.config.max_tool_calls_per_round, remaining_tool_calls),
         active_tools=active_tools,
     )
     previous_feedback = list(agent._state_value(state, "tool_feedback", []) or [])
@@ -50,7 +52,6 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         active_tools=active_tools,
         loaded_tools=active_tools,
         tool_feedback=tool_feedback,
-        remaining_budget=dict(agent._state_value(state, "budgets", {}) or route.budgets),
         executed_tool_request_ids=sorted(executed_ids),
         round_id=int(agent._state_value(state, "round_id", 0) or 0) + 1,
         tool_round_id=int(agent._state_value(state, "tool_round_id", 0) or 0) + 1,
