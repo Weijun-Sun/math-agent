@@ -4,6 +4,8 @@ from __future__ import annotations
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.reasoning import action_parser
+from math_agent.agent_algorithms.openai_math.reasoning import conversation
+from math_agent.agent_algorithms.openai_math.reasoning import progress_context
 from ..state import NodeResult
 
 
@@ -14,6 +16,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     round_id = int(agent._state_value(state, "round_id", 0) or 0)
     active_tools = list(agent._state_value(state, "active_tools", []) or []) or agent._active_tool_names_for_policy(route, parsed)
     tool_feedback_in = list(agent._state_value(state, "tool_feedback", []) or [])
+    conversation_in = list(agent._state_value(state, "conversation_messages", []) or [])
     solve_state = agent._merge_solve_state(
         state.get("solve_state", {}),
         current_phase="reasoning",
@@ -24,11 +27,10 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         active_tools=active_tools,
         capabilities=route.capabilities,
         required_evidence=route.required_evidence,
-        remaining_budget=dict(route.budgets),
-        budgets=dict(route.budgets),
     )
     solve_state["used_reasoning_rounds"] = int(solve_state.get("used_reasoning_rounds", 0)) + 1
     solve_state = agent._refresh_remaining_budget(solve_state)
+    reasoning_context = progress_context.build({**state, "solve_state": solve_state})
     candidates, generation_trace = agent._generate_candidates(
         state["raw_problem"],
         state.get("idx", 0),
@@ -37,11 +39,41 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         parsed,
         round_id,
         tool_feedback=tool_feedback_in,
+        conversation_messages=conversation_in,
+        reasoning_context=reasoning_context,
     )
     primary_candidate = candidates[0] if candidates else {}
     primary_artifact = primary_candidate.get("policy_artifact", {}) if isinstance(primary_candidate, dict) else {}
     if not isinstance(primary_artifact, dict):
         primary_artifact = {}
+    method_history = progress_context.record_method(
+        list(solve_state.get("method_history", []) or []),
+        primary_artifact,
+        round_id=round_id,
+    )
+    context_diagnostics = progress_context.diagnostics(reasoning_context)
+    for event in generation_trace:
+        if not isinstance(event, dict) or event.get("step") != f"reason_{round_id}":
+            continue
+        content = event.get("content")
+        if isinstance(content, dict):
+            content["reasoning_context"] = context_diagnostics
+    conversation_out = conversation_in
+    conversation_turn = primary_candidate.get("conversation_turn", {}) if isinstance(primary_candidate, dict) else {}
+    if isinstance(conversation_turn, dict):
+        user_content = str(conversation_turn.get("user_content") or "")
+        model_response = conversation_turn.get("model_response")
+        if user_content and model_response is not None:
+            conversation_out = conversation.append_turn(
+                conversation_in,
+                user_content=user_content,
+                response=model_response,
+                max_messages=int(agent.config.max_conversation_messages),
+                max_chars=int(agent.config.max_conversation_chars),
+            )
+    for candidate in candidates:
+        if isinstance(candidate, dict):
+            candidate.pop("conversation_turn", None)
     remaining_tool_calls = solve_state.get("remaining_budget", {}).get("tool_calls")
     action_request, action_request_error = action_parser.parse_action_request(
         primary_artifact,
@@ -58,7 +90,8 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         pending_tool_requests = []
         generation_trace.append(
             {
-                "step": f"mathmcp_action_rejected_{round_id}",
+                "step": f"reason_{round_id}",
+                "event_type": "action_rejected",
                 "content": {
                     "action": action_request_data.get("action", ""),
                     "tool_call_count": len(action_request_data.get("tool_calls", []) or []),
@@ -101,7 +134,8 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         primary_artifact["tool_feedback"] = updated_tool_feedback
         generation_trace.append(
             {
-                "step": f"evidence_gate_{round_id}",
+                "step": f"reason_{round_id}",
+                "event_type": "evidence_blocked",
                 "content": {
                     "round": round_id,
                     "required": evidence_gate.get("required", []),
@@ -146,6 +180,8 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         attempts=candidates,
         compiled_candidates=candidates,
         errors=[protocol_error] if protocol_error else [],
+        conversation_messages=conversation_out,
+        method_history=method_history,
     )
     return {
         "solve_state": solve_state,
@@ -157,21 +193,29 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
     action_error = agent._state_value(state, "action_request_error", {})
     compiled_candidates = list(agent._state_value(state, "compiled_candidates", []) or [])
     if action_error:
-        return "verify" if compiled_candidates else "finalize"
+        return "format_answer" if compiled_candidates else "finalize"
     action = str(agent._state_value(state, "policy_action", "") or "").strip().lower()
     evidence_blocked = bool(agent._state_value(state, "evidence_blocked", False))
+    remaining = dict(agent._state_value(state, "remaining_budget", {}) or {})
+    remaining_tools = int(remaining.get("tool_calls", 0) or 0)
+    remaining_reasoning = int(remaining.get("reasoning_rounds", 0) or 0)
+    remaining_reroutes = int(remaining.get("reroutes", 0) or 0)
     if action == "call_tools":
         pending_requests = agent._state_value(state, "pending_tool_requests", [])
+        if remaining_tools <= 0:
+            return "format_answer" if compiled_candidates else "finalize"
         if isinstance(pending_requests, list) and pending_requests:
             return "execute"
         return "repair"
     if evidence_blocked:
+        if remaining_reasoning <= 0:
+            return "format_answer" if compiled_candidates else "finalize"
         return "repair"
     if action == "submit_answer":
-        return "verify"
+        return "format_answer"
     if action == "request_reroute":
-        return "reroute"
+        return "reroute" if remaining_reroutes > 0 else ("format_answer" if compiled_candidates else "finalize")
     if compiled_candidates:
-        return "verify"
+        return "format_answer"
     return "finalize"
 

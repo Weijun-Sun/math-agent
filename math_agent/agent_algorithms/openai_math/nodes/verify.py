@@ -22,7 +22,7 @@ def verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 current_phase="verification",
                 errors=[error],
             ),
-            "trace": [{"step": "verification_failed", "content": error}],
+            "trace": [{"step": "verify", "event_type": "verification_failed", "content": error}],
         }
 
     scored_candidates, scoring_trace = agent._verify_candidates(
@@ -68,17 +68,17 @@ def verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 "repair_hint": repair_hint,
             }
         )
-        scoring_trace.append({"step": "verification_failed", "content": errors[-1]})
+        scoring_trace.append({"step": "verify", "event_type": "verification_failed", "content": errors[-1]})
 
     deterministic_verifications = [
         event
         for event in scoring_trace
-        if str(event.get("step", "")).startswith("verifier_deterministic_")
+        if event.get("step") == "verify" and event.get("event_type") == "deterministic_verifier"
     ]
     llm_fallback_verifications = [
         event
         for event in scoring_trace
-        if str(event.get("step", "")).startswith("verifier_call_")
+        if event.get("step") == "verify" and event.get("event_type") == "llm_verifier"
         and event.get("content", {}).get("verification_mode") == "llm_fallback"
     ]
     verification_report = {
@@ -103,7 +103,6 @@ def verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         state.get("solve_state", {}),
         current_phase="verification",
         verification_status="passed" if accepted else "failed",
-        remaining_budget=dict(route.budgets),
     )
 
     claim_entries: List[Dict[str, Any]] = []
@@ -185,6 +184,7 @@ def verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             )
             claim_record["source_candidate_id"] = candidate.get("candidate_id", 0)
             claim_record["round"] = candidate.get("round", 0)
+            claim_record["answer_formatter_used"] = bool(candidate.get("answer_formatter_used", False))
             claim_entries.append(claim_record)
             if claim_record.get("status") == "verified":
                 verified_claim_entries.append(claim_record)

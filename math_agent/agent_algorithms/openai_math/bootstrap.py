@@ -9,7 +9,8 @@ from fractions import Fraction
 from typing import Any, Dict, List, Tuple
 
 from llm_client import InternChatClient
-from math_agent.answering import answer_extractor, compiler as answer_compiler
+from math_agent.answering import answer_extractor
+from math_agent.agent_algorithms.openai_math.answering import compiler as answer_compiler
 from math_agent.verification import answer_check
 from math_agent.mathmcp import protocol as mathmcp_protocol
 from math_agent.schemas import StructuredResult
@@ -27,8 +28,8 @@ from math_agent.agent_algorithms.openai_math.constants import (
     ROUTE_CLAIM_TYPE_HINTS,
 )
 from math_agent.agent_algorithms.openai_math.prompts import (
-    ANSWER_COMPILER_PROMPT,
     EXTRACT_PROMPT,
+    FINAL_ANSWER_FORMATTER_PROMPT,
     POLICY_PROMPT,
     POLICY_REPAIR_PROMPT,
     VERIFIER_PROMPT,
@@ -43,6 +44,8 @@ from math_agent.schemas import (
     VerificationResult,
 )
 from math_agent.agent_algorithms.openai_math.state import OpenAIMathGraphState
+from math_agent.agent_algorithms.openai_math.reasoning import conversation
+from math_agent.agent_algorithms.openai_math.reasoning.progress_context import ReasoningContext
 
 
 class OpenAIModelAgent:
@@ -53,9 +56,16 @@ class OpenAIModelAgent:
         self.system_prompt = system_prompt
         self.name = name
 
-    def __call__(self, user_content: str, **kwargs: Any) -> ModelResponse:
+    def __call__(
+        self,
+        user_content: str,
+        *,
+        conversation_messages: List[Dict[str, Any]] | None = None,
+        **kwargs: Any,
+    ) -> ModelResponse:
         messages = [
             {"role": "system", "content": self.system_prompt},
+            *list(conversation_messages or []),
             {"role": "user", "content": user_content},
         ]
         return normalize_chat_completion(self.client.chat(messages, **kwargs))
@@ -69,6 +79,11 @@ class OpenAIMathEnvironment:
         self.openai_reason_llm = OpenAIModelAgent(client, POLICY_PROMPT, "openai_reason_llm")
         self.openai_repair_llm = OpenAIModelAgent(client, POLICY_REPAIR_PROMPT, "openai_repair_llm")
         self.openai_extract_llm = OpenAIModelAgent(client, EXTRACT_PROMPT, "openai_extract_llm")
+        self.openai_answer_formatter_llm = OpenAIModelAgent(
+            client,
+            FINAL_ANSWER_FORMATTER_PROMPT,
+            "openai_answer_formatter_llm",
+        )
         self.openai_verifier_agent = OpenAIModelAgent(client, VERIFIER_PROMPT, "openai_verifier_agent")
         self.tool_dispatcher = MathToolDispatcher()
 
@@ -109,6 +124,8 @@ class OpenAIMathEnvironment:
                 "reasoning_rounds": max_reasoning_rounds,
                 "reroutes": max_reroutes,
             },
+            "conversation_messages": [],
+            "method_history": [],
         }
         return {
             **solve_state,
@@ -1106,7 +1123,8 @@ class OpenAIMathEnvironment:
             if not precheck_valid:
                 verify_trace.append(
                     {
-                        "step": f"verifier_precheck_{round_id}_{stable_candidate_id}",
+                        "step": "verify",
+                        "event_type": "precheck",
                         "content": {
                             "round": round_id,
                             "candidate_id": stable_candidate_id,
@@ -1115,19 +1133,15 @@ class OpenAIMathEnvironment:
                             "failure_type": failure_type,
                             "missing_parts": structure["missing_parts"],
                             "issues": structure["issues"],
-                            "repair_hint": "重新调用 answer_compile，生成完整 ANSWER 协议块。",
+                            "repair_hint": "重新提交完整的结构化 Claims，确保每个小问都有明确结论。",
                         },
                     }
                 )
             elif route.verifier_enabled:
-                compiled_artifact = candidate.get("compiled_artifact", {})
-                verification_content = (
-                    compiled_artifact.get("raw_protocol")
-                    if isinstance(compiled_artifact, dict)
-                    else ""
-                )
-                if not str(verification_content or "").strip():
-                    verification_content = candidate.get("content", "")
+                # Verify the answer that will actually be returned. Feeding the
+                # full policy artifact lets correct reasoning hide a bad or
+                # truncated final answer from the verifier.
+                verification_content = answer
                 verifier_score, verify_trace = self._verify_candidate(
                     problem,
                     verification_content,
@@ -1140,7 +1154,7 @@ class OpenAIMathEnvironment:
                 verifier_votes = [
                     bool(event.get("content", {}).get("valid"))
                     for event in verify_trace
-                    if str(event.get("step", "")).startswith("verifier_call_")
+                    if event.get("step") == "verify" and event.get("event_type") == "llm_verifier"
                 ]
                 verifier_disagreement = bool(verifier_votes) and any(verifier_votes) and not all(verifier_votes)
             confidence = 0.65 * verifier_score + 0.35 * consensus_scores.get(candidate["answer"], 0.0)
@@ -1157,7 +1171,6 @@ class OpenAIMathEnvironment:
                     "candidate_id": stable_candidate_id,
                     "source": candidate.get("source", "reason"),
                     "raw_response": candidate.get("raw_response", candidate.get("content", "")),
-                    "raw_answer": candidate.get("raw_answer", ""),
                     "raw_policy_answer": candidate.get("raw_policy_answer", ""),
                     "content": candidate["content"],
                     "policy_artifact": candidate.get("policy_artifact", {}),
@@ -1201,7 +1214,8 @@ class OpenAIMathEnvironment:
         best = max(scored_candidates, key=lambda item: item["confidence_score"])
         trace.append(
             {
-                "step": f"select_final_response_{round_id}",
+                "step": "verify",
+                "event_type": "candidate_selected",
                 "content": {
                     "round": round_id,
                     "candidate_id": best.get("candidate_id", 0),
@@ -1233,7 +1247,8 @@ class OpenAIMathEnvironment:
         if not candidate_pool:
             trace.append(
                 {
-                    "step": "candidate_pool_summary",
+                    "step": "verify",
+                    "event_type": "candidate_pool_summary",
                     "content": {
                         "candidate_count": 0,
                         "accepted_count": 0,
@@ -1260,7 +1275,8 @@ class OpenAIMathEnvironment:
 
         trace.append(
             {
-                "step": "candidate_pool_summary",
+                "step": "verify",
+                "event_type": "candidate_pool_summary",
                 "content": {
                     "candidate_count": len(candidate_pool),
                     "observed_count": len(observed_candidates),
@@ -1281,55 +1297,6 @@ class OpenAIMathEnvironment:
             return selected, best_observed
         return None, best_observed
 
-    @classmethod
-    def _finish(
-        cls,
-        answer: str,
-        trace: List[Dict],
-        state: MathState | None = None,
-        structured_result: StructuredResult | None = None,
-    ) -> Dict:
-        _, protocol_answer = cls._extract_final_answer_details(answer)
-        final_answer = cls._clean_answer(protocol_answer or answer)
-        if not final_answer:
-            final_answer = "UNKNOWN"
-        final_response = cls._clean_answer(final_answer) or "UNKNOWN"
-        if isinstance(structured_result, StructuredResult):
-            _, structured_protocol_answer = cls._extract_final_answer_details(getattr(structured_result, "final_answer", ""))
-            candidate_answer = cls._clean_answer(structured_protocol_answer or getattr(structured_result, "final_answer", ""))
-            if candidate_answer:
-                final_answer = candidate_answer
-                final_response = cls._clean_answer(final_answer) or "UNKNOWN"
-        if structured_result is None:
-            structured_result = StructuredResult.llm(
-                final_answer,
-                subject=(state.routes[-1].get("subject", "general") if state and state.routes else "general"),
-                subfield=(state.routes[-1].get("subfield", "general") if state and state.routes else "general"),
-                confidence=0.0,
-                summary="未获得可验证候选时返回兜底答案。",
-                hint="优先检查路由、规则命中和最终答案抽取是否失败。",
-                metadata={"state_summary": cls._state_summary(state) if state else {}},
-            )
-        else:
-            structured_result.final_answer = final_answer
-            structured_result.metadata = dict(structured_result.metadata or {})
-            structured_result.metadata.setdefault("final_response", final_response)
-        trace.append(
-            {
-                "step": "finalize",
-                "content": {
-                    "final_response": final_response,
-                    "structured_result": structured_result.to_dict(),
-                    "state_summary": cls._state_summary(state) if state else {},
-                },
-            }
-        )
-        return {
-            "final_response": final_response,
-            "structured_result": structured_result.to_dict(),
-            "trace": trace,
-        }
-
     @staticmethod
     def _structured_from_candidate(candidate: Dict, route: RouteDecision) -> StructuredResult:
         return StructuredResult.llm(
@@ -1348,7 +1315,6 @@ class OpenAIMathEnvironment:
                 "round": candidate.get("round", 0),
                 "verifier_profile": candidate.get("verifier_profile", route.verifier_profile),
                 "answer_format": candidate.get("answer_format", route.answer_format),
-                "raw_answer": candidate.get("raw_answer", ""),
                 "raw_policy_answer": candidate.get("raw_policy_answer", ""),
             },
         )
@@ -1362,6 +1328,8 @@ class OpenAIMathEnvironment:
         parsed: ParsedProblem | None = None,
         round_id: int = 0,
         tool_feedback: List[Dict[str, Any]] | None = None,
+        conversation_messages: List[Dict[str, Any]] | None = None,
+        reasoning_context: ReasoningContext | None = None,
     ) -> Tuple[List[Dict], List[Dict]]:
         candidates = []
         trace = []
@@ -1377,11 +1345,13 @@ class OpenAIMathEnvironment:
                 parsed,
                 round_id,
                 tool_feedback=feedback_snapshot,
+                conversation_messages=conversation_messages,
+                reasoning_context=reasoning_context,
             )
+            conversation_turn = policy_artifact.pop("_conversation_turn", {})
             policy_artifact["tool_feedback"] = feedback_snapshot
             policy_artifact["active_tools"] = self._active_tool_names_for_policy(route, parsed)
             compiler_artifact, compiler_event = self._compile_answer(problem, policy_artifact, idx, sample_id, route, parsed, round_id)
-            raw_answer = str(compiler_artifact.get("raw_protocol", "") or "")
             answer = str(compiler_artifact.get("answer", "") or "")
             raw_policy_answer = policy_artifact.get("notes", "") if isinstance(policy_artifact, dict) else ""
             precheck_valid = not self._needs_answer_repair(answer)
@@ -1392,7 +1362,6 @@ class OpenAIMathEnvironment:
                     "source": "answer_compile",
                     "raw_response": policy_artifact.get("original_raw_response", policy_artifact.get("raw_response", "")),
                     "raw_policy_answer": raw_policy_answer,
-                    "raw_answer": raw_answer,
                     "policy_artifact": policy_artifact,
                     "compiled_artifact": compiler_artifact,
                     "tool_feedback": policy_artifact.get("tool_feedback", []),
@@ -1403,6 +1372,7 @@ class OpenAIMathEnvironment:
                     "failure_type": "" if precheck_valid else "invalid_final_answer",
                     "route_subject": route.subject if route else "general",
                     "route_subfield": route.subfield if route else "general",
+                    "conversation_turn": conversation_turn,
                 }
             )
             trace.append(policy_event)
@@ -1427,43 +1397,18 @@ class OpenAIMathEnvironment:
     ) -> str:
         route_summary = ""
         if route:
-            part_text = ""
-            if parsed and parsed.parts:
+            if parsed and len(parsed.parts) > 1:
                 part_lines = [f"{part.label or part.id}. {part.target}" for part in parsed.parts]
-                part_text = "题目子问题：\n" + "\n".join(part_lines) + "\n"
-            route_summary = (
-                f"题型判断：{route.subject}\n"
-                f"子领域判断：{route.subfield}\n"
-                f"小问数量：{route.part_count}\n"
-                f"多问题格式：{route.answer_format}\n"
-                f"候选路线：{', '.join(subroute.method for subroute in route.subroutes) or 'direct_reasoning'}\n"
-                f"能力域：{', '.join(route.capabilities) or 'none'}\n"
-                f"可用工具：{', '.join(route.need_tools) or 'none'}\n"
-                f"必需证据：{', '.join(route.required_evidence) or 'none'}\n"
-                f"验证画像：{route.verifier_profile}\n"
-                f"答案格式：{route.answer_format}\n"
-                f"{part_text}"
-            )
-            route_summary += (
-                "Capability route package:\n"
-                f"subject_candidates: {json.dumps(route.subject_candidates, ensure_ascii=False)}\n"
-                f"method_candidates: {json.dumps(route.method_candidates, ensure_ascii=False)}\n"
-                f"skills: {json.dumps(route.skills, ensure_ascii=False)}\n"
-                f"capabilities: {json.dumps(route.capabilities, ensure_ascii=False)}\n"
-                f"required_evidence: {json.dumps(route.required_evidence, ensure_ascii=False)}\n"
-                f"tools: {json.dumps(route.need_tools, ensure_ascii=False)}\n"
-                f"knowledge_cards: {json.dumps(route.knowledge_cards, ensure_ascii=False)}\n"
-                f"verifiers: {json.dumps(route.verifiers, ensure_ascii=False)}\n"
-                f"budgets: {json.dumps(route.budgets, ensure_ascii=False)}\n"
-                "The route package is a resource guide, not a fixed solving path. The policy agent decides the actual steps.\n"
-            )
+                route_summary += "当前小问：\n" + "\n".join(part_lines) + "\n"
+            if route.required_evidence:
+                route_summary += f"关键计算证据要求：{', '.join(route.required_evidence)}\n"
         rule_summary = ""
         if rule_context:
             rule_names = [rule["name"] for rule in rule_context.applicable_rules]
-            rule_summary = (
-                f"可用规则：{', '.join(rule_names) or 'none'}\n"
-                f"禁止步骤：{'; '.join(rule_context.forbidden_steps)}\n"
-            )
+            if rule_names:
+                rule_summary += f"可用规则：{', '.join(rule_names)}\n"
+            if rule_context.forbidden_steps:
+                rule_summary += f"禁止步骤：{'; '.join(rule_context.forbidden_steps)}\n"
         return route_summary + rule_summary
 
     def _build_policy_prompt(
@@ -1474,12 +1419,19 @@ class OpenAIMathEnvironment:
         parsed: ParsedProblem | None,
         round_id: int,
         sample_id: int,
+        reasoning_context: ReasoningContext | None = None,
     ) -> str:
         route_summary = self._policy_route_summary(route, parsed, rule_context)
+        if reasoning_context is not None:
+            problem_and_progress = (
+                "当前求解状态：\n"
+                f"{json.dumps(reasoning_context.to_dict(), ensure_ascii=False)}\n\n"
+            )
+        else:
+            problem_and_progress = f"题目：\n{problem}\n\n"
         return (
-            f"题目：\n{problem}\n\n"
+            f"{problem_and_progress}"
             f"{route_summary}"
-            f"当前轮次：{round_id}，候选编号：{sample_id}\n"
             "返回一条符合系统消息中唯一 Schema 的 MathMCP 动作。\n"
             "若缺少必需计算证据，使用 call_tools；已有完整结论时使用 submit_answer。\n"
         )
@@ -1503,24 +1455,6 @@ class OpenAIMathEnvironment:
             "下面是原始输出尾部。请按系统消息中的唯一 MathMCP Schema 修复动作。\n"
             "只整理已经出现的工具请求和数学结论，不要重新解题或补充新信息。\n\n"
             f"原始输出尾部：\n{response_tail}\n"
-        )
-
-    def _augment_policy_prompt_with_tools(
-        self,
-        prompt: str,
-        route: RouteDecision | None = None,
-        parsed: ParsedProblem | None = None,
-        tool_feedback: List[Dict[str, Any]] | None = None,
-    ) -> str:
-        tool_hints = self._tool_hints_for_policy(route, parsed)
-        tool_manual = self.tool_dispatcher.manual_for(tool_hints, limit=8)
-        return (
-            f"{prompt}\n\n"
-            "本题已开放的数学工具：\n"
-            f"{json.dumps(tool_manual, ensure_ascii=False, indent=2)}\n\n"
-            "已有工具反馈：\n"
-            f"{json.dumps(tool_feedback or [], ensure_ascii=False, indent=2)}\n\n"
-            "只能调用上述工具。不得伪造工具结果。需要计算时把请求写入 tool_calls。\n"
         )
 
     def _active_tool_names_for_policy(
@@ -1636,11 +1570,20 @@ class OpenAIMathEnvironment:
         parsed: ParsedProblem | None = None,
         round_id: int = 0,
         tool_feedback: List[Dict[str, Any]] | None = None,
+        conversation_messages: List[Dict[str, Any]] | None = None,
+        reasoning_context: ReasoningContext | None = None,
     ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
-        prompt = self._build_policy_prompt(problem, route, rule_context, parsed, round_id, sample_id)
+        prompt = self._build_policy_prompt(
+            problem,
+            route,
+            rule_context,
+            parsed,
+            round_id,
+            sample_id,
+            reasoning_context,
+        )
         openai_tools = []
         if self.config.enable_dynamic_tools:
-            prompt = self._augment_policy_prompt_with_tools(prompt, route, parsed, tool_feedback)
             openai_tools = self.tool_dispatcher.openai_tools(self._tool_hints_for_policy(route, parsed), limit=8)
         try:
             request_kwargs: Dict[str, Any] = {
@@ -1649,7 +1592,11 @@ class OpenAIMathEnvironment:
             }
             if openai_tools:
                 request_kwargs["tools"] = openai_tools
-            model_response = self.openai_reason_llm(prompt, **request_kwargs)
+            model_response = self.openai_reason_llm(
+                prompt,
+                conversation_messages=conversation_messages,
+                **request_kwargs,
+            )
         except Exception as exc:
             policy_artifact = {
                 "status": "partial",
@@ -1677,7 +1624,8 @@ class OpenAIMathEnvironment:
                 "normalized_response": "",
             }
             event = {
-                "step": f"openai_reason_llm_{round_id}_{sample_id}",
+                "step": f"reason_{round_id}",
+                "event_type": "model_response",
                 "content": {
                     "idx": idx,
                     "round": round_id,
@@ -1696,6 +1644,10 @@ class OpenAIMathEnvironment:
             return policy_artifact, event
         response = model_response.content or ""
         policy_artifact = self._parse_model_action(model_response, route, parsed)
+        policy_artifact["_conversation_turn"] = {
+            "user_content": f"第 {round_id} 轮：根据当前求解状态选择下一步动作。",
+            "model_response": model_response,
+        }
         repair_response = ""
         repair_artifact = None
         meaningful_conclusions = [
@@ -1732,7 +1684,8 @@ class OpenAIMathEnvironment:
                 policy_artifact["repair_error"] = f"{type(exc).__name__}: {exc}"
                 repair_artifact = None
                 event = {
-                    "step": f"openai_reason_llm_{round_id}_{sample_id}",
+                    "step": f"reason_{round_id}",
+                    "event_type": "model_response",
                     "content": {
                         "idx": idx,
                         "round": round_id,
@@ -1754,6 +1707,10 @@ class OpenAIMathEnvironment:
             repair_artifact = self._parse_model_action(repair_model_response, route, parsed)
             if repair_artifact.get("parse_ok", False):
                 policy_artifact = repair_artifact
+                policy_artifact["_conversation_turn"] = {
+                    "user_content": f"第 {round_id} 轮：修复上一条动作的协议格式。",
+                    "model_response": repair_model_response,
+                }
                 policy_artifact["repair_attempted"] = True
                 policy_artifact["repair_used"] = True
                 policy_artifact["original_raw_response"] = response
@@ -1766,7 +1723,8 @@ class OpenAIMathEnvironment:
                 policy_artifact["repair_raw_response"] = repair_response
                 policy_artifact["repair_parse_ok"] = False
         event = {
-            "step": f"openai_reason_llm_{round_id}_{sample_id}",
+            "step": f"reason_{round_id}",
+            "event_type": "model_response",
             "content": {
                 "idx": idx,
                 "round": round_id,
@@ -1782,6 +1740,7 @@ class OpenAIMathEnvironment:
                 "repair_used": bool(policy_artifact.get("repair_used", False)),
                 "repair_reason": "parse_failed_or_empty_conclusions" if needs_repair else "",
                 "repair_parse_ok": bool(repair_artifact and repair_artifact.get("parse_ok", False)),
+                "context": conversation.diagnostics(list(conversation_messages or [])),
             },
         }
         return policy_artifact, event
@@ -2266,7 +2225,8 @@ class OpenAIMathEnvironment:
         round_id: int = 0,
     ) -> Tuple[Dict[str, Any], Dict]:
         compiler_artifact, event = answer_compiler.compile_answer(policy_artifact, route, parsed)
-        event["step"] = f"answer_compile_{round_id}_{sample_id}"
+        event["step"] = f"reason_{round_id}"
+        event["event_type"] = "answer_compiled"
         if isinstance(event.get("content"), dict):
             event["content"] = {
                 "round": round_id,
@@ -2290,12 +2250,12 @@ class OpenAIMathEnvironment:
         round_id: int = 0,
     ) -> Tuple[Tuple[str, str], Dict]:
         compiler_artifact, event = self._compile_answer(problem, candidate, idx, sample_id, route, parsed, round_id)
-        event["step"] = f"answer_repair_{round_id}_{sample_id}"
+        event["step"] = "repair"
+        event["event_type"] = "answer_repaired"
         answer = str(compiler_artifact.get("answer", "") or "")
-        raw_answer = str(compiler_artifact.get("raw_protocol", "") or "")
         if self._needs_answer_repair(answer):
             return ("", ""), event
-        return (raw_answer, answer), event
+        return (answer, answer), event
 
     @staticmethod
     def _verifier_allows_llm_fallback(route: RouteDecision | None) -> bool:
@@ -2392,7 +2352,7 @@ class OpenAIMathEnvironment:
                 "message": "Candidate final answer does not match the answer extracted from the candidate solution.",
             }
         ]
-        repair_hint = "候选解答中的最终答案与答案协议块不一致，请重新整理最终答案。"
+        repair_hint = "候选解答与结构化 Claim 结论不一致，请重新整理 Claim。"
         if not self._verifier_allows_llm_fallback(route):
             return (
                 VerificationResult(verdict="B", valid=False, issues=issues, repair_hint=repair_hint),
@@ -2425,7 +2385,8 @@ class OpenAIMathEnvironment:
         if self._needs_answer_repair(candidate_answer):
             return 0.0, [
                 {
-                    "step": f"verifier_precheck_{round_id}_{candidate_id}",
+                    "step": "verify",
+                    "event_type": "precheck",
                     "content": {
                         "round": round_id,
                         "candidate_id": candidate_id,
@@ -2437,14 +2398,15 @@ class OpenAIMathEnvironment:
                                 "message": "Candidate final answer is empty, incomplete, or a process word.",
                             }
                         ],
-                        "repair_hint": "重新调用 answer_compile，生成明确的 ANSWER 协议块。",
+                        "repair_hint": "重新提交包含明确数学结论的结构化 Claims。",
                     },
                 }
             ]
         deterministic_result, evidence, needs_llm = self._deterministic_verification_stage(candidate, candidate_answer, route)
         trace.append(
             {
-                "step": f"verifier_deterministic_{round_id}_{candidate_id}",
+                "step": "verify",
+                "event_type": "deterministic_verifier",
                 "content": {
                     "round": round_id,
                     "candidate_id": candidate_id,
@@ -2501,10 +2463,12 @@ class OpenAIMathEnvironment:
                 )
                 trace.append(
                     {
-                        "step": f"verifier_call_{round_id}_{candidate_id}_{vote_id}",
+                        "step": "verify",
+                        "event_type": "llm_verifier",
                         "content": {
                             "round": round_id,
                             "candidate_id": candidate_id,
+                            "vote_id": vote_id,
                             "candidate_answer": candidate_answer,
                             "route_subject": route.subject if route else "general",
                             "route_subfield": route.subfield if route else "general",
@@ -2525,10 +2489,12 @@ class OpenAIMathEnvironment:
             votes.append(parsed.valid)
             trace.append(
                 {
-                    "step": f"verifier_call_{round_id}_{candidate_id}_{vote_id}",
+                    "step": "verify",
+                    "event_type": "llm_verifier",
                     "content": {
                         "round": round_id,
                         "candidate_id": candidate_id,
+                        "vote_id": vote_id,
                         "candidate_answer": candidate_answer,
                         "route_subject": route.subject if route else "general",
                         "route_subfield": route.subfield if route else "general",
@@ -2896,29 +2862,6 @@ class OpenAIMathEnvironment:
         if "INCORRECT" in words:
             return False
         return "CORRECT" in words
-
-    @classmethod
-    def _extract_final_answer(cls, text: str) -> str:
-        _, answer = answer_extractor.structured_extract(text, None)
-        if answer:
-            return answer
-        return ""
-
-    @classmethod
-    def _extract_final_answer_details(cls, text: str) -> Tuple[str, str]:
-        return answer_extractor.extract_final_answer_details(text)
-
-    @classmethod
-    def _extract_protocol_answer_details(cls, text: str, route: RouteDecision | None = None) -> Tuple[str, str]:
-        return answer_extractor.structured_extract(text, route)
-
-    @staticmethod
-    def _answer_protocol_block(text: str) -> str:
-        return answer_extractor.answer_protocol_block(text)
-
-    @classmethod
-    def _parse_answer_protocol_parts(cls, block: str) -> Dict[int, str]:
-        return answer_extractor.parse_answer_protocol_parts(block)
 
     @staticmethod
     def _preview(text: str, limit: int = 800) -> str:

@@ -45,6 +45,7 @@ def build_route_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "trace": [
             {
                 "step": "route",
+                "event_type": "route_selected",
                 "content": {
                     "subject": route.subject,
                     "subfield": route.subfield,

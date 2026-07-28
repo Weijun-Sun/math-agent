@@ -25,6 +25,7 @@ def build_rule_context_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "trace": [
             {
                 "step": "context",
+                "event_type": "context_assembled",
                 "content": {
                     "applicable_rules": [
                         str(rule.get("name") or "")

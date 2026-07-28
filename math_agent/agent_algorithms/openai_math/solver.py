@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict
+from typing import Any, Dict, Mapping
 
 from llm_client import InternChatClient
 
@@ -20,6 +20,26 @@ def _adapt_client(client: Any) -> InternChatClient | Any:
     if callable(getattr(client, "chat", None)):
         return client
     raise TypeError("OpenAIMathSolver requires a client with a callable chat() method.")
+
+
+def _adapt_config(config: Any) -> AgentConfig:
+    """Convert entry-layer or foreign algorithm settings to OpenAI-Math config."""
+
+    if config is None:
+        return AgentConfig()
+    if isinstance(config, AgentConfig):
+        return config
+
+    allowed = set(AgentConfig.__dataclass_fields__)
+    if isinstance(config, Mapping):
+        values = {key: value for key, value in config.items() if key in allowed}
+    else:
+        values = {
+            key: getattr(config, key)
+            for key in allowed
+            if hasattr(config, key)
+        }
+    return AgentConfig(**values)
 
 
 @dataclass
@@ -40,7 +60,7 @@ class OpenAIMathSolver:
     algorithm_version: str = "1.0"
 
     def __post_init__(self) -> None:
-        self.config = self.config or AgentConfig()
+        self.config = _adapt_config(self.config)
         self.client = _adapt_client(self.client)
         self._environment = build_environment(self.client, self.config)
         self._workflow = build_workflow(self._environment)
@@ -65,6 +85,16 @@ class OpenAIMathSolver:
             "session_id": session_id,
             "protocol_version": mathmcp_protocol.PROTOCOL_VERSION,
             "solve_state": self._environment._initial_solve_state(problem, metadata, session_id=session_id),
+            "trace": [
+                {
+                    "step": "input",
+                    "event_type": "problem_received",
+                    "content": {
+                        "idx": metadata.get("idx", 0),
+                        "problem": problem,
+                    },
+                }
+            ],
         }
 
     def _graph_error_state(self, exc: Exception, graph_state: OpenAIMathGraphState) -> Dict[str, Any]:
@@ -85,8 +115,10 @@ class OpenAIMathSolver:
                 },
             ).to_dict(),
             "trace": [
+                *list(graph_state.get("trace", []) or []),
                 {
                     "step": "graph_error",
+                    "event_type": "workflow_failed",
                     "content": {
                         "error": f"{type(exc).__name__}: {exc}",
                         "state_summary": state_summary,
