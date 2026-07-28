@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from .action_validator import validate_action, validate_action_request
-from .claim_verifier import ClaimVerifier
+from .conclusion_verifier import ConclusionVerifier
 from .error_codes import ERROR_CODES, MathMCPError, build_error
 from .event_log import MathMCPEventLog, MathMCPEvent
 from .evidence_ledger import EvidenceLedger

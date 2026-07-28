@@ -4,8 +4,7 @@
 
 ## 文件说明
 
-- `action.py`：动作请求结构。
-- `evidence.py`：证据和结论结构。
+- `model_response_adapter.py`：把 OpenAI SDK 响应规范化为共享模型响应结构。
 - `problem.py`：题目与题面结构。
 - `result.py`：最终结果结构。
 - `route.py`：路由结果结构。

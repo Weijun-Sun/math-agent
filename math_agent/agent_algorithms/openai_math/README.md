@@ -1,4 +1,4 @@
-﻿# 本文件说明 OpenAI-Math 算法目录的职责、结构和核心文件分工。
+# 本文件说明 OpenAI-Math 算法目录的职责、结构和核心文件分工。
 
 # openai_math 目录说明
 
@@ -6,23 +6,33 @@
 
 ## 目录结构
 
-- `nodes/`：流程节点实现，由 `workflow.py` 统一编排
-- `routing/`：题目路由与能力调度
-- `reasoning/`：模型侧推理、动作解析、候选管理
-- `policies/`：预算、动作、证据、路由等确定性策略
-- `answering/`：统一整理主循环和接力求解的答案、解析固定标记并编排 Claims
-- `verification/`：本算法内部的验证规划与管理
+- `nodes/`：完整的流程阶段实现；读题、路由、推理、执行、验证和恢复逻辑均由对应节点负责
+- `reasoning/`：节点共享的动作解析、对话窗口和进度上下文，不负责隐藏流程循环
+- `answering/`：统一整理主循环和接力求解的答案、解析固定标记并编排 `MathConclusion`
 
 ## 核心文件
 
 - `solver.py`：算法执行器，负责组装依赖、构建工作流、初始化状态并启动求解
-- `bootstrap.py`：环境装配，承载 `ReasoningAgent`、LLM 子代理、状态辅助方法和节点调用的内部能力
-- `workflow.py`：流程拓扑定义，只负责节点和边
+- `bootstrap.py`：启动时装配 LLM 子代理、配置和工具调度器，不承载阶段业务
+- `workflows/`：工作流拓扑与选择入口；题意理解后切换普通题或证明题流程
 - `state.py`：本算法状态结构
 - `config.py`：算法配置
 - `constants.py`：常量定义
 - `prompts.py`：提示词文本
 - `__init__.py`：算法包入口
+
+## 节点职责
+
+- `extract.py`：调用读题模型、校验结构并提供启发式降级
+- `route.py`：选择领域、方法、工具、证据类型、验证器和预算
+- `context.py`：检索本题规则并生成禁止步骤
+- `reason.py`：每次只调用一次模型并生成一个 MathMCP `ActionRequest`
+- `execute.py`：执行已校验工具请求并提交 `ToolEvidence`
+- `format_answer.py`：把主循环或接力候选整理成统一答案
+- `verify.py`：先做确定性结构和证据校验，再核对数学答案
+- `recover.py`：根据状态和预算选择修复、重路由、接力或结束
+- `fallback_reason.py`：主循环失败后基于已有事实进行一次接力求解
+- `finalize.py`：只从 `verified_conclusions` 生成正式结果
 
 ## 节点传输契约
 
@@ -48,5 +58,5 @@ reason / fallback_reason
 -> recover / finalize
 ```
 
-`format_answer` 调用低温、关闭深度思考的整理模型，要求按 `ANSWER_BEGIN`、`PART_n`、`ANSWER_END` 标记输出。代码只截取标记内容并回写 Claims；未经过该节点的候选不能写入 `final_response`。
+`format_answer` 调用低温、关闭深度思考的整理模型，要求按 `ANSWER_BEGIN`、`PART_n`、`ANSWER_END` 标记输出。代码只截取标记内容并回写 `MathConclusion`；未经过该节点的候选不能写入 `final_response`。
 

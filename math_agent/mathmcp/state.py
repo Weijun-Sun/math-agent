@@ -14,8 +14,8 @@ class MathMCPState:
     route: Dict[str, Any] = field(default_factory=dict)
     active_capabilities: List[str] = field(default_factory=list)
     active_tools: List[str] = field(default_factory=list)
-    observations: Dict[str, Dict[str, Any]] = field(default_factory=dict)
-    claims: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    tool_evidence: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    conclusions: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     current_phase: str = "initialize"
     max_tool_calls: int = 0
     used_tool_calls: int = 0
@@ -25,9 +25,9 @@ class MathMCPState:
     used_reroutes: int = 0
     verification_status: str = "pending"
     remaining_budget: Dict[str, int] = field(default_factory=dict)
-    verified_claims: Dict[str, Dict[str, Any]] = field(default_factory=dict)
-    failed_claims: Dict[str, Dict[str, Any]] = field(default_factory=dict)
-    unresolved_claims: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    verified_conclusions: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    failed_conclusions: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    unresolved_conclusions: Dict[str, Dict[str, Any]] = field(default_factory=dict)
 
     def remaining_tool_calls(self) -> int:
         return max(0, self.max_tool_calls - self.used_tool_calls)
@@ -54,8 +54,8 @@ class MathMCPState:
             "route": dict(self.route),
             "active_capabilities": list(self.active_capabilities),
             "active_tools": list(self.active_tools),
-            "observations": dict(self.observations),
-            "claims": dict(self.claims),
+            "tool_evidence": dict(self.tool_evidence),
+            "conclusions": dict(self.conclusions),
             "current_phase": self.current_phase,
             "max_tool_calls": self.max_tool_calls,
             "used_tool_calls": self.used_tool_calls,
@@ -65,9 +65,9 @@ class MathMCPState:
             "used_reroutes": self.used_reroutes,
             "verification_status": self.verification_status,
             "remaining_budget": dict(self.remaining_budget),
-            "verified_claims": dict(self.verified_claims),
-            "failed_claims": dict(self.failed_claims),
-            "unresolved_claims": dict(self.unresolved_claims),
+            "verified_conclusions": dict(self.verified_conclusions),
+            "failed_conclusions": dict(self.failed_conclusions),
+            "unresolved_conclusions": dict(self.unresolved_conclusions),
         }
 
 

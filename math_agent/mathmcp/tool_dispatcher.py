@@ -193,6 +193,33 @@ class MathToolDispatcher:
     def active_tool_names(self, tool_hints: list[str] | None = None, limit: int = 8) -> list[str]:
         return [spec.name for spec in self._select_tools(tool_hints or [], limit=limit)]
 
+    def available_tool_names(self) -> list[str]:
+        """Return every model-callable tool registered by the host."""
+
+        return sorted(
+            spec.name
+            for spec in self.registry.values()
+            if spec.exposure == "reasoning"
+        )
+
+    def has_available_tool(self, tool_name: str) -> bool:
+        spec = self.registry.get(str(tool_name or "").strip())
+        return spec is not None and spec.exposure == "reasoning"
+
+    def openai_tools_for_names(self, tool_names: list[str]) -> list[JsonDict]:
+        """Export exactly the active whitelist in OpenAI tool format."""
+
+        selected: list[ToolSpec] = []
+        seen: set[str] = set()
+        for raw_name in tool_names:
+            name = str(raw_name or "").strip()
+            spec = self.registry.get(name)
+            if not name or name in seen or spec is None or spec.exposure != "reasoning":
+                continue
+            seen.add(name)
+            selected.append(spec)
+        return [self._openai_tool(spec) for spec in selected]
+
     @staticmethod
     def _failure(
         request_id: str,

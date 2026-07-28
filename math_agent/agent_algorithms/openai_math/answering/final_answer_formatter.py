@@ -50,7 +50,7 @@ def build_prompt(
     expected_count: int,
 ) -> str:
     policy = candidate.get("policy_artifact", {})
-    claims = policy.get("derived_conclusions", []) if isinstance(policy, dict) else []
+    conclusions = policy.get("conclusions", []) if isinstance(policy, dict) else []
     raw_response = str(candidate.get("raw_response") or "")[-6000:]
     current_answer = str(candidate.get("answer") or "")
     part_template = "\n".join(
@@ -63,7 +63,7 @@ def build_prompt(
         "不要输出解释、标题、置信度、验证意见或新的计算过程。\n\n"
         f"原题：\n{problem}\n\n"
         f"当前编排答案：\n{current_answer}\n\n"
-        f"结构化结论：\n{json.dumps(claims, ensure_ascii=False, default=str)}\n\n"
+        f"结构化结论：\n{json.dumps(conclusions, ensure_ascii=False, default=str)}\n\n"
         f"原始求解输出：\n{raw_response}\n\n"
         "必须严格使用下面的标记格式，只输出这一段：\n"
         f"{ANSWER_BEGIN}\n{part_template}\n{ANSWER_END}\n"
@@ -95,25 +95,25 @@ def extract_marked_parts(text: str, expected_count: int) -> tuple[Dict[int, str]
     return parts, ""
 
 
-def _source_claims_by_part(
+def _source_conclusions_by_part(
     policy_artifact: Dict[str, Any],
     *,
     expected_count: int,
 ) -> Dict[int, Dict[str, Any]]:
-    claims = policy_artifact.get("derived_conclusions", [])
+    conclusions = policy_artifact.get("conclusions", [])
     result: Dict[int, Dict[str, Any]] = {}
-    if not isinstance(claims, list):
+    if not isinstance(conclusions, list):
         return result
-    for index, claim in enumerate(claims, start=1):
-        if not isinstance(claim, dict):
+    for index, conclusion in enumerate(conclusions, start=1):
+        if not isinstance(conclusion, dict):
             continue
         try:
-            part_id = int(claim.get("part_id", index))
+            part_id = int(conclusion.get("part_id", index))
         except (TypeError, ValueError):
             part_id = index
         if expected_count == 1:
             part_id = 1
-        result[part_id] = claim
+        result[part_id] = conclusion
     return result
 
 
@@ -129,25 +129,24 @@ def apply_parts(
     if not isinstance(policy, dict):
         policy = {}
     policy = dict(policy)
-    source_claims = _source_claims_by_part(policy, expected_count=len(parts))
-    new_claims = []
+    source_conclusions = _source_conclusions_by_part(policy, expected_count=len(parts))
+    new_conclusions = []
     for part_id in sorted(parts):
-        source_claim = dict(source_claims.get(part_id, {}))
-        source_claim.update(
+        source_conclusion = dict(source_conclusions.get(part_id, {}))
+        source_conclusion.update(
             {
                 "part_id": part_id,
                 "content": parts[part_id],
-                "conclusion": parts[part_id],
             }
         )
-        source_claim.setdefault("role", "logical")
-        source_claim.setdefault("claim_type", "logical")
-        source_claim.setdefault("evidence_refs", [])
-        source_claim.setdefault("depends_on", [])
-        new_claims.append(source_claim)
+        source_conclusion.setdefault("role", "logical")
+        source_conclusion.setdefault("conclusion_type", "logical")
+        source_conclusion.setdefault("evidence_ids", [])
+        source_conclusion.setdefault("depends_on", [])
+        new_conclusions.append(source_conclusion)
 
     policy["action"] = "submit_answer"
-    policy["derived_conclusions"] = new_claims
+    policy["conclusions"] = new_conclusions
     policy["answer_formatter_used"] = True
     compiler_artifact, _ = answer_compiler.compile_answer(policy, route, parsed)
     answer = str(compiler_artifact.get("answer") or "").strip()

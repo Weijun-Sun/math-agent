@@ -13,6 +13,7 @@ def parse_action_request(
     *,
     session_id: str,
     active_tools: Iterable[str],
+    available_tools: Iterable[str] | None = None,
     remaining_tool_calls: int | None,
 ):
     request = mathmcp_protocol.build_action_request(
@@ -36,6 +37,7 @@ def parse_action_request(
     error = validate_action_request(
         request,
         active_tools=active_tools,
+        available_tools=available_tools,
         remaining_tool_calls=remaining_tool_calls,
     )
     return request, error
