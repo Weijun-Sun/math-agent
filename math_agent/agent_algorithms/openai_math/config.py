@@ -28,7 +28,7 @@ class AgentConfig:
     answer_formatter_max_tokens: int = 2048
     max_conversation_messages: int = 12
     max_conversation_chars: int = 16000
-    max_rounds: int = 2
+    max_rounds: int = 5
     max_tool_rounds: int = 2
     max_tool_calls_per_round: int = 3
     max_fallback_calls: int = 1

@@ -323,6 +323,11 @@ def _operations_for_name(function_name: str) -> tuple[str, ...]:
         "count",
         "test",
         "check",
+        "curvature",
+        "frenet",
+        "arc_length",
+        "tree",
+        "recurrence",
     )
     operations = [marker for marker in operation_markers if marker in function_name or marker in tokens]
     return tuple(dict.fromkeys(operations or tokens[:2]))
@@ -345,6 +350,13 @@ def _subfields_for_name(function_name: str) -> tuple[str, ...]:
         "trig": "三角函数",
         "quadratic": "二次式",
         "congruence": "同余",
+        "curve": "微分几何-空间曲线",
+        "surface": "微分几何-曲面",
+        "curvature": "微分几何-曲率",
+        "frenet": "微分几何-Frenet 标架",
+        "tree": "图论-树",
+        "recurrence": "离散数学-递推",
+        "fibonacci": "离散数学-递推",
     }
     subfields = [label for marker, label in mapping.items() if marker in function_name]
     return tuple(dict.fromkeys(subfields))

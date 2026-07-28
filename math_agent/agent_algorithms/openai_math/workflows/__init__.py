@@ -1,0 +1,71 @@
+# OpenAI-Math 工作流入口：读题后选择普通题工作流或证明题工作流。
+from __future__ import annotations
+
+from typing import Any, Dict
+
+from langgraph.graph import END, START, StateGraph
+
+from ..nodes import extract as node_extract
+from ..state import OpenAIMathGraphState, merge_solve_state, parsed_problem_from_graph_state
+from .general import build_general_workflow
+from .proof import build_proof_workflow
+
+
+PROOF_ANSWER_TYPES = {"proof", "construction", "counterexample"}
+
+
+def select_workflow(state: Dict[str, Any]) -> str:
+    """Select a workflow from the normalized problem description."""
+
+    parsed = parsed_problem_from_graph_state(state)
+    if str(parsed.answer_format or "").strip().lower() == "proof":
+        return "proof"
+    if any(str(part.answer_type or "").strip().lower() in PROOF_ANSWER_TYPES for part in parsed.parts):
+        return "proof"
+    return "general"
+
+
+def _build_extract_workflow(agent: Any):
+    graph = StateGraph(OpenAIMathGraphState)
+    graph.add_node("extract", lambda state: node_extract.extract_problem_node(agent, state))
+    graph.add_edge(START, "extract")
+    graph.add_edge("extract", END)
+    return graph.compile()
+
+
+class RoutedOpenAIMathWorkflow:
+    """Run extraction once, then delegate to exactly one complete sub-workflow."""
+
+    def __init__(self, agent: Any) -> None:
+        self.extract = _build_extract_workflow(agent)
+        self.general = build_general_workflow(agent)
+        self.proof = build_proof_workflow(agent)
+
+    def invoke(self, state: OpenAIMathGraphState) -> Dict[str, Any]:
+        extracted = self.extract.invoke(state)
+        workflow_name = select_workflow(extracted)
+        solve_state = merge_solve_state(
+            extracted.get("solve_state", {}),
+            selected_workflow=workflow_name,
+        )
+        routed_state = {
+            **extracted,
+            "solve_state": solve_state,
+            "trace": [
+                *list(extracted.get("trace", []) or []),
+                {
+                    "step": "workflow_select",
+                    "event_type": "workflow_selected",
+                    "content": {"workflow": workflow_name},
+                },
+            ],
+        }
+        workflow = self.proof if workflow_name == "proof" else self.general
+        return workflow.invoke(routed_state)
+
+
+def build_workflow(agent: Any) -> RoutedOpenAIMathWorkflow:
+    return RoutedOpenAIMathWorkflow(agent)
+
+
+__all__ = ["PROOF_ANSWER_TYPES", "RoutedOpenAIMathWorkflow", "build_workflow", "select_workflow"]
