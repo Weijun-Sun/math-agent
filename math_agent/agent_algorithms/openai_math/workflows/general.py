@@ -55,7 +55,11 @@ def build_general_workflow(agent: Any):
     graph.add_conditional_edges(
         "recover",
         lambda state: node_recover.after_recover(agent, state),
-        {"reason": "reason", "finalize": "finalize"},
+        {
+            "reason": "reason",
+            "fallback_reason": "fallback_reason",
+            "finalize": "finalize",
+        },
     )
     graph.add_edge("fallback_reason", "format_answer")
     graph.add_edge("reroute", "reason")
