@@ -87,7 +87,6 @@ def recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
 
 def after_recover(agent: Any, state: Dict[str, Any]) -> str:
-    del agent
     report = state_value(state, "verification_report", {}) or {}
     if isinstance(report, dict) and report.get("passed") is True:
         return "finalize"
@@ -96,7 +95,33 @@ def after_recover(agent: Any, state: Dict[str, Any]) -> str:
     remaining = dict(state_value(state, "remaining_budget", {}) or {})
     if safe_int(remaining.get("reasoning_rounds"), 0) > 0:
         return "reason"
+    if bool(agent.config.enable_fallback_reason) and not _has_finalizable_answer(agent, state):
+        return "fallback_reason"
     return "finalize"
+
+
+def _has_finalizable_answer(agent: Any, state: Dict[str, Any]) -> bool:
+    if bool(agent.config.enable_verifier):
+        return False
+
+    candidate_answer = str(state_value(state, "policy_candidate_answer", "") or "").strip()
+    if candidate_answer and candidate_answer.upper() != "UNKNOWN":
+        return True
+
+    candidates = state_value(state, "compiled_candidates", []) or []
+    if not isinstance(candidates, list):
+        return False
+    for candidate in candidates:
+        if not isinstance(candidate, dict):
+            continue
+        compiled = candidate.get("compiled_artifact", {}) or {}
+        if not isinstance(compiled, dict):
+            compiled = {}
+        for value in (candidate.get("answer"), compiled.get("answer"), candidate.get("content")):
+            answer = str(value or "").strip()
+            if answer and answer.upper() != "UNKNOWN":
+                return True
+    return False
 
 
 def reroute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:

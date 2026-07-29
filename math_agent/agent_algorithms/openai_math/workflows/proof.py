@@ -64,6 +64,7 @@ def build_proof_workflow(agent: Any):
         lambda state: node_proof_recover.after_proof_recover(agent, state),
         {
             "proof_reason": "proof_reason",
+            "proof_fallback": "proof_fallback",
             "proof_finalize": "proof_finalize",
         },
     )

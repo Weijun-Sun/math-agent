@@ -28,6 +28,8 @@ def proof_recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         decision = "proof_finalize"
     elif remaining_rounds > 0:
         decision = "proof_reason"
+    elif bool(agent.config.enable_fallback_reason) and not _has_finalizable_proof(agent, state):
+        decision = "proof_fallback"
     else:
         decision = "proof_finalize"
 
@@ -58,7 +60,25 @@ def proof_recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 def after_proof_recover(agent: Any, state: Dict[str, Any]) -> str:
     del agent
     decision = str(state_value(state, "proof_recovery_decision", "proof_finalize") or "proof_finalize")
-    return decision if decision in {"proof_reason", "proof_finalize"} else "proof_finalize"
+    return decision if decision in {"proof_reason", "proof_fallback", "proof_finalize"} else "proof_finalize"
+
+
+def _has_finalizable_proof(agent: Any, state: Dict[str, Any]) -> bool:
+    verified = state_value(state, "verified_conclusions", {}) or {}
+    verified_items = verified.values() if isinstance(verified, dict) else verified
+    if any(
+        isinstance(item, dict) and item.get("status") == "verified"
+        for item in verified_items
+    ):
+        return True
+    if bool(agent.config.enable_verifier):
+        return False
+    submissions = state_value(state, "proof_submissions", []) or []
+    return any(
+        isinstance(item, dict)
+        and bool(str(item.get("content") or item.get("proof") or "").strip())
+        for item in submissions
+    )
 
 
 def proof_reroute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
