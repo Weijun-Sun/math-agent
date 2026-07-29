@@ -19,6 +19,7 @@
 - `bootstrap.py`：环境装配，承载 `ReasoningAgent`、LLM 子代理、状态辅助方法和节点调用的内部能力
 - `workflow.py`：流程拓扑定义，只负责节点和边
 - `state.py`：本算法状态结构
+- `problem.py`：DRT-Math 自己使用的题目结构
 - `config.py`：算法配置
 - `constants.py`：常量定义
 - `prompts.py`：提示词文本

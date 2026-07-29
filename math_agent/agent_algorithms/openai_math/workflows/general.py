@@ -43,17 +43,21 @@ def build_general_workflow(agent: Any):
             "format_answer": "format_answer",
             "reroute": "reroute",
             "fallback_reason": "fallback_reason",
+            "recover": "recover",
         },
     )
     graph.add_edge("execute", "reason")
-    graph.add_edge("verify", "recover")
+    if agent.config.enable_verifier:
+        graph.add_edge("format_answer", "verify")
+        graph.add_edge("verify", "recover")
+    else:
+        graph.add_edge("format_answer", "finalize")
     graph.add_conditional_edges(
         "recover",
         lambda state: node_recover.after_recover(agent, state),
-        {"fallback_reason": "fallback_reason", "finalize": "finalize"},
+        {"reason": "reason", "finalize": "finalize"},
     )
     graph.add_edge("fallback_reason", "format_answer")
-    graph.add_edge("format_answer", "verify")
     graph.add_edge("reroute", "reason")
     graph.add_edge("finalize", END)
     return graph.compile()

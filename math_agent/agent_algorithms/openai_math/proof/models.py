@@ -1,4 +1,4 @@
-# OpenAI-Math 证明数据结构：保存每个小问的命题、完整证明和依赖证据。
+# OpenAI-Math 证明数据结构：保存证明命题、完整论证和依赖证据。
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
@@ -10,7 +10,7 @@ class ProofPart:
     part_id: int
     statement: str
     proof: str
-    evidence_ids: list[str] = field(default_factory=list)
+    tool_ids: list[str] = field(default_factory=list)
     depends_on: list[str] = field(default_factory=list)
 
     @property
@@ -43,7 +43,7 @@ def proof_parts_from_conclusions(conclusions: Iterable[dict[str, Any]]) -> list[
                 part_id=part_id,
                 statement=statement,
                 proof=proof,
-                evidence_ids=[str(item) for item in conclusion.get("evidence_ids", []) if str(item).strip()],
+                tool_ids=[str(item) for item in conclusion.get("tool_ids", []) if str(item).strip()],
                 depends_on=[str(item) for item in conclusion.get("depends_on", []) if str(item).strip()],
             )
         )

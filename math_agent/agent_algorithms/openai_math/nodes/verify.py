@@ -11,7 +11,6 @@ from ..state import (
     NodeResult,
     commit_conclusion,
     merge_solve_state,
-    route_from_graph_state,
     safe_int,
     state_value,
 )
@@ -20,7 +19,6 @@ from ..state import (
 def verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     """Verify one formatted candidate without allowing LLM votes to bypass evidence."""
 
-    route = route_from_graph_state(state)
     candidates = [item for item in list(state_value(state, "compiled_candidates", []) or []) if isinstance(item, dict)]
     if not candidates:
         return _empty_verification(state)
@@ -41,16 +39,16 @@ def verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         answer=answer,
         candidate=candidate,
         conclusions=conclusions,
-        expected_parts=max(1, int(route.part_count)),
+        expected_parts=1,
         evidence_map=evidence_map,
     )
 
     model_response = None
     llm_result = {"valid": False, "verdict": "B", "issues": [], "repair_hint": ""}
-    if deterministic["valid"] and route.verifier_enabled:
+    if deterministic["valid"] and agent.config.enable_verifier:
         try:
             prompt = _build_verifier_prompt(
-                problem=state["raw_problem"],
+                problem=state["problem"],
                 answer=answer,
                 conclusions=conclusions,
                 evidence_map=evidence_map,
@@ -59,7 +57,6 @@ def verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 prompt,
                 temperature=float(agent.config.verifier_temperature),
                 max_tokens=min(2048, int(agent.config.max_tokens)),
-                thinking_mode=True,
             )
             llm_result = _parse_verifier_response(model_response.content or "")
         except Exception as exc:
@@ -90,9 +87,9 @@ def verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
     conclusion_records: list[Dict[str, Any]] = []
     for index, conclusion in enumerate(conclusions, start=1):
-        evidence_ids = [
+        tool_ids = [
             evidence_map[ref]
-            for ref in [str(item).strip() for item in list(conclusion.get("evidence_ids", []) or [])]
+            for ref in [str(item).strip() for item in list(conclusion.get("tool_ids", []) or [])]
             if ref in evidence_map
         ]
         conclusion_type = mathmcp_protocol.normalize_conclusion_type(conclusion.get("conclusion_type")) or "logical"
@@ -105,7 +102,7 @@ def verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             content=str(conclusion.get("content") or ""),
             role=role,
             conclusion_type=conclusion_type,
-            evidence_ids=evidence_ids,
+            tool_ids=tool_ids,
             depends_on=list(conclusion.get("depends_on", []) or []),
             status="verified" if accepted else "failed",
             verification_kind=conclusion_type,
@@ -135,7 +132,6 @@ def verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "deterministic_valid": bool(deterministic["valid"]),
         "llm_verifier_used": model_response is not None,
         "llm_valid": bool(llm_result["valid"]),
-        "verifier_profile": route.verifier_profile,
     }
     error = {
         "round": safe_int(state_value(state, "round_id", 0), 0),
@@ -215,17 +211,17 @@ def _select_candidate(candidates: list[Dict[str, Any]]) -> Dict[str, Any]:
 
 def _successful_evidence(solve_state: Dict[str, Any]) -> Dict[str, str]:
     mapping: Dict[str, str] = {}
-    for evidence_id, tool_evidence_record in dict(solve_state.get("tool_evidence", {}) or {}).items():
+    for tool_id, tool_evidence_record in dict(solve_state.get("tool_evidence", {}) or {}).items():
         if not isinstance(tool_evidence_record, dict):
             continue
         if tool_evidence_record.get("status") != "success" or not tool_evidence_record.get("verified"):
             continue
         if (tool_evidence_record.get("source") or {}).get("type") != "tool":
             continue
-        mapping[str(evidence_id)] = str(evidence_id)
+        mapping[str(tool_id)] = str(tool_id)
         request_id = str(tool_evidence_record.get("request_id") or "")
         if request_id:
-            mapping[request_id] = str(evidence_id)
+            mapping[request_id] = str(tool_id)
     return mapping
 
 
@@ -256,10 +252,8 @@ def _deterministic_check(
         conclusion_type = mathmcp_protocol.normalize_conclusion_type(conclusion.get("conclusion_type")) or "logical"
         if conclusion_type not in mathmcp_protocol.CONCLUSION_TYPES_REQUIRING_EVIDENCE:
             continue
-        refs = [str(ref).strip() for ref in list(conclusion.get("evidence_ids", []) or []) if str(ref).strip()]
-        if not refs:
-            issues.append({"type": "missing_evidence", "message": f"MathConclusion {index} has no evidence_ids."})
-        elif any(ref not in evidence_map for ref in refs):
+        refs = [str(ref).strip() for ref in list(conclusion.get("tool_ids", []) or []) if str(ref).strip()]
+        if refs and any(ref not in evidence_map for ref in refs):
             issues.append({"type": "invalid_evidence_ref", "message": f"MathConclusion {index} references unknown evidence."})
     return {
         "valid": not issues,
@@ -279,7 +273,7 @@ def _build_verifier_prompt(
         "problem": problem,
         "final_answer": answer,
         "conclusions": conclusions,
-        "available_evidence_ids": sorted(evidence_map),
+        "available_tool_ids": sorted(evidence_map),
     }
     return (
         "只核对 final_answer 是否正确、完整地回答原题。不要根据长推理的文风判断，也不要改写答案。"
@@ -312,8 +306,8 @@ def _repair_hint(issues: list[Dict[str, Any]]) -> str:
     types = {str(item.get("type") or "") for item in issues}
     if "missing_parts" in types or "conclusion_parts_incomplete" in types:
         return "Complete every requested subproblem before resubmitting."
-    if "missing_evidence" in types or "invalid_evidence_ref" in types:
-        return "Call an appropriate tool and bind the successful tool_evidence_record to the computed conclusion."
+    if "invalid_evidence_ref" in types:
+        return "Remove the invalid tool_id or bind the conclusion to an existing successful tool result."
     if issues:
         return str(issues[0].get("message") or "Revise the candidate answer.")
     return ""

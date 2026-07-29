@@ -48,7 +48,7 @@ def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         candidate_id = candidate.get("candidate_id", 0)
         round_id = candidate.get("round", state_value(state, "round_id", 0))
         prompt = final_answer_formatter.build_prompt(
-            problem=str(state.get("raw_problem") or ""),
+            problem=str(state.get("problem") or ""),
             candidate=candidate,
             expected_count=expected_count,
         )
@@ -60,7 +60,6 @@ def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 prompt,
                 temperature=0.0,
                 max_tokens=int(agent.config.answer_formatter_max_tokens),
-                thinking_mode=False,
             )
             raw_response = str(response.content or "")
             if response.was_truncated:

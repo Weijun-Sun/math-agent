@@ -45,7 +45,9 @@ def recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "budgets": budgets,
         "verification_report": state_value(state, "verification_report", {}),
     }
-    if action == "call_tools" and round_id + 1 < max(1, agent.config.max_rounds):
+    remaining_rounds = safe_int(budgets.get("reasoning_rounds"), 0)
+    fallback_used = bool(state_value(state, "fallback_reason_used", False))
+    if remaining_rounds > 0 and not fallback_used:
         payload["round_id"] = round_id + 1
     solve_state = merge_solve_state(
         state.get("solve_state", {}),
@@ -84,97 +86,16 @@ def recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     }
 
 
-def _fallback_reason_available(agent: Any, state: Dict[str, Any]) -> bool:
-    if not bool(getattr(agent.config, "enable_fallback_reason", True)):
-        return False
-    used = safe_int(state_value(state, "fallback_calls_used", 0), 0)
-    if used >= safe_int(getattr(agent.config, "max_fallback_calls", 1), 1):
-        return False
-    report = state_value(state, "verification_report", {}) or {}
-    if isinstance(report, dict) and bool(report.get("passed")):
-        return False
-    if bool(state_value(state, "fallback_reason_used", False)):
-        return False
-    return _fallback_reason_has_material(agent, state) and _fallback_reason_needed(agent, state)
-
-
-def _fallback_reason_has_material(agent: Any, state: Dict[str, Any]) -> bool:
-    has_candidate = bool(
-        state_value(state, "compiled_candidates", [])
-        or state_value(state, "candidate_pool", [])
-        or state_value(state, "attempts", [])
-    )
-    has_tool_feedback = bool(state_value(state, "tool_feedback", []))
-    has_repair_hint = bool(str(state_value(state, "repair_hint", "") or "").strip())
-    has_raw_response = False
-    for collection_name in ("compiled_candidates", "policy_candidates", "attempts", "candidate_pool"):
-        for item in list(state_value(state, collection_name, []) or []):
-            if not isinstance(item, dict):
-                continue
-            artifact = item.get("policy_artifact", {})
-            if isinstance(artifact, dict) and str(artifact.get("raw_response") or artifact.get("normalized_response") or "").strip():
-                has_raw_response = True
-                break
-            if str(item.get("raw_response") or item.get("content") or "").strip():
-                has_raw_response = True
-                break
-        if has_raw_response:
-            break
-    policy_artifact = state_value(state, "policy_artifact", {}) or {}
-    if isinstance(policy_artifact, dict) and str(policy_artifact.get("raw_response") or "").strip():
-        has_raw_response = True
-    return has_candidate or has_tool_feedback or has_repair_hint or has_raw_response
-
-
-def _fallback_reason_needed(agent: Any, state: Dict[str, Any]) -> bool:
-    del agent
-    report = state_value(state, "verification_report", {}) or {}
-    verification_failed = isinstance(report, dict) and report.get("passed") is False
-    errors = list(state_value(state, "errors", []) or [])
-    if verification_failed or errors:
-        return True
-
-    for collection_name in ("compiled_candidates", "policy_candidates", "attempts", "candidate_pool"):
-        for item in list(state_value(state, collection_name, []) or []):
-            if not isinstance(item, dict):
-                continue
-            answer = str(item.get("answer") or "").strip()
-            if not _usable_answer(answer):
-                return True
-            if item.get("precheck_valid") is False or item.get("answer_valid") is False:
-                return True
-            artifact = item.get("policy_artifact", {})
-            if isinstance(artifact, dict) and artifact.get("parse_ok") is False:
-                return True
-
-    policy_artifact = state_value(state, "policy_artifact", {}) or {}
-    if isinstance(policy_artifact, dict):
-        if policy_artifact.get("parse_ok") is False:
-            return True
-        answer = str(policy_artifact.get("candidate_answer") or "").strip()
-        if answer and not _usable_answer(answer):
-            return True
-
-    return False
-
-
-def _usable_answer(answer: str) -> bool:
-    normalized = str(answer or "").strip().upper()
-    if not normalized or normalized in {"UNKNOWN", "NONE", "NULL", "N/A"}:
-        return False
-    return not normalized.endswith(("=", "+", "-", "*", "/", "\\", "^", "_", "{"))
-
-
 def after_recover(agent: Any, state: Dict[str, Any]) -> str:
+    del agent
     report = state_value(state, "verification_report", {}) or {}
     if isinstance(report, dict) and report.get("passed") is True:
         return "finalize"
-    if isinstance(report, dict) and report.get("passed") is False:
-        if _fallback_reason_available(agent, state):
-            return "fallback_reason"
+    if bool(state_value(state, "fallback_reason_used", False)):
         return "finalize"
-    if _fallback_reason_available(agent, state):
-        return "fallback_reason"
+    remaining = dict(state_value(state, "remaining_budget", {}) or {})
+    if safe_int(remaining.get("reasoning_rounds"), 0) > 0:
+        return "reason"
     return "finalize"
 
 
@@ -196,7 +117,6 @@ def reroute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         or ""
     )
     adjusted_route = adjust_route(route, repair_hint)
-    payload = route_to_dict(adjusted_route)
     parsed = parsed_problem_from_graph_state(state)
     active_tools = select_active_tools(agent, adjusted_route, parsed)
     if requested_tool and agent.tool_dispatcher.has_available_tool(requested_tool):
@@ -204,17 +124,14 @@ def reroute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     elif capability_hint:
         hinted_tools = agent.tool_dispatcher.active_tool_names([capability_hint], limit=8)
         active_tools = list(dict.fromkeys([*hinted_tools, *active_tools]))[:8]
+    adjusted_route.tools = active_tools
+    payload = route_to_dict(adjusted_route)
     solve_state = merge_solve_state(
         state.get("solve_state", {}),
         current_phase="route",
         route=payload,
-        routes=[payload],
-        capabilities=adjusted_route.capabilities,
-        active_capabilities=adjusted_route.capabilities,
         loaded_tools=active_tools,
         active_tools=active_tools,
-        required_evidence=adjusted_route.required_evidence,
-        remaining_budget=dict(adjusted_route.budgets),
     )
     solve_state["used_reroutes"] = int(solve_state.get("used_reroutes", 0)) + 1
     solve_state = refresh_remaining_budget(solve_state)

@@ -1,6 +1,6 @@
 # Challenge-Cup-2026
 
-这是一个面向数学题自动求解的智能体项目。当前主线以 `DRT-Math` 作为在线求解流程，核心链路是：
+这是一个面向数学题自动求解的智能体项目。当前比赛主线只运行 `OpenAI-Math`，核心链路是：
 
 题目输入 -> 题意解析 -> 能力路由 -> 上下文装配 -> 推理与工具调用 -> 验证与修复 -> 最终答案编排。
 
@@ -17,21 +17,21 @@
 在线主实现包。
 
 - `agent_algorithms/`
-  - `baseline/`：基线算法
-  - `drt_math/`：主算法 DRT-Math
+  - `openai_math/`：当前比赛主算法
     - `solver.py`：算法调度器，负责组装运行时并委托求解
-    - `bootstrap.py`：环境装配，承载 `ReasoningAgent` 和节点所需内部能力
-    - `workflow.py`：流程拓扑定义，只管节点和边
+    - `bootstrap.py`：模型代理、工具调度器和配置的环境装配
+    - `workflows/`：普通题与证明题的流程拓扑
     - `nodes/`：流程节点实现
       - `extract.py`：题意抽取节点
       - `route.py`：能力路由节点
       - `context.py`：规则上下文装配节点
       - `reason.py`：推理与动作生成节点
-      - `verify.py`：候选答案评分与验证节点
-      - `recover.py`：修复、重路由与控制分支节点
-      - `rule_solve.py`：确定性规则直解节点
+      - `execute.py`：数学工具执行节点
+      - `verify.py`：候选答案验证节点
       - `finalize.py`：最终答案编排节点
-    - `routing/`、`reasoning/`、`policies/`、`verification/`、`answering/`：按职责拆分的子模块
+    - `reasoning/`、`policies/`、`verification/`、`answering/`、`proof/`：算法专属能力
+  - `drt_math/`：隔离保留的实验算法，不参与当前比赛入口和运行验收
+  - `baseline/`：隔离保留的旧基线，不参与当前比赛入口
 - `answering/`：答案抽取、修复、编排与规范化
 - `common/`：通用工具和基础异常
 - `knowledge/`
@@ -66,10 +66,10 @@
 - `math_agent/knowledge/`：通用数学分类、Skill、知识卡片和能力标签
 - `math_agent/schemas/`：全系统共享的数据结构和输入输出契约
 
-算法特有能力放在对应算法目录中，例如 `math_agent/agent_algorithms/drt_math/`。这里应该只放 DRT-Math 自己需要的内容：
+算法特有能力放在对应算法目录中。当前重点目录是 `math_agent/agent_algorithms/openai_math/`，这里只放 OpenAI-Math 自己需要的内容：
 
 - `solver.py`：该算法的启动器和执行调度器
-- `workflow.py`：该算法的流程图、节点和条件边
+- `workflows/`：该算法的流程图、节点和条件边
 - `bootstrap.py`：该算法运行环境的装配
 - `nodes/`：该算法各阶段节点实现
 - `routing/`、`reasoning/`、`policies/`、`verification/`、`answering/`：只服务于该算法的流程逻辑

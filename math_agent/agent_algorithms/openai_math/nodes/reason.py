@@ -5,7 +5,7 @@ import json
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.answering import compiler as answer_compiler
-from math_agent.agent_algorithms.openai_math.reasoning import action_parser, conversation, progress_context
+from math_agent.agent_algorithms.openai_math.reasoning import action_parser, control_tools, conversation, progress_context
 from math_agent.mathmcp import protocol as mathmcp_protocol
 from math_agent.schemas.model_response_adapter import ModelResponse
 
@@ -36,33 +36,40 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         current_phase="reasoning",
         active_tools=active_tools,
         loaded_tools=active_tools,
-        capabilities=route.capabilities,
-        required_evidence=route.required_evidence,
     )
     solve_state["used_reasoning_rounds"] = safe_int(solve_state.get("used_reasoning_rounds"), 0) + 1
     solve_state = refresh_remaining_budget(solve_state)
 
     reasoning_context = progress_context.build({**state, "solve_state": solve_state})
     prompt = _build_reason_prompt(
-        problem=state["raw_problem"],
+        problem=state["problem"],
         parsed=parsed,
         route=route,
         rule_context=rule_context,
         reasoning_context=reasoning_context,
+        is_first_round=not conversation_in,
     )
     response: ModelResponse | None = None
     request_error = ""
     try:
+        assistant_prefix = ""
         request_kwargs: Dict[str, Any] = {
             "temperature": agent.config.policy_temperature,
             "max_tokens": _max_tokens_for_route(agent, route),
-            "thinking_mode": True,
         }
-        if agent.config.enable_dynamic_tools:
-            tools = agent.tool_dispatcher.openai_tools_for_names(active_tools)
-            if tools:
-                request_kwargs.update({"tools": tools, "tool_choice": "auto"})
+        remaining_before_request = safe_int(solve_state.get("remaining_budget", {}).get("tool_calls"), 0)
+        math_tools: list[Dict[str, Any]] = []
+        if agent.config.enable_dynamic_tools and remaining_before_request > 0:
+            math_tools = agent.tool_dispatcher.openai_tools_for_names(active_tools)
+        tools = [*math_tools, *control_tools.control_tool_schemas()]
+        if tools:
+            request_kwargs["tools"] = tools
+        if not tools:
+            assistant_prefix = "{\n"
+            request_kwargs["assistant_prefix"] = assistant_prefix
         response = agent.openai_reason_llm(prompt, conversation_messages=conversation_in, **request_kwargs)
+        if assistant_prefix and not response.tool_calls:
+            response.content = complete_prefilled_json(response.content)
         artifact = _parse_model_action(response, route)
     except Exception as exc:  # A model transport failure is recoverable by the controller.
         request_error = f"{type(exc).__name__}: {exc}"
@@ -105,19 +112,6 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         }
         for call in action_request.tool_calls
     ] if not protocol_error else []
-    evidence = _check_conclusion_evidence(action_request.conclusions, solve_state)
-    evidence_blocked = policy_action == "submit_answer" and not evidence["valid"]
-    if evidence_blocked:
-        protocol_error = {
-            "message_type": "protocol_error",
-            "error_code": "MISSING_REQUIRED_EVIDENCE",
-            "message": evidence["message"],
-            "recoverable": True,
-            "suggested_action": "call_tool",
-            "details": {"invalid_conclusions": evidence["invalid_conclusions"]},
-        }
-        artifact["protocol_error"] = protocol_error
-
     compiler_artifact, _ = answer_compiler.compile_answer(artifact, route, parsed)
     candidate = _candidate_from_artifact(
         artifact,
@@ -153,11 +147,22 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 max_messages=int(agent.config.max_conversation_messages),
                 max_chars=int(agent.config.max_conversation_chars),
             )
-    method_history = progress_context.record_method(
-        list(solve_state.get("method_history", []) or []),
-        artifact,
-        round_id=round_id,
-    )
+        elif response.tool_calls and policy_action in control_tools.CONTROL_TOOL_NAMES:
+            conversation_out = conversation.append_tool_results(
+                conversation_out,
+                [
+                    {
+                        "request_id": call.call_id,
+                        "tool_name": call.name,
+                        "status": "success",
+                        "result": {"accepted": True, "action": policy_action},
+                    }
+                    for call in response.tool_calls
+                    if control_tools.is_control_tool(call.name)
+                ],
+                max_messages=int(agent.config.max_conversation_messages),
+                max_chars=int(agent.config.max_conversation_chars),
+            )
     solve_state = merge_solve_state(
         solve_state,
         policy_action=policy_action,
@@ -170,13 +175,11 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         policy_decision_summary="",
         policy_candidate_answer=compiler_artifact.get("answer", ""),
         policy_reroute_request=reroute_request,
-        evidence_blocked=evidence_blocked,
         compiled_candidates=candidates,
         policy_candidates=candidates,
         attempts=candidates,
         errors=[protocol_error] if protocol_error else [],
         conversation_messages=conversation_out,
-        method_history=method_history,
     )
     event_type = "action_rejected" if protocol_error else "action_proposed"
     return {
@@ -202,7 +205,6 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 def after_reason(agent: Any, state: Dict[str, Any]) -> str:
     """Choose the next graph edge using state only; never perform business work."""
 
-    del agent
     action_error = state_value(state, "action_request_error", {})
     candidates = list(state_value(state, "compiled_candidates", []) or [])
     remaining = dict(state_value(state, "remaining_budget", {}) or {})
@@ -213,21 +215,40 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
         error_code = str(action_error.get("error_code") or "")
         if error_code == "TOOL_NOT_ACTIVE" and remaining_reroutes > 0:
             return "reroute"
-        return "fallback_reason"
+        if error_code == "TOOL_NOT_FOUND":
+            return "fallback_reason"
+        if error_code == "BUDGET_EXHAUSTED":
+            return "fallback_reason"
+        return "recover"
 
     action = str(state_value(state, "policy_action", "") or "").strip().lower()
     if action == "call_tools":
         pending = state_value(state, "pending_tool_requests", [])
         if remaining_tools <= 0 or remaining_rounds <= 0:
-            return "fallback_reason"
-        return "execute" if isinstance(pending, list) and pending else "fallback_reason"
+            return "recover"
+        return "execute" if isinstance(pending, list) and pending else "recover"
     if action == "submit_answer":
         return "format_answer"
     if action == "request_reroute":
-        return "reroute" if remaining_reroutes > 0 else "fallback_reason"
+        request = state_value(state, "policy_reroute_request", {}) or {}
+        if isinstance(request, dict) and not _reroute_has_global_tool(agent, request):
+            return "fallback_reason"
+        return "reroute" if remaining_reroutes > 0 else "recover"
+    if action == "handoff_to_fallback":
+        return "fallback_reason"
     if candidates:
         return "format_answer"
-    return "fallback_reason"
+    return "recover"
+
+
+def _reroute_has_global_tool(agent: Any, request: Dict[str, Any]) -> bool:
+    tool_name = str(request.get("tool_name") or request.get("tool") or "").strip()
+    if tool_name:
+        return bool(agent.tool_dispatcher.has_available_tool(tool_name))
+    capability = str(request.get("capability") or "").strip()
+    if not capability:
+        return False
+    return bool(agent.tool_dispatcher.matching_tool_names([capability], limit=1))
 
 
 def _build_reason_prompt(
@@ -237,36 +258,122 @@ def _build_reason_prompt(
     route: Any,
     rule_context: Any,
     reasoning_context: Any,
+    is_first_round: bool,
 ) -> str:
-    payload = reasoning_context.to_dict()
-    payload["problem_parts"] = [
-        {"id": part.id, "target": part.target, "answer_type": part.answer_type}
-        for part in parsed.parts
-    ]
-    payload["route"] = {
-        "subject": route.subject,
-        "subfield": route.subfield,
-        "methods": route.method_candidates,
-        "active_evidence_types": route.required_evidence,
-    }
-    payload["rules"] = {
-        "applicable": [rule.get("name", "") for rule in rule_context.applicable_rules],
-        "forbidden": rule_context.forbidden_steps,
-    }
+    if is_first_round:
+        payload = {
+            "problem": problem,
+            "parsed": {
+                "problem_type": parsed.problem_type,
+                "subfield_candidates": parsed.subfield_candidates,
+                "variables": parsed.variables,
+                "conditions": parsed.conditions,
+                "target": parsed.target,
+                "domain": parsed.domain,
+                "answer_type": parsed.answer_type,
+            },
+            "route": {
+                "subject": route.subject,
+                "subfield": route.subfield,
+                "methods": route.methods,
+                "fallback_methods": route.fallback_methods,
+                "rules": route.rules,
+            },
+            "rule_context": {
+                "applicable_rules": [
+                    {
+                        key: rule[key]
+                        for key in ("name", "form", "conditions")
+                        if key in rule
+                    }
+                    for rule in rule_context.applicable_rules
+                    if isinstance(rule, dict)
+                ],
+                "forbidden_steps": rule_context.forbidden_steps,
+            },
+            "budget": reasoning_context.remaining_budget,
+        }
+    else:
+        context_data = reasoning_context.to_dict()
+        payload = {
+            "problem": reasoning_context.problem,
+            "parsed": {
+                "problem_type": parsed.problem_type,
+                "target": parsed.target,
+                "answer_type": parsed.answer_type,
+            },
+        }
+        if reasoning_context.recent_tool_results:
+            payload["recent_tool_results"] = context_data["recent_tool_results"]
+        payload["route"] = {
+            "subject": route.subject,
+            "subfield": route.subfield,
+            "methods": route.methods,
+        }
+        payload["rule_context"] = {
+            "applicable_rules": [
+                {
+                    key: rule[key]
+                    for key in ("name", "form", "conditions")
+                    if key in rule
+                }
+                for rule in rule_context.applicable_rules
+                if isinstance(rule, dict)
+            ],
+            "forbidden_steps": rule_context.forbidden_steps,
+        }
+        payload["remaining_budget"] = reasoning_context.remaining_budget
     return (
-        "根据下面的当前求解状态只选择并完成一个下一步动作。需要精确计算就调用工具；"
-        "没有适用工具时继续数学推理并提交 logical conclusion。\n"
+        "根据下面的当前求解状态只选择并完成一个下一步动作。计算任务必须优先使用本轮匹配工具；"
+        "本轮没有匹配工具时请求重路由，纯概念推理或已有充分工具结果时才直接提交答案。\n"
         f"{json.dumps(payload, ensure_ascii=False, default=str)}"
     )
 
 
 def _parse_model_action(response: ModelResponse, route: Any) -> Dict[str, Any]:
     if response.tool_calls:
+        native_control_calls = [
+            call for call in response.tool_calls if control_tools.is_control_tool(call.name)
+        ]
+        if native_control_calls:
+            if len(response.tool_calls) != 1:
+                artifact = _empty_artifact(
+                    route,
+                    parse_error="control_tool_must_be_called_alone",
+                    raw_response=response.content or "",
+                )
+                artifact["model_response"] = response.to_dict()
+                return artifact
+            call = native_control_calls[0]
+            if call.argument_parse_error is not None:
+                artifact = _empty_artifact(
+                    route,
+                    parse_error="invalid_control_tool_arguments",
+                    raw_response=response.content or "",
+                )
+                artifact["model_response"] = response.to_dict()
+                return artifact
+            try:
+                data = control_tools.control_action_from_call(call.name, call.parsed_arguments)
+            except ValueError as exc:
+                artifact = _empty_artifact(
+                    route,
+                    parse_error=str(exc),
+                    raw_response=response.content or "",
+                )
+                artifact["model_response"] = response.to_dict()
+                return artifact
+            artifact = _artifact_from_data(data, route, raw_response=response.content or "")
+            artifact["control_tool_name"] = call.name
+            artifact["control_tool_call_id"] = call.call_id
+            artifact["model_response"] = response.to_dict()
+            return artifact
+
         calls = [
             {
                 "request_id": call.call_id or f"tool_{index}",
                 "tool_name": call.name,
-                "arguments": call.arguments,
+                "arguments": call.parsed_arguments,
             }
             for index, call in enumerate(response.tool_calls, start=1)
         ]
@@ -286,6 +393,11 @@ def _parse_model_action(response: ModelResponse, route: Any) -> Dict[str, Any]:
     return artifact
 
 
+def complete_prefilled_json(content: Any) -> str:
+    text = str(content or "").lstrip()
+    return text if text.startswith("{") else f"{{\n{text}"
+
+
 def _artifact_from_data(data: Dict[str, Any], route: Any, *, raw_response: str) -> Dict[str, Any]:
     request = mathmcp_protocol.build_action_request(data)
     conclusions = [
@@ -296,7 +408,7 @@ def _artifact_from_data(data: Dict[str, Any], route: Any, *, raw_response: str) 
             "conclusion_type": _host_conclusion_type(conclusion, route),
             "conclusion": conclusion.get("content", ""),
             "content": conclusion.get("content", ""),
-            "evidence_ids": list(conclusion.get("evidence_ids", []) or []),
+            "tool_ids": list(conclusion.get("tool_ids", []) or []),
             "depends_on": list(conclusion.get("depends_on", []) or []),
             "status": "proposed",
         }
@@ -322,11 +434,17 @@ def _artifact_from_data(data: Dict[str, Any], route: Any, *, raw_response: str) 
         "parse_ok": True,
         "parse_error": "",
         "status": "complete" if request.action == "submit_answer" else "partial",
-        "method": "tool_call" if request.action == "call_tools" else "model_reasoning",
+        "method": (
+            "tool_call"
+            if request.action == "call_tools"
+            else "fallback_handoff"
+            if request.action == "handoff_to_fallback"
+            else "model_reasoning"
+        ),
         "route_subject": route.subject,
         "route_subfield": route.subfield,
-        "part_count": route.part_count,
-        "is_multi_part": route.is_multi_part,
+        "part_count": 1,
+        "is_multi_part": False,
         "raw_response": raw_response,
         "normalized_response": json.dumps(data, ensure_ascii=False, default=str),
     }
@@ -345,8 +463,8 @@ def _empty_artifact(route: Any, *, parse_error: str, raw_response: str) -> Dict[
         "method": "unknown",
         "route_subject": route.subject,
         "route_subfield": route.subfield,
-        "part_count": route.part_count,
-        "is_multi_part": route.is_multi_part,
+        "part_count": 1,
+        "is_multi_part": False,
         "raw_response": raw_response,
         "normalized_response": "",
     }
@@ -380,37 +498,6 @@ def _candidate_from_artifact(
     }
 
 
-def _check_conclusion_evidence(conclusions: list[Dict[str, Any]], solve_state: Dict[str, Any]) -> Dict[str, Any]:
-    tool_evidence = dict(solve_state.get("tool_evidence", {}) or {})
-    valid_refs = {
-        str(evidence_id)
-        for evidence_id, tool_evidence_record in tool_evidence.items()
-        if isinstance(tool_evidence_record, dict)
-        and tool_evidence_record.get("status") == "success"
-        and bool(tool_evidence_record.get("verified"))
-    }
-    valid_refs.update(
-        str(tool_evidence_record.get("request_id") or "")
-        for tool_evidence_record in tool_evidence.values()
-        if isinstance(tool_evidence_record, dict)
-        and tool_evidence_record.get("status") == "success"
-        and bool(tool_evidence_record.get("verified"))
-    )
-    invalid: list[int] = []
-    for index, conclusion in enumerate(conclusions, start=1):
-        conclusion_type = mathmcp_protocol.normalize_conclusion_type(conclusion.get("conclusion_type")) or "logical"
-        if conclusion_type not in mathmcp_protocol.CONCLUSION_TYPES_REQUIRING_EVIDENCE:
-            continue
-        refs = [str(ref) for ref in conclusion.get("evidence_ids", []) if str(ref).strip()]
-        if not refs or any(ref not in valid_refs for ref in refs):
-            invalid.append(safe_int(conclusion.get("part_id"), index))
-    return {
-        "valid": not invalid,
-        "invalid_conclusions": invalid,
-        "message": "computed conclusions must reference successful tool tool_evidence" if invalid else "",
-    }
-
-
 def _host_conclusion_type(conclusion: Dict[str, Any], route: Any) -> str:
     declared = mathmcp_protocol.normalize_conclusion_type(conclusion.get("conclusion_type")) or "logical"
     route_hint = mathmcp_protocol.route_conclusion_type_hint(route.subfield)
@@ -421,23 +508,15 @@ def _host_conclusion_type(conclusion: Dict[str, Any], route: Any) -> str:
 
 def _tool_hints(route: Any, parsed: Any) -> list[str]:
     values = [
-        *route.need_tools,
-        *route.rule_priority,
-        *(item.method for item in route.subroutes),
-        *route.method_candidates,
-        *route.capabilities,
-        *route.required_evidence,
-        *parsed.possible_methods,
-        *parsed.problem_type,
+        *route.tools,
+        *route.rules,
+        *route.methods,
+        parsed.problem_type,
     ]
     return [str(value) for value in values if str(value).strip()]
 
 
 def _max_tokens_for_route(agent: Any, route: Any) -> int:
-    if route.part_count >= 3:
-        return max(int(agent.config.policy_max_tokens), 8192)
-    if route.is_multi_part:
-        return max(int(agent.config.policy_max_tokens), 6144)
     return int(agent.config.policy_max_tokens)
 
 

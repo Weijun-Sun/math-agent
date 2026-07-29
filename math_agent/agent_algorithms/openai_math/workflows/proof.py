@@ -44,6 +44,7 @@ def build_proof_workflow(agent: Any):
             "proof_precheck": "proof_precheck",
             "proof_recover": "proof_recover",
             "proof_fallback": "proof_fallback",
+            "proof_finalize": "proof_finalize",
         },
     )
     graph.add_edge("execute", "proof_reason")
@@ -63,11 +64,13 @@ def build_proof_workflow(agent: Any):
         lambda state: node_proof_recover.after_proof_recover(agent, state),
         {
             "proof_reason": "proof_reason",
-            "proof_fallback": "proof_fallback",
             "proof_finalize": "proof_finalize",
         },
     )
-    graph.add_edge("proof_fallback", "proof_precheck")
+    if agent.config.enable_verifier:
+        graph.add_edge("proof_fallback", "proof_precheck")
+    else:
+        graph.add_edge("proof_fallback", "proof_finalize")
     graph.add_edge("proof_finalize", END)
     return graph.compile()
 

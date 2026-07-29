@@ -80,15 +80,16 @@ class OpenAIMathSolver:
 
     def _initial_graph_state(self, problem: str, metadata: Dict[str, Any]) -> OpenAIMathGraphState:
         session_id = str(metadata.get("session_id") or mathmcp_protocol.new_protocol_id("session"))
-        metadata.setdefault("max_tool_calls", self.config.max_tool_calls_per_round * max(1, self.config.max_rounds))
-        metadata.setdefault("max_reasoning_rounds", max(1, self.config.max_rounds))
-        metadata.setdefault("max_reroutes", 1)
+        runtime_limits = dict(metadata)
+        runtime_limits.setdefault("max_tool_calls", self.config.max_tool_calls_per_round * max(1, self.config.max_rounds))
+        runtime_limits.setdefault("max_reasoning_rounds", max(1, self.config.max_rounds))
+        runtime_limits.setdefault("max_reroutes", 1)
         return {
-            "raw_problem": problem,
-            "idx": metadata.get("idx", 0),
+            "problem": problem,
+            "metadata": dict(metadata),
             "session_id": session_id,
             "protocol_version": mathmcp_protocol.PROTOCOL_VERSION,
-            "solve_state": initial_solve_state(problem, metadata, session_id=session_id),
+            "solve_state": initial_solve_state(runtime_limits, session_id=session_id),
             "trace": [
                 {
                     "step": "input",

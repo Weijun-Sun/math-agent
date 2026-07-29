@@ -6,14 +6,14 @@ from typing import Annotated, Any, Dict, Iterable, TypedDict
 
 from math_agent.agent_algorithms.openai_math.constants import CONCLUSION_TYPES_REQUIRING_EVIDENCE
 from math_agent.mathmcp import protocol as mathmcp_protocol
-from math_agent.schemas import MathState, MethodRoute, ParsedProblem, ProblemPart, RouteDecision, RuleContext
+from math_agent.schemas import MathState, ParsedProblem, RouteDecision, RuleContext
 
 
 class OpenAIMathGraphState(TypedDict, total=False):
     """LangGraph 外层状态；阶段数据统一存放在 ``solve_state``。"""
 
-    raw_problem: str
-    idx: Any
+    problem: str
+    metadata: Dict[str, Any]
     session_id: str
     protocol_version: str
     solve_state: Dict[str, Any]
@@ -38,25 +38,7 @@ def string_list(value: Any) -> list[str]:
     return [str(item).strip() for item in value if str(item).strip()]
 
 
-def parts_from_data(value: Any) -> list[ProblemPart]:
-    if not isinstance(value, list):
-        return []
-    parts: list[ProblemPart] = []
-    for index, item in enumerate(value, start=1):
-        if not isinstance(item, dict):
-            continue
-        parts.append(
-            ProblemPart(
-                id=safe_int(item.get("id"), index),
-                label=str(item.get("label") or ""),
-                target=str(item.get("target") or "unknown"),
-                answer_type=str(item.get("answer_type") or "expression"),
-            )
-        )
-    return parts
-
-
-def initial_solve_state(problem: str, metadata: Dict[str, Any], session_id: str = "") -> Dict[str, Any]:
+def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[str, Any]:
     max_tool_calls = safe_int(metadata.get("max_tool_calls"), 0)
     max_reasoning_rounds = safe_int(metadata.get("max_reasoning_rounds"), 0)
     max_reroutes = safe_int(metadata.get("max_reroutes"), 0)
@@ -64,7 +46,6 @@ def initial_solve_state(problem: str, metadata: Dict[str, Any], session_id: str 
         "protocol_version": mathmcp_protocol.PROTOCOL_VERSION,
         "session_id": session_id or str(metadata.get("session_id") or ""),
         "current_phase": "initialize",
-        "problem_spec": {"idx": metadata.get("idx", 0), "raw_problem": problem},
         "route": {},
         "active_capabilities": [],
         "active_tools": [],
@@ -82,7 +63,7 @@ def initial_solve_state(problem: str, metadata: Dict[str, Any], session_id: str 
         "max_reroutes": max_reroutes,
         "used_reroutes": 0,
         "verification_status": "pending",
-        "_evidence_seq": 0,
+        "_tool_seq": 0,
         "_conclusion_seq": 0,
         "remaining_budget": {
             "tool_calls": max_tool_calls,
@@ -90,9 +71,6 @@ def initial_solve_state(problem: str, metadata: Dict[str, Any], session_id: str 
             "reroutes": max_reroutes,
         },
         "conversation_messages": [],
-        "method_history": [],
-        "subproblems": [],
-        "required_evidence": [],
     }
 
 
@@ -126,7 +104,7 @@ def merge_solve_state(solve_state: Dict[str, Any] | None, **updates: Any) -> Dic
     for key in mapping_fields:
         merged.setdefault(key, {})
     merged.setdefault("remaining_budget", {})
-    merged.setdefault("_evidence_seq", 0)
+    merged.setdefault("_tool_seq", 0)
     merged.setdefault("_conclusion_seq", 0)
     return merged
 
@@ -159,10 +137,10 @@ def commit_tool_evidence(
     count_tool_call: bool = False,
 ) -> tuple[Dict[str, Any], Dict[str, Any]]:
     updated = merge_solve_state(solve_state)
-    sequence = safe_int(updated.get("_evidence_seq"), 0) + 1
-    updated["_evidence_seq"] = sequence
-    evidence_record = mathmcp_protocol.build_tool_evidence(
-        evidence_id=f"evidence_{sequence:03d}",
+    sequence = safe_int(updated.get("_tool_seq"), 0) + 1
+    updated["_tool_seq"] = sequence
+    tool_record = mathmcp_protocol.build_tool_evidence(
+        tool_id=f"tool_{sequence:03d}",
         request_id=request_id,
         source=source,
         status=status,
@@ -171,14 +149,14 @@ def commit_tool_evidence(
         verified=verified,
         error=error or None,
     ).to_dict()
-    evidence_record["phase"] = phase
+    tool_record["phase"] = phase
     tool_evidence = dict(updated.get("tool_evidence", {}) or {})
-    tool_evidence[evidence_record["evidence_id"]] = evidence_record
+    tool_evidence[tool_record["tool_id"]] = tool_record
     updated["tool_evidence"] = tool_evidence
     if count_tool_call:
         updated["used_tool_calls"] = safe_int(updated.get("used_tool_calls"), 0) + 1
         updated = refresh_remaining_budget(updated)
-    return updated, evidence_record
+    return updated, tool_record
 
 
 def normalize_conclusion_type(value: Any) -> str:
@@ -192,7 +170,7 @@ def commit_conclusion(
     content: str,
     role: str,
     conclusion_type: str,
-    evidence_ids: Iterable[str] | None = None,
+    tool_ids: Iterable[str] | None = None,
     depends_on: Iterable[str] | None = None,
     status: str = "unresolved",
     verification_kind: str = "",
@@ -213,14 +191,14 @@ def commit_conclusion(
         content=content,
         role=normalized_role,
         conclusion_type=normalized_type,
-        evidence_ids=evidence_ids,
+        tool_ids=tool_ids,
         depends_on=depends_on,
         status=status,
         verification_kind=verification_kind or normalized_type,
     ).to_dict()
     state_for_validation = dict(updated)
-    evidence_valid = mathmcp_protocol.validate_conclusion(conclusion, state_for_validation)
-    if status == "verified" and not evidence_valid:
+    tool_refs_valid = mathmcp_protocol.validate_conclusion(conclusion, state_for_validation)
+    if status == "verified" and not tool_refs_valid:
         conclusion["status"] = "unresolved"
     conclusions = dict(updated.get("conclusions", {}) or {})
     conclusions[conclusion_id] = conclusion
@@ -236,34 +214,13 @@ def commit_conclusion(
 
 
 def route_from_dict(data: Dict[str, Any]) -> RouteDecision:
-    subroutes = [
-        MethodRoute(method=str(item.get("method", "")), priority=float(item.get("priority", 0.0)))
-        for item in data.get("subroutes", [])
-        if isinstance(item, dict) and item.get("method")
-    ]
     return RouteDecision(
         subject=str(data.get("subject", "general")),
         subfield=str(data.get("subfield", "general")),
-        difficulty=str(data.get("difficulty", "easy")),
-        rule_priority=list(data.get("rule_priority", [])),
-        candidate_count=safe_int(data.get("candidate_count"), 1),
-        verifier_enabled=bool(data.get("verifier_enabled", True)),
-        verifier_profile=str(data.get("verifier_profile", "llm_judge")),
-        answer_format=str(data.get("answer_format", "auto")),
-        part_count=safe_int(data.get("part_count"), 1),
-        is_multi_part=bool(data.get("is_multi_part", False)),
-        part_formats=list(data.get("part_formats", [])),
-        subroutes=subroutes,
-        need_tools=list(data.get("need_tools", [])),
-        fallback=list(data.get("fallback", [])),
-        subject_candidates=list(data.get("subject_candidates", [])),
-        method_candidates=list(data.get("method_candidates", [])),
-        skills=list(data.get("skills", [])),
-        knowledge_cards=list(data.get("knowledge_cards", [])),
-        verifiers=list(data.get("verifiers", [])),
-        budgets=dict(data.get("budgets", {})),
-        capabilities=list(data.get("capabilities", [])),
-        required_evidence=list(data.get("required_evidence", [])),
+        methods=string_list(data.get("methods")),
+        fallback_methods=string_list(data.get("fallback_methods")),
+        rules=string_list(data.get("rules")),
+        tools=string_list(data.get("tools")),
     )
 
 
@@ -276,21 +233,17 @@ def parsed_problem_from_graph_state(state: OpenAIMathGraphState) -> ParsedProble
     data = state_value(state, "parsed", {}) or {}
     if not isinstance(data, dict):
         data = {}
-    parts = parts_from_data(data.get("parts"))
-    if not parts:
-        parts = [ProblemPart(id=1, label="", target=str(data.get("target", "unknown")), answer_type="expression")]
+    problem_type = data.get("problem_type", "general")
+    if isinstance(problem_type, list):
+        problem_type = next((item for item in problem_type if str(item).strip()), "general")
     return ParsedProblem(
-        problem_type=string_list(data.get("problem_type")),
+        problem_type=str(problem_type or "general"),
+        subfield_candidates=string_list(data.get("subfield_candidates"))[:5],
         variables=string_list(data.get("variables")),
         conditions=string_list(data.get("conditions")),
         target=str(data.get("target", "unknown")),
         domain=str(data.get("domain", "unknown")),
-        difficulty=str(data.get("difficulty", "easy")),
-        possible_methods=string_list(data.get("possible_methods")),
-        parts=parts,
-        part_count=safe_int(data.get("part_count"), len(parts) or 1),
-        is_multi_part=bool(data.get("is_multi_part", len(parts) > 1)),
-        answer_format=str(data.get("answer_format", "multi_part" if len(parts) > 1 else "single")),
+        answer_type=str(data.get("answer_type", "expression")),
     )
 
 
@@ -307,14 +260,14 @@ def rule_context_from_graph_state(state: OpenAIMathGraphState) -> RuleContext:
 def facts_from_parsed(parsed: ParsedProblem) -> list[str]:
     facts: list[str] = []
     if parsed.problem_type:
-        facts.append(f"problem_type={','.join(parsed.problem_type[:5])}")
+        facts.append(f"problem_type={parsed.problem_type}")
     if parsed.variables:
         facts.append(f"variables={','.join(parsed.variables[:8])}")
     facts.extend(f"condition={condition}" for condition in parsed.conditions[:6])
     if parsed.target:
         facts.append(f"target={parsed.target}")
-    if parsed.part_count > 1:
-        facts.append(f"part_count={parsed.part_count}")
+    if parsed.answer_type:
+        facts.append(f"answer_type={parsed.answer_type}")
     return facts
 
 
@@ -326,7 +279,6 @@ def math_state_from_graph_state(state: OpenAIMathGraphState) -> MathState:
         active_tools=list(state_value(state, "active_tools", []) or []),
         capabilities=list(state_value(state, "capabilities", []) or []),
         loaded_tools=list(state_value(state, "loaded_tools", []) or []),
-        required_evidence=list(state_value(state, "required_evidence", []) or []),
         verified_facts=list(state_value(state, "verified_facts", []) or []),
         conclusions=list(state_value(state, "conclusions", []) or []),
         verified_conclusions=list(state_value(state, "verified_conclusions", []) or []),

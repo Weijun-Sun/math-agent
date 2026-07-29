@@ -13,12 +13,8 @@ def compile_verified_proof(
 ) -> dict[str, Any]:
     """Preserve complete proofs and reject missing or unverified parts."""
 
-    parsed_data = parsed if isinstance(parsed, dict) else {}
-    parsed_parts = [item for item in parsed_data.get("parts", []) if isinstance(item, dict)]
-    expected_ids = [_safe_int(item.get("id"), index) for index, item in enumerate(parsed_parts, start=1)]
-    if not expected_ids:
-        expected_count = max(1, _safe_int(parsed_data.get("part_count"), 1))
-        expected_ids = list(range(1, expected_count + 1))
+    del parsed
+    expected_ids = [1]
 
     by_part: dict[int, ProofPart] = {}
     evidence_by_part: dict[int, list[str]] = {}
@@ -30,12 +26,12 @@ def compile_verified_proof(
             part_id=part_id,
             statement=str(conclusion.get("statement") or "").strip(),
             proof=str(conclusion.get("proof") or conclusion.get("content") or "").strip(),
-            evidence_ids=[str(item) for item in conclusion.get("evidence_ids", []) if str(item).strip()],
+            tool_ids=[str(item) for item in conclusion.get("tool_ids", []) if str(item).strip()],
             depends_on=[str(item) for item in conclusion.get("depends_on", []) if str(item).strip()],
         )
         if proof.proof:
             by_part[part_id] = proof
-            evidence_by_part[part_id] = proof.evidence_ids
+            evidence_by_part[part_id] = proof.tool_ids
 
     parts: list[dict[str, Any]] = []
     missing_parts: list[int] = []
@@ -50,7 +46,7 @@ def compile_verified_proof(
                     "proof": "",
                     "answer": "UNKNOWN",
                     "status": "missing",
-                    "evidence_ids": [],
+                    "tool_ids": [],
                 }
             )
             continue
@@ -61,7 +57,7 @@ def compile_verified_proof(
                 "proof": proof.proof,
                 "answer": proof.final_text,
                 "status": "verified",
-                "evidence_ids": evidence_by_part.get(part_id, []),
+                "tool_ids": evidence_by_part.get(part_id, []),
             }
         )
 

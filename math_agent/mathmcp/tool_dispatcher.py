@@ -26,7 +26,6 @@ from math_agent.math_tools.common.runtime import run_with_timeout
 
 JsonDict = dict[str, Any]
 
-
 @dataclass(frozen=True)
 class ToolSpec:
     name: str
@@ -192,6 +191,27 @@ class MathToolDispatcher:
 
     def active_tool_names(self, tool_hints: list[str] | None = None, limit: int = 8) -> list[str]:
         return [spec.name for spec in self._select_tools(tool_hints or [], limit=limit)]
+
+    def matching_tool_names(self, tool_hints: list[str] | None = None, limit: int = 8) -> list[str]:
+        """Return positive catalog matches without falling back to default tools."""
+
+        hint_text = " ".join(tool_hints or []).lower()
+        hint_terms = set(re.findall(r"[\w\u4e00-\u9fff]+", hint_text))
+        scored: list[tuple[int, ToolSpec]] = []
+        for spec in self.registry.values():
+            if spec.exposure != "reasoning":
+                continue
+            score = sum(
+                3
+                for tag in spec.tags + spec.domains + spec.subfields + spec.operations
+                if self._tag_matches_hint(tag, hint_text, hint_terms)
+            )
+            if spec.name.lower() in hint_text:
+                score += 5
+            if score > 0:
+                scored.append((score, spec))
+        scored.sort(key=lambda item: (item[0], item[1].name), reverse=True)
+        return [spec.name for _, spec in scored[:limit]]
 
     def available_tool_names(self) -> list[str]:
         """Return every model-callable tool registered by the host."""

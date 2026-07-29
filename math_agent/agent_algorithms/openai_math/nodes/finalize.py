@@ -4,15 +4,34 @@ from __future__ import annotations
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.answering import compiler as answer_compiler
-from ..state import NodeResult, math_state_from_graph_state, route_from_graph_state, state_value
+from ..state import NodeResult, route_from_graph_state, state_value
 
 
 def _final_answer_from_compiler_artifact(compiler_artifact: Dict[str, Any]) -> str:
     return str(compiler_artifact.get("answer") or "").strip() or "UNKNOWN"
 
 
+def _usable_answer(value: Any) -> str:
+    answer = str(value or "").strip()
+    return answer if answer and answer.upper() != "UNKNOWN" else ""
+
+
+def _best_effort_candidate_answer(candidate: Dict[str, Any]) -> str:
+    compiler_artifact = candidate.get("compiled_artifact", {})
+    if not isinstance(compiler_artifact, dict):
+        compiler_artifact = {}
+    for value in (
+        candidate.get("answer"),
+        compiler_artifact.get("answer"),
+        candidate.get("content"),
+    ):
+        answer = _usable_answer(value)
+        if answer:
+            return answer
+    return ""
+
+
 def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
-    math_state = math_state_from_graph_state(state)
     route = route_from_graph_state(state)
     raw_verified_conclusions = state_value(state, "verified_conclusions", {}) or {}
     if isinstance(raw_verified_conclusions, dict):
@@ -29,7 +48,7 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         ]
     if verified_conclusions:
         compiler_artifact, _ = answer_compiler.compile(
-            problem=math_state.solve_state.get("problem_spec", {}) if isinstance(math_state.solve_state, dict) else {},
+            problem=state.get("problem", ""),
             conclusions=verified_conclusions,
             route=route,
             parsed=state_value(state, "parsed", {}),
@@ -66,6 +85,58 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             "trace": [finalize_event],
         }
 
+    if not bool(agent.config.enable_verifier):
+        candidates = [
+            item
+            for item in list(state_value(state, "compiled_candidates", []) or [])
+            if isinstance(item, dict)
+        ]
+        candidate = max(candidates, key=lambda item: len(_best_effort_candidate_answer(item)), default={})
+        compiler_artifact = candidate.get("compiled_artifact", {}) if isinstance(candidate, dict) else {}
+        if not isinstance(compiler_artifact, dict):
+            compiler_artifact = {}
+        final_answer = _best_effort_candidate_answer(candidate)
+        if not final_answer:
+            final_answer = _usable_answer(state_value(state, "policy_candidate_answer", "")) or "UNKNOWN"
+        answer_available = final_answer != "UNKNOWN"
+        format_valid = bool(compiler_artifact.get("answer_valid", False))
+        source = "formatted_answer" if format_valid else "best_effort_answer"
+        if not answer_available:
+            source = "answer_unavailable"
+        structured_result = {
+            "final_answer": final_answer,
+            "answer": final_answer,
+            "source": source,
+            "conclusions_count": len(
+                list((candidate.get("policy_artifact", {}) or {}).get("conclusions", []) or [])
+            ) if candidate else 0,
+            "compiler_artifact": compiler_artifact,
+            "policy_status": "formatted" if format_valid else "best_effort",
+            "policy_method": "answer_formatter",
+            "policy_confidence": 0.5 if format_valid else (0.25 if answer_available else 0.0),
+            "metadata": {
+                "finalization_source": source,
+                "verification_status": "disabled",
+                "format_valid": format_valid,
+            },
+        }
+        return {
+            "final_response": final_answer,
+            "structured_result": structured_result,
+            "trace": [
+                {
+                    "step": "finalize",
+                    "event_type": "answer_finalized" if answer_available else "answer_unavailable",
+                    "content": {
+                        "source": structured_result["source"],
+                        "verification_status": "disabled",
+                        "answer_available": answer_available,
+                        "format_valid": format_valid,
+                    },
+                }
+            ],
+        }
+
     policy_artifact = state_value(state, "policy_artifact", {}) or {}
     remaining = dict(state_value(state, "remaining_budget", {}) or {})
     allow_best_effort = (
@@ -77,7 +148,7 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     if not allow_best_effort:
         policy_artifact = {}
     compiler_artifact, _ = answer_compiler.compile(
-        problem=math_state.solve_state.get("problem_spec", {}) if isinstance(math_state.solve_state, dict) else {},
+        problem=state.get("problem", ""),
         policy_artifact=policy_artifact,
         route=route,
         parsed=state_value(state, "parsed", {}),

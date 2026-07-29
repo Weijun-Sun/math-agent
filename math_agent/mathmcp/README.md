@@ -12,7 +12,7 @@ math_tools 注册工具
 → 校验动作、工具、参数和预算
 → ToolExecutor 执行工具
 → 结果提交为 ToolEvidence
-→ MathConclusion 通过 evidence_ids 绑定证据
+→ MathConclusion 通过 tool_ids 绑定证据
 → Workflow 根据验证后的状态继续
 ```
 

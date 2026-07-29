@@ -18,9 +18,7 @@ def select_workflow(state: Dict[str, Any]) -> str:
     """Select a workflow from the normalized problem description."""
 
     parsed = parsed_problem_from_graph_state(state)
-    if str(parsed.answer_format or "").strip().lower() == "proof":
-        return "proof"
-    if any(str(part.answer_type or "").strip().lower() in PROOF_ANSWER_TYPES for part in parsed.parts):
+    if str(parsed.answer_type or "").strip().lower() in PROOF_ANSWER_TYPES:
         return "proof"
     return "general"
 

@@ -69,7 +69,7 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     tool_evidence: List[Dict[str, Any]] = []
     for index, result in enumerate(results, start=1):
         status = str(result.get("status") or "failed").strip().lower()
-        solve_state, evidence_record = commit_tool_evidence(
+        solve_state, tool_record = commit_tool_evidence(
             solve_state,
             request_id=str(result.get("request_id") or f"tool_{index}"),
             source={"type": "tool", "name": result.get("tool_name", "")},
@@ -81,7 +81,7 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             phase="execute",
             count_tool_call=True,
         )
-        tool_evidence.append(evidence_record)
+        tool_evidence.append(tool_record)
 
     return {
         "solve_state": solve_state,

@@ -28,7 +28,6 @@ def proof_verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             _build_prompt(state, submissions, evidence),
             temperature=0.0,
             max_tokens=min(4096, max(2048, int(agent.config.max_tokens))),
-            thinking_mode=False,
         )
         verdict = _parse_verdict(response.content or "")
     except Exception as exc:
@@ -57,9 +56,9 @@ def proof_verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         statement = str(submission.get("statement") or "").strip()
         proof = str(submission.get("proof") or submission.get("content") or "").strip()
         content = f"命题：{statement}\n证明：{proof}" if statement else proof
-        evidence_ids = [
+        tool_ids = [
             evidence[str(ref)]
-            for ref in submission.get("evidence_ids", [])
+            for ref in submission.get("tool_ids", [])
             if str(ref) in evidence
         ]
         solve_state, record = commit_conclusion(
@@ -68,7 +67,7 @@ def proof_verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             content=content,
             role="logical",
             conclusion_type="logical",
-            evidence_ids=evidence_ids,
+            tool_ids=tool_ids,
             depends_on=list(submission.get("depends_on", []) or []),
             status="verified" if accepted else "failed",
             verification_kind="proof",
@@ -132,24 +131,24 @@ def after_proof_verify(agent: Any, state: Dict[str, Any]) -> str:
 
 def _successful_tool_evidence(solve_state: Dict[str, Any]) -> Dict[str, str]:
     mapping: Dict[str, str] = {}
-    for evidence_id, record in dict(solve_state.get("tool_evidence", {}) or {}).items():
+    for tool_id, record in dict(solve_state.get("tool_evidence", {}) or {}).items():
         if not isinstance(record, dict) or record.get("status") != "success" or not record.get("verified"):
             continue
-        mapping[str(evidence_id)] = str(evidence_id)
+        mapping[str(tool_id)] = str(tool_id)
         request_id = str(record.get("request_id") or "")
         if request_id:
-            mapping[request_id] = str(evidence_id)
+            mapping[request_id] = str(tool_id)
     return mapping
 
 
 def _build_prompt(state: Dict[str, Any], submissions: list[Dict[str, Any]], evidence: Dict[str, str]) -> str:
     payload = {
-        "problem": state.get("raw_problem", ""),
+        "problem": state.get("problem", ""),
         "proof_submissions": submissions,
-        "available_evidence_ids": sorted(evidence),
+        "available_tool_ids": sorted(evidence),
     }
     return (
-        "请在干净上下文中逐个小问、逐段核验以下证明。任何实质错误或未证明缺口都必须判 wrong。\n"
+        "请在干净上下文中逐段核验以下完整证明。任何实质错误或未证明缺口都必须判 wrong。\n"
         f"{json.dumps(payload, ensure_ascii=False, default=str)}"
     )
 

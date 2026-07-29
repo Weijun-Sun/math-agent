@@ -44,7 +44,7 @@ def _conclusion_priority(conclusion: dict[str, Any], index: int) -> tuple[int, i
     }.get(status, 1)
     answer = _conclusion_answer(conclusion)
     answer_score = int(bool(answer) and answer.upper() != "UNKNOWN")
-    evidence_score = int(bool(conclusion.get("evidence_ids")))
+    evidence_score = int(bool(conclusion.get("tool_ids")))
     return status_score, answer_score, evidence_score, index
 
 
@@ -98,7 +98,7 @@ def _compile_conclusions(
                 "answer": answer,
                 "status": str(conclusion.get("status") or "unknown"),
                 "conclusion_type": str(conclusion.get("conclusion_type") or "logical"),
-                "evidence_ids": list(conclusion.get("evidence_ids", []) or []),
+                "tool_ids": list(conclusion.get("tool_ids", []) or []),
             }
         )
 

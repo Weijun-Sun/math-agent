@@ -5,7 +5,7 @@ import json
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.answering import compiler as answer_compiler
-from math_agent.agent_algorithms.openai_math.reasoning import conversation
+from math_agent.agent_algorithms.openai_math.reasoning import control_tools, conversation
 from math_agent.mathmcp import protocol as mathmcp_protocol
 
 from .reason import model_response_trace
@@ -39,9 +39,9 @@ def fallback_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             conversation_messages=history,
             temperature=min(0.2, float(agent.config.policy_temperature)),
             max_tokens=max(4096, int(agent.config.fallback_max_tokens)),
-            thinking_mode=True,
+            tools=control_tools.control_tool_schemas(["submit_answer"]),
         )
-        artifact = _parse_fallback_response(response.content or "", route)
+        artifact = _parse_fallback_model_response(response, route)
     except Exception as exc:
         request_error = f"{type(exc).__name__}: {exc}"
         artifact = _failed_artifact("fallback_model_request_failed")
@@ -125,7 +125,7 @@ def _build_prompt(state: Dict[str, Any], route: Dict[str, Any]) -> str:
     tool_evidence = solve_state.get("tool_evidence", {}) or {}
     successful_tools = [
         {
-            "evidence_id": item.get("evidence_id", ""),
+            "tool_id": item.get("tool_id", ""),
             "request_id": item.get("request_id", ""),
             "tool": (item.get("source") or {}).get("name", ""),
             "result": item.get("result"),
@@ -138,20 +138,41 @@ def _build_prompt(state: Dict[str, Any], route: Dict[str, Any]) -> str:
     artifact = solve_state.get("policy_artifact", {}) or {}
     raw_tail = str(artifact.get("raw_response") or "")[-4000:] if isinstance(artifact, dict) else ""
     payload = {
-        "problem": state.get("raw_problem", ""),
-        "problem_spec": solve_state.get("parsed", {}),
-        "route": {key: route.get(key) for key in ("subject", "subfield", "answer_format")},
+        "problem": state.get("problem", ""),
+        "parsed_problem": solve_state.get("parsed", {}),
+        "route": {key: route.get(key) for key in ("subject", "subfield")},
         "verified_conclusions": list((solve_state.get("verified_conclusions", {}) or {}).values()),
         "successful_tool_results": successful_tools,
         "latest_failure": (solve_state.get("errors", []) or [])[-1:] or [],
         "previous_reasoning_tail": raw_tail,
     }
     return (
-        "主循环没有形成合格答案。请接续已有数学信息完成题目，不得篡改已验证工具结果。"
-        "只输出一个 MathMCP JSON 动作，action 必须为 submit_answer，每个小问一个 conclusion。"
-        "计算型 conclusion 引用对应 evidence_id 或 request_id；无工具可用的推理结论使用 logical。\n"
+        "主循环请求了全局工具库中不存在的工具。请放弃该工具并接续已有数学信息独立完成题目，"
+        "不得再次请求工具，也不得篡改已验证工具结果。"
+        "必须调用原生 submit_answer 工具提交完整最终答案，不要输出 MathMCP JSON。"
+        "使用过工具时引用对应 tool_id 或 request_id；未使用工具时允许直接提交推理结论。\n"
         f"{json.dumps(payload, ensure_ascii=False, default=str)}"
     )
+
+
+def _parse_fallback_model_response(response: Any, route: Any) -> Dict[str, Any]:
+    if response.tool_calls:
+        if len(response.tool_calls) != 1:
+            return _failed_artifact("fallback_control_tool_must_be_called_alone")
+        call = response.tool_calls[0]
+        if call.name != "submit_answer":
+            return _failed_artifact("fallback_must_call_submit_answer")
+        if call.argument_parse_error is not None:
+            return _failed_artifact("invalid_submit_answer_arguments")
+        try:
+            data = control_tools.control_action_from_call(call.name, call.parsed_arguments)
+        except ValueError as exc:
+            return _failed_artifact(str(exc))
+        return _parse_fallback_response(
+            json.dumps(data, ensure_ascii=False, default=str),
+            route,
+        )
+    return _parse_fallback_response(response.content or "", route)
 
 
 def _parse_fallback_response(raw: str, route: Any) -> Dict[str, Any]:
@@ -167,7 +188,7 @@ def _parse_fallback_response(raw: str, route: Any) -> Dict[str, Any]:
             "conclusion_type": _host_conclusion_type(item, route),
             "content": item.get("content", ""),
             "conclusion": item.get("content", ""),
-            "evidence_ids": list(item.get("evidence_ids", []) or []),
+            "tool_ids": list(item.get("tool_ids", []) or []),
             "depends_on": list(item.get("depends_on", []) or []),
             "status": "proposed",
         }
