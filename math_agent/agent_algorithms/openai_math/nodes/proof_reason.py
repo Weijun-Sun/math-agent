@@ -5,11 +5,11 @@ import json
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.proof import proof_parts_from_conclusions
-from math_agent.agent_algorithms.openai_math.reasoning import action_parser, conversation, progress_context
+from math_agent.agent_algorithms.openai_math.reasoning import action_parser, control_tools, conversation, progress_context
 from math_agent.mathmcp import protocol as mathmcp_protocol
 from math_agent.schemas.model_response_adapter import ModelResponse
 
-from .reason import model_response_trace
+from .reason import complete_prefilled_json, model_response_trace
 from .route import select_active_tools
 from ..state import (
     NodeResult,
@@ -43,19 +43,24 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     response: ModelResponse | None = None
     request_error = ""
     try:
+        assistant_prefix = ""
         kwargs: Dict[str, Any] = {
             "temperature": min(0.3, float(agent.config.policy_temperature)),
-            "max_tokens": max(6144, int(agent.config.policy_max_tokens)),
-            "thinking_mode": True,
+            "max_tokens": int(agent.config.policy_max_tokens),
         }
-        if agent.config.enable_dynamic_tools and active_tools:
-            kwargs.update(
-                {
-                    "tools": agent.tool_dispatcher.openai_tools_for_names(active_tools),
-                    "tool_choice": "auto",
-                }
-            )
+        remaining_before_request = safe_int(solve_state.get("remaining_budget", {}).get("tool_calls"), 0)
+        math_tools: list[Dict[str, Any]] = []
+        if agent.config.enable_dynamic_tools and active_tools and remaining_before_request > 0:
+            math_tools = agent.tool_dispatcher.openai_tools_for_names(active_tools)
+        tools = [*math_tools, *control_tools.control_tool_schemas()]
+        if tools:
+            kwargs["tools"] = tools
+        if not tools:
+            assistant_prefix = "{\n"
+            kwargs["assistant_prefix"] = assistant_prefix
         response = agent.openai_proof_reason_llm(prompt, conversation_messages=history, **kwargs)
+        if assistant_prefix and not response.tool_calls:
+            response.content = complete_prefilled_json(response.content)
         artifact = _response_artifact(response)
     except Exception as exc:
         request_error = f"{type(exc).__name__}: {exc}"
@@ -126,6 +131,22 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 max_messages=int(agent.config.max_conversation_messages),
                 max_chars=int(agent.config.max_conversation_chars),
             )
+        elif response.tool_calls and policy_action in control_tools.CONTROL_TOOL_NAMES:
+            conversation_messages = conversation.append_tool_results(
+                conversation_messages,
+                [
+                    {
+                        "request_id": call.call_id,
+                        "tool_name": call.name,
+                        "status": "success",
+                        "result": {"accepted": True, "action": policy_action},
+                    }
+                    for call in response.tool_calls
+                    if control_tools.is_control_tool(call.name)
+                ],
+                max_messages=int(agent.config.max_conversation_messages),
+                max_chars=int(agent.config.max_conversation_chars),
+            )
 
     solve_state = merge_solve_state(
         solve_state,
@@ -160,7 +181,6 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
 
 def after_proof_reason(agent: Any, state: Dict[str, Any]) -> str:
-    del agent
     remaining = dict(state_value(state, "remaining_budget", {}) or {})
     remaining_tools = safe_int(remaining.get("tool_calls"), 0)
     remaining_rounds = safe_int(remaining.get("reasoning_rounds"), 0)
@@ -171,46 +191,82 @@ def after_proof_reason(agent: Any, state: Dict[str, Any]) -> str:
             return "reroute"
         if action_error.get("error_code") == "TOOL_NOT_FOUND":
             return "proof_fallback"
-        return "proof_recover" if remaining_rounds > 0 else "proof_fallback"
+        if action_error.get("error_code") == "BUDGET_EXHAUSTED":
+            return "proof_fallback"
+        return "proof_recover"
 
     action = str(state_value(state, "policy_action", "") or "").strip().lower()
     if action == "call_tools":
         pending = list(state_value(state, "pending_tool_requests", []) or [])
         if pending and remaining_tools > 0 and remaining_rounds > 0:
             return "execute"
-        return "proof_fallback"
+        return "proof_recover"
     if action == "submit_answer":
-        return "proof_precheck"
+        return "proof_precheck" if agent.config.enable_verifier else "proof_finalize"
     if action == "request_reroute":
-        return "reroute" if remaining_reroutes > 0 else "proof_fallback"
-    return "proof_recover" if remaining_rounds > 0 else "proof_fallback"
+        request = state_value(state, "policy_reroute_request", {}) or {}
+        if isinstance(request, dict) and not _reroute_has_global_tool(agent, request):
+            return "proof_fallback"
+        return "reroute" if remaining_reroutes > 0 else "proof_recover"
+    if action == "handoff_to_fallback":
+        return "proof_fallback"
+    return "proof_recover"
+
+
+def _reroute_has_global_tool(agent: Any, request: Dict[str, Any]) -> bool:
+    tool_name = str(request.get("tool_name") or request.get("tool") or "").strip()
+    if tool_name:
+        return bool(agent.tool_dispatcher.has_available_tool(tool_name))
+    capability = str(request.get("capability") or "").strip()
+    if not capability:
+        return False
+    return bool(agent.tool_dispatcher.matching_tool_names([capability], limit=1))
 
 
 def _build_prompt(state: Dict[str, Any], solve_state: Dict[str, Any], parsed: Any, route: Any) -> str:
     context = progress_context.build({**state, "solve_state": solve_state}).to_dict()
     payload = {
-        "problem": state.get("raw_problem", ""),
-        "parts": [
-            {"part_id": part.id, "target": part.target, "answer_type": part.answer_type}
-            for part in parsed.parts
-        ],
+        "problem": state.get("problem", ""),
+        "target": parsed.target,
+        "answer_type": parsed.answer_type,
         "route": {
             "subject": route.subject,
             "subfield": route.subfield,
-            "methods": route.method_candidates,
+            "methods": route.methods,
         },
         "progress": context,
         "latest_proof_feedback": state_value(state, "proof_repair_hint", ""),
     }
     return (
         "根据当前证明状态完成一个下一步动作。保留已经验证的工具结果和有效推导；"
-        "需要计算时调用工具，证明完整时提交 statement 与 proof。\n"
+        "证明中的可执行计算必须优先调用本轮匹配工具；没有匹配工具时请求重路由，证明完整时提交 statement 与 proof。\n"
         f"{json.dumps(payload, ensure_ascii=False, default=str)}"
     )
 
 
 def _response_artifact(response: ModelResponse) -> Dict[str, Any]:
     if response.tool_calls:
+        native_control_calls = [
+            call for call in response.tool_calls if control_tools.is_control_tool(call.name)
+        ]
+        if native_control_calls:
+            if len(response.tool_calls) != 1:
+                return _empty_artifact("control_tool_must_be_called_alone", response.content or "")
+            call = native_control_calls[0]
+            if call.argument_parse_error is not None:
+                return _empty_artifact("invalid_control_tool_arguments", response.content or "")
+            try:
+                data = control_tools.control_action_from_call(call.name, call.parsed_arguments)
+            except ValueError as exc:
+                return _empty_artifact(str(exc), response.content or "")
+            return {
+                **data,
+                "action_explicit": True,
+                "parse_ok": True,
+                "raw_response": response.content or "",
+                "control_tool_name": call.name,
+                "control_tool_call_id": call.call_id,
+            }
         return {
             "action": "call_tools",
             "action_explicit": True,
@@ -218,7 +274,7 @@ def _response_artifact(response: ModelResponse) -> Dict[str, Any]:
                 {
                     "request_id": call.call_id or f"tool_{index}",
                     "tool_name": call.name,
-                    "arguments": call.arguments,
+                    "arguments": call.parsed_arguments,
                 }
                 for index, call in enumerate(response.tool_calls, start=1)
             ],

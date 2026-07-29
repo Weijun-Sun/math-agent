@@ -28,29 +28,27 @@ def proof_precheck_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         if isinstance(item, dict)
     ]
     issues: list[Dict[str, Any]] = []
-    by_part = {int(item.get("part_id") or index): item for index, item in enumerate(submissions, start=1)}
-    for part in parsed.parts:
-        submission = by_part.get(int(part.id))
-        if submission is None:
-            issues.append({"location": f"part_{part.id}", "issue": "missing proof submission"})
-            continue
+    submission = submissions[0] if submissions else None
+    if submission is None:
+        issues.append({"location": "answer", "issue": "missing proof submission"})
+    else:
         proof = _substantive_text(submission.get("proof") or submission.get("content") or "")
         if not proof:
-            issues.append({"location": f"part_{part.id}", "issue": "proof is empty"})
-            continue
-        normalized = re.sub(r"[^\w\u4e00-\u9fff]+", " ", proof.lower()).strip()
-        if normalized in VACUOUS_PROOFS or len(proof) < 20:
-            issues.append({"location": f"part_{part.id}", "issue": "proof is vacuous or too short"})
-        if part.answer_type in {"proof", "construction", "counterexample"} and not str(
-            submission.get("statement") or part.target or ""
+            issues.append({"location": "answer", "issue": "proof is empty"})
+        else:
+            normalized = re.sub(r"[^\w\u4e00-\u9fff]+", " ", proof.lower()).strip()
+            if normalized in VACUOUS_PROOFS or len(proof) < 20:
+                issues.append({"location": "answer", "issue": "proof is vacuous or too short"})
+        if parsed.answer_type in {"proof", "construction", "counterexample"} and not str(
+            submission.get("statement") or parsed.target or ""
         ).strip():
-            issues.append({"location": f"part_{part.id}", "issue": "proof statement is missing"})
+            issues.append({"location": "answer", "issue": "proof statement is missing"})
 
     report = {
         "passed": not issues,
         "issues": issues,
-        "checked_parts": len(by_part),
-        "expected_parts": len(parsed.parts),
+        "checked_answers": int(submission is not None),
+        "expected_answers": 1,
     }
     solve_state = merge_solve_state(
         state.get("solve_state", {}),

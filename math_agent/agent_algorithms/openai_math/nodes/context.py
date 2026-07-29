@@ -47,11 +47,11 @@ def build_rule_context_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 def _retrieve_rules(parsed: ParsedProblem, route: RouteDecision) -> RuleContext:
     rules: list[Dict[str, str]] = []
     catalog = rule_solvers.RULE_CATALOG
-    for rule_name in route.rule_priority:
+    for rule_name in route.rules:
         if rule_name in catalog:
             rules.append(catalog[rule_name])
-    for method in route.subroutes:
-        method_key = method.method.lower()
+    for method in route.methods:
+        method_key = method.lower()
         for rule in catalog.values():
             if method_key and method_key in rule["name"].lower() and rule not in rules:
                 rules.append(rule)

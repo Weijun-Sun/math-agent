@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .problem import ParsedProblem, ProblemPart, ProblemSpec
+from .problem import ParsedProblem
 from .result import FinalResult, StructuredResult
 from .route import MethodRoute, RouteDecision, RuleContext
 from .state import MathState
@@ -13,8 +13,6 @@ __all__ = [
     "MethodRoute",
     "MathState",
     "ParsedProblem",
-    "ProblemPart",
-    "ProblemSpec",
     "RuleContext",
     "RouteDecision",
     "StructuredResult",

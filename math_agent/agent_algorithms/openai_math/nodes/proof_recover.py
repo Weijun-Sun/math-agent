@@ -28,8 +28,6 @@ def proof_recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         decision = "proof_finalize"
     elif remaining_rounds > 0:
         decision = "proof_reason"
-    elif bool(getattr(agent.config, "enable_fallback_reason", True)):
-        decision = "proof_fallback"
     else:
         decision = "proof_finalize"
 
@@ -60,7 +58,7 @@ def proof_recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 def after_proof_recover(agent: Any, state: Dict[str, Any]) -> str:
     del agent
     decision = str(state_value(state, "proof_recovery_decision", "proof_finalize") or "proof_finalize")
-    return decision if decision in {"proof_reason", "proof_fallback", "proof_finalize"} else "proof_finalize"
+    return decision if decision in {"proof_reason", "proof_finalize"} else "proof_finalize"
 
 
 def proof_reroute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
@@ -79,22 +77,21 @@ def proof_reroute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         or ""
     ).strip()
     adjusted = adjust_route(route, repair_hint)
-    route_payload = route_to_dict(adjusted)
     active_tools = select_active_tools(agent, adjusted, parsed_problem_from_graph_state(state))
     if requested_tool and agent.tool_dispatcher.has_available_tool(requested_tool):
         active_tools = [requested_tool, *(name for name in active_tools if name != requested_tool)][:8]
     elif capability:
         hinted = agent.tool_dispatcher.active_tool_names([capability], limit=8)
         active_tools = list(dict.fromkeys([*hinted, *active_tools]))[:8]
+    adjusted.tools = active_tools
+    route_payload = route_to_dict(adjusted)
 
     solve_state = merge_solve_state(
         state.get("solve_state", {}),
         current_phase="proof_route",
         route=route_payload,
-        routes=[route_payload],
         active_tools=active_tools,
         loaded_tools=active_tools,
-        required_evidence=adjusted.required_evidence,
     )
     solve_state["used_reroutes"] = safe_int(solve_state.get("used_reroutes"), 0) + 1
     solve_state = refresh_remaining_budget(solve_state)

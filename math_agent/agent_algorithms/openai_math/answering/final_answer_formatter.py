@@ -141,7 +141,7 @@ def apply_parts(
         )
         source_conclusion.setdefault("role", "logical")
         source_conclusion.setdefault("conclusion_type", "logical")
-        source_conclusion.setdefault("evidence_ids", [])
+        source_conclusion.setdefault("tool_ids", [])
         source_conclusion.setdefault("depends_on", [])
         new_conclusions.append(source_conclusion)
 

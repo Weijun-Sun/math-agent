@@ -12,13 +12,14 @@ MODEL_ACTIONS = {
     "call_tools",
     "submit_answer",
     "request_reroute",
+    "handoff_to_fallback",
     "stop",
 }
 
 SYSTEM_ACTIONS = {"finalize", "accept_answer"}
 
 MODEL_ACTION_SCHEMA: Dict[str, Any] = {
-    "action": "call_tools | submit_answer | request_reroute | stop",
+    "action": "call_tools | submit_answer | request_reroute | handoff_to_fallback | stop",
     "tool_calls": [
         {
             "request_id": "t1",
@@ -34,7 +35,7 @@ MODEL_ACTION_SCHEMA: Dict[str, Any] = {
             "content": "mathematical conclusion",
             "statement": "optional theorem statement for proof problems",
             "proof": "optional complete proof for proof problems",
-            "evidence_ids": [],
+            "tool_ids": [],
             "depends_on": [],
         }
     ],
@@ -104,7 +105,7 @@ class MathMCPActionRequest(MathMCPMessage):
 @dataclass
 class ToolEvidence(MathMCPMessage):
     message_type: str = "tool_evidence"
-    evidence_id: str = ""
+    tool_id: str = ""
     request_id: str = ""
     conclusion_id: str = ""
     status: str = "success"
@@ -126,7 +127,7 @@ class MathConclusion(MathMCPMessage):
     statement: str = ""
     proof: str = ""
     depends_on: List[str] = field(default_factory=list)
-    evidence_ids: List[str] = field(default_factory=list)
+    tool_ids: List[str] = field(default_factory=list)
     status: str = "proposed"
     conclusion_type: str = "logical"
     verification_kind: str = "logical"
@@ -198,7 +199,7 @@ def extract_json_object(text: str) -> Any:
 
 def normalize_policy_action(data: Dict[str, Any], tool_requests: List[Dict[str, Any]]) -> str:
     action = canonical_action(str(data.get("action") or ""))
-    if action in {"call_tools", "submit_answer", "request_reroute", "stop"}:
+    if action in {"call_tools", "submit_answer", "request_reroute", "handoff_to_fallback", "stop"}:
         return action
     if data.get("reroute_request"):
         return "request_reroute"
@@ -249,7 +250,7 @@ def build_action_request(
             part_id = int(item.get("part_id") or index)
         except (TypeError, ValueError):
             part_id = index
-        raw_evidence_ids = item.get("evidence_ids")
+        raw_tool_ids = item.get("tool_ids")
         raw_dependencies = item.get("depends_on")
         conclusions.append(
             {
@@ -260,8 +261,8 @@ def build_action_request(
                 "content": str(item.get("content") or item.get("proof") or "").strip(),
                 "statement": str(item.get("statement") or "").strip(),
                 "proof": str(item.get("proof") or item.get("content") or "").strip(),
-                "evidence_ids": [str(ref).strip() for ref in raw_evidence_ids if str(ref).strip()]
-                if isinstance(raw_evidence_ids, list)
+                "tool_ids": [str(ref).strip() for ref in raw_tool_ids if str(ref).strip()]
+                if isinstance(raw_tool_ids, list)
                 else [],
                 "depends_on": [str(ref).strip() for ref in raw_dependencies if str(ref).strip()]
                 if isinstance(raw_dependencies, list)
@@ -373,10 +374,10 @@ def evidence_token_matches_tool(token: str, tool_name: str) -> bool:
 
 
 def has_valid_tool_evidence(
-    evidence_ids: Iterable[str],
+    tool_ids: Iterable[str],
     tool_evidence: Dict[str, Dict[str, Any]] | List[Dict[str, Any]],
 ) -> bool:
-    ref_set = {str(ref).strip() for ref in evidence_ids if str(ref).strip()}
+    ref_set = {str(ref).strip() for ref in tool_ids if str(ref).strip()}
     if not ref_set:
         return False
 
@@ -387,9 +388,9 @@ def has_valid_tool_evidence(
         for item in tool_evidence or []:
             if not isinstance(item, dict):
                 continue
-            evidence_id = str(item.get("evidence_id") or item.get("id") or item.get("request_id") or "").strip()
-            if evidence_id:
-                evidence_map[evidence_id] = item
+            tool_id = str(item.get("tool_id") or item.get("id") or item.get("request_id") or "").strip()
+            if tool_id:
+                evidence_map[tool_id] = item
 
     for ref in ref_set:
         evidence_record = evidence_map.get(ref)
@@ -410,10 +411,10 @@ def build_tool_evidence(
     result_type: str = "",
     verified: bool = False,
     error: str | None = None,
-    evidence_id: str | None = None,
+    tool_id: str | None = None,
 ) -> ToolEvidence:
     return ToolEvidence(
-        evidence_id=evidence_id or new_protocol_id("evidence"),
+        tool_id=tool_id or new_protocol_id("tool"),
         request_id=request_id,
         conclusion_id=conclusion_id,
         status=status,
@@ -432,7 +433,7 @@ def build_conclusion(
     conclusion_type: str = "logical",
     role: str = "inferred",
     depends_on: Iterable[str] | None = None,
-    evidence_ids: Iterable[str] | None = None,
+    tool_ids: Iterable[str] | None = None,
     status: str = "proposed",
     verification_kind: str = "",
     conclusion_id: str | None = None,
@@ -446,7 +447,7 @@ def build_conclusion(
         role=normalized_role,
         content=str(content or "").strip(),
         depends_on=[str(item).strip() for item in depends_on or [] if str(item).strip()],
-        evidence_ids=[str(item).strip() for item in evidence_ids or [] if str(item).strip()],
+        tool_ids=[str(item).strip() for item in tool_ids or [] if str(item).strip()],
         status=str(status or "proposed").strip().lower(),
         conclusion_type=normalized_type,
         verification_kind=normalized_verification,
@@ -469,7 +470,8 @@ def validate_conclusion(conclusion: Dict[str, Any], state: Dict[str, Any] | Math
         conclusions = state.get("conclusions", {}) if isinstance(state, dict) else {}
 
     if role == "computed":
-        return has_valid_tool_evidence(conclusion.get("evidence_ids", []), tool_evidence)
+        tool_ids = [str(item).strip() for item in conclusion.get("tool_ids", []) if str(item).strip()]
+        return not tool_ids or has_valid_tool_evidence(tool_ids, tool_evidence)
 
     if role == "inferred":
         dependencies = [str(item).strip() for item in conclusion.get("depends_on", []) if str(item).strip()]
@@ -650,11 +652,11 @@ def evidence_gate(
             )
             continue
 
-        evidence_ids = [str(ref).strip() for ref in item.get("evidence_ids", []) if str(ref).strip()]
-        conclusion_required = list(evidence_ids or route_required_evidence)
+        tool_ids = [str(ref).strip() for ref in item.get("tool_ids", []) if str(ref).strip()]
+        conclusion_required = list(tool_ids or route_required_evidence)
         conclusion_satisfied: List[str] = []
-        if evidence_ids and has_valid_tool_evidence(evidence_ids, tool_evidence or {}):
-            conclusion_satisfied = list(evidence_ids)
+        if tool_ids and has_valid_tool_evidence(tool_ids, tool_evidence or {}):
+            conclusion_satisfied = list(tool_ids)
         elif route_required_evidence:
             for token in route_required_evidence:
                 if any(evidence_token_matches_tool(token, tool) for tool in summary["successful_tools"] + summary["executed_tools"]):

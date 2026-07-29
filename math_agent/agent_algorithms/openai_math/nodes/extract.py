@@ -5,38 +5,59 @@ import re
 from dataclasses import asdict
 from typing import Any, Dict
 
+from math_agent.knowledge.taxonomy import (
+    competition_category_for_subject,
+    normalize_competition_category,
+)
 from math_agent.knowledge.taxonomy import subjects as taxonomy
-from math_agent.mathmcp import protocol as mathmcp_protocol
-from math_agent.schemas import ParsedProblem, ProblemPart
+from math_agent.schemas import ParsedProblem
 from math_agent.schemas.model_response_adapter import ModelResponse
 
-from ..state import NodeResult, facts_from_parsed, merge_solve_state, safe_int
+from ..prompts import PROBLEM_EXTRACTION_MARKERS, PROBLEM_EXTRACTION_PREFIX
+from ..state import NodeResult, facts_from_parsed, merge_solve_state
 
 
 PROOF_TASK_TYPES = {"proof", "construction", "counterexample"}
+ANSWER_TYPES = {
+    "expression",
+    "number",
+    "equation",
+    "interval",
+    "set",
+    "matrix",
+    "proof",
+    "construction",
+    "counterexample",
+    "series",
+    "bound",
+    "classification_or_points",
+    "text",
+    "multiple",
+}
+DOMAIN_TYPES = {
+    "integer",
+    "real",
+    "complex",
+    "matrix",
+    "set",
+    "geometry",
+    "probability",
+    "function_space",
+    "graph",
+    "mixed",
+    "unknown",
+}
 
 
 def extract_problem_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     """Understand one raw problem and commit the normalized problem resource."""
 
-    idx = state.get("idx", 0)
-    parsed, diagnostics = _extract_problem(agent, state["raw_problem"])
+    parsed, diagnostics = _extract_problem(agent, state["problem"])
     payload = asdict(parsed)
     solve_state = merge_solve_state(
         state.get("solve_state", {}),
         current_phase="extract",
         parsed=payload,
-        problem_spec={
-            "idx": idx,
-            "target": parsed.target,
-            "problem_type": parsed.problem_type,
-            "variables": parsed.variables,
-            "conditions": parsed.conditions,
-            "part_count": parsed.part_count,
-            "is_multi_part": parsed.is_multi_part,
-            "answer_format": parsed.answer_format,
-        },
-        subproblems=[asdict(part) for part in parsed.parts],
         verified_facts=facts_from_parsed(parsed),
     )
     return {
@@ -53,67 +74,89 @@ def extract_problem_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
 def _extract_problem(agent: Any, problem: str) -> tuple[ParsedProblem, Dict[str, Any]]:
     fallback = _heuristic_extract_problem(problem)
-    try:
-        response = agent.openai_extract_llm(
-            f"题目：\n{problem}\n\n请只输出结构化 JSON。",
-            temperature=0.0,
-            max_tokens=int(agent.config.extractor_max_tokens),
-            thinking_mode=False,
-        )
-    except Exception as exc:  # Model failure must not prevent the workflow from routing.
-        return fallback, {
-            "model": {},
-            "parse_ok": False,
-            "fallback_used": True,
-            "parse_error": f"model_request_failed: {type(exc).__name__}",
-        }
+    max_attempts = max(1, min(int(getattr(agent.config, "extractor_max_attempts", 2)), 2))
+    responses: list[ModelResponse] = []
+    best_response: ModelResponse | None = None
+    best_data: Dict[str, str] = {}
+    best_incomplete_fields = list(PROBLEM_EXTRACTION_MARKERS)
+    attempt_count = 0
+    retry_reason = ""
+    final_error = ""
 
-    data = mathmcp_protocol.extract_json_object(response.content or "")
-    if not isinstance(data, dict):
-        return fallback, {
-            "model": _model_response_trace(response),
-            "parse_ok": False,
-            "fallback_used": True,
-            "parse_error": "no_valid_problem_json",
-        }
-
-    parts = _parts_from_json(data.get("parts")) or fallback.parts
-    if not parts:
-        parts = [
-            ProblemPart(
-                id=1,
-                label="",
-                target=str(data.get("target") or fallback.target),
-                answer_type="expression",
+    for attempt in range(1, max_attempts + 1):
+        attempt_count = attempt
+        try:
+            response = agent.openai_extract_llm(
+                f"原始题目：\n{problem}",
+                temperature=0.0,
+                max_tokens=int(agent.config.extractor_max_tokens),
+                assistant_prefix=PROBLEM_EXTRACTION_PREFIX,
             )
-        ]
-    parts = _normalize_task_types(problem, parts)
-    part_count = max(1, safe_int(data.get("part_count"), len(parts)))
-    is_multi_part = bool(data.get("is_multi_part", part_count > 1)) or part_count > 1
-    answer_format = str(data.get("answer_format") or fallback.answer_format or "single")
-    if is_multi_part:
-        answer_format = "multi_part"
-    elif any(part.answer_type in PROOF_TASK_TYPES for part in parts):
-        answer_format = "proof"
+        except Exception as exc:  # Model failure must not prevent the workflow from routing.
+            final_error = f"model_request_failed:{type(exc).__name__}"
+            if attempt == 1:
+                retry_reason = final_error
+            continue
 
-    parsed = ParsedProblem(
-        problem_type=_string_list(data.get("problem_type")) or fallback.problem_type,
-        variables=_string_list(data.get("variables")) or fallback.variables,
-        conditions=_string_list(data.get("conditions")) or fallback.conditions,
-        target=str(data.get("target") or fallback.target),
-        domain=str(data.get("domain") or fallback.domain),
-        difficulty=str(data.get("difficulty") or fallback.difficulty),
-        possible_methods=_string_list(data.get("possible_methods")) or fallback.possible_methods,
-        parts=parts,
-        part_count=part_count,
-        is_multi_part=is_multi_part,
-        answer_format=answer_format,
+        responses.append(response)
+        response_text = _complete_marked_response(response.content or "")
+        data, missing_fields = _extract_marked_fields(response_text)
+        incomplete_fields = _incomplete_extraction_fields(data, missing_fields)
+        usable_data = _usable_extraction_data(data)
+        if best_response is None:
+            best_response = response
+            best_data = data
+            best_incomplete_fields = incomplete_fields
+        elif len(usable_data) > len(_usable_extraction_data(best_data)):
+            best_response = response
+            best_data = _merge_extraction_data(data, best_data)
+            best_incomplete_fields = _incomplete_extraction_fields(best_data, [])
+        else:
+            best_data = _merge_extraction_data(best_data, data)
+            best_incomplete_fields = _incomplete_extraction_fields(best_data, [])
+
+        if not best_incomplete_fields:
+            final_error = ""
+            break
+
+        final_error = f"missing_or_empty_fields:{','.join(best_incomplete_fields)}"
+        if attempt == 1:
+            retry_reason = final_error
+
+    model_trace = _extraction_model_trace(best_response, responses)
+    if not _usable_extraction_data(best_data):
+        return fallback, {
+            "model": model_trace,
+            "parse_ok": False,
+            "fallback_used": True,
+            "parse_error": final_error or "problem_markers_missing",
+            "parsed_fields": [],
+            "missing_fields": list(PROBLEM_EXTRACTION_MARKERS),
+            "attempt_count": attempt_count,
+            "retry_used": attempt_count > 1,
+            "retry_reason": retry_reason,
+        }
+
+    fallback_used = len(best_incomplete_fields) > len(PROBLEM_EXTRACTION_MARKERS) / 2
+    parsed = (
+        _parsed_problem_with_fallback(problem, best_data, fallback)
+        if fallback_used
+        else _parsed_problem_without_fallback(best_data)
     )
     return parsed, {
-        "model": _model_response_trace(response),
-        "parse_ok": True,
-        "fallback_used": False,
-        "parse_error": "",
+        "model": model_trace,
+        "parse_ok": not best_incomplete_fields,
+        "fallback_used": fallback_used,
+        "parse_error": (
+            f"missing_or_empty_fields:{','.join(best_incomplete_fields)}"
+            if best_incomplete_fields
+            else ""
+        ),
+        "parsed_fields": sorted(_usable_extraction_data(best_data)),
+        "missing_fields": best_incomplete_fields,
+        "attempt_count": attempt_count,
+        "retry_used": attempt_count > 1,
+        "retry_reason": retry_reason,
     }
 
 
@@ -128,120 +171,152 @@ def _heuristic_extract_problem(problem: str) -> ParsedProblem:
     ):
         conditions.extend(match.group(0) for match in re.finditer(pattern, problem))
     target = _heuristic_target(problem)
-    parts = _normalize_task_types(problem, _heuristic_parts(problem, target))
-    is_multi_part = len(parts) > 1
     return ParsedProblem(
-        problem_type=[subject],
+        problem_type=competition_category_for_subject(subject),
+        subfield_candidates=[],
         variables=variables[:12],
         conditions=list(dict.fromkeys(conditions))[:12],
         target=target,
         domain=_infer_domain(problem),
-        difficulty=_estimate_difficulty(problem, subject),
-        possible_methods=taxonomy.methods_for_subject(subject),
-        parts=parts,
-        part_count=len(parts),
-        is_multi_part=is_multi_part,
-        answer_format=(
-            "multi_part"
-            if is_multi_part
-            else "proof"
-            if any(part.answer_type in PROOF_TASK_TYPES for part in parts)
-            else "single"
-        ),
+        answer_type=_infer_answer_type(problem),
     )
 
 
-def _parts_from_json(value: Any) -> list[ProblemPart]:
-    if not isinstance(value, list):
-        return []
-    parts: list[ProblemPart] = []
-    for index, item in enumerate(value, start=1):
-        if not isinstance(item, dict):
-            continue
-        target = str(item.get("target") or "").strip()
-        if not target:
-            continue
-        part_id = safe_int(item.get("id"), index)
-        label = str(item.get("label") or (str(part_id) if len(value) > 1 else "")).strip()
-        answer_type = str(item.get("answer_type") or _infer_answer_type(target)).strip() or "expression"
-        parts.append(ProblemPart(id=part_id, label=label, target=target, answer_type=answer_type))
-    return parts
+def _problem_type(value: Any, fallback: str) -> str:
+    normalized = normalize_competition_category(str(value or ""))
+    if normalized:
+        return normalized
+    return fallback or "general"
 
 
-def _normalize_task_types(problem: str, parts: list[ProblemPart]) -> list[ProblemPart]:
-    """Restore proof-like task types when extraction drops the task verb."""
-
-    overall_type = _infer_answer_type(problem)
-    if overall_type not in PROOF_TASK_TYPES:
-        return parts
-    if any(part.answer_type in PROOF_TASK_TYPES for part in parts):
-        return parts
-    return [
-        ProblemPart(
-            id=part.id,
-            label=part.label,
-            target=part.target,
-            answer_type=overall_type,
+def _extract_marked_fields(text: str) -> tuple[Dict[str, str], list[str]]:
+    fields: Dict[str, str] = {}
+    missing: list[str] = []
+    for field_name, (begin_marker, end_marker) in PROBLEM_EXTRACTION_MARKERS.items():
+        pattern = re.compile(
+            rf"^[ \t]*{re.escape(begin_marker)}[ \t]*\r?\n(.*?)^[ \t]*{re.escape(end_marker)}[ \t]*$",
+            flags=re.IGNORECASE | re.DOTALL | re.MULTILINE,
         )
-        for part in parts
+        matches = list(pattern.finditer(str(text or "")))
+        if not matches:
+            missing.append(field_name)
+            continue
+        fields[field_name] = matches[-1].group(1).strip()
+    return fields, missing
+
+
+def _incomplete_extraction_fields(data: Dict[str, str], missing_fields: list[str]) -> list[str]:
+    missing = set(missing_fields)
+    return [
+        field_name
+        for field_name in PROBLEM_EXTRACTION_MARKERS
+        if (
+            field_name in missing
+            or not str(data.get(field_name) or "").strip()
+            or (
+                field_name == "subfield_candidates"
+                and not _subfield_candidates(data.get(field_name))
+            )
+        )
     ]
 
 
-def _heuristic_parts(problem: str, fallback_target: str) -> list[ProblemPart]:
-    markers = list(re.finditer(r"(?<!\d)(\d+)[\.\)]\s+", problem))
-    parts: list[ProblemPart] = []
-    for index, marker in enumerate(markers):
-        start = marker.end()
-        end = markers[index + 1].start() if index + 1 < len(markers) else len(problem)
-        target = problem[start:end].strip(" \n\r\t;；。")
-        if target:
-            label = marker.group(1)
-            parts.append(
-                ProblemPart(
-                    id=safe_int(label, index + 1),
-                    label=label,
-                    target=target,
-                    answer_type=_infer_answer_type(target),
-                )
-            )
-    if parts:
-        return parts
+def _usable_extraction_data(data: Dict[str, str]) -> Dict[str, str]:
+    return {
+        field_name: value
+        for field_name, value in data.items()
+        if str(value or "").strip()
+    }
 
-    derivative_r = re.search(
-        r"d\s*z\s*/\s*d\s*r|\\frac\s*\{\s*d\s*z\s*\}\s*\{\s*d\s*r\s*\}",
-        problem,
-        flags=re.IGNORECASE,
+
+def _merge_extraction_data(primary: Dict[str, str], secondary: Dict[str, str]) -> Dict[str, str]:
+    merged = dict(primary)
+    for field_name, value in secondary.items():
+        if field_name == "subfield_candidates":
+            primary_candidates = _subfield_candidates(merged.get(field_name))
+            secondary_candidates = _subfield_candidates(value)
+            candidates = (
+                secondary_candidates
+                if len(secondary_candidates) > len(primary_candidates)
+                else primary_candidates
+            )
+            if candidates:
+                merged[field_name] = "\n".join(
+                    f"{index}. {candidate}"
+                    for index, candidate in enumerate(candidates[:5], start=1)
+                )
+            continue
+        if not str(merged.get(field_name) or "").strip() and str(value or "").strip():
+            merged[field_name] = value
+    return merged
+
+
+def _parsed_problem_without_fallback(data: Dict[str, str]) -> ParsedProblem:
+    answer_type = str(data.get("answer_type") or "").strip().lower()
+    return ParsedProblem(
+        problem_type=_problem_type(data.get("problem_type"), "general"),
+        subfield_candidates=_subfield_candidates(data.get("subfield_candidates")),
+        variables=_list_field(data.get("variables"), split_commas=True),
+        conditions=_list_field(data.get("conditions")),
+        target=str(data.get("target") or "unknown"),
+        domain=_normalized_domain(data.get("domain"), "unknown"),
+        answer_type=answer_type if answer_type in ANSWER_TYPES else "expression",
     )
-    derivative_theta = re.search(
-        r"d\s*z\s*/\s*d\s*\\?theta|\\frac\s*\{\s*d\s*z\s*\}\s*\{\s*d\s*\\theta\s*\}",
-        problem,
-        flags=re.IGNORECASE,
+
+
+def _parsed_problem_with_fallback(
+    problem: str,
+    data: Dict[str, str],
+    fallback: ParsedProblem,
+) -> ParsedProblem:
+    return ParsedProblem(
+        problem_type=_problem_type(data.get("problem_type"), fallback.problem_type),
+        subfield_candidates=(
+            _subfield_candidates(data.get("subfield_candidates"))
+            or fallback.subfield_candidates
+        ),
+        variables=_list_field(data.get("variables"), split_commas=True) or fallback.variables,
+        conditions=_list_field(data.get("conditions")) or fallback.conditions,
+        target=str(data.get("target") or fallback.target),
+        domain=_normalized_domain(data.get("domain"), fallback.domain),
+        answer_type=_normalized_answer_type(problem, data.get("answer_type"), fallback.answer_type),
     )
-    if derivative_r and derivative_theta:
-        return [
-            ProblemPart(id=1, label="1", target="find dz/dr", answer_type="expression"),
-            ProblemPart(id=2, label="2", target="find dz/dtheta", answer_type="expression"),
-        ]
-    if re.search(r"taylor|泰勒", problem, flags=re.IGNORECASE) and re.search(
-        r"accuracy|error|remainder|estimate|误差|余项|估计",
-        problem,
-        flags=re.IGNORECASE,
-    ):
-        return [
-            ProblemPart(id=1, label="1", target="write the Taylor expansion", answer_type="series"),
-            ProblemPart(id=2, label="2", target="estimate the error or remainder", answer_type="bound"),
-        ]
-    return [ProblemPart(id=1, label="", target=fallback_target, answer_type=_infer_answer_type(fallback_target))]
+
+
+def _subfield_candidates(value: Any) -> list[str]:
+    return _list_field(value)[:5]
+
+
+def _complete_marked_response(text: str) -> str:
+    content = str(text or "")
+    if content.lstrip().lower().startswith("[[type_begin]]"):
+        return content
+    return f"{PROBLEM_EXTRACTION_PREFIX}{content.lstrip()}"
+
+
+def _normalized_answer_type(problem: str, value: Any, fallback: str) -> str:
+    inferred = _infer_answer_type(problem)
+    extracted = str(value or "").strip().lower()
+    if inferred in PROOF_TASK_TYPES:
+        return inferred
+    if extracted in ANSWER_TYPES:
+        return extracted
+    return fallback if fallback in ANSWER_TYPES else inferred
+
+
+def _normalized_domain(value: Any, fallback: str) -> str:
+    candidate = str(value or "").strip().lower()
+    return candidate if candidate in DOMAIN_TYPES else fallback or "unknown"
 
 
 def _infer_answer_type(text: str) -> str:
     lowered = text.lower()
-    if re.search(r"证明|试证|prove|show\s+that|establish", lowered):
-        return "proof"
     if re.search(r"反例|counterexample|disprove", lowered):
         return "counterexample"
     if re.search(r"构造|construct", lowered):
         return "construction"
+    if re.search(r"证明|试证|prove|show\s+that|establish", lowered):
+        return "proof"
     if re.search(r"fourier|series|sum|级数|求和", lowered):
         return "series"
     if re.search(r"coordinate|point|saddle|maximum|minimum|坐标|极值|鞍点", lowered):
@@ -253,7 +328,7 @@ def _infer_answer_type(text: str) -> str:
 
 def _heuristic_target(problem: str) -> str:
     for pattern in (
-        r"(?:求|计算|find|compute)\s*([^。；;\n]+)",
+        r"(?:求|计算|求解|find|compute|solve)\s*([^。；;\n]+)",
         r"(?:证明|prove)\s*([^。；;\n]+)",
         r"(?:最终答案|answer)\s*[:：]?\s*([^。；;\n]+)",
     ):
@@ -275,21 +350,20 @@ def _infer_domain(problem: str) -> str:
     return "unknown"
 
 
-def _estimate_difficulty(problem: str, subject: str) -> str:
-    if len(problem) > 600:
-        return "hard"
-    return "medium" if taxonomy.is_medium_by_default(subject) else "easy"
-
-
-def _string_list(value: Any) -> list[str]:
-    if value is None:
+def _list_field(value: Any, *, split_commas: bool = False) -> list[str]:
+    text = str(value or "").strip()
+    if not text or text.lower() in {"none", "unknown", "无", "没有"}:
         return []
-    if isinstance(value, list):
-        return [str(item).strip() for item in value if str(item).strip()]
-    if isinstance(value, str):
-        return [part.strip() for part in re.split(r"[,，;；]\s*", value) if part.strip()]
-    text = str(value).strip()
-    return [text] if text else []
+    separator = r"[,，;；]" if split_commas else r"[;；]"
+    lines = re.split(r"\r?\n", text)
+    if len(lines) == 1:
+        lines = re.split(separator, text)
+    items = []
+    for line in lines:
+        item = re.sub(r"^\s*(?:[-*•]+|\d+[.)、])\s*", "", line).strip()
+        if item and item.lower() not in {"none", "unknown"}:
+            items.append(item)
+    return list(dict.fromkeys(items))
 
 
 def _model_response_trace(response: ModelResponse) -> Dict[str, Any]:
@@ -303,3 +377,20 @@ def _model_response_trace(response: ModelResponse) -> Dict[str, Any]:
         ),
         "usage": response.usage.to_dict(),
     }
+
+
+def _extraction_model_trace(
+    selected_response: ModelResponse | None,
+    responses: list[ModelResponse],
+) -> Dict[str, Any]:
+    if selected_response is None:
+        return {}
+    trace = _model_response_trace(selected_response)
+    usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+    for response in responses:
+        response_usage = response.usage.to_dict()
+        for field_name in usage:
+            usage[field_name] += int(response_usage.get(field_name, 0) or 0)
+    trace["request_count"] = len(responses)
+    trace["usage"] = usage
+    return trace

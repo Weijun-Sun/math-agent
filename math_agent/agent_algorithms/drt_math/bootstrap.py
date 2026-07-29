@@ -32,12 +32,11 @@ from math_agent.agent_algorithms.drt_math.prompts import (
     POLICY_REPAIR_PROMPT,
     VERIFIER_PROMPT,
 )
+from math_agent.agent_algorithms.drt_math.problem import ParsedProblem, ProblemPart
 from math_agent.agent_algorithms.drt_math.state import MathGraphState
 from math_agent.schemas import (
     MathState,
     MethodRoute,
-    ParsedProblem,
-    ProblemPart,
     RouteDecision,
     RuleContext,
     VerificationResult,

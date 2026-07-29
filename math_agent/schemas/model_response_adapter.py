@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass, field
+from collections.abc import Mapping
 from typing import Any
 
 from openai.types.chat import ChatCompletion
@@ -17,7 +18,7 @@ class ModelToolCall:
 
     call_id: str
     name: str
-    arguments: dict[str, Any] = field(default_factory=dict)
+    parsed_arguments: dict[str, Any] = field(default_factory=dict)
     raw_arguments: str = ""
     argument_parse_error: str | None = None
     tool_type: str = "function"
@@ -95,7 +96,7 @@ def normalize_chat_completion(response: ChatCompletion) -> ModelResponse:
             ModelToolCall(
                 call_id=str(call.id or ""),
                 name=str(call.function.name or ""),
-                arguments=parsed_arguments,
+                parsed_arguments=parsed_arguments,
                 raw_arguments=raw_arguments,
                 argument_parse_error=argument_parse_error,
                 tool_type=str(call.type or "function"),
@@ -117,9 +118,99 @@ def normalize_chat_completion(response: ChatCompletion) -> ModelResponse:
     )
 
 
+def normalize_chat_completion_dict(response: Mapping[str, Any]) -> ModelResponse:
+    """Normalize a serialized OpenAI-compatible chat response."""
+
+    choices = response.get("choices")
+    if not isinstance(choices, list) or not choices:
+        content = response.get("content")
+        if content is not None:
+            return ModelResponse(
+                content=str(content),
+                finish_reason=str(response.get("finish_reason") or "stop"),
+            )
+        raise ValueError("Model response contains no choices")
+
+    choice = choices[0]
+    if not isinstance(choice, Mapping):
+        raise TypeError("Model response choice must be an object")
+    message = choice.get("message")
+    if not isinstance(message, Mapping):
+        raise TypeError("Model response choice contains no message object")
+
+    tool_calls: list[ModelToolCall] = []
+    raw_tool_calls = message.get("tool_calls")
+    for call in raw_tool_calls if isinstance(raw_tool_calls, list) else []:
+        if not isinstance(call, Mapping):
+            continue
+        function = call.get("function")
+        if not isinstance(function, Mapping):
+            function = {}
+        raw_arguments = str(function.get("arguments") or "")
+        try:
+            parsed_arguments = json.loads(raw_arguments or "{}")
+            if not isinstance(parsed_arguments, dict):
+                raise ValueError("Tool arguments must be a JSON object")
+            argument_parse_error = None
+        except (json.JSONDecodeError, ValueError) as exc:
+            parsed_arguments = {}
+            argument_parse_error = str(exc)
+        tool_calls.append(
+            ModelToolCall(
+                call_id=str(call.get("id") or ""),
+                name=str(function.get("name") or ""),
+                parsed_arguments=parsed_arguments,
+                raw_arguments=raw_arguments,
+                argument_parse_error=argument_parse_error,
+                tool_type=str(call.get("type") or "function"),
+            )
+        )
+
+    raw_usage = response.get("usage")
+    usage_data = raw_usage if isinstance(raw_usage, Mapping) else {}
+    usage = ModelUsage(
+        prompt_tokens=int(usage_data.get("prompt_tokens") or 0),
+        completion_tokens=int(usage_data.get("completion_tokens") or 0),
+        total_tokens=int(usage_data.get("total_tokens") or 0),
+    )
+    content = message.get("content")
+    return ModelResponse(
+        content=None if content is None else str(content),
+        tool_calls=tool_calls,
+        finish_reason=str(choice.get("finish_reason") or ""),
+        usage=usage,
+    )
+
+
+def normalize_model_response(response: Any) -> ModelResponse:
+    """Normalize every response shape allowed at the competition boundary."""
+
+    if isinstance(response, ModelResponse):
+        return response
+    if isinstance(response, str):
+        return ModelResponse(content=response, finish_reason="stop")
+    if isinstance(response, Mapping):
+        return normalize_chat_completion_dict(response)
+    if isinstance(response, ChatCompletion):
+        return normalize_chat_completion(response)
+
+    choices = getattr(response, "choices", None)
+    if choices is not None:
+        return normalize_chat_completion(response)
+    content = getattr(response, "content", None)
+    if content is not None:
+        return ModelResponse(
+            content=str(content),
+            finish_reason=str(getattr(response, "finish_reason", None) or "stop"),
+        )
+    raise TypeError(f"Unsupported model response type: {type(response).__name__}")
+
+
 __all__ = [
     "ModelResponse",
     "ModelToolCall",
     "ModelUsage",
     "normalize_chat_completion",
+    "normalize_chat_completion_dict",
+    "normalize_model_response",
 ]

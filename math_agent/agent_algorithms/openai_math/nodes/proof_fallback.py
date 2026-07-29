@@ -5,7 +5,7 @@ import json
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.proof import proof_parts_from_conclusions
-from math_agent.agent_algorithms.openai_math.reasoning import conversation
+from math_agent.agent_algorithms.openai_math.reasoning import control_tools, conversation
 from math_agent.mathmcp import protocol as mathmcp_protocol
 
 from .proof_reason import _empty_artifact, _response_artifact
@@ -23,8 +23,8 @@ def proof_fallback_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             prompt,
             conversation_messages=history,
             temperature=0.1,
-            max_tokens=max(6144, int(agent.config.fallback_max_tokens)),
-            thinking_mode=True,
+            max_tokens=int(agent.config.fallback_max_tokens),
+            tools=control_tools.control_tool_schemas(["submit_answer"]),
         )
         artifact = _response_artifact(response)
     except Exception as exc:
@@ -80,7 +80,7 @@ def _build_prompt(state: Dict[str, Any]) -> str:
     solve_state = state.get("solve_state", {}) or {}
     evidence = [
         {
-            "evidence_id": item.get("evidence_id", ""),
+            "tool_id": item.get("tool_id", ""),
             "tool": (item.get("source") or {}).get("name", ""),
             "result": item.get("result"),
         }
@@ -88,15 +88,15 @@ def _build_prompt(state: Dict[str, Any]) -> str:
         if isinstance(item, dict) and item.get("status") == "success"
     ][-8:]
     payload = {
-        "problem": state.get("raw_problem", ""),
-        "problem_spec": solve_state.get("parsed", {}),
+        "problem": state.get("problem", ""),
+        "parsed_problem": solve_state.get("parsed", {}),
         "verified_tool_evidence": evidence,
         "repair_hint": solve_state.get("proof_repair_hint", ""),
         "previous_proof_candidate": solve_state.get("proof_candidate", {}),
     }
     return (
-        "主证明循环没有形成通过核验的证明。请利用已有题目、证明草稿和工具事实独立接力完成。"
-        "本轮不提供工具；不要请求工具，只提交 action=submit_answer，且每个小问包含 statement 和完整 proof。\n"
+        "主证明循环请求了全局工具库中不存在的工具。请放弃该工具，利用已有题目、证明草稿和工具事实独立接力完成。"
+        "本轮只提供 submit_answer 控制工具；请调用它提交完整证明，不要输出 MathMCP JSON。\n"
         f"{json.dumps(payload, ensure_ascii=False, default=str)}"
     )
 
