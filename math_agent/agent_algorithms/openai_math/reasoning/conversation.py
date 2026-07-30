@@ -20,7 +20,7 @@ def assistant_message(response: ModelResponse) -> dict[str, Any]:
                 "type": call.tool_type or "function",
                 "function": {
                     "name": call.name,
-                    "arguments": call.raw_arguments or json.dumps(call.arguments, ensure_ascii=False),
+                    "arguments": call.raw_arguments or json.dumps(call.parsed_arguments, ensure_ascii=False),
                 },
             }
             for call in response.tool_calls

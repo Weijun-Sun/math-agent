@@ -4,7 +4,8 @@ from __future__ import annotations
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.answering import final_answer_formatter
-from ..state import NodeResult
+from .reason import model_response_trace
+from ..state import NodeResult, merge_solve_state, parsed_problem_from_graph_state, route_from_graph_state, state_value
 
 
 def _failed_candidate(candidate: Dict[str, Any], error: str) -> Dict[str, Any]:
@@ -14,7 +15,7 @@ def _failed_candidate(candidate: Dict[str, Any], error: str) -> Dict[str, Any]:
     failed_policy.update(
         {
             "action": "stop",
-            "derived_conclusions": [],
+            "conclusions": [],
             "answer_formatter_used": False,
             "answer_formatter_error": error,
         }
@@ -34,9 +35,9 @@ def _failed_candidate(candidate: Dict[str, Any], error: str) -> Dict[str, Any]:
 
 
 def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
-    route = agent._route_from_graph_state(state)
-    parsed = agent._parsed_problem_from_graph_state(state)
-    candidates = list(agent._state_value(state, "compiled_candidates", []) or [])
+    route = route_from_graph_state(state)
+    parsed = parsed_problem_from_graph_state(state)
+    candidates = list(state_value(state, "compiled_candidates", []) or [])
     expected_count = final_answer_formatter.expected_part_count(route, parsed)
     formatted_candidates = []
     trace = []
@@ -45,9 +46,9 @@ def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         if not isinstance(candidate, dict):
             continue
         candidate_id = candidate.get("candidate_id", 0)
-        round_id = candidate.get("round", agent._state_value(state, "round_id", 0))
+        round_id = candidate.get("round", state_value(state, "round_id", 0))
         prompt = final_answer_formatter.build_prompt(
-            problem=str(state.get("raw_problem") or ""),
+            problem=str(state.get("problem") or ""),
             candidate=candidate,
             expected_count=expected_count,
         )
@@ -59,7 +60,6 @@ def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 prompt,
                 temperature=0.0,
                 max_tokens=int(agent.config.answer_formatter_max_tokens),
-                thinking_mode=False,
             )
             raw_response = str(response.content or "")
             if response.was_truncated:
@@ -89,20 +89,20 @@ def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                     "part_count": expected_count,
                     "answer": formatted.get("answer", "UNKNOWN"),
                     "parse_error": parse_error,
-                    "model": agent._model_response_trace(response),
+                    "model": model_response_trace(response),
                 },
             }
         )
 
     primary = formatted_candidates[0] if formatted_candidates else {}
-    solve_state = agent._merge_solve_state(
+    solve_state = merge_solve_state(
         state.get("solve_state", {}),
         current_phase="answer_formatting",
         compiled_candidates=formatted_candidates,
         policy_candidates=formatted_candidates,
         attempts=formatted_candidates,
         policy_artifact=primary.get("policy_artifact", {}) if isinstance(primary, dict) else {},
-        answer_formatter_calls_used=int(agent._state_value(state, "answer_formatter_calls_used", 0) or 0)
+        answer_formatter_calls_used=int(state_value(state, "answer_formatter_calls_used", 0) or 0)
         + len(formatted_candidates),
     )
     return {

@@ -193,6 +193,33 @@ def euler_planar_edge_bound(vertices: int) -> int | None:
     return 3 * vertices - 6
 
 
+def cayley_tree_count(n: int) -> int:
+    """返回 n 个标号顶点生成树的数量 n^(n-2)。"""
+
+    if n < 1:
+        raise ValueError("n must be positive")
+    return 1 if n <= 2 else n ** (n - 2)
+
+
+def fibonacci_number(n: int) -> int:
+    """返回 Fibonacci 数列第 n 项，其中 F_0 = 0、F_1 = 1。"""
+
+    if n < 0:
+        raise ValueError("n must be non-negative")
+    previous, current = 0, 1
+    for _ in range(n):
+        previous, current = current, previous + current
+    return previous
+
+
+def recurrence_linear_first_order(c: int, d: int, a0: int = 0) -> str:
+    """求一阶递推 a_n = c*a_(n-1) + d 的闭式通项。"""
+
+    if c == 1:
+        return f"a_n = {a0} + {d}n"
+    return f"a_n = {c}^n * {a0} + {d} * ({c}^n - 1) / ({c} - 1)"
+
+
 __all__ = [
     "combinatorics_counting",
     "number_theory_arithmetic",
@@ -214,5 +241,8 @@ __all__ = [
     "is_connected",
     "shortest_path_unweighted",
     "euler_planar_edge_bound",
+    "cayley_tree_count",
+    "fibonacci_number",
+    "recurrence_linear_first_order",
 ]
 

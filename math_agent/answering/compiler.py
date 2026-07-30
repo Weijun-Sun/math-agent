@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from dataclasses import asdict
 from typing import Any
@@ -67,7 +67,7 @@ def compile_answer(
     parsed: Any = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     derived_map: dict[int, dict[str, Any]] = {}
-    for item in policy_artifact.get("derived_conclusions", []) if isinstance(policy_artifact, dict) else []:
+    for item in policy_artifact.get("conclusions", []) if isinstance(policy_artifact, dict) else []:
         if not isinstance(item, dict):
             continue
         part_id = _safe_int(item.get("part_id"), 0)
@@ -85,7 +85,7 @@ def compile_answer(
     missing_parts: list[int] = []
     for part_id in range(1, expected_count + 1):
         source = derived_map.get(part_id, {})
-        conclusion = sanitize(source.get("conclusion") or "")
+        conclusion = sanitize(source.get("content") or "")
         status = str(source.get("status") or "unknown").lower()
         if not conclusion:
             conclusion = "UNKNOWN"
@@ -140,65 +140,65 @@ def compile_answer(
     return compiler_artifact, event
 
 
-def compile_from_verified_claims(
+def compile_from_verified_conclusions(
     *,
     problem: Any = None,
-    claims: Any = None,
+    conclusions: Any = None,
     route: Any = None,
     parsed: Any = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     verified_conclusions = []
-    if isinstance(claims, list):
-        for index, item in enumerate(claims, start=1):
+    if isinstance(conclusions, list):
+        for index, item in enumerate(conclusions, start=1):
             if not isinstance(item, dict):
                 continue
-            conclusion = sanitize(item.get("conclusion") or item.get("answer") or "")
+            conclusion = sanitize(item.get("content") or "")
             if not conclusion:
                 continue
             verified_conclusions.append(
                 {
                     "part_id": _safe_int(item.get("part_id") or item.get("id"), index),
                     "status": str(item.get("status") or "complete").lower(),
-                    "claim_type": str(item.get("claim_type") or "logical").strip().lower(),
-                    "conclusion": conclusion,
+                    "conclusion_type": str(item.get("conclusion_type") or "logical").strip().lower(),
+                    "content": conclusion,
                     "evidence": sanitize(item.get("evidence") or ""),
                 }
             )
 
     synthetic_policy_artifact = {
         "status": "complete" if verified_conclusions else "blocked",
-        "method": "verified_claims",
+        "method": "verified_conclusions",
         "confidence": 1.0 if verified_conclusions else 0.0,
-        "derived_conclusions": verified_conclusions,
+        "conclusions": verified_conclusions,
         "open_questions": [],
-        "notes": "final_answer compiled from verified_claims",
+        "notes": "final_answer compiled from verified_conclusions",
         "tool_requests": [],
     }
     compiler_artifact, event = compile_answer(synthetic_policy_artifact, route, parsed)
-    event["step"] = "answer_compile_verified_claims"
+    event["step"] = "answer_compile_verified_conclusions"
     if isinstance(event.get("content"), dict):
         event["content"].update(
             {
                 "problem": problem,
-                "claims_count": len(verified_conclusions),
-                "source": "verified_claims",
+                "conclusions_count": len(verified_conclusions),
+                "source": "verified_conclusions",
             }
         )
-    compiler_artifact["source"] = "verified_claims"
-    compiler_artifact["claims_count"] = len(verified_conclusions)
+    compiler_artifact["source"] = "verified_conclusions"
+    compiler_artifact["conclusions_count"] = len(verified_conclusions)
     return compiler_artifact, event
 
 
 def compile(
     *,
     problem: Any = None,
-    claims: Any = None,
+    conclusions: Any = None,
     policy_artifact: dict[str, Any] | None = None,
     route: Any = None,
     parsed: Any = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    if claims is not None:
-        return compile_from_verified_claims(problem=problem, claims=claims, route=route, parsed=parsed)
+    if conclusions is not None:
+        return compile_from_verified_conclusions(problem=problem, conclusions=conclusions, route=route, parsed=parsed)
     return compile_answer(policy_artifact or {}, route, parsed)
 
 

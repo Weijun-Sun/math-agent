@@ -1,5 +1,13 @@
 from __future__ import annotations
 
+from .competition_categories import (
+    COMPETITION_CATEGORIES,
+    competition_category_for_subject,
+    competition_category_guide,
+    competition_category_ids,
+    normalize_competition_category,
+    route_subject_for_category,
+)
 from .router_taxonomy import (
     SUBJECTS,
     classify_subfield,
@@ -22,9 +30,13 @@ from .router_taxonomy import (
 )
 
 __all__ = [
+    "COMPETITION_CATEGORIES",
     "SUBJECTS",
     "classify_subfield",
     "classify_subject",
+    "competition_category_for_subject",
+    "competition_category_guide",
+    "competition_category_ids",
     "fallback_methods",
     "fallback_methods_for_subfield",
     "get_subfield_spec",
@@ -32,9 +44,11 @@ __all__ = [
     "methods_for_subject",
     "methods_for_subfield",
     "normalize_problem_type",
+    "normalize_competition_category",
     "normalize_subfield",
     "rule_priority_for_subject",
     "rule_priority_for_subfield",
+    "route_subject_for_category",
     "subject_ids",
     "subfield_ids",
     "subfields_for_subject",

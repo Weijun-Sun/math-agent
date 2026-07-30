@@ -11,12 +11,12 @@ math_tools 注册工具
 → Host 构造 MathMCPActionRequest
 → 校验动作、工具、参数和预算
 → ToolExecutor 执行工具
-→ 结果提交为 Observation
-→ Claim 通过 evidence_refs 绑定证据
+→ 结果提交为 ToolEvidence
+→ MathConclusion 通过 tool_ids 绑定证据
 → Workflow 根据验证后的状态继续
 ```
 
-模型只输出 `action`、`tool_calls`、`claims` 和 `reroute`。`protocol_version`、`session_id`、`message_id` 和 `message_type` 由 Host 补齐。
+模型只输出 `action`、`tool_calls`、`conclusions` 和 `reroute`。`protocol_version`、`session_id`、`message_id` 和 `message_type` 由 Host 补齐。
 
 ## 文件说明
 
@@ -24,8 +24,8 @@ math_tools 注册工具
 - `action_validator.py`：校验动作、激活工具、参数结构和预算。
 - `tool_executor.py`：MathMCP 工具执行入口。
 - `tool_dispatcher.py`：工具注册查询、双重白名单、缓存和超时执行。
-- `evidence_ledger.py`：记录工具反馈、Claims 和证据检查结果。
-- `claim_verifier.py`：检查 Claim 是否拥有有效证据。
+- `evidence_ledger.py`：记录 `ToolEvidence`、`MathConclusion` 和证据检查结果。
+- `conclusion_verifier.py`：检查 MathConclusion 是否拥有有效证据。
 - `state.py`：MathMCP 会话状态。
 - `resources.py`：问题、能力、Skill 和工具资源对象。
 - `event_log.py`：协议事件记录。

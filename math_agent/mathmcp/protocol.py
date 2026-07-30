@@ -12,13 +12,14 @@ MODEL_ACTIONS = {
     "call_tools",
     "submit_answer",
     "request_reroute",
+    "handoff_to_fallback",
     "stop",
 }
 
 SYSTEM_ACTIONS = {"finalize", "accept_answer"}
 
 MODEL_ACTION_SCHEMA: Dict[str, Any] = {
-    "action": "call_tools | submit_answer | request_reroute | stop",
+    "action": "call_tools | submit_answer | request_reroute | handoff_to_fallback | stop",
     "tool_calls": [
         {
             "request_id": "t1",
@@ -26,20 +27,22 @@ MODEL_ACTION_SCHEMA: Dict[str, Any] = {
             "arguments": {},
         }
     ],
-    "claims": [
+    "conclusions": [
         {
             "part_id": 1,
             "role": "computed | inferred | logical",
-            "claim_type": "numeric | symbolic | equation_solution | matrix_computation | calculus_computation | logical",
+            "conclusion_type": "numeric | symbolic | equation_solution | matrix_computation | calculus_computation | logical",
             "content": "mathematical conclusion",
-            "evidence_refs": [],
+            "statement": "optional theorem statement for proof problems",
+            "proof": "optional complete proof for proof problems",
+            "tool_ids": [],
             "depends_on": [],
         }
     ],
     "reroute": {"reason": "why current capabilities are insufficient", "capability": "required capability"},
 }
 
-CLAIM_TYPES_REQUIRING_EVIDENCE = {
+CONCLUSION_TYPES_REQUIRING_EVIDENCE = {
     "numeric",
     "symbolic",
     "equation_solution",
@@ -47,7 +50,7 @@ CLAIM_TYPES_REQUIRING_EVIDENCE = {
     "calculus_computation",
 }
 
-ROUTE_CLAIM_TYPE_HINTS = {
+ROUTE_CONCLUSION_TYPE_HINTS = {
     "derivatives_extrema": "calculus_computation",
     "limits_continuity": "calculus_computation",
     "integrals_methods": "calculus_computation",
@@ -83,7 +86,7 @@ class MathMCPActionRequest(MathMCPMessage):
     message_type: str = "action_request"
     action: str = ""
     tool_calls: List[Dict[str, Any]] = field(default_factory=list)
-    claims: List[Dict[str, Any]] = field(default_factory=list)
+    conclusions: List[Dict[str, Any]] = field(default_factory=list)
     reroute: Dict[str, Any] | None = None
 
     def to_dict(self) -> Dict[str, Any]:
@@ -94,17 +97,17 @@ class MathMCPActionRequest(MathMCPMessage):
             "message_type": self.message_type,
             "action": self.action,
             "tool_calls": list(self.tool_calls),
-            "claims": list(self.claims),
+            "conclusions": list(self.conclusions),
             "reroute": dict(self.reroute) if isinstance(self.reroute, dict) else None,
         }
 
 
 @dataclass
-class MathMCPObservation(MathMCPMessage):
-    message_type: str = "observation"
-    observation_id: str = ""
+class ToolEvidence(MathMCPMessage):
+    message_type: str = "tool_evidence"
+    tool_id: str = ""
     request_id: str = ""
-    claim_id: str = ""
+    conclusion_id: str = ""
     status: str = "success"
     source: Dict[str, Any] = field(default_factory=dict)
     result: Any = None
@@ -115,16 +118,18 @@ class MathMCPObservation(MathMCPMessage):
 
 
 @dataclass
-class MathMCPClaim(MathMCPMessage):
-    message_type: str = "claim_update"
-    claim_id: str = ""
+class MathConclusion(MathMCPMessage):
+    message_type: str = "conclusion_update"
+    conclusion_id: str = ""
     part_id: int = 1
     role: str = "inferred"
     content: str = ""
+    statement: str = ""
+    proof: str = ""
     depends_on: List[str] = field(default_factory=list)
-    evidence_refs: List[str] = field(default_factory=list)
+    tool_ids: List[str] = field(default_factory=list)
     status: str = "proposed"
-    claim_type: str = "logical"
+    conclusion_type: str = "logical"
     verification_kind: str = "logical"
 
 
@@ -140,11 +145,11 @@ class MathMCPSolveState(MathMCPMessage):
     active_tools: List[str] = field(default_factory=list)
     loaded_tools: List[str] = field(default_factory=list)
     loaded_skills: List[str] = field(default_factory=list)
-    observations: Dict[str, Dict[str, Any]] = field(default_factory=dict)
-    claims: Dict[str, Dict[str, Any]] = field(default_factory=dict)
-    verified_claims: Dict[str, Dict[str, Any]] = field(default_factory=dict)
-    failed_claims: Dict[str, Dict[str, Any]] = field(default_factory=dict)
-    unresolved_claims: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    tool_evidence: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    conclusions: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    verified_conclusions: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    failed_conclusions: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    unresolved_conclusions: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     current_phase: str = "initialize"
     max_tool_calls: int = 0
     used_tool_calls: int = 0
@@ -194,7 +199,7 @@ def extract_json_object(text: str) -> Any:
 
 def normalize_policy_action(data: Dict[str, Any], tool_requests: List[Dict[str, Any]]) -> str:
     action = canonical_action(str(data.get("action") or ""))
-    if action in {"call_tools", "submit_answer", "request_reroute", "stop"}:
+    if action in {"call_tools", "submit_answer", "request_reroute", "handoff_to_fallback", "stop"}:
         return action
     if data.get("reroute_request"):
         return "request_reroute"
@@ -236,28 +241,28 @@ def build_action_request(
             }
         )
 
-    raw_claims = data.get("claims")
-    if not isinstance(raw_claims, list):
-        raw_claims = data.get("derived_conclusions")
-    claims: List[Dict[str, Any]] = []
-    for index, item in enumerate(raw_claims if isinstance(raw_claims, list) else [], start=1):
+    raw_conclusions = data.get("conclusions")
+    conclusions: List[Dict[str, Any]] = []
+    for index, item in enumerate(raw_conclusions if isinstance(raw_conclusions, list) else [], start=1):
         if not isinstance(item, dict):
             continue
         try:
             part_id = int(item.get("part_id") or index)
         except (TypeError, ValueError):
             part_id = index
-        raw_evidence_refs = item.get("evidence_refs")
+        raw_tool_ids = item.get("tool_ids")
         raw_dependencies = item.get("depends_on")
-        claims.append(
+        conclusions.append(
             {
-                "claim_id": str(item.get("claim_id") or "").strip(),
+                "conclusion_id": str(item.get("conclusion_id") or "").strip(),
                 "part_id": part_id,
                 "role": str(item.get("role") or "").strip().lower(),
-                "claim_type": normalize_claim_type(item.get("claim_type")) or "logical",
-                "content": str(item.get("content") or item.get("conclusion") or "").strip(),
-                "evidence_refs": [str(ref).strip() for ref in raw_evidence_refs if str(ref).strip()]
-                if isinstance(raw_evidence_refs, list)
+                "conclusion_type": normalize_conclusion_type(item.get("conclusion_type")) or "logical",
+                "content": str(item.get("content") or item.get("proof") or "").strip(),
+                "statement": str(item.get("statement") or "").strip(),
+                "proof": str(item.get("proof") or item.get("content") or "").strip(),
+                "tool_ids": [str(ref).strip() for ref in raw_tool_ids if str(ref).strip()]
+                if isinstance(raw_tool_ids, list)
                 else [],
                 "depends_on": [str(ref).strip() for ref in raw_dependencies if str(ref).strip()]
                 if isinstance(raw_dependencies, list)
@@ -273,12 +278,12 @@ def build_action_request(
         message_id=str(message_id or new_protocol_id("action")),
         action=canonical_action(data.get("action")),
         tool_calls=tool_calls,
-        claims=claims,
+        conclusions=conclusions,
         reroute=dict(reroute) if isinstance(reroute, dict) else None,
     )
 
 
-def normalize_claim_type(value: Any) -> str:
+def normalize_conclusion_type(value: Any) -> str:
     text = str(value or "").strip().lower()
     aliases = {
         "number": "numeric",
@@ -295,27 +300,27 @@ def normalize_claim_type(value: Any) -> str:
         "reasoning": "logical",
     }
     text = aliases.get(text, text)
-    if text in CLAIM_TYPES_REQUIRING_EVIDENCE or text == "logical":
+    if text in CONCLUSION_TYPES_REQUIRING_EVIDENCE or text == "logical":
         return text
     return ""
 
 
-def route_claim_type_hint(route_subfield: str) -> str:
-    return normalize_claim_type(ROUTE_CLAIM_TYPE_HINTS.get(route_subfield, ""))
+def route_conclusion_type_hint(route_subfield: str) -> str:
+    return normalize_conclusion_type(ROUTE_CONCLUSION_TYPE_HINTS.get(route_subfield, ""))
 
 
-def infer_claim_type(
+def infer_conclusion_type(
     conclusion: str,
     evidence: str = "",
     *,
     route_subfield: str = "",
     answer_type: str = "",
 ) -> str:
-    explicit = normalize_claim_type(answer_type)
+    explicit = normalize_conclusion_type(answer_type)
     if explicit:
         return explicit
 
-    route_hint = route_claim_type_hint(route_subfield)
+    route_hint = route_conclusion_type_hint(route_subfield)
     if route_hint:
         return route_hint
 
@@ -368,50 +373,50 @@ def evidence_token_matches_tool(token: str, tool_name: str) -> bool:
     return False
 
 
-def has_valid_observation(
-    evidence_refs: Iterable[str],
-    observations: Dict[str, Dict[str, Any]] | List[Dict[str, Any]],
+def has_valid_tool_evidence(
+    tool_ids: Iterable[str],
+    tool_evidence: Dict[str, Dict[str, Any]] | List[Dict[str, Any]],
 ) -> bool:
-    ref_set = {str(ref).strip() for ref in evidence_refs if str(ref).strip()}
+    ref_set = {str(ref).strip() for ref in tool_ids if str(ref).strip()}
     if not ref_set:
         return False
 
-    observation_map: Dict[str, Dict[str, Any]] = {}
-    if isinstance(observations, dict):
-        observation_map = {str(key): value for key, value in observations.items() if isinstance(value, dict)}
+    evidence_map: Dict[str, Dict[str, Any]] = {}
+    if isinstance(tool_evidence, dict):
+        evidence_map = {str(key): value for key, value in tool_evidence.items() if isinstance(value, dict)}
     else:
-        for item in observations or []:
+        for item in tool_evidence or []:
             if not isinstance(item, dict):
                 continue
-            obs_id = str(item.get("observation_id") or item.get("id") or item.get("request_id") or "").strip()
-            if obs_id:
-                observation_map[obs_id] = item
+            tool_id = str(item.get("tool_id") or item.get("id") or item.get("request_id") or "").strip()
+            if tool_id:
+                evidence_map[tool_id] = item
 
     for ref in ref_set:
-        obs = observation_map.get(ref)
-        if not isinstance(obs, dict):
+        evidence_record = evidence_map.get(ref)
+        if not isinstance(evidence_record, dict):
             return False
-        if str(obs.get("status") or "").strip().lower() != "success":
+        if str(evidence_record.get("status") or "").strip().lower() != "success":
             return False
     return True
 
 
-def build_observation(
+def build_tool_evidence(
     *,
     request_id: str,
-    claim_id: str = "",
+    conclusion_id: str = "",
     source: Dict[str, Any] | None = None,
     status: str = "success",
     result: Any = None,
     result_type: str = "",
     verified: bool = False,
     error: str | None = None,
-    observation_id: str | None = None,
-) -> MathMCPObservation:
-    return MathMCPObservation(
-        observation_id=observation_id or new_protocol_id("obs"),
+    tool_id: str | None = None,
+) -> ToolEvidence:
+    return ToolEvidence(
+        tool_id=tool_id or new_protocol_id("tool"),
         request_id=request_id,
-        claim_id=claim_id,
+        conclusion_id=conclusion_id,
         status=status,
         source=dict(source or {}),
         result=result,
@@ -421,68 +426,69 @@ def build_observation(
     )
 
 
-def build_claim(
+def build_conclusion(
     *,
     part_id: int,
     content: str,
-    claim_type: str = "logical",
+    conclusion_type: str = "logical",
     role: str = "inferred",
     depends_on: Iterable[str] | None = None,
-    evidence_refs: Iterable[str] | None = None,
+    tool_ids: Iterable[str] | None = None,
     status: str = "proposed",
     verification_kind: str = "",
-    claim_id: str | None = None,
-) -> MathMCPClaim:
-    normalized_type = normalize_claim_type(claim_type) or "logical"
+    conclusion_id: str | None = None,
+) -> MathConclusion:
+    normalized_type = normalize_conclusion_type(conclusion_type) or "logical"
     normalized_role = str(role or "").strip().lower() or ("computed" if normalized_type != "logical" else "inferred")
     normalized_verification = str(verification_kind or normalized_type or "logical").strip().lower()
-    return MathMCPClaim(
-        claim_id=claim_id or new_protocol_id("claim"),
+    return MathConclusion(
+        conclusion_id=conclusion_id or new_protocol_id("conclusion"),
         part_id=int(part_id or 1),
         role=normalized_role,
         content=str(content or "").strip(),
         depends_on=[str(item).strip() for item in depends_on or [] if str(item).strip()],
-        evidence_refs=[str(item).strip() for item in evidence_refs or [] if str(item).strip()],
+        tool_ids=[str(item).strip() for item in tool_ids or [] if str(item).strip()],
         status=str(status or "proposed").strip().lower(),
-        claim_type=normalized_type,
+        conclusion_type=normalized_type,
         verification_kind=normalized_verification,
     )
 
 
-def validate_claim(claim: Dict[str, Any], state: Dict[str, Any] | MathMCPSolveState) -> bool:
-    if not isinstance(claim, dict):
+def validate_conclusion(conclusion: Dict[str, Any], state: Dict[str, Any] | MathMCPSolveState) -> bool:
+    if not isinstance(conclusion, dict):
         return False
 
-    role = str(claim.get("role") or "").strip().lower()
+    role = str(conclusion.get("role") or "").strip().lower()
     if role == "given":
         return True
 
     if isinstance(state, MathMCPSolveState):
-        observations = state.observations
-        claims = state.claims
+        tool_evidence = state.tool_evidence
+        conclusions = state.conclusions
     else:
-        observations = state.get("observations", {}) if isinstance(state, dict) else {}
-        claims = state.get("claims", {}) if isinstance(state, dict) else {}
+        tool_evidence = state.get("tool_evidence", {}) if isinstance(state, dict) else {}
+        conclusions = state.get("conclusions", {}) if isinstance(state, dict) else {}
 
     if role == "computed":
-        return has_valid_observation(claim.get("evidence_refs", []), observations)
+        tool_ids = [str(item).strip() for item in conclusion.get("tool_ids", []) if str(item).strip()]
+        return not tool_ids or has_valid_tool_evidence(tool_ids, tool_evidence)
 
     if role == "inferred":
-        dependencies = [str(item).strip() for item in claim.get("depends_on", []) if str(item).strip()]
+        dependencies = [str(item).strip() for item in conclusion.get("depends_on", []) if str(item).strip()]
         if not dependencies:
             return False
         verified_ids = set()
-        if isinstance(claims, dict):
-            for key, value in claims.items():
+        if isinstance(conclusions, dict):
+            for key, value in conclusions.items():
                 if isinstance(value, dict) and str(value.get("status") or "").strip().lower() in {"verified", "complete"}:
                     verified_ids.add(str(key))
-                    if value.get("claim_id"):
-                        verified_ids.add(str(value.get("claim_id")))
+                    if value.get("conclusion_id"):
+                        verified_ids.add(str(value.get("conclusion_id")))
                     if value.get("part_id") is not None:
                         verified_ids.add(str(value.get("part_id")))
         return all(dep in verified_ids for dep in dependencies)
 
-    if normalize_claim_type(claim.get("claim_type")) == "logical":
+    if normalize_conclusion_type(conclusion.get("conclusion_type")) == "logical":
         return True
     return False
 
@@ -538,8 +544,8 @@ def evidence_gate(
     route_required_evidence: List[str],
     tool_feedback: List[Dict[str, Any]] | None = None,
     policy_artifact: Dict[str, Any] | None = None,
-    claims: List[Dict[str, Any]] | None = None,
-    observations: Dict[str, Dict[str, Any]] | List[Dict[str, Any]] | None = None,
+    conclusions: List[Dict[str, Any]] | None = None,
+    tool_evidence: Dict[str, Dict[str, Any]] | List[Dict[str, Any]] | None = None,
 ) -> Dict[str, Any]:
     summary = {"executed_tools": [], "successful_tools": [], "failed_tools": []}
     for item in tool_feedback or []:
@@ -556,53 +562,53 @@ def evidence_gate(
     for key in summary:
         summary[key] = list(dict.fromkeys(summary[key]))
 
-    if claims is None:
-        if isinstance(policy_artifact, dict) and isinstance(policy_artifact.get("derived_conclusions"), list):
-            claims = policy_artifact.get("derived_conclusions")
+    if conclusions is None:
+        if isinstance(policy_artifact, dict) and isinstance(policy_artifact.get("conclusions"), list):
+            conclusions = policy_artifact.get("conclusions")
         else:
-            claims = []
+            conclusions = []
 
-    claim_checks: List[Dict[str, Any]] = []
+    conclusion_checks: List[Dict[str, Any]] = []
     satisfied: List[str] = []
     missing: List[str] = []
-    claim_level_blocked = False
+    conclusion_level_blocked = False
     route_required_evidence = list(dict.fromkeys(route_required_evidence or []))
-    observation_count = len(observations or {}) if isinstance(observations, dict) else len(observations or [])
+    tool_evidence_count = len(tool_evidence or {}) if isinstance(tool_evidence, dict) else len(tool_evidence or [])
 
-    verified_claim_ids = set()
+    verified_conclusion_ids = set()
     if isinstance(policy_artifact, dict):
-        verified_entries = policy_artifact.get("verified_claims", [])
+        verified_entries = policy_artifact.get("verified_conclusions", [])
         if isinstance(verified_entries, list):
             for item in verified_entries:
                 if not isinstance(item, dict):
                     continue
-                for key in ("claim_id", "part_id", "id"):
+                for key in ("conclusion_id", "part_id", "id"):
                     value = item.get(key)
                     if value not in (None, "", []):
-                        verified_claim_ids.add(str(value))
+                        verified_conclusion_ids.add(str(value))
 
-    for index, item in enumerate(claims or [], start=1):
+    for index, item in enumerate(conclusions or [], start=1):
         if not isinstance(item, dict):
             continue
-        conclusion = str(item.get("conclusion") or item.get("content") or item.get("answer") or "").strip()
+        conclusion = str(item.get("content") or "").strip()
         evidence = str(item.get("evidence") or "").strip()
         role = str(item.get("role") or "").strip().lower()
-        claim_type = normalize_claim_type(item.get("claim_type")) or infer_claim_type(
+        conclusion_type = normalize_conclusion_type(item.get("conclusion_type")) or infer_conclusion_type(
             conclusion,
             evidence,
             route_subfield=str(item.get("route_subfield") or ""),
             answer_type=str(item.get("answer_type") or ""),
         )
         part_id = int(item.get("part_id") or index)
-        claim_id = str(item.get("claim_id") or item.get("id") or part_id)
+        conclusion_id = str(item.get("conclusion_id") or item.get("id") or part_id)
 
         if role == "given":
-            claim_checks.append(
+            conclusion_checks.append(
                 {
                     "part_id": part_id,
-                    "claim_id": claim_id,
+                    "conclusion_id": conclusion_id,
                     "role": "given",
-                    "claim_type": claim_type or "logical",
+                    "conclusion_type": conclusion_type or "logical",
                     "requires_evidence": False,
                     "required": [],
                     "satisfied": [],
@@ -613,13 +619,13 @@ def evidence_gate(
 
         if role == "inferred":
             deps = [str(dep).strip() for dep in item.get("depends_on", []) if str(dep).strip()]
-            dep_ok = bool(deps) and all(dep in verified_claim_ids for dep in deps)
-            claim_checks.append(
+            dep_ok = bool(deps) and all(dep in verified_conclusion_ids for dep in deps)
+            conclusion_checks.append(
                 {
                     "part_id": part_id,
-                    "claim_id": claim_id,
+                    "conclusion_id": conclusion_id,
                     "role": "inferred",
-                    "claim_type": claim_type or "logical",
+                    "conclusion_type": conclusion_type or "logical",
                     "requires_evidence": False,
                     "required": [],
                     "satisfied": deps if dep_ok else [],
@@ -628,16 +634,16 @@ def evidence_gate(
             )
             if not dep_ok:
                 missing.extend(deps)
-                claim_level_blocked = True
+                conclusion_level_blocked = True
             continue
 
-        if claim_type == "logical":
-            claim_checks.append(
+        if conclusion_type == "logical":
+            conclusion_checks.append(
                 {
                     "part_id": part_id,
-                    "claim_id": claim_id,
+                    "conclusion_id": conclusion_id,
                     "role": "logical",
-                    "claim_type": "logical",
+                    "conclusion_type": "logical",
                     "requires_evidence": False,
                     "required": [],
                     "satisfied": [],
@@ -646,50 +652,50 @@ def evidence_gate(
             )
             continue
 
-        evidence_refs = [str(ref).strip() for ref in item.get("evidence_refs", []) if str(ref).strip()]
-        claim_required = list(evidence_refs or route_required_evidence)
-        claim_satisfied: List[str] = []
-        if evidence_refs and has_valid_observation(evidence_refs, observations or {}):
-            claim_satisfied = list(evidence_refs)
+        tool_ids = [str(ref).strip() for ref in item.get("tool_ids", []) if str(ref).strip()]
+        conclusion_required = list(tool_ids or route_required_evidence)
+        conclusion_satisfied: List[str] = []
+        if tool_ids and has_valid_tool_evidence(tool_ids, tool_evidence or {}):
+            conclusion_satisfied = list(tool_ids)
         elif route_required_evidence:
             for token in route_required_evidence:
                 if any(evidence_token_matches_tool(token, tool) for tool in summary["successful_tools"] + summary["executed_tools"]):
-                    claim_satisfied.append(token)
-        claim_missing = [token for token in claim_required if token not in claim_satisfied]
-        claim_checks.append(
+                    conclusion_satisfied.append(token)
+        conclusion_missing = [token for token in conclusion_required if token not in conclusion_satisfied]
+        conclusion_checks.append(
             {
                 "part_id": part_id,
-                "claim_id": claim_id,
+                "conclusion_id": conclusion_id,
                 "role": "computed",
-                "claim_type": claim_type,
+                "conclusion_type": conclusion_type,
                 "requires_evidence": True,
-                "required": claim_required,
-                "satisfied": claim_satisfied,
-                "missing": claim_missing,
+                "required": conclusion_required,
+                "satisfied": conclusion_satisfied,
+                "missing": conclusion_missing,
             }
         )
-        if claim_satisfied:
-            satisfied.extend(claim_satisfied)
-        if claim_missing:
-            missing.extend(claim_missing)
-            claim_level_blocked = True
+        if conclusion_satisfied:
+            satisfied.extend(conclusion_satisfied)
+        if conclusion_missing:
+            missing.extend(conclusion_missing)
+            conclusion_level_blocked = True
 
-    if not claims and route_required_evidence:
+    if not conclusions and route_required_evidence:
         for token in route_required_evidence:
             if any(evidence_token_matches_tool(token, tool) for tool in summary["successful_tools"] + summary["executed_tools"]):
                 satisfied.append(token)
         missing = [token for token in route_required_evidence if token not in satisfied]
-        claim_level_blocked = bool(missing)
+        conclusion_level_blocked = bool(missing)
 
-    blocked = bool(route_required_evidence) and (bool(missing) or claim_level_blocked)
+    blocked = bool(missing) or conclusion_level_blocked
     return {
         "blocked": blocked,
         "required": route_required_evidence,
         "satisfied": list(dict.fromkeys(satisfied)),
         "missing": list(dict.fromkeys(missing)),
-        "claims": claim_checks,
+        "conclusions": conclusion_checks,
         "summary": summary,
-        "observation_count": observation_count,
+        "tool_evidence_count": tool_evidence_count,
     }
 
 
@@ -698,12 +704,12 @@ __all__ = [
     "MODEL_ACTIONS",
     "MODEL_ACTION_SCHEMA",
     "SYSTEM_ACTIONS",
-    "CLAIM_TYPES_REQUIRING_EVIDENCE",
-    "ROUTE_CLAIM_TYPE_HINTS",
+    "CONCLUSION_TYPES_REQUIRING_EVIDENCE",
+    "ROUTE_CONCLUSION_TYPE_HINTS",
     "MathMCPMessage",
     "MathMCPActionRequest",
-    "MathMCPObservation",
-    "MathMCPClaim",
+    "ToolEvidence",
+    "MathConclusion",
     "MathMCPSolveState",
     "MathMCPProtocolError",
     "new_protocol_id",
@@ -711,14 +717,14 @@ __all__ = [
     "extract_json_object",
     "normalize_policy_action",
     "build_action_request",
-    "normalize_claim_type",
-    "route_claim_type_hint",
-    "infer_claim_type",
+    "normalize_conclusion_type",
+    "route_conclusion_type_hint",
+    "infer_conclusion_type",
     "evidence_token_matches_tool",
-    "has_valid_observation",
-    "build_observation",
-    "build_claim",
-    "validate_claim",
+    "has_valid_tool_evidence",
+    "build_tool_evidence",
+    "build_conclusion",
+    "validate_conclusion",
     "route_after_policy",
     "route_after_verification",
     "remaining_budget",

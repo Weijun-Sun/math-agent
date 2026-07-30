@@ -9,7 +9,7 @@ from llm_client import InternChatClient
 from user_agent import AgentConfig, ReasoningAgent
 
 
-LOCAL_MAX_CONCURRENCY = int(os.environ.get("LOCAL_MAX_CONCURRENCY", "8"))
+LOCAL_MAX_CONCURRENCY = int(os.environ.get("LOCAL_MAX_CONCURRENCY", "2"))
 
 
 ##读取一个 jsonl 文件，把每一行转换成一个 Python 字典，最后返回一个列表。
@@ -67,9 +67,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--input_file", required=True, help="Path to input JSONL.")
     parser.add_argument("--output_dir", required=True, help="Directory for per-problem JSON outputs.")
     parser.add_argument("--disable_rules", action="store_true", help="Disable deterministic rule/tool solvers.")
-    parser.add_argument("--disable_verifier", action="store_true", help="Disable verifier voting.")
+    parser.add_argument("--enable_verifier", action="store_true", help="Enable the experimental answer verifier.")
     parser.add_argument("--policy_sample_times", type=int, default=3, help="Number of policy candidates for enhanced runs.")
-    parser.add_argument("--max_rounds", type=int, default=2, help="Maximum route/generate/verify rounds.")
+    parser.add_argument("--max_rounds", type=int, default=5, help="Maximum route/generate/verify rounds.")
     return parser.parse_args()
 
 
@@ -124,7 +124,7 @@ async def run(args: argparse.Namespace) -> None:##只负责执行
     config = AgentConfig(
         policy_sample_times=max(1, args.policy_sample_times),
         enable_rules=not args.disable_rules,
-        enable_verifier=not args.disable_verifier,
+        enable_verifier=args.enable_verifier,
         max_rounds=max(1, args.max_rounds),
     )
     agent = ReasoningAgent(client=client, config=config)

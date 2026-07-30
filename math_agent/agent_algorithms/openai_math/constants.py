@@ -1,12 +1,13 @@
-﻿# OpenAI-Math 常量模块：保存 token 预算、证据类型和路由提示映射。
+# OpenAI-Math 常量模块：保存 token 预算、证据类型和路由提示映射。
 from __future__ import annotations
 
-POLICY_MAX_TOKENS_SINGLE = 1024
+POLICY_MAX_TOKENS_SINGLE = 4096
 POLICY_MAX_TOKENS_MULTI = 1536
 POLICY_MAX_TOKENS_COMPLEX = 2048
 ANSWER_REPAIR_MAX_TOKENS = 512
+EXTRACTOR_MAX_TOKENS = 1024
 
-CLAIM_TYPES_REQUIRING_EVIDENCE = {
+CONCLUSION_TYPES_REQUIRING_EVIDENCE = {
     "numeric",
     "symbolic",
     "equation_solution",
@@ -14,7 +15,7 @@ CLAIM_TYPES_REQUIRING_EVIDENCE = {
     "calculus_computation",
 }
 
-ROUTE_CLAIM_TYPE_HINTS = {
+ROUTE_CONCLUSION_TYPE_HINTS = {
     "derivatives_extrema": "calculus_computation",
     "limits_continuity": "calculus_computation",
     "integrals_methods": "calculus_computation",

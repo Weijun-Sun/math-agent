@@ -1,0 +1,5 @@
+{"idx": 305, "problem": "用归纳法证明Σ(k=1到n) k·2^k＝(n−1)·2^(n＋1)＋2对一切正整数n成立", "answer": "恒等式成立", "subject": "离散数学", "subfield": "命题逻辑与证明方法", "source": "math_kb", "qid": "P1-DM-002"}
+{"idx": 309, "problem": "证明有限无向图是二分图当且仅当不含奇圈", "answer": "命题成立", "subject": "离散数学", "subfield": "图论基础、路径与连通性", "source": "math_kb", "qid": "P1-DM-006"}
+{"idx": 364, "problem": "证明每个21阶群不是单群", "answer": "n₇=1，Sylow 7-子群正规，故非单群", "subject": "抽象代数", "subfield": "有限群、Sylow定理与群结构", "source": "math_kb", "qid": "P3-AA-012"}
+{"idx": 412, "problem": "直接证明K={0}∪{1/n:n∈N}在R中紧致", "answer": "K紧致", "subject": "拓扑学", "subfield": "紧致性与局部紧致", "source": "math_kb", "qid": "P3-TOP-006"}
+{"idx": 486, "problem": "证明依概率收敛推出依分布收敛", "answer": "成立", "subject": "概率论", "subfield": "随机变量收敛方式", "source": "math_kb", "qid": "Q-PR002"}

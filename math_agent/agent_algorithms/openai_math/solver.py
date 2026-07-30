@@ -6,12 +6,17 @@ from typing import Any, Dict, Mapping
 
 from llm_client import InternChatClient
 
-from math_agent.agent_algorithms.openai_math.bootstrap import OpenAIMathEnvironment, build_environment
+from math_agent.agent_algorithms.openai_math.bootstrap import build_environment
 from math_agent.agent_algorithms.openai_math.config import AgentConfig
-from math_agent.agent_algorithms.openai_math.workflow import build_workflow
+from math_agent.agent_algorithms.openai_math.workflows import build_workflow
 from math_agent.mathmcp import protocol as mathmcp_protocol
 from math_agent.schemas import StructuredResult
-from math_agent.agent_algorithms.openai_math.state import OpenAIMathGraphState
+from math_agent.agent_algorithms.openai_math.state import (
+    OpenAIMathGraphState,
+    initial_solve_state,
+    math_state_from_graph_state,
+    state_summary,
+)
 
 
 def _adapt_client(client: Any) -> InternChatClient | Any:
@@ -49,8 +54,7 @@ class OpenAIMathSolver:
     This file is the single algorithm-level dispatch entry. It owns only
     environment creation, workflow startup, per-problem state initialization,
     and final result normalization. Parsing, routing, reasoning, verification,
-    MathMCP state handling, and answer compilation live in the environment and
-    stage modules.
+    MathMCP state handling, and answer compilation live in state and node modules.
     """
 
     client: Any
@@ -76,15 +80,16 @@ class OpenAIMathSolver:
 
     def _initial_graph_state(self, problem: str, metadata: Dict[str, Any]) -> OpenAIMathGraphState:
         session_id = str(metadata.get("session_id") or mathmcp_protocol.new_protocol_id("session"))
-        metadata.setdefault("max_tool_calls", self.config.max_tool_calls_per_round * max(1, self.config.max_rounds))
-        metadata.setdefault("max_reasoning_rounds", max(1, self.config.max_rounds))
-        metadata.setdefault("max_reroutes", 1)
+        runtime_limits = dict(metadata)
+        runtime_limits.setdefault("max_tool_calls", self.config.max_tool_calls_per_round * max(1, self.config.max_rounds))
+        runtime_limits.setdefault("max_reasoning_rounds", max(1, self.config.max_rounds))
+        runtime_limits.setdefault("max_reroutes", 1)
         return {
-            "raw_problem": problem,
-            "idx": metadata.get("idx", 0),
+            "problem": problem,
+            "metadata": dict(metadata),
             "session_id": session_id,
             "protocol_version": mathmcp_protocol.PROTOCOL_VERSION,
-            "solve_state": self._environment._initial_solve_state(problem, metadata, session_id=session_id),
+            "solve_state": initial_solve_state(runtime_limits, session_id=session_id),
             "trace": [
                 {
                     "step": "input",
@@ -98,7 +103,7 @@ class OpenAIMathSolver:
         }
 
     def _graph_error_state(self, exc: Exception, graph_state: OpenAIMathGraphState) -> Dict[str, Any]:
-        state_summary = self._environment._state_summary(self._environment._math_state_from_graph_state(graph_state))
+        summary = state_summary(math_state_from_graph_state(graph_state))
         return {
             "solve_state": dict(graph_state.get("solve_state", {})),
             "final_response": "UNKNOWN",
@@ -110,7 +115,7 @@ class OpenAIMathSolver:
                 summary="LangGraph workflow execution failed.",
                 hint="Check extract, route, policy, tool, verify, and finalize nodes.",
                 metadata={
-                    "state_summary": state_summary,
+                    "state_summary": summary,
                     "error": f"{type(exc).__name__}: {exc}",
                 },
             ).to_dict(),
@@ -121,7 +126,7 @@ class OpenAIMathSolver:
                     "event_type": "workflow_failed",
                     "content": {
                         "error": f"{type(exc).__name__}: {exc}",
-                        "state_summary": state_summary,
+                        "state_summary": summary,
                     },
                 }
             ],
@@ -143,7 +148,7 @@ class OpenAIMathSolver:
                 summary="Workflow finished without a structured result.",
                 hint="Check routing, answer compilation, and verification stages.",
                 metadata={
-                    "state_summary": self._environment._state_summary(self._environment._math_state_from_graph_state(final_state))
+                    "state_summary": state_summary(math_state_from_graph_state(final_state))
                 },
             ).to_dict()
         trace = final_state.get("trace", [])
@@ -152,15 +157,6 @@ class OpenAIMathSolver:
             "structured_result": structured_result,
             "trace": trace if isinstance(trace, list) else [trace],
         }
-
-    def __getattr__(self, name: str) -> Any:
-        """Delegate diagnostic/helper access to the environment.
-
-        The scheduler stays focused on workflow startup while preserving existing debugging
-        and test access patterns through the solver instance.
-        """
-        return getattr(self._environment, name)
-
 
 __all__ = ["OpenAIMathSolver"]
 

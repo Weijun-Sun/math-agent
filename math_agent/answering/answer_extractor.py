@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import json
 import re
@@ -181,12 +181,12 @@ def extract_json_object(text: str) -> Any:
         "status",
         "method",
         "confidence",
-        "derived_conclusions",
+        "conclusions",
         "open_questions",
         "notes",
         "tool_requests",
         "tool_calls",
-        "claims",
+        "conclusions",
         "reroute",
         "final_answer",
         "answer",
@@ -205,7 +205,7 @@ def extract_json_object(text: str) -> Any:
             score += sum(8 for key in preferred_keys if key in keys)
             score += 6 if {"action", "tool_requests"} <= keys or {"action", "tool_calls"} <= keys else 0
             score += 6 if {"final_answer", "answer"} & keys else 0
-            score += 4 if "derived_conclusions" in keys else 0
+            score += 4 if "conclusions" in keys else 0
             score += 1 if len(candidate) > 0 else 0
             candidate_scores.append((score, len(candidate), candidate, parsed))
         else:
@@ -251,14 +251,14 @@ def _answer_from_json_payload(payload: dict[str, Any], route: Any = None) -> str
             if cleaned:
                 return cleaned
 
-    derived = payload.get("derived_conclusions")
+    derived = payload.get("conclusions")
     if isinstance(derived, list) and derived:
         parts: dict[int, str] = {}
         for index, item in enumerate(derived, start=1):
             if not isinstance(item, dict):
                 continue
             part_id = _safe_int(item.get("part_id"), index)
-            conclusion = sanitize(item.get("conclusion"))
+            conclusion = sanitize(item.get("content"))
             if conclusion:
                 parts[part_id] = conclusion
         if parts:

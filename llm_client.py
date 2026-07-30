@@ -82,9 +82,8 @@ class InternChatClient:
         messages: list[dict[str, Any]],
         *,
         model: str | None = None,
-        thinking_mode: bool | None = None,
+        n: int | None = None,
         tools: list[dict[str, Any]] | None = None,
-        tool_choice: str | dict[str, Any] | None = None,
         temperature: float | None = None,
         top_p: float | None = None,
         max_tokens: int | None = None,
@@ -103,16 +102,14 @@ class InternChatClient:
 
         if tools is not None:
             request["tools"] = tools
-        if tool_choice is not None:
-            request["tool_choice"] = tool_choice
+        if n is not None:
+            request["n"] = n
         if temperature is not None:
             request["temperature"] = temperature
         if top_p is not None:
             request["top_p"] = top_p
         if max_tokens is not None:
             request["max_tokens"] = max_tokens
-        if thinking_mode is not None:
-            request["extra_body"] = {"thinking_mode": thinking_mode}
 
         return self.client.chat.completions.create(**request)
 

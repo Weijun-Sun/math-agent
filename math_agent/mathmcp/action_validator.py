@@ -10,6 +10,7 @@ ALLOWED_ACTIONS: Set[str] = {
     "call_tools",
     "submit_answer",
     "request_reroute",
+    "handoff_to_fallback",
     "stop",
 }
 
@@ -31,6 +32,7 @@ def validate_action_request(
     request: MathMCPActionRequest,
     *,
     active_tools: Iterable[str] | None = None,
+    available_tools: Iterable[str] | None = None,
     remaining_tool_calls: int | None = None,
 ):
     if request.protocol_version != PROTOCOL_VERSION:
@@ -75,6 +77,7 @@ def validate_action_request(
                 suggested_action="reduce_tool_calls",
             )
         active = {str(name).strip() for name in active_tools or [] if str(name).strip()}
+        available = {str(name).strip() for name in available_tools or [] if str(name).strip()}
         for call in request.tool_calls:
             tool_name = str(call.get("tool_name") or "").strip()
             if not tool_name:
@@ -91,7 +94,16 @@ def validate_action_request(
                     recoverable=True,
                     suggested_action="repair_action_request",
                 )
-            if active and tool_name not in active:
+            if available_tools is not None and tool_name not in available:
+                return build_error(
+                    "TOOL_NOT_FOUND",
+                    f"tool '{tool_name}' is not registered by the host",
+                    recoverable=False,
+                    suggested_action="fallback_reason",
+                    tool_name=tool_name,
+                )
+            enforce_active_whitelist = available_tools is not None or bool(active)
+            if enforce_active_whitelist and tool_name not in active:
                 return build_error(
                     "TOOL_NOT_ACTIVE",
                     f"tool '{tool_name}' is not active for this problem",
@@ -101,11 +113,11 @@ def validate_action_request(
                 )
 
     if request.action == "submit_answer":
-        usable_claims = [claim for claim in request.claims if str(claim.get("content") or "").strip()]
-        if not usable_claims:
+        usable_conclusions = [conclusion for conclusion in request.conclusions if str(conclusion.get("content") or "").strip()]
+        if not usable_conclusions:
             return build_error(
                 "INVALID_ARGUMENTS",
-                "submit_answer requires at least one non-empty claim",
+                "submit_answer requires at least one non-empty conclusion",
                 recoverable=True,
                 suggested_action="repair_action_request",
             )
@@ -114,6 +126,13 @@ def validate_action_request(
         return build_error(
             "INVALID_ARGUMENTS",
             "request_reroute requires reroute details",
+            recoverable=True,
+            suggested_action="repair_action_request",
+        )
+    if request.action == "handoff_to_fallback" and not request.reroute:
+        return build_error(
+            "INVALID_ARGUMENTS",
+            "handoff_to_fallback requires a reason",
             recoverable=True,
             suggested_action="repair_action_request",
         )

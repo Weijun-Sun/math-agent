@@ -11,10 +11,10 @@ from __future__ import annotations
 import importlib
 import json
 import traceback
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any, Mapping
 
-from math_agent.agent_algorithms.drt_math.config import AgentConfig
+from math_agent.agent_algorithms.openai_math.config import AgentConfig
 
 
 DEFAULT_ALGORITHM = "openai_math"
@@ -27,7 +27,6 @@ class _SolverSpec:
     version: str
     target: str
     description: str = ""
-    config_overrides: Mapping[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -40,34 +39,16 @@ class _EntryConfig:
 
 
 _ALGORITHM_REGISTRY: dict[str, _SolverSpec] = {
-    "drt_math": _SolverSpec(
-        version="1.0",
-        target="math_agent.agent_algorithms.drt_math.solver:DRTMathSolver",
-        description="Dynamic Routing and Tool-augmented Math reasoning workflow.",
-    ),
-    "baseline": _SolverSpec(
-        version="1.0",
-        target="math_agent.agent_algorithms.baseline.solver:BaselineSolver",
-        description="Minimal fallback mode with rules, dynamic tools, and verifier disabled.",
-    ),
     "openai_math": _SolverSpec(
         version="1.0",
         target="math_agent.agent_algorithms.openai_math.solver:OpenAIMathSolver",
-        description="DRT-Math workflow using the OpenAI Python SDK chat-completions transport.",
+        description="Tool-augmented mathematical reasoning through the official competition client.",
     ),
 }
 
 _ALGORITHM_ALIASES: dict[str, str] = {
     "default": "openai_math",
-    "drt": "drt_math",
-    "drtmath": "drt_math",
-    "mathmcp": "drt_math",
-    "mcp": "drt_math",
-    "solver": "drt_math",
-    "simple": "baseline",
-    "base": "baseline",
     "openai": "openai_math",
-    "openai_sdk": "openai_math",
 }
 
 
@@ -102,10 +83,7 @@ def _select_algorithm(requested: str | None, entry_config: _EntryConfig) -> str:
 
 def _build_solver(client: Any, config: AgentConfig, spec: _SolverSpec) -> Any:
     solver_class = _load_object(spec.target)
-    solver_config = config
-    if spec.config_overrides:
-        solver_config = replace(config, **dict(spec.config_overrides))
-    return solver_class(client=client, config=solver_config)
+    return solver_class(client=client, config=config)
 
 
 def _json_safe(value: Any) -> Any:
