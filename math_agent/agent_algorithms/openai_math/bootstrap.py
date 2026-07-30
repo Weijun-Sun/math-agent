@@ -2339,36 +2339,20 @@ class OpenAIMathEnvironment:
         evidence["support_failure_type"] = support_check.failure_type
         evidence["support_gold_match"] = support_check.gold_match
 
-        if support_check.gold_match:
-            return (
-                VerificationResult(verdict="A", valid=True, issues=[], repair_hint=""),
-                evidence,
-                True,
+        issues = []
+        repair_hint = "进入独立数学验证：自洽检查只说明答案抽取一致，不能单独证明答案正确。"
+        if not support_check.gold_match:
+            issues.append(
+                {
+                    "type": "answer_support_mismatch",
+                    "message": "Candidate final answer does not match the answer extracted from the candidate solution.",
+                }
             )
-
-        issues = [
-            {
-                "type": "answer_support_mismatch",
-                "message": "Candidate final answer does not match the answer extracted from the candidate solution.",
-            }
-        ]
-        repair_hint = "候选解答与结构化 Claim 结论不一致，请重新整理 Claim。"
-        if not self._verifier_allows_llm_fallback(route):
-            return (
-                VerificationResult(verdict="B", valid=False, issues=issues, repair_hint=repair_hint),
-                evidence,
-                True,
-            )
-        if not self._answer_supports_math_fallback(candidate_answer):
-            return (
-                VerificationResult(verdict="B", valid=False, issues=issues, repair_hint=repair_hint),
-                evidence,
-                False,
-            )
+            repair_hint = "候选解答与结构化 Claim 结论不一致，但仍进入独立数学验证判断最终答案。"
         return (
-            VerificationResult(verdict="B", valid=False, issues=issues, repair_hint=repair_hint),
+            VerificationResult(verdict="PENDING", valid=False, issues=issues, repair_hint=repair_hint),
             evidence,
-            False,
+            True,
         )
 
     def _verify_candidate(
@@ -2441,9 +2425,11 @@ class OpenAIMathEnvironment:
                     f"子领域：{route.subfield if route else 'general'}\n"
                     f"验证画像：{route.verifier_profile if route else 'llm_judge'}\n"
                     f"期望答案格式：{route.answer_format if route else 'auto'}\n\n"
-                    "请重点判断候选最终答案本身是否正确、完整，并且候选解答是否支持该答案。\n"
+                    "你是独立数学验证器，不要把候选解答当作证明，也不要因为候选答案和候选解答自洽就判 A。\n"
+                    "请先独立求解原题或复核关键数学步骤，再逐小问比较候选最终答案是否与独立结果等价。\n"
                     "如果候选最终答案只是符号、过程词、截断片段，或没有回答题目所有小问，必须判 B。\n"
-                    "请严格输出 JSON，不要输出 JSON 外的解释。",
+                    "如果候选解答自洽但数学结论与原题不符，必须判 B。\n"
+                    "请严格输出 JSON，不要输出 JSON 外的解释。JSON 至少包含 verdict、valid、issues、repair_hint 字段。",
                     temperature=self.config.verifier_temperature,
                     max_tokens=1024,
                 )
