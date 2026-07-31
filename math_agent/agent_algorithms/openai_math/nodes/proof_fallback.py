@@ -5,7 +5,7 @@ import json
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.proof import proof_parts_from_conclusions
-from math_agent.agent_algorithms.openai_math.reasoning import control_tools, conversation
+from math_agent.agent_algorithms.openai_math.reasoning import control_tools, progress_context
 from math_agent.mathmcp import protocol as mathmcp_protocol
 
 from .proof_reason import _empty_artifact, _response_artifact
@@ -14,14 +14,12 @@ from ..state import NodeResult, merge_solve_state, refresh_remaining_budget, saf
 
 
 def proof_fallback_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
-    history = list(state_value(state, "conversation_messages", []) or [])
     prompt = _build_prompt(state)
     response = None
     request_error = ""
     try:
         response = agent.openai_proof_reason_llm(
             prompt,
-            conversation_messages=history,
             temperature=0.1,
             max_tokens=int(agent.config.fallback_max_tokens),
             tools=control_tools.control_tool_schemas(["submit_answer"]),
@@ -37,16 +35,6 @@ def proof_fallback_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     )
     parts = proof_parts_from_conclusions(request.conclusions) if request.action == "submit_answer" else []
     submissions = [part.to_dict() for part in parts]
-    conversation_messages = history
-    if response is not None:
-        conversation_messages = conversation.append_turn(
-            history,
-            user_content=prompt,
-            response=response,
-            max_messages=int(agent.config.max_conversation_messages),
-            max_chars=int(agent.config.max_conversation_chars),
-        )
-
     solve_state = merge_solve_state(
         state.get("solve_state", {}),
         current_phase="proof_fallback",
@@ -54,7 +42,7 @@ def proof_fallback_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         fallback_calls_used=safe_int(state_value(state, "fallback_calls_used", 0), 0) + 1,
         proof_submissions=submissions,
         proof_candidate={"source": "proof_fallback", "parts": submissions},
-        conversation_messages=conversation_messages,
+        conversation_messages=[],
         model_request_error=request_error,
     )
     solve_state["used_reasoning_rounds"] = safe_int(solve_state.get("used_reasoning_rounds"), 0) + 1
@@ -78,21 +66,15 @@ def proof_fallback_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
 def _build_prompt(state: Dict[str, Any]) -> str:
     solve_state = state.get("solve_state", {}) or {}
-    evidence = [
-        {
-            "tool_id": item.get("tool_id", ""),
-            "tool": (item.get("source") or {}).get("name", ""),
-            "result": item.get("result"),
-        }
-        for item in dict(solve_state.get("tool_evidence", {}) or {}).values()
-        if isinstance(item, dict) and item.get("status") == "success"
-    ][-8:]
+    progress = progress_context.build(state).to_dict()
     payload = {
         "problem": state.get("problem", ""),
-        "parsed_problem": solve_state.get("parsed", {}),
-        "verified_tool_evidence": evidence,
+        "parsed_problem": state.get("parsed", {}) or {},
+        "current_status": progress.get("current_status", {}),
+        "route_history": progress.get("route_history", []),
+        "solve_progress": progress.get("solve_progress", []),
+        "remaining_budget": progress.get("remaining_budget", {}),
         "repair_hint": solve_state.get("proof_repair_hint", ""),
-        "previous_proof_candidate": solve_state.get("proof_candidate", {}),
     }
     return (
         "主证明循环请求了全局工具库中不存在的工具。请放弃该工具，利用已有题目、证明草稿和工具事实独立接力完成。"

@@ -45,20 +45,16 @@ def write_json(path: Path, record: Dict) -> None:
     tmp_path.replace(path)
 
 
-##把智能体 solve() 返回的结果，整理成本地 runner 最终要保存的标准输出格式。
+##本地调试输出只保留从完整 EventLog 渲染出的精简 Trace。
 def build_output_record(item: Dict, agent_result: Dict) -> Dict:
-    final_response = agent_result.get("final_response", "")
-    if not isinstance(final_response, str) or not final_response.strip():
-        raise ValueError("agent.solve must return a non-empty string field: final_response")
-
-    output = {
-        "idx": item["idx"],
-        "status": "success",
-        "final_response": final_response,
-        "structured_result": agent_result.get("structured_result", {}),
-        "trace": agent_result.get("trace", []),
+    trace = agent_result.get("trace", [])
+    final_answer = str(agent_result.get("final_response") or "").strip() or "UNKNOWN"
+    return {
+        "trace": {
+            "final_answer": final_answer,
+            "events": trace if isinstance(trace, list) else [trace],
+        }
     }
-    return output
 
 
 ##让 main.py 可以从命令行接收参数。
@@ -69,7 +65,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--disable_rules", action="store_true", help="Disable deterministic rule/tool solvers.")
     parser.add_argument("--enable_verifier", action="store_true", help="Enable the experimental answer verifier.")
     parser.add_argument("--policy_sample_times", type=int, default=3, help="Number of policy candidates for enhanced runs.")
-    parser.add_argument("--max_rounds", type=int, default=5, help="Maximum route/generate/verify rounds.")
     return parser.parse_args()
 
 
@@ -99,14 +94,20 @@ async def process_item(
             record = await asyncio.to_thread(solve_item, agent, item)
         except Exception as exc:  # noqa: BLE001 - keep one output file per input item.
             record = {
-                "idx": item["idx"],
-                "status": "error",
-                "final_response": "",
-                "error": {
-                    "type": type(exc).__name__,
-                    "message": str(exc),
-                },
-                "trace": [],
+                "trace": {
+                    "final_answer": "UNKNOWN",
+                    "events": [
+                        {
+                            "step": "runner",
+                            "event_type": "runner_failed",
+                            "content": {
+                                "idx": item["idx"],
+                                "error_type": type(exc).__name__,
+                                "message": str(exc),
+                            },
+                        },
+                    ],
+                }
             }
         await asyncio.to_thread(write_json, path, record)
         print(f"Finished idx={item['idx']}")
@@ -125,7 +126,6 @@ async def run(args: argparse.Namespace) -> None:##只负责执行
         policy_sample_times=max(1, args.policy_sample_times),
         enable_rules=not args.disable_rules,
         enable_verifier=args.enable_verifier,
-        max_rounds=max(1, args.max_rounds),
     )
     agent = ReasoningAgent(client=client, config=config)
     semaphore = asyncio.Semaphore(LOCAL_MAX_CONCURRENCY)

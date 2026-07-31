@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-from math_agent.agent_algorithms.openai_math.reasoning import conversation
 from .route import select_active_tools
 from ..state import (
     NodeResult,
@@ -38,21 +37,14 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         fresh_requests.append(request)
         executed_ids.add(request_id)
 
-    remaining_budget = dict(state_value(state, "remaining_budget", {}) or {})
-    remaining_tool_calls = max(0, int(remaining_budget.get("tool_calls", 0) or 0))
     results = agent.tool_dispatcher.execute_many(
         fresh_requests,
-        max_calls=min(agent.config.max_tool_calls_per_round, remaining_tool_calls),
         active_tools=active_tools,
     )
     previous_feedback = list(state_value(state, "tool_feedback", []) or [])
     tool_feedback = previous_feedback + results
-    conversation_messages = conversation.append_tool_results(
-        list(state_value(state, "conversation_messages", []) or []),
-        results,
-        max_messages=int(agent.config.max_conversation_messages),
-        max_chars=int(agent.config.max_conversation_chars),
-    )
+    solve_progress = list(state_value(state, "solve_progress", []) or [])
+    solve_progress.extend(_progress_steps_from_results(fresh_requests, results, len(solve_progress)))
 
     solve_state = merge_solve_state(
         state.get("solve_state", {}),
@@ -63,7 +55,10 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         executed_tool_request_ids=sorted(executed_ids),
         round_id=int(state_value(state, "round_id", 0) or 0) + 1,
         tool_round_id=int(state_value(state, "tool_round_id", 0) or 0) + 1,
-        conversation_messages=conversation_messages,
+        # The next model turn receives only this compact state summary. Raw
+        # user/assistant/tool messages are intentionally not carried forward.
+        solve_progress=solve_progress,
+        conversation_messages=[],
     )
 
     tool_evidence: List[Dict[str, Any]] = []
@@ -78,6 +73,8 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             result_type=str(result.get("result_type") or ""),
             verified=status == "success",
             error=str(result.get("message") or result.get("error") or ""),
+            error_type=str(result.get("error_type") or ""),
+            retryable=bool(result.get("retryable", False)),
             phase="execute",
             count_tool_call=True,
         )
@@ -95,9 +92,52 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                     "requests": fresh_requests,
                     "results": results,
                     "skipped_duplicate_count": max(0, len(pending_requests) - len(fresh_requests)),
-                    "context": conversation.diagnostics(conversation_messages),
+                    "context": {"solve_progress_count": len(solve_progress)},
                 },
             }
         ],
     }
+
+
+def _progress_steps_from_results(
+    requests: List[Dict[str, Any]],
+    results: List[Dict[str, Any]],
+    previous_count: int = 0,
+) -> List[Dict[str, Any]]:
+    """Append concise completed steps without retaining raw model messages."""
+
+    request_by_id = {
+        str(request.get("id") or request.get("request_id") or ""): request
+        for request in requests
+        if isinstance(request, dict)
+    }
+    progress: List[Dict[str, Any]] = []
+    for offset, result in enumerate(results, start=previous_count + 1):
+        request = request_by_id.get(str(result.get("request_id") or ""), {})
+        arguments = request.get("arguments", {}) if isinstance(request, dict) else {}
+        if not isinstance(arguments, dict):
+            arguments = {}
+        subproblem = (
+            arguments.get("local_goal")
+            or arguments.get("expression")
+            or arguments.get("problem")
+            or result.get("tool_name")
+        )
+        raw_result = result.get("result")
+        if isinstance(raw_result, dict) and "result" in raw_result:
+            raw_result = raw_result.get("result")
+        progress.append(
+            {
+                "step": offset,
+                "request_id": str(result.get("request_id") or "").strip(),
+                "subproblem": str(subproblem or "").strip(),
+                "tool_name": str(result.get("tool_name") or "").strip(),
+                "result": str(raw_result or result.get("message") or "").strip(),
+                "status": str(result.get("status") or "failed").strip(),
+                "error_type": str(result.get("error_type") or "").strip(),
+                "error": str(result.get("message") or result.get("error") or "").strip(),
+                "retryable": bool(result.get("retryable", False)),
+            }
+        )
+    return progress
 

@@ -22,6 +22,7 @@ from math_agent.math_tools import (
 from math_agent.math_tools.tool_catalog import build_formula_catalog
 from math_agent.rule_tools import rule_solvers
 from math_agent.math_tools.common.runtime import run_with_timeout
+from math_agent.mathmcp.helper_llm import LocalGoalLLM
 
 
 JsonDict = dict[str, Any]
@@ -82,19 +83,30 @@ class MathToolDispatcher:
     code. This keeps tool use auditable and prevents fabricated tool results.
     """
 
-    def __init__(self, timeout: float = 8.0) -> None:
+    def __init__(
+        self,
+        timeout: float = 8.0,
+        *,
+        helper_llm: LocalGoalLLM | None = None,
+        helper_timeout: float = 30.0,
+    ) -> None:
         self.timeout = timeout
-        self.registry = self._build_registry()
+        self.helper_llm = helper_llm
+        self.registry = self._build_registry(
+            helper_llm=helper_llm,
+            helper_timeout=helper_timeout,
+        )
         self._result_cache: dict[str, ToolExecutionResult] = {}
 
     def execute_many(
         self,
         requests: list[JsonDict],
-        max_calls: int = 3,
+        max_calls: int | None = None,
         active_tools: list[str] | set[str] | tuple[str, ...] | None = None,
     ) -> list[JsonDict]:
         results = []
-        for index, request in enumerate(requests[:max_calls], start=1):
+        selected_requests = requests if max_calls is None else requests[:max(0, int(max_calls))]
+        for index, request in enumerate(selected_requests, start=1):
             results.append(self.execute(request, fallback_id=f"tool_{index}", active_tools=active_tools).to_dict())
         return results
 
@@ -152,10 +164,11 @@ class MathToolDispatcher:
             )
 
         normalized_result = self._normalize_result(result)
+        result_status = "llm_returned" if spec.reliability == "model_assisted" else "success"
         execution_result = ToolExecutionResult(
             request_id=request_id,
             tool_name=tool_name,
-            status="success",
+            status=result_status,
             result=normalized_result,
             error="",
             result_type=self._infer_result_type(normalized_result),
@@ -342,6 +355,8 @@ class MathToolDispatcher:
             if isinstance(info, dict):
                 prop_type = cls._openai_type_from_annotation(info.get("annotation"), info.get("default"))
                 prop: dict[str, Any] = {"type": prop_type}
+                if info.get("description"):
+                    prop["description"] = str(info["description"])
                 if info.get("default") is not None:
                     prop["default"] = cls._json_safe_value(info.get("default"))
                 if prop_type == "array":
@@ -443,7 +458,11 @@ class MathToolDispatcher:
         return type(value).__name__
 
     @staticmethod
-    def _build_registry() -> dict[str, ToolSpec]:
+    def _build_registry(
+        *,
+        helper_llm: LocalGoalLLM | None = None,
+        helper_timeout: float = 30.0,
+    ) -> dict[str, ToolSpec]:
         specs = [
             ToolSpec("rule_solve_by_priority", rule_solvers.solve_problem_by_priority, "Run deterministic rule solvers in a given priority order. Use only when the problem is a direct standard computation.", ("rule_solver", "deterministic", "simple_residue", "elementary_calculus", "linear_algebra_symbolic", "number_theory_arithmetic", "combinatorics_counting")),
             ToolSpec("rule_simple_residue", lambda problem, subject="complex_analysis": rule_solvers.solve_problem_by_rule(problem, "simple_residue", subject), "Direct residue solver for parseable complex-analysis residue questions.", ("rule_solver", "simple_residue", "residue", "complex", "sympy_residue")),
@@ -505,6 +524,39 @@ class MathToolDispatcher:
             ToolSpec("residue_at", advanced_math_tools.residue_at, "Compute a complex residue.", ("complex", "residue", "sympy_residue")),
         ]
         registry = {spec.name: spec for spec in specs}
+        if helper_llm is not None:
+            registry["solve_local_goal"] = ToolSpec(
+                name="solve_local_goal",
+                func=helper_llm.solve_local_goal,
+                description=(
+                    "Solve one bounded, self-contained local mathematical subproblem "
+                    "with a helper LLM. Do not pass the full original problem."
+                ),
+                tags=("helper_llm", "local_reasoning", "subproblem", "fallback"),
+                domains=("mathematics",),
+                operations=("local_reasoning",),
+                input_schema={
+                    "local_goal": {
+                        "annotation": "str",
+                        "required": True,
+                        "description": "A self-contained local mathematical subproblem with all needed expressions and conditions.",
+                    },
+                    "context": {
+                        "annotation": "str",
+                        "default": "",
+                        "description": "Only minimal local background; never the full original problem.",
+                    },
+                    "expected_output": {
+                        "annotation": "str",
+                        "default": "local mathematical conclusion",
+                        "description": "The desired form of the local conclusion.",
+                    },
+                },
+                output_type="local_mathematical_result",
+                reliability="model_assisted",
+                timeout_seconds=max(1.0, float(helper_timeout)),
+                cost_level="high",
+            )
         for name, formula_spec in build_formula_catalog().items():
             if name in registry:
                 current = registry[name]

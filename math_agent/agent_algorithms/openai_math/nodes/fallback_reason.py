@@ -5,7 +5,7 @@ import json
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.answering import compiler as answer_compiler
-from math_agent.agent_algorithms.openai_math.reasoning import control_tools, conversation
+from math_agent.agent_algorithms.openai_math.reasoning import control_tools, progress_context
 from math_agent.mathmcp import protocol as mathmcp_protocol
 
 from .reason import model_response_trace
@@ -29,14 +29,12 @@ def fallback_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     round_id = safe_int(state_value(state, "round_id", 0), 0)
     used = safe_int(state_value(state, "fallback_calls_used", 0), 0) + 1
     candidate_id = 900 + used
-    history = list(state_value(state, "conversation_messages", []) or [])
     prompt = _build_prompt(state, route_to_dict(route))
     response = None
     request_error = ""
     try:
         response = agent.openai_reason_llm(
             prompt,
-            conversation_messages=history,
             temperature=min(0.2, float(agent.config.policy_temperature)),
             max_tokens=max(4096, int(agent.config.fallback_max_tokens)),
             tools=control_tools.control_tool_schemas(["submit_answer"]),
@@ -75,16 +73,6 @@ def fallback_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "route_subfield": route.subfield,
         "fallback_reason_used": True,
     }
-    conversation_messages = history
-    if response is not None:
-        conversation_messages = conversation.append_turn(
-            history,
-            user_content=prompt,
-            response=response,
-            max_messages=int(agent.config.max_conversation_messages),
-            max_chars=int(agent.config.max_conversation_chars),
-        )
-
     solve_state = merge_solve_state(
         state.get("solve_state", {}),
         current_phase="fallback_reason",
@@ -97,7 +85,7 @@ def fallback_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         policy_candidates=[candidate],
         attempts=[candidate],
         compiled_candidates=[candidate],
-        conversation_messages=conversation_messages,
+        conversation_messages=[],
     )
     solve_state["used_reasoning_rounds"] = safe_int(solve_state.get("used_reasoning_rounds"), 0) + 1
     solve_state = refresh_remaining_budget(solve_state)
@@ -122,29 +110,15 @@ def fallback_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
 def _build_prompt(state: Dict[str, Any], route: Dict[str, Any]) -> str:
     solve_state = state.get("solve_state", {}) or {}
-    tool_evidence = solve_state.get("tool_evidence", {}) or {}
-    successful_tools = [
-        {
-            "tool_id": item.get("tool_id", ""),
-            "request_id": item.get("request_id", ""),
-            "tool": (item.get("source") or {}).get("name", ""),
-            "result": item.get("result"),
-        }
-        for item in tool_evidence.values()
-        if isinstance(item, dict)
-        and item.get("status") == "success"
-        and (item.get("source") or {}).get("type") == "tool"
-    ][-8:]
-    artifact = solve_state.get("policy_artifact", {}) or {}
-    raw_tail = str(artifact.get("raw_response") or "")[-4000:] if isinstance(artifact, dict) else ""
+    progress = progress_context.build(state).to_dict()
     payload = {
         "problem": state.get("problem", ""),
-        "parsed_problem": solve_state.get("parsed", {}),
+        "parsed_problem": state.get("parsed", {}) or {},
+        "current_status": progress.get("current_status", {}),
+        "route_history": progress.get("route_history", []),
         "route": {key: route.get(key) for key in ("subject", "subfield")},
-        "verified_conclusions": list((solve_state.get("verified_conclusions", {}) or {}).values()),
-        "successful_tool_results": successful_tools,
-        "latest_failure": (solve_state.get("errors", []) or [])[-1:] or [],
-        "previous_reasoning_tail": raw_tail,
+        "solve_progress": progress.get("solve_progress", []),
+        "remaining_budget": progress.get("remaining_budget", {}),
     }
     return (
         "主循环请求了全局工具库中不存在的工具。请放弃该工具并接续已有数学信息独立完成题目，"
