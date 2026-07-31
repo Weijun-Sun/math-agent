@@ -8,7 +8,12 @@ from math_agent.knowledge.taxonomy import route_subject_for_category
 from math_agent.knowledge.taxonomy import subjects as taxonomy
 from math_agent.schemas import ParsedProblem, RouteDecision
 
-from ..state import NodeResult, merge_solve_state, parsed_problem_from_graph_state
+from ..state import (
+    NodeResult,
+    append_route_history,
+    merge_solve_state,
+    parsed_problem_from_graph_state,
+)
 
 
 def build_route_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
@@ -18,19 +23,22 @@ def build_route_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     route = build_route(agent, state["problem"], parsed)
     payload = route_to_dict(route)
     active_tools = route.tools
-    difficulty = _estimate_difficulty(state["problem"], route.subject)
-    budgets = _budgets(agent, difficulty)
+    reroute_budget = 1 if agent.config.enable_dynamic_tools or agent.config.enable_verifier else 0
     solve_state = merge_solve_state(
         state.get("solve_state", {}),
         current_phase="route",
+        problem=state.get("problem", ""),
         route=payload,
         loaded_tools=active_tools,
         active_tools=active_tools,
-        max_tool_calls=int(budgets.get("tool_calls", 0)),
-        max_reasoning_rounds=int(budgets.get("reasoning_rounds", 0)),
-        max_reroutes=int(budgets.get("reroutes", 0)),
-        remaining_budget=dict(budgets),
-        budgets=dict(budgets),
+        max_reroutes=reroute_budget,
+        remaining_budget={"reroutes": reroute_budget},
+        budgets={"reroutes": reroute_budget},
+    )
+    solve_state = append_route_history(
+        solve_state,
+        payload,
+        event="initial_route",
     )
     return {
         "solve_state": solve_state,
@@ -87,7 +95,10 @@ def select_active_tools(agent: Any, route: RouteDecision, parsed: ParsedProblem 
             parsed.domain,
             parsed.answer_type,
         ])
-    return agent.tool_dispatcher.active_tool_names(hints, limit=8)
+    selected = agent.tool_dispatcher.active_tool_names(hints, limit=7)
+    if agent.tool_dispatcher.has_available_tool("solve_local_goal"):
+        selected.append("solve_local_goal")
+    return list(dict.fromkeys(selected))[:8]
 
 
 def _routing_text(problem: str, parsed: ParsedProblem | None) -> str:
@@ -141,12 +152,6 @@ def route_to_dict(route: RouteDecision) -> Dict[str, Any]:
     }
 
 
-def _estimate_difficulty(problem: str, subject: str) -> str:
-    if len(problem) > 600:
-        return "hard"
-    return "medium" if taxonomy.is_medium_by_default(subject) else "easy"
-
-
 def _rule_tool_names(rule_priority: Iterable[str]) -> list[str]:
     names = {
         "simple_residue": "rule_simple_residue",
@@ -159,18 +164,6 @@ def _rule_tool_names(rule_priority: Iterable[str]) -> list[str]:
         "zn_unit_count": "rule_zn_unit_count",
     }
     return [names[name] for name in rule_priority if name in names]
-
-
-def _budgets(agent: Any, difficulty: str) -> Dict[str, int]:
-    if not agent.config.enable_dynamic_tools and not agent.config.enable_verifier:
-        return {"tool_calls": 0, "reasoning_rounds": 0, "reroutes": 0}
-    del difficulty
-    reasoning_rounds = max(1, int(agent.config.max_rounds))
-    return {
-        "tool_calls": reasoning_rounds,
-        "reasoning_rounds": reasoning_rounds,
-        "reroutes": 1,
-    }
 
 
 def _unique(values: Iterable[str]) -> list[str]:

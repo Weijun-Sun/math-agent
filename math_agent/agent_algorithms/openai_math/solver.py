@@ -15,6 +15,7 @@ from math_agent.agent_algorithms.openai_math.state import (
     OpenAIMathGraphState,
     initial_solve_state,
     math_state_from_graph_state,
+    render_trace,
     state_summary,
 )
 
@@ -73,7 +74,14 @@ class OpenAIMathSolver:
         runtime_metadata = dict(metadata or {})
         graph_state = self._initial_graph_state(problem, runtime_metadata)
         try:
-            final_state = self._workflow.invoke(graph_state)
+            # The solving policy is intentionally not capped by a fixed
+            # reasoning/tool-round budget. A later controller will own the
+            # stopping policy; keep only a high graph-level safety ceiling for
+            # the interim implementation.
+            final_state = self._workflow.invoke(
+                graph_state,
+                config={"recursion_limit": 100000},
+            )
         except Exception as exc:  # noqa: BLE001 - keep per-item execution resilient.
             final_state = self._graph_error_state(exc, graph_state)
         return self._normalize_final_state(final_state)
@@ -81,17 +89,20 @@ class OpenAIMathSolver:
     def _initial_graph_state(self, problem: str, metadata: Dict[str, Any]) -> OpenAIMathGraphState:
         session_id = str(metadata.get("session_id") or mathmcp_protocol.new_protocol_id("session"))
         runtime_limits = dict(metadata)
-        runtime_limits.setdefault("max_tool_calls", self.config.max_tool_calls_per_round * max(1, self.config.max_rounds))
-        runtime_limits.setdefault("max_reasoning_rounds", max(1, self.config.max_rounds))
         runtime_limits.setdefault("max_reroutes", 1)
         return {
             "problem": problem,
             "metadata": dict(metadata),
             "session_id": session_id,
             "protocol_version": mathmcp_protocol.PROTOCOL_VERSION,
-            "solve_state": initial_solve_state(runtime_limits, session_id=session_id),
-            "trace": [
+            "solve_state": initial_solve_state(
+                runtime_limits,
+                session_id=session_id,
+            ) | {"problem": problem},
+            "event_log": [
                 {
+                    "event_id": "event_00001",
+                    "node": "input",
                     "step": "input",
                     "event_type": "problem_received",
                     "content": {
@@ -106,6 +117,8 @@ class OpenAIMathSolver:
         summary = state_summary(math_state_from_graph_state(graph_state))
         return {
             "solve_state": dict(graph_state.get("solve_state", {})),
+            "event_log": list(graph_state.get("event_log", []) or []),
+            "llm_context": dict(graph_state.get("llm_context", {}) or {}),
             "final_response": "UNKNOWN",
             "structured_result": StructuredResult.llm(
                 "UNKNOWN",
@@ -119,9 +132,11 @@ class OpenAIMathSolver:
                     "error": f"{type(exc).__name__}: {exc}",
                 },
             ).to_dict(),
-            "trace": [
-                *list(graph_state.get("trace", []) or []),
+            "event_log": [
+                *list(graph_state.get("event_log", []) or []),
                 {
+                    "event_id": f"event_{len(graph_state.get('event_log', []) or []) + 1:05d}",
+                    "node": "workflow",
                     "step": "graph_error",
                     "event_type": "workflow_failed",
                     "content": {
@@ -151,11 +166,14 @@ class OpenAIMathSolver:
                     "state_summary": state_summary(math_state_from_graph_state(final_state))
                 },
             ).to_dict()
-        trace = final_state.get("trace", [])
+        event_log = final_state.get("event_log", [])
         return {
             "final_response": final_response,
             "structured_result": structured_result,
-            "trace": trace if isinstance(trace, list) else [trace],
+            "solve_state": final_state.get("solve_state", {}),
+            "event_log": event_log if isinstance(event_log, list) else [],
+            "llm_context": final_state.get("llm_context", {}),
+            "trace": render_trace(event_log),
         }
 
 __all__ = ["OpenAIMathSolver"]

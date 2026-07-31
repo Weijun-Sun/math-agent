@@ -79,6 +79,7 @@ def proof_finalize_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                     "conclusions_count": conclusions_count,
                     "verification_status": "enabled" if verification_enabled else "disabled",
                     "answer_valid": answer_valid,
+                    "final_answer": answer,
                 },
             }
         ],

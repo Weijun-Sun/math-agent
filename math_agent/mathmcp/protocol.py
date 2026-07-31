@@ -115,6 +115,8 @@ class ToolEvidence(MathMCPMessage):
     domain: str = "real"
     verified: bool = False
     error: str | None = None
+    error_type: str = ""
+    retryable: bool = False
 
 
 @dataclass
@@ -411,6 +413,8 @@ def build_tool_evidence(
     result_type: str = "",
     verified: bool = False,
     error: str | None = None,
+    error_type: str = "",
+    retryable: bool = False,
     tool_id: str | None = None,
 ) -> ToolEvidence:
     return ToolEvidence(
@@ -423,6 +427,8 @@ def build_tool_evidence(
         result_type=result_type,
         verified=verified,
         error=error,
+        error_type=error_type,
+        retryable=retryable,
     )
 
 

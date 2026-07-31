@@ -84,6 +84,7 @@ class InternChatClient:
         model: str | None = None,
         n: int | None = None,
         tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | dict[str, Any] | None = None,
         temperature: float | None = None,
         top_p: float | None = None,
         max_tokens: int | None = None,
@@ -102,6 +103,8 @@ class InternChatClient:
 
         if tools is not None:
             request["tools"] = tools
+        if tool_choice is not None:
+            request["tool_choice"] = tool_choice
         if n is not None:
             request["n"] = n
         if temperature is not None:
