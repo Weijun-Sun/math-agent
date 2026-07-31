@@ -1,0 +1,214 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "key": "ordinary_differential_equations",
+    "name_zh": "常微分方程",
+    "name_en": "Ordinary Differential Equations"
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "inverse_laplace_transform_expr",
+        "description": "Compute the symbolic inverse Laplace transform from the source variable to the target variable. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: ordinary differential equations. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: expression.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "expression": {
+              "type": "string",
+              "description": "A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers."
+            },
+            "variable": {
+              "type": "string",
+              "description": "The variable name with respect to which the operation is performed.",
+              "default": "s"
+            },
+            "target": {
+              "type": "string",
+              "description": "The target transform variable or output symbol name.",
+              "default": "t"
+            }
+          },
+          "required": [
+            "expression"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "laplace_transform_expr",
+        "description": "Compute the symbolic Laplace transform from the source variable to the target variable. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: ordinary differential equations. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: expression.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "expression": {
+              "type": "string",
+              "description": "A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers."
+            },
+            "variable": {
+              "type": "string",
+              "description": "The variable name with respect to which the operation is performed.",
+              "default": "t"
+            },
+            "target": {
+              "type": "string",
+              "description": "The target transform variable or output symbol name.",
+              "default": "s"
+            }
+          },
+          "required": [
+            "expression"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "solve_constant_coefficient_ode",
+        "description": "Solve a linear ordinary differential equation with constant coefficients and a constant right-hand side. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: ordinary differential equations. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: coefficients.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "coefficients": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "description": "A JSON array [a_n, ..., a_0] of constant coefficients in descending derivative order."
+            },
+            "rhs": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "description": "The constant right-hand side of the differential equation.",
+              "default": 0
+            },
+            "function_name": {
+              "type": "string",
+              "description": "The dependent function name, without arguments, for example y.",
+              "default": "y"
+            },
+            "variable": {
+              "type": "string",
+              "description": "The variable name with respect to which the operation is performed.",
+              "default": "x"
+            }
+          },
+          "required": [
+            "coefficients"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "solve_ode_equation",
+        "description": "Solve ode equation. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: ordinary differential equations. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: equation.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "equation": {
+              "type": "string",
+              "description": "An equation or zero-equality expression in SymPy-compatible text syntax."
+            },
+            "function_name": {
+              "type": "string",
+              "description": "The dependent function name, without arguments, for example y.",
+              "default": "y"
+            },
+            "variable": {
+              "type": "string",
+              "description": "The variable name with respect to which the operation is performed.",
+              "default": "x"
+            }
+          },
+          "required": [
+            "equation"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "contracts": {
+    "inverse_laplace_transform_expr": {
+      "binding": {
+        "module": "math_agent.math_tools.ordinary_differential_equations.ode_tools",
+        "callable": "inverse_laplace_transform_expr"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: expression."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "laplace_transform_expr": {
+      "binding": {
+        "module": "math_agent.math_tools.ordinary_differential_equations.ode_tools",
+        "callable": "laplace_transform_expr"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: expression."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "solve_constant_coefficient_ode": {
+      "binding": {
+        "module": "math_agent.math_tools.ordinary_differential_equations.ode_tools",
+        "callable": "solve_constant_coefficient_ode"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: coefficients."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "solve_ode_equation": {
+      "binding": {
+        "module": "math_agent.math_tools.ordinary_differential_equations.ode_tools",
+        "callable": "solve_ode_equation"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: equation."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    }
+  }
+}

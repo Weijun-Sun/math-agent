@@ -1,0 +1,748 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "key": "statistical_inference",
+    "name_zh": "统计推断",
+    "name_en": "Statistical Inference"
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "confidence_interval_proportion",
+        "description": "Compute a normal-approximation confidence interval for a population proportion. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: statistical inference. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: successes, n, z_value.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "successes": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The non-negative number of observed successes."
+            },
+            "n": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The positive total sample size n."
+            },
+            "z_value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The standard-normal critical value or z score required by the formula."
+            }
+          },
+          "required": [
+            "successes",
+            "n",
+            "z_value"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "method_of_moments_mean",
+        "description": "Estimate a distribution mean by the first sample moment. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: statistical inference. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: samples.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "samples": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "minItems": 1,
+              "description": "A non-empty JSON array of sample observations."
+            }
+          },
+          "required": [
+            "samples"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "mle_bernoulli",
+        "description": "Compute the Bernoulli maximum-likelihood estimate from binary observations. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: statistical inference. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: samples.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "samples": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "minItems": 1,
+              "description": "A non-empty JSON array of sample observations."
+            }
+          },
+          "required": [
+            "samples"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "mle_poisson",
+        "description": "Compute the Poisson rate maximum-likelihood estimate from count observations. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: statistical inference. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: samples.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "samples": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "minItems": 1,
+              "description": "A non-empty JSON array of sample observations."
+            }
+          },
+          "required": [
+            "samples"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "sample_correlation",
+        "description": "Compute the Pearson sample correlation between two aligned data arrays. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: statistical inference. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_data, y_data.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "x_data": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A JSON array of x observations aligned with y_data."
+            },
+            "y_data": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A JSON array of y observations or response values in row order."
+            }
+          },
+          "required": [
+            "x_data",
+            "y_data"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "sample_covariance",
+        "description": "Compute covariance between two aligned samples using biased or unbiased normalization. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: statistical inference. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_data, y_data.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "x_data": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A JSON array of x observations aligned with y_data."
+            },
+            "y_data": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A JSON array of y observations or response values in row order."
+            },
+            "unbiased": {
+              "type": "boolean",
+              "description": "Whether to use the sample correction with denominator n - 1 instead of n.",
+              "default": true
+            }
+          },
+          "required": [
+            "x_data",
+            "y_data"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "sample_mean",
+        "description": "Compute the arithmetic mean of a non-empty sample. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: statistical inference. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: data.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "data": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A non-empty JSON array of sample observations."
+            }
+          },
+          "required": [
+            "data"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "sample_variance",
+        "description": "Compute sample variance using biased or unbiased normalization. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: statistical inference. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: data.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "data": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A JSON array of sample observations; at least two are needed when unbiased is true."
+            },
+            "unbiased": {
+              "type": "boolean",
+              "description": "Whether to use the sample correction with denominator n - 1 instead of n.",
+              "default": true
+            }
+          },
+          "required": [
+            "data"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "t_confidence_interval",
+        "description": "Compute a two-sided t confidence interval for a population mean. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: statistical inference. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: mean, sample_std, n, t_value.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "mean": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The population or distribution mean, written as a number or a SymPy-compatible expression."
+            },
+            "sample_std": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The positive sample standard deviation."
+            },
+            "n": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The positive sample size n."
+            },
+            "t_value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The Student-t critical value required by the confidence interval."
+            }
+          },
+          "required": [
+            "mean",
+            "sample_std",
+            "n",
+            "t_value"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "t_test_statistic",
+        "description": "Compute a one-sample t statistic from sample mean, null mean, sample deviation, and sample size. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: statistical inference. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: sample_mean_value, null_mean, sample_std, n.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "sample_mean_value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The observed sample mean used in the test statistic."
+            },
+            "null_mean": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The population mean asserted by the null hypothesis."
+            },
+            "sample_std": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The positive sample standard deviation."
+            },
+            "n": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The positive sample size n."
+            }
+          },
+          "required": [
+            "sample_mean_value",
+            "null_mean",
+            "sample_std",
+            "n"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "z_confidence_interval",
+        "description": "Compute a two-sided z confidence interval for a population mean with known standard deviation. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: statistical inference. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: mean, sigma, n, z_value.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "mean": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The population or distribution mean, written as a number or a SymPy-compatible expression."
+            },
+            "sigma": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The positive population standard deviation, written as a number or a SymPy-compatible expression."
+            },
+            "n": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The positive sample size n."
+            },
+            "z_value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The standard-normal critical value or z score required by the formula."
+            }
+          },
+          "required": [
+            "mean",
+            "sigma",
+            "n",
+            "z_value"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "z_test_statistic",
+        "description": "Compute one-sample z statistic. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: statistical inference. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: sample_mean_value, null_mean, sigma, n.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "sample_mean_value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The observed sample mean used in the test statistic."
+            },
+            "null_mean": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The population mean asserted by the null hypothesis."
+            },
+            "sigma": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The positive population standard deviation, written as a number or a SymPy-compatible expression."
+            },
+            "n": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The positive sample size n."
+            }
+          },
+          "required": [
+            "sample_mean_value",
+            "null_mean",
+            "sigma",
+            "n"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "contracts": {
+    "confidence_interval_proportion": {
+      "binding": {
+        "module": "math_agent.math_tools.statistical_inference.statistics_tools",
+        "callable": "confidence_interval_proportion"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: successes, n, z_value."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "method_of_moments_mean": {
+      "binding": {
+        "module": "math_agent.math_tools.statistical_inference.statistics_tools",
+        "callable": "method_of_moments_mean"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: samples."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "mle_bernoulli": {
+      "binding": {
+        "module": "math_agent.math_tools.statistical_inference.statistics_tools",
+        "callable": "mle_bernoulli"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: samples."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "mle_poisson": {
+      "binding": {
+        "module": "math_agent.math_tools.statistical_inference.statistics_tools",
+        "callable": "mle_poisson"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: samples."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "sample_correlation": {
+      "binding": {
+        "module": "math_agent.math_tools.statistical_inference.statistics_tools",
+        "callable": "sample_correlation"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: x_data, y_data."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "sample_covariance": {
+      "binding": {
+        "module": "math_agent.math_tools.statistical_inference.statistics_tools",
+        "callable": "sample_covariance"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: x_data, y_data."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "sample_mean": {
+      "binding": {
+        "module": "math_agent.math_tools.statistical_inference.statistics_tools",
+        "callable": "sample_mean"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: data."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "sample_variance": {
+      "binding": {
+        "module": "math_agent.math_tools.statistical_inference.statistics_tools",
+        "callable": "sample_variance"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: data."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "t_confidence_interval": {
+      "binding": {
+        "module": "math_agent.math_tools.statistical_inference.statistics_tools",
+        "callable": "t_confidence_interval"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: mean, sample_std, n, t_value."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "t_test_statistic": {
+      "binding": {
+        "module": "math_agent.math_tools.statistical_inference.statistics_tools",
+        "callable": "t_test_statistic"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: sample_mean_value, null_mean, sample_std, n."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "z_confidence_interval": {
+      "binding": {
+        "module": "math_agent.math_tools.statistical_inference.statistics_tools",
+        "callable": "z_confidence_interval"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: mean, sigma, n, z_value."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "z_test_statistic": {
+      "binding": {
+        "module": "math_agent.math_tools.statistical_inference.statistics_tools",
+        "callable": "z_test_statistic"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: sample_mean_value, null_mean, sigma, n."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    }
+  }
+}

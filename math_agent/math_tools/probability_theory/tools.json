@@ -1,0 +1,1487 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "key": "probability_theory",
+    "name_zh": "概率论",
+    "name_en": "Probability Theory"
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "are_independent",
+        "description": "Check whether independent. Returns: A Boolean result indicating whether the stated condition holds, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: p_a, p_b, p_a_and_b.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "p_a": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The probability P(A), written as a number or a SymPy-compatible expression."
+            },
+            "p_b": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The probability P(B), written as a number or a SymPy-compatible expression."
+            },
+            "p_a_and_b": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The joint probability P(A and B), written as a number or a SymPy-compatible expression."
+            }
+          },
+          "required": [
+            "p_a",
+            "p_b",
+            "p_a_and_b"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "bayes_probability",
+        "description": "Compute a posterior probability as prior*likelihood/evidence. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: prior, likelihood, evidence.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "prior": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The prior probability, written as a number or a SymPy-compatible expression."
+            },
+            "likelihood": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The conditional likelihood, written as a number or a SymPy-compatible expression."
+            },
+            "evidence": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The marginal evidence probability, written as a number or a SymPy-compatible expression."
+            }
+          },
+          "required": [
+            "prior",
+            "likelihood",
+            "evidence"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "bernoulli_stats",
+        "description": "Compute the mean and variance for bernoulli. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: p.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "p": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "A probability value in [0, 1], or a SymPy-compatible probability expression."
+            }
+          },
+          "required": [
+            "p"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "binomial_cdf",
+        "description": "Evaluate the binomial cdf. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: n, k, p.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "n": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The non-negative integer number of Bernoulli trials."
+            },
+            "k": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The integer upper event count k in P(X <= k)."
+            },
+            "p": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "A probability value in [0, 1], or a SymPy-compatible probability expression."
+            }
+          },
+          "required": [
+            "n",
+            "k",
+            "p"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "binomial_pmf",
+        "description": "Compute binomial probability mass. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: n, k, p.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "n": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The non-negative integer number of Bernoulli trials."
+            },
+            "k": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The integer event count k in P(X = k)."
+            },
+            "p": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "A probability value in [0, 1], or a SymPy-compatible probability expression."
+            }
+          },
+          "required": [
+            "n",
+            "k",
+            "p"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "binomial_stats",
+        "description": "Compute the mean and variance for binomial. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: n, p.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "n": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The non-negative integer number of Bernoulli trials."
+            },
+            "p": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "A probability value in [0, 1], or a SymPy-compatible probability expression."
+            }
+          },
+          "required": [
+            "n",
+            "p"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "conditional_probability",
+        "description": "Compute P(A|B). Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: p_a_and_b, p_b.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "p_a_and_b": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The joint probability P(A and B), written as a number or a SymPy-compatible expression."
+            },
+            "p_b": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The probability P(B), written as a number or a SymPy-compatible expression."
+            }
+          },
+          "required": [
+            "p_a_and_b",
+            "p_b"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "continuous_expectation",
+        "description": "Integrate x times a probability density over the supplied support. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: pdf.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "pdf": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "A probability density expression in the declared variable, using SymPy-compatible syntax."
+            },
+            "variable": {
+              "type": "string",
+              "description": "The variable name with respect to which the operation is performed.",
+              "default": "x"
+            },
+            "lower": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The lower endpoint of the interval or integration range.",
+              "default": "-oo"
+            },
+            "upper": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The upper endpoint of the interval or integration range.",
+              "default": "oo"
+            }
+          },
+          "required": [
+            "pdf"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "continuous_variance",
+        "description": "Compute variance from the first two moments of a probability density. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: pdf.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "pdf": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "A probability density expression in the declared variable, using SymPy-compatible syntax."
+            },
+            "variable": {
+              "type": "string",
+              "description": "The variable name with respect to which the operation is performed.",
+              "default": "x"
+            },
+            "lower": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The lower endpoint of the interval or integration range.",
+              "default": "-oo"
+            },
+            "upper": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The upper endpoint of the interval or integration range.",
+              "default": "oo"
+            }
+          },
+          "required": [
+            "pdf"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "covariance_discrete",
+        "description": "Compute covariance for aligned pairs of discrete values and probabilities. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_values, y_values, probabilities.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "x_values": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A JSON array of values required as x values by covariance discrete."
+            },
+            "y_values": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A JSON array of values required as y values by covariance discrete."
+            },
+            "probabilities": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A JSON array of probabilities aligned positionally with the corresponding values or events."
+            }
+          },
+          "required": [
+            "x_values",
+            "y_values",
+            "probabilities"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "expectation_discrete",
+        "description": "Compute discrete expectation. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: values, probabilities.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "values": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A JSON array of numeric or SymPy-compatible symbolic values."
+            },
+            "probabilities": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A JSON array of probabilities aligned positionally with the corresponding values or events."
+            }
+          },
+          "required": [
+            "values",
+            "probabilities"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "exponential_cdf",
+        "description": "Evaluate the exponential cdf. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x, rate.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The non-negative real evaluation point x for the exponential CDF P(X <= x)."
+            },
+            "rate": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The positive rate parameter, written as a number or a SymPy-compatible expression."
+            }
+          },
+          "required": [
+            "x",
+            "rate"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "exponential_pdf",
+        "description": "Evaluate the exponential pdf. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x, rate.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The non-negative real evaluation point x for the exponential density."
+            },
+            "rate": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The positive rate parameter, written as a number or a SymPy-compatible expression."
+            }
+          },
+          "required": [
+            "x",
+            "rate"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "exponential_stats",
+        "description": "Compute the mean and variance for exponential. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: rate.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "rate": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The positive rate parameter, written as a number or a SymPy-compatible expression."
+            }
+          },
+          "required": [
+            "rate"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "moment_generating_function_discrete",
+        "description": "Construct the moment-generating function E[exp(t*X)] of a finite discrete distribution. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: values, probabilities.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "values": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A JSON array of numeric or SymPy-compatible symbolic values."
+            },
+            "probabilities": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A JSON array of probabilities aligned positionally with the corresponding values or events."
+            },
+            "variable": {
+              "type": "string",
+              "description": "The variable name with respect to which the operation is performed.",
+              "default": "t"
+            }
+          },
+          "required": [
+            "values",
+            "probabilities"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "normal_cdf",
+        "description": "Evaluate the normal cdf. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The real evaluation point x for the normal CDF P(X <= x)."
+            },
+            "mean": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The population or distribution mean, written as a number or a SymPy-compatible expression.",
+              "default": 0
+            },
+            "sigma": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The positive population standard deviation, written as a number or a SymPy-compatible expression.",
+              "default": 1
+            }
+          },
+          "required": [
+            "x"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "normal_pdf",
+        "description": "Evaluate the normal pdf. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The real evaluation point x for the normal density."
+            },
+            "mean": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The population or distribution mean, written as a number or a SymPy-compatible expression.",
+              "default": 0
+            },
+            "sigma": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The positive population standard deviation, written as a number or a SymPy-compatible expression.",
+              "default": 1
+            }
+          },
+          "required": [
+            "x"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "normal_standard_cdf",
+        "description": "Evaluate the normal standard cdf. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The real evaluation point x for the standard normal CDF P(Z <= x)."
+            }
+          },
+          "required": [
+            "x"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "poisson_cdf",
+        "description": "Evaluate the poisson cdf. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: k, lam.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "k": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The non-negative integer upper event count k in P(X <= k)."
+            },
+            "lam": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The positive Poisson rate parameter, written as a number or a SymPy-compatible expression."
+            }
+          },
+          "required": [
+            "k",
+            "lam"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "poisson_pmf",
+        "description": "Compute Poisson probability mass. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: k, lam.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "k": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The non-negative integer event count k in P(X = k)."
+            },
+            "lam": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The positive Poisson rate parameter, written as a number or a SymPy-compatible expression."
+            }
+          },
+          "required": [
+            "k",
+            "lam"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "poisson_stats",
+        "description": "Compute the mean and variance for poisson. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: lam.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "lam": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The positive Poisson rate parameter, written as a number or a SymPy-compatible expression."
+            }
+          },
+          "required": [
+            "lam"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "probability_from_pdf",
+        "description": "Evaluate the probability from pdf. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: pdf, variable, lower, upper.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "pdf": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "A probability density expression in the declared variable, using SymPy-compatible syntax."
+            },
+            "variable": {
+              "type": "string",
+              "description": "The variable name with respect to which the operation is performed."
+            },
+            "lower": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The lower endpoint of the interval or integration range."
+            },
+            "upper": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The upper endpoint of the interval or integration range."
+            }
+          },
+          "required": [
+            "pdf",
+            "variable",
+            "lower",
+            "upper"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "total_probability",
+        "description": "Compute a total probability from aligned partition and conditional probabilities. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: part_probabilities, conditional_probabilities.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "part_probabilities": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A JSON array of partition-event probabilities P(B_i)."
+            },
+            "conditional_probabilities": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A JSON array of aligned conditional probabilities P(A|B_i)."
+            }
+          },
+          "required": [
+            "part_probabilities",
+            "conditional_probabilities"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "uniform_continuous_stats",
+        "description": "Compute the mean and variance for uniform continuous. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: a, b.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "a": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The lower endpoint a of the uniform distribution U(a, b)."
+            },
+            "b": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The upper endpoint b of the uniform distribution U(a, b), with b > a."
+            }
+          },
+          "required": [
+            "a",
+            "b"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "variance_discrete",
+        "description": "Compute discrete variance. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: probability theory. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: values, probabilities.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "values": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A JSON array of numeric or SymPy-compatible symbolic values."
+            },
+            "probabilities": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A JSON array of probabilities aligned positionally with the corresponding values or events."
+            }
+          },
+          "required": [
+            "values",
+            "probabilities"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "contracts": {
+    "are_independent": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "are_independent"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: p_a, p_b, p_a_and_b."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A Boolean result indicating whether the stated condition holds, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "bayes_probability": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "bayes_probability"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: prior, likelihood, evidence."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "bernoulli_stats": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "bernoulli_stats"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: p."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "binomial_cdf": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "binomial_cdf"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: n, k, p."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "binomial_pmf": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "binomial_pmf"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: n, k, p."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "binomial_stats": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "binomial_stats"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: n, p."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "conditional_probability": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "conditional_probability"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: p_a_and_b, p_b."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "continuous_expectation": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "continuous_expectation"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: pdf."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "continuous_variance": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "continuous_variance"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: pdf."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "covariance_discrete": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "covariance_discrete"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: x_values, y_values, probabilities."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "expectation_discrete": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "expectation_discrete"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: values, probabilities."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "exponential_cdf": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "exponential_cdf"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: x, rate."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "exponential_pdf": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "exponential_pdf"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: x, rate."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "exponential_stats": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "exponential_stats"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: rate."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "moment_generating_function_discrete": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "moment_generating_function_discrete"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: values, probabilities."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "normal_cdf": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "normal_cdf"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: x."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "normal_pdf": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "normal_pdf"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: x."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "normal_standard_cdf": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "normal_standard_cdf"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: x."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "poisson_cdf": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "poisson_cdf"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: k, lam."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "poisson_pmf": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "poisson_pmf"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: k, lam."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "poisson_stats": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "poisson_stats"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: lam."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "probability_from_pdf": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "probability_from_pdf"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: pdf, variable, lower, upper."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "total_probability": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "total_probability"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: part_probabilities, conditional_probabilities."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "uniform_continuous_stats": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "uniform_continuous_stats"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: a, b."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "variance_discrete": {
+      "binding": {
+        "module": "math_agent.math_tools.probability_theory.probability_tools",
+        "callable": "variance_discrete"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: values, probabilities."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    }
+  }
+}

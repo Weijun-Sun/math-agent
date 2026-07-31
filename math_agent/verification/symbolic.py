@@ -1,6 +1,6 @@
 ﻿from __future__ import annotations
 
-from math_agent.math_tools.common.sympy_backend import sympy_equivalent
+from math_agent.math_tools.basic_common.sympy_backend import sympy_equivalent
 
 
 def verify_symbolic(pred: str, gold: str) -> bool | None:

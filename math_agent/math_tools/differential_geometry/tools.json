@@ -1,0 +1,734 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "key": "differential_geometry",
+    "name_zh": "微分几何",
+    "name_en": "Differential Geometry"
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "curvature_parametric",
+        "description": "Compute the curvature of a regular plane curve given by x(t) and y(t). Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: differential geometry. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_expr, y_expr.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "x_expr": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The x-coordinate expression of the parameterized curve."
+            },
+            "y_expr": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The y-coordinate expression of the parameterized curve."
+            },
+            "parameter": {
+              "type": "string",
+              "description": "The parameter variable name used by the expression or parameterization.",
+              "default": "t"
+            }
+          },
+          "required": [
+            "x_expr",
+            "y_expr"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "line_integral_scalar",
+        "description": "Integrate using line integral scalar. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: differential geometry. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: field, parameterization, parameter, lower, upper.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "field": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The scalar-field expression evaluated along the parameterized curve."
+            },
+            "parameterization": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A JSON array of coordinate expressions defining the curve in the declared parameter."
+            },
+            "parameter": {
+              "type": "string",
+              "description": "The parameter variable name used by the expression or parameterization."
+            },
+            "lower": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The lower endpoint of the interval or integration range."
+            },
+            "upper": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The upper endpoint of the interval or integration range."
+            }
+          },
+          "required": [
+            "field",
+            "parameterization",
+            "parameter",
+            "lower",
+            "upper"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "space_curve_arc_length",
+        "description": "Compute the arc length of a parameterized three-dimensional curve over a parameter interval. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: differential geometry. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_expr, y_expr, z_expr.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "x_expr": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The x-coordinate expression of the parameterized curve."
+            },
+            "y_expr": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The y-coordinate expression of the parameterized curve."
+            },
+            "z_expr": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The z-coordinate expression of the parameterized curve."
+            },
+            "parameter": {
+              "type": "string",
+              "description": "The parameter variable name used by the expression or parameterization.",
+              "default": "t"
+            },
+            "lower": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The lower endpoint of the interval or integration range.",
+              "default": 0
+            },
+            "upper": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The upper endpoint of the interval or integration range.",
+              "default": 1
+            }
+          },
+          "required": [
+            "x_expr",
+            "y_expr",
+            "z_expr"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "space_curve_curvature_torsion",
+        "description": "Compute curvature and torsion of a parameterized three-dimensional curve, optionally at one parameter value. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: differential geometry. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_expr, y_expr, z_expr.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "x_expr": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The x-coordinate expression of the parameterized curve."
+            },
+            "y_expr": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The y-coordinate expression of the parameterized curve."
+            },
+            "z_expr": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The z-coordinate expression of the parameterized curve."
+            },
+            "parameter": {
+              "type": "string",
+              "description": "The parameter variable name used by the expression or parameterization.",
+              "default": "t"
+            },
+            "eval_point": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "An optional parameter value at which to evaluate the symbolic curve result."
+            }
+          },
+          "required": [
+            "x_expr",
+            "y_expr",
+            "z_expr"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "space_curve_frenet_frame",
+        "description": "Compute the tangent, normal, and binormal vectors of a regular parameterized space curve. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: differential geometry. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_expr, y_expr, z_expr.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "x_expr": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The x-coordinate expression of the parameterized curve."
+            },
+            "y_expr": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The y-coordinate expression of the parameterized curve."
+            },
+            "z_expr": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The z-coordinate expression of the parameterized curve."
+            },
+            "parameter": {
+              "type": "string",
+              "description": "The parameter variable name used by the expression or parameterization.",
+              "default": "t"
+            },
+            "eval_point": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "An optional parameter value at which to evaluate the symbolic curve result."
+            }
+          },
+          "required": [
+            "x_expr",
+            "y_expr",
+            "z_expr"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "surface_christoffel_symbols",
+        "description": "Compute the nonzero Christoffel symbols of the second kind for a regular parameterized surface. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: differential geometry. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_uv, y_uv, z_uv.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "x_uv": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The x-coordinate expression of the parameterized surface r(u, v)."
+            },
+            "y_uv": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The y-coordinate expression of the parameterized surface r(u, v)."
+            },
+            "z_uv": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The z-coordinate expression of the parameterized surface r(u, v)."
+            },
+            "u_var": {
+              "type": "string",
+              "description": "The name of the first surface parameter variable.",
+              "default": "u"
+            },
+            "v_var": {
+              "type": "string",
+              "description": "The name of the second surface parameter variable.",
+              "default": "v"
+            }
+          },
+          "required": [
+            "x_uv",
+            "y_uv",
+            "z_uv"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "surface_first_fundamental_form",
+        "description": "Compute the E, F, and G coefficients of the first fundamental form of a parameterized surface. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: differential geometry. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_uv, y_uv, z_uv.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "x_uv": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The x-coordinate expression of the parameterized surface r(u, v)."
+            },
+            "y_uv": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The y-coordinate expression of the parameterized surface r(u, v)."
+            },
+            "z_uv": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The z-coordinate expression of the parameterized surface r(u, v)."
+            },
+            "u_var": {
+              "type": "string",
+              "description": "The name of the first surface parameter variable.",
+              "default": "u"
+            },
+            "v_var": {
+              "type": "string",
+              "description": "The name of the second surface parameter variable.",
+              "default": "v"
+            }
+          },
+          "required": [
+            "x_uv",
+            "y_uv",
+            "z_uv"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "surface_gauss_mean_curvature",
+        "description": "Compute Gaussian curvature K and mean curvature H of a regular parameterized surface. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: differential geometry. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_uv, y_uv, z_uv.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "x_uv": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The x-coordinate expression of the parameterized surface r(u, v)."
+            },
+            "y_uv": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The y-coordinate expression of the parameterized surface r(u, v)."
+            },
+            "z_uv": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The z-coordinate expression of the parameterized surface r(u, v)."
+            },
+            "u_var": {
+              "type": "string",
+              "description": "The name of the first surface parameter variable.",
+              "default": "u"
+            },
+            "v_var": {
+              "type": "string",
+              "description": "The name of the second surface parameter variable.",
+              "default": "v"
+            }
+          },
+          "required": [
+            "x_uv",
+            "y_uv",
+            "z_uv"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "surface_second_fundamental_form",
+        "description": "Compute the L, M, and N coefficients of the second fundamental form of a regular parameterized surface. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: differential geometry. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_uv, y_uv, z_uv.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "x_uv": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The x-coordinate expression of the parameterized surface r(u, v)."
+            },
+            "y_uv": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The y-coordinate expression of the parameterized surface r(u, v)."
+            },
+            "z_uv": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The z-coordinate expression of the parameterized surface r(u, v)."
+            },
+            "u_var": {
+              "type": "string",
+              "description": "The name of the first surface parameter variable.",
+              "default": "u"
+            },
+            "v_var": {
+              "type": "string",
+              "description": "The name of the second surface parameter variable.",
+              "default": "v"
+            }
+          },
+          "required": [
+            "x_uv",
+            "y_uv",
+            "z_uv"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "contracts": {
+    "curvature_parametric": {
+      "binding": {
+        "module": "math_agent.math_tools.differential_geometry.geometry_tools",
+        "callable": "curvature_parametric"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: x_expr, y_expr."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "line_integral_scalar": {
+      "binding": {
+        "module": "math_agent.math_tools.differential_geometry.geometry_tools",
+        "callable": "line_integral_scalar"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: field, parameterization, parameter, lower, upper."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "space_curve_arc_length": {
+      "binding": {
+        "module": "math_agent.math_tools.differential_geometry.geometry_tools",
+        "callable": "space_curve_arc_length"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: x_expr, y_expr, z_expr."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "space_curve_curvature_torsion": {
+      "binding": {
+        "module": "math_agent.math_tools.differential_geometry.geometry_tools",
+        "callable": "space_curve_curvature_torsion"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: x_expr, y_expr, z_expr."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "space_curve_frenet_frame": {
+      "binding": {
+        "module": "math_agent.math_tools.differential_geometry.geometry_tools",
+        "callable": "space_curve_frenet_frame"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: x_expr, y_expr, z_expr."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "surface_christoffel_symbols": {
+      "binding": {
+        "module": "math_agent.math_tools.differential_geometry.geometry_tools",
+        "callable": "surface_christoffel_symbols"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: x_uv, y_uv, z_uv."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "surface_first_fundamental_form": {
+      "binding": {
+        "module": "math_agent.math_tools.differential_geometry.geometry_tools",
+        "callable": "surface_first_fundamental_form"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: x_uv, y_uv, z_uv."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "surface_gauss_mean_curvature": {
+      "binding": {
+        "module": "math_agent.math_tools.differential_geometry.geometry_tools",
+        "callable": "surface_gauss_mean_curvature"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: x_uv, y_uv, z_uv."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "surface_second_fundamental_form": {
+      "binding": {
+        "module": "math_agent.math_tools.differential_geometry.geometry_tools",
+        "callable": "surface_second_fundamental_form"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: x_uv, y_uv, z_uv."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    }
+  }
+}

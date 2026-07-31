@@ -1,0 +1,10 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "key": "topology",
+    "name_zh": "拓扑学",
+    "name_en": "Topology"
+  },
+  "tools": [],
+  "contracts": {}
+}

@@ -150,8 +150,6 @@ Challenge-Cup-2026/
 │   │   │   ├── proof/                # 证明题结构和编排
 │   │   │   ├── prompts.py            # 算法提示词
 │   │   │   └── config.py             # 算法配置
-│   │   ├── drt_math/                 # 隔离实验算法
-│   │   └── baseline/                 # 隔离旧基线
 │   ├── mathmcp/                      # 工具协议和执行边界
 │   ├── math_tools/                   # 数学工具实现
 │   ├── rule_tools/                   # 确定性规则工具
@@ -201,6 +199,6 @@ python main.py --input_file "data\problem_test\intern_s1_eval_verified_core.json
 - `nodes/` 负责独立节点业务逻辑。
 - `schemas/` 不放具体算法协议和工具执行逻辑。
 - `mathmcp/` 不承担具体工作流编排。
-- `drt_math` 当前与 `openai_math` 隔离，修改 OpenAI-Math 时不应依赖或改动它。
+- 在线解题只使用 `openai_math`；基线与消融实现统一放在 `experiments/ablation/`，不得反向依赖在线算法。
 
 新增模块时，优先遵循“公共能力下沉、算法逻辑内聚”的原则：多个算法都会复用的能力放公共层，只服务 OpenAI-Math 的流程、提示词和节点逻辑放在 `openai_math/` 内。

@@ -728,6 +728,26 @@ def _combinatorics_generalized(problem: str) -> str | None:
 
 
 def _finite_field_generator_count(problem: str) -> str | None:
+    direct_field_orders = [
+        int(value)
+        for value in re.findall(
+            r"(?:\\mathbb\{F\}|mathbb\{F\}|F)\s*_\s*\{?\s*(\d+)\s*\}?",
+            problem,
+        )
+    ]
+    has_field_marker = bool(
+        re.search(r"finite\s+field|\u6709\u9650\u57df|\\mathbb\{F\}|mathbb\{F\}", problem, re.IGNORECASE)
+    )
+    has_alpha = bool(re.search(r"\\alpha|\balpha\b|\u03b1", problem, re.IGNORECASE))
+    if has_field_marker and has_alpha and len(direct_field_orders) >= 2:
+        extension_order = max(direct_field_orders)
+        base_candidates = [order for order in direct_field_orders if order < extension_order]
+        if base_candidates:
+            base_order = min(base_candidates)
+            degree = _extension_degree(extension_order, base_order)
+            if degree is not None and degree > 1:
+                return str(_count_degree_n_elements(base_order, degree))
+
     if not re.search(r"\\mathbb\{F\}|mathbb\{F\}|有限域|finite field", problem, flags=re.IGNORECASE):
         return None
     if not re.search(r"\\alpha|α", problem):
@@ -796,6 +816,16 @@ def _mobius(value: int) -> int:
 
 
 def _cyclic_group_generator_count(problem: str) -> str | None:
+    has_cyclic_group = bool(
+        re.search(r"cyclic\s+group|\u5faa\u73af\u7fa4", problem, re.IGNORECASE)
+    )
+    has_generator_target = bool(
+        re.search(r"generators?|\u751f\u6210\u5143", problem, re.IGNORECASE)
+    )
+    order_match = re.search(r"C\s*_\s*\{?\s*(\d+)\s*\}?", problem)
+    if has_cyclic_group and has_generator_target and order_match:
+        return str(int(sympy.totient(int(order_match.group(1)))))
+
     match = re.search(r"循环群\s*\$?C_\{?(\d+)\}?\$?.*生成元个数", problem)
     if not match:
         return None
@@ -803,6 +833,16 @@ def _cyclic_group_generator_count(problem: str) -> str | None:
 
 
 def _zn_unit_count(problem: str) -> str | None:
+    ring_match = re.search(
+        r"(?:\\mathbb\{Z\}|mathbb\{Z\}|Z)\s*/\s*(\d+)\s*(?:\\mathbb\{Z\}|mathbb\{Z\}|Z)",
+        problem,
+    )
+    has_unit_target = bool(
+        re.search(r"units?|invertible\s+elements?|\u53ef\u9006\u5143", problem, re.IGNORECASE)
+    )
+    if ring_match and has_unit_target:
+        return str(int(sympy.totient(int(ring_match.group(1)))))
+
     match = re.search(r"\\mathbb\{Z\}/(\d+)\\mathbb\{Z\}.*可逆元的个数", problem)
     if not match:
         return None
