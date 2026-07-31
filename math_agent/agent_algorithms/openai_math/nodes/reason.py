@@ -175,6 +175,8 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         policy_decision_summary="",
         policy_candidate_answer=compiler_artifact.get("answer", ""),
         policy_reroute_request=reroute_request,
+        current_strategy=_current_strategy(route, action_data, protocol_error),
+        active_hypothesis=_active_hypothesis(parsed, route, action_data),
         compiled_candidates=candidates,
         policy_candidates=candidates,
         attempts=candidates,
@@ -496,6 +498,30 @@ def _candidate_from_artifact(
         "route_subject": route_subject,
         "route_subfield": route_subfield,
     }
+
+
+def _current_strategy(route: Any, action_data: Dict[str, Any], protocol_error: Dict[str, Any]) -> str:
+    if protocol_error:
+        error_code = str(protocol_error.get("error_code") or "").strip()
+        if error_code:
+            return f"recover_from_{error_code.lower()}"
+    action = str(action_data.get("action") or "").strip().lower()
+    parts = [str(route.subject or "").strip(), str(route.subfield or "").strip(), action]
+    return ":".join(part for part in parts if part) or "general_reasoning"
+
+
+def _active_hypothesis(parsed: Any, route: Any, action_data: Dict[str, Any]) -> str:
+    conclusions = list(action_data.get("conclusions", []) or [])
+    if conclusions:
+        first = conclusions[0]
+        if isinstance(first, dict):
+            text = str(first.get("content") or first.get("proof") or "").strip()
+            if text:
+                return text[:240]
+    target = str(getattr(parsed, "target", "") or "").strip()
+    if target:
+        return target[:240]
+    return f"{route.subject}:{route.subfield}"
 
 
 def _host_conclusion_type(conclusion: Dict[str, Any], route: Any) -> str:

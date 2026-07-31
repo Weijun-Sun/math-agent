@@ -13,6 +13,7 @@ class MathState:
     parsed: dict[str, Any] = field(default_factory=dict)
     routes: list[dict[str, Any]] = field(default_factory=list)
     rules: list[dict[str, Any]] = field(default_factory=list)
+    hard_constraints: list[str] = field(default_factory=list)
     active_tools: list[str] = field(default_factory=list)
     capabilities: list[str] = field(default_factory=list)
     loaded_tools: list[str] = field(default_factory=list)
@@ -33,6 +34,12 @@ class MathState:
     policy_plan: list[str] = field(default_factory=list)
     policy_current_step: int = 0
     policy_decision_summary: str = ""
+    current_strategy: str = ""
+    active_hypothesis: str = ""
+    failed_strategies: list[dict[str, Any]] = field(default_factory=list)
+    counterexamples: list[dict[str, Any]] = field(default_factory=list)
+    proof_obligations: list[dict[str, Any]] = field(default_factory=list)
+    unresolved_obligations: list[dict[str, Any]] = field(default_factory=list)
     tool_feedback: list[dict[str, Any]] = field(default_factory=list)
     errors: list[dict[str, Any]] = field(default_factory=list)
 

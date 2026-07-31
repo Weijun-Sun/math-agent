@@ -40,7 +40,17 @@ def proof_recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         proof_repair_hint=repair_hint,
         proof_recovery_decision=decision,
         round_id=round_id + 1 if decision == "proof_reason" else round_id,
+        current_strategy=str(state_value(state, "current_strategy", "") or ""),
+        active_hypothesis=str(state_value(state, "active_hypothesis", "") or ""),
     )
+    if decision != "proof_finalize":
+        solve_state = _record_failed_strategy(
+            solve_state,
+            strategy=str(state_value(state, "current_strategy", "") or ""),
+            hypothesis=str(state_value(state, "active_hypothesis", "") or ""),
+            reason=repair_hint or decision,
+            round_id=round_id,
+        )
     return {
         "solve_state": solve_state,
         "trace": [
@@ -141,6 +151,29 @@ def _error_hint(state: Dict[str, Any]) -> str:
     if not errors or not isinstance(errors[-1], dict):
         return ""
     return str(errors[-1].get("repair_hint") or errors[-1].get("message") or "")
+
+
+def _record_failed_strategy(
+    solve_state: Dict[str, Any],
+    *,
+    strategy: str,
+    hypothesis: str,
+    reason: str,
+    round_id: int,
+) -> Dict[str, Any]:
+    if not strategy and not hypothesis:
+        return solve_state
+    record = {
+        "strategy": strategy or "unknown",
+        "hypothesis": hypothesis or "",
+        "reason": reason or "failed",
+        "round": round_id,
+        "status": "failed",
+    }
+    failed_strategies = list(solve_state.get("failed_strategies", []) or [])
+    if record not in failed_strategies:
+        failed_strategies.append(record)
+    return merge_solve_state(solve_state, failed_strategies=failed_strategies)
 
 
 __all__ = ["after_proof_recover", "proof_recover_node", "proof_reroute_node"]

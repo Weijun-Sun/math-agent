@@ -59,6 +59,9 @@ def extract_problem_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         current_phase="extract",
         parsed=payload,
         verified_facts=facts_from_parsed(parsed),
+        hard_constraints=list(parsed.hard_constraints),
+        proof_obligations=_initial_proof_obligations(parsed),
+        unresolved_obligations=_initial_proof_obligations(parsed),
     )
     return {
         "solve_state": solve_state,
@@ -258,6 +261,7 @@ def _parsed_problem_without_fallback(data: Dict[str, str]) -> ParsedProblem:
         subfield_candidates=_subfield_candidates(data.get("subfield_candidates")),
         variables=_list_field(data.get("variables"), split_commas=True),
         conditions=_list_field(data.get("conditions")),
+        hard_constraints=_list_field(data.get("hard_constraints")) or _list_field(data.get("conditions")),
         target=str(data.get("target") or "unknown"),
         domain=_normalized_domain(data.get("domain"), "unknown"),
         answer_type=answer_type if answer_type in ANSWER_TYPES else "expression",
@@ -277,6 +281,10 @@ def _parsed_problem_with_fallback(
         ),
         variables=_list_field(data.get("variables"), split_commas=True) or fallback.variables,
         conditions=_list_field(data.get("conditions")) or fallback.conditions,
+        hard_constraints=_list_field(data.get("hard_constraints"))
+        or fallback.hard_constraints
+        or _list_field(data.get("conditions"))
+        or fallback.conditions,
         target=str(data.get("target") or fallback.target),
         domain=_normalized_domain(data.get("domain"), fallback.domain),
         answer_type=_normalized_answer_type(problem, data.get("answer_type"), fallback.answer_type),
@@ -364,6 +372,19 @@ def _list_field(value: Any, *, split_commas: bool = False) -> list[str]:
         if item and item.lower() not in {"none", "unknown"}:
             items.append(item)
     return list(dict.fromkeys(items))
+
+
+def _initial_proof_obligations(parsed: ParsedProblem) -> list[Dict[str, Any]]:
+    if parsed.answer_type not in PROOF_TASK_TYPES:
+        return []
+    goal = str(parsed.target or "").strip() or "prove the target statement"
+    return [
+        {
+            "id": "goal_1",
+            "goal": goal,
+            "status": "open",
+        }
+    ]
 
 
 def _model_response_trace(response: ModelResponse) -> Dict[str, Any]:

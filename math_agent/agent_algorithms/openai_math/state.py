@@ -56,6 +56,13 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "verified_conclusions": {},
         "failed_conclusions": {},
         "unresolved_conclusions": {},
+        "hard_constraints": [],
+        "current_strategy": "",
+        "active_hypothesis": "",
+        "failed_strategies": [],
+        "counterexamples": [],
+        "proof_obligations": [],
+        "unresolved_obligations": [],
         "max_tool_calls": max_tool_calls,
         "used_tool_calls": 0,
         "max_reasoning_rounds": max_reasoning_rounds,
@@ -241,6 +248,7 @@ def parsed_problem_from_graph_state(state: OpenAIMathGraphState) -> ParsedProble
         subfield_candidates=string_list(data.get("subfield_candidates"))[:5],
         variables=string_list(data.get("variables")),
         conditions=string_list(data.get("conditions")),
+        hard_constraints=string_list(data.get("hard_constraints")),
         target=str(data.get("target", "unknown")),
         domain=str(data.get("domain", "unknown")),
         answer_type=str(data.get("answer_type", "expression")),
@@ -264,6 +272,7 @@ def facts_from_parsed(parsed: ParsedProblem) -> list[str]:
     if parsed.variables:
         facts.append(f"variables={','.join(parsed.variables[:8])}")
     facts.extend(f"condition={condition}" for condition in parsed.conditions[:6])
+    facts.extend(f"hard_constraint={constraint}" for constraint in parsed.hard_constraints[:6])
     if parsed.target:
         facts.append(f"target={parsed.target}")
     if parsed.answer_type:
@@ -276,6 +285,7 @@ def math_state_from_graph_state(state: OpenAIMathGraphState) -> MathState:
         parsed=dict(state_value(state, "parsed", {}) or {}),
         routes=list(state_value(state, "routes", []) or []),
         rules=list(state_value(state, "rules", []) or []),
+        hard_constraints=list(state_value(state, "hard_constraints", []) or []),
         active_tools=list(state_value(state, "active_tools", []) or []),
         capabilities=list(state_value(state, "capabilities", []) or []),
         loaded_tools=list(state_value(state, "loaded_tools", []) or []),
@@ -295,6 +305,12 @@ def math_state_from_graph_state(state: OpenAIMathGraphState) -> MathState:
         policy_plan=list(state_value(state, "policy_plan", []) or []),
         policy_current_step=safe_int(state_value(state, "policy_current_step"), 0),
         policy_decision_summary=str(state_value(state, "policy_decision_summary", "") or ""),
+        current_strategy=str(state_value(state, "current_strategy", "") or ""),
+        active_hypothesis=str(state_value(state, "active_hypothesis", "") or ""),
+        failed_strategies=list(state_value(state, "failed_strategies", []) or []),
+        counterexamples=list(state_value(state, "counterexamples", []) or []),
+        proof_obligations=list(state_value(state, "proof_obligations", []) or []),
+        unresolved_obligations=list(state_value(state, "unresolved_obligations", []) or []),
         tool_feedback=list(state_value(state, "tool_feedback", []) or []),
         errors=list(state_value(state, "errors", []) or []),
     )
@@ -314,6 +330,7 @@ def state_summary(state: MathState | None) -> Dict[str, Any]:
         "attempt_count": len(state.attempts),
         "candidate_pool_count": len(state.candidate_pool),
         "error_count": len(state.errors),
+        "hard_constraints_count": len(state.hard_constraints),
         "has_verified_solution": state.verified_solution is not None,
         "best_observed_candidate_id": (
             state.best_observed_candidate.get("candidate_id") if state.best_observed_candidate else None
@@ -324,6 +341,9 @@ def state_summary(state: MathState | None) -> Dict[str, Any]:
         "verification_report": state.verification_report,
         "budgets": state.budgets,
         "policy_action": state.policy_action,
+        "current_strategy": state.current_strategy,
+        "failed_strategies_count": len(state.failed_strategies),
+        "proof_obligations_count": len(state.proof_obligations),
         "tool_feedback_count": len(state.tool_feedback),
     }
 

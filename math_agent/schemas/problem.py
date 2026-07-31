@@ -11,6 +11,7 @@ class ParsedProblem:
     subfield_candidates: list[str] = field(default_factory=list)
     variables: list[str] = field(default_factory=list)
     conditions: list[str] = field(default_factory=list)
+    hard_constraints: list[str] = field(default_factory=list)
     target: str = "unknown"
     domain: str = "unknown"
     answer_type: str = "expression"
