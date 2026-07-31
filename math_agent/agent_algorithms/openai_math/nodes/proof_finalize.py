@@ -5,7 +5,7 @@ from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.proof import compile_verified_proof
 
-from ..state import NodeResult, state_value
+from ..state import NodeResult, merge_solve_state, state_value
 
 
 def proof_finalize_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
@@ -51,12 +51,25 @@ def proof_finalize_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         confidence = 0.0
         conclusions_count = 0
     answer_valid = bool(compiled.get("answer_valid")) and answer != "UNKNOWN"
+    proof_obligations = list(state_value(state, "proof_obligations", []) or [])
+    unresolved_obligations = [
+        item
+        for item in proof_obligations
+        if isinstance(item, dict) and str(item.get("status") or "").strip().lower() != "closed"
+    ]
+    solve_state = merge_solve_state(
+        state.get("solve_state", {}),
+        proof_obligations=proof_obligations,
+        unresolved_obligations=[] if answer_valid else unresolved_obligations,
+    )
     structured_result = {
         "final_answer": answer,
         "answer": answer,
         "source": source,
         "conclusions_count": conclusions_count,
         "compiler_artifact": compiled,
+        "proof_obligations": proof_obligations,
+        "unresolved_obligations": [] if answer_valid else unresolved_obligations,
         "policy_status": ("verified" if verification_enabled else "formatted") if answer_valid else "failed",
         "policy_method": "proof_workflow",
         "policy_confidence": confidence,
@@ -70,6 +83,7 @@ def proof_finalize_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     return {
         "final_response": answer,
         "structured_result": structured_result,
+        "solve_state": solve_state,
         "trace": [
             {
                 "step": "proof_finalize",
@@ -79,6 +93,7 @@ def proof_finalize_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                     "conclusions_count": conclusions_count,
                     "verification_status": "enabled" if verification_enabled else "disabled",
                     "answer_valid": answer_valid,
+                    "unresolved_obligation_count": len(unresolved_obligations) if not answer_valid else 0,
                     "final_answer": answer,
                 },
             }

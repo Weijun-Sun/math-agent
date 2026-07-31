@@ -34,6 +34,7 @@ def verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         current_phase="verification",
         verification_status="running",
     )
+    hard_constraints = list(state_value(state, "hard_constraints", []) or [])
     evidence_map = _successful_evidence(solve_state)
     deterministic = _deterministic_check(
         answer=answer,
@@ -41,6 +42,7 @@ def verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         conclusions=conclusions,
         expected_parts=1,
         evidence_map=evidence_map,
+        hard_constraints=hard_constraints,
     )
 
     model_response = None
@@ -52,6 +54,7 @@ def verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 answer=answer,
                 conclusions=conclusions,
                 evidence_map=evidence_map,
+                hard_constraints=hard_constraints,
             )
             model_response = agent.openai_verifier_agent(
                 prompt,
@@ -151,6 +154,7 @@ def verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         verified_solution=candidate if accepted else {},
         verification_report=report,
         verified_facts=[f"selected_answer={answer}"] if accepted else [],
+        counterexamples=[{"type": "hard_constraint_violation", "constraints": hard_constraints}] if not deterministic["valid"] and hard_constraints else [],
         conclusions={str(item["conclusion_id"]): item for item in conclusion_records if item.get("conclusion_id")},
         verified_conclusions=verified_conclusions,
         failed_conclusions=failed_conclusions,
@@ -232,6 +236,7 @@ def _deterministic_check(
     conclusions: list[Dict[str, Any]],
     expected_parts: int,
     evidence_map: Dict[str, str],
+    hard_constraints: list[str],
 ) -> Dict[str, Any]:
     issues: list[Dict[str, Any]] = []
     if not answer or answer.strip().upper() in {"UNKNOWN", "NONE", "NULL", "N/A"}:
@@ -255,6 +260,8 @@ def _deterministic_check(
         refs = [str(ref).strip() for ref in list(conclusion.get("tool_ids", []) or []) if str(ref).strip()]
         if refs and any(ref not in evidence_map for ref in refs):
             issues.append({"type": "invalid_evidence_ref", "message": f"MathConclusion {index} references unknown evidence."})
+    if _violates_hard_constraints(answer=answer, conclusions=conclusions, hard_constraints=hard_constraints):
+        issues.append({"type": "condition_mismatch", "message": "Candidate appears to violate a hard constraint."})
     return {
         "valid": not issues,
         "issues": issues,
@@ -268,22 +275,42 @@ def _build_verifier_prompt(
     answer: str,
     conclusions: list[Dict[str, Any]],
     evidence_map: Dict[str, str],
+    hard_constraints: list[str],
 ) -> str:
     payload = {
         "problem": problem,
         "final_answer": answer,
         "conclusions": conclusions,
         "available_tool_ids": sorted(evidence_map),
+        "hard_constraints": hard_constraints,
     }
     return (
         "你是独立数学验证器，不要把候选解答当作证明，也不要因为候选答案和候选结论自洽就判 A。"
         "请先独立求解原题或复核关键数学步骤，再逐小问比较 final_answer 是否与独立结果等价。"
         "如果 final_answer 只是符号、过程词、截断片段，或没有回答题目所有小问，必须判 B。"
         "如果候选结论自洽但数学结论与原题不符，必须判 B。"
+        "如果 final_answer 明显违反 hard_constraints，也必须判 B。"
         "不要根据长推理的文风判断，也不要改写答案。"
         "严格输出 VERIFIER_PROMPT 指定的 JSON，至少包含 verdict、valid、issues、repair_hint 字段。\n"
         f"{json.dumps(payload, ensure_ascii=False, default=str)}"
     )
+
+
+def _violates_hard_constraints(*, answer: str, conclusions: list[Dict[str, Any]], hard_constraints: list[str]) -> bool:
+    text = " ".join(
+        [
+            str(answer or ""),
+            " ".join(str(item.get("content") or "") for item in conclusions if isinstance(item, dict)),
+        ]
+    ).lower()
+    for constraint in hard_constraints:
+        c = str(constraint or "").strip().lower()
+        if not c:
+            continue
+        tokens = [token for token in c.split() if token]
+        if tokens and any(token not in text for token in tokens[:3]):
+            return True
+    return False
 
 
 def _parse_verifier_response(raw: str) -> Dict[str, Any]:

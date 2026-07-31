@@ -16,6 +16,7 @@ PROBLEM_EXTRACTION_MARKERS = {
     "subfield_candidates": ("[[SUBFIELD_CANDIDATES_BEGIN]]", "[[SUBFIELD_CANDIDATES_END]]"),
     "variables": ("[[VARIABLES_BEGIN]]", "[[VARIABLES_END]]"),
     "conditions": ("[[CONDITIONS_BEGIN]]", "[[CONDITIONS_END]]"),
+    "hard_constraints": ("[[HARD_CONSTRAINTS_BEGIN]]", "[[HARD_CONSTRAINTS_END]]"),
     "target": ("[[TARGET_BEGIN]]", "[[TARGET_END]]"),
     "domain": ("[[DOMAIN_BEGIN]]", "[[DOMAIN_END]]"),
     "answer_type": ("[[ANSWER_TYPE_BEGIN]]", "[[ANSWER_TYPE_END]]"),
@@ -168,6 +169,9 @@ EXTRACT_PROMPT = r"""
 [[CONDITIONS_BEGIN]]
 原题明确给出的条件
 [[CONDITIONS_END]]
+[[HARD_CONSTRAINTS_BEGIN]]
+原题中绝对不能违反的硬条件
+[[HARD_CONSTRAINTS_END]]
 [[TARGET_BEGIN]]
 题目要求完成的目标
 [[TARGET_END]]
@@ -474,11 +478,12 @@ VERIFIER_PROMPT = """你是 OpenAI-Math 的数学答案核验模型。你只负�
 1. 逐个小问核对 `final_answer`，不能因为其中一问正确就通过整题。
 2. 检查数值、符号、方程解集、区间端点、矩阵维度、参数条件、定义域和单位是否与原题一致。
 3. 对证明题检查关键论证是否闭合、是否使用了未证明的关键假设；不能只看最终命题是否看似正确。
-4. 将已提供的工具证据视为可信计算结果，但仍需检查最终答案是否正确使用该结果。
-5. 不因答案简洁而拒绝正确结果，也不因推理文字很长或语气自信而接受错误结果。
-6. 有任何实质错误、遗漏小问或必要条件缺失时，返回 `verdict="B"`、`valid=false`。
-7. 完全正确时返回 `verdict="A"`、`valid=true`、`issues=[]`、`repair_hint=""`。
-8. 只输出 JSON，不要输出解释、Markdown 或代码块。
+4. 若题目提供了 `hard_constraints`，先检查候选答案或候选证明是否明显违反这些硬条件。
+5. 将已提供的工具证据视为可信计算结果，但仍需检查最终答案是否正确使用该结果。
+6. 不因答案简洁而拒绝正确结果，也不因推理文字很长或语气自信而接受错误结果。
+7. 有任何实质错误、遗漏小问或必要条件缺失时，返回 `verdict="B"`、`valid=false`。
+8. 完全正确时返回 `verdict="A"`、`valid=true`、`issues=[]`、`repair_hint=""`。
+9. 只输出 JSON，不要输出解释、Markdown 或代码块。
 """
 
 
@@ -496,7 +501,8 @@ PROOF_REASON_PROMPT = """你是 OpenAI-Math 的证明题求解模型。请保持
 1. 本项目每道题只有一个问题；题面包含多个证明要求时，在一个 final_answer 中按原顺序完整回答。
 2. 明确写出使用的条件、对象范围和关键推导，不用“显然”“类似可得”代替关键步骤。
 3. 工具结果可以作为计算事实使用，但不能虚构 tool_id。
-4. 没有适用工具时继续独立完成数学证明，不因工具缺失而停止。
+4. 每轮先确认当前策略 current_strategy；如果当前路线已失败，就换新路线，不要继续修补旧路线。
+5. 没有适用工具时继续独立完成数学证明，不因工具缺失而停止。
 """
 
 

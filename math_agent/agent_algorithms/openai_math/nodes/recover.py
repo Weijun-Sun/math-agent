@@ -63,7 +63,17 @@ def recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         loaded_tools=active_tools,
         active_tools=active_tools,
         round_id=payload.get("round_id", round_id),
+        current_strategy=str(state_value(state, "current_strategy", "") or ""),
+        active_hypothesis=str(state_value(state, "active_hypothesis", "") or ""),
     )
+    if not bool(payload["verification_report"].get("passed") if isinstance(payload["verification_report"], dict) else False):
+        solve_state = _record_failed_strategy(
+            solve_state,
+            strategy=str(state_value(state, "current_strategy", "") or ""),
+            hypothesis=str(state_value(state, "active_hypothesis", "") or ""),
+            reason=repair_hint or "verification_failed",
+            round_id=round_id,
+        )
     return {
         "solve_state": solve_state,
         "trace": [
@@ -145,6 +155,29 @@ def _has_finalizable_answer(agent: Any, state: Dict[str, Any]) -> bool:
             if answer and answer.upper() != "UNKNOWN":
                 return True
     return False
+
+
+def _record_failed_strategy(
+    solve_state: Dict[str, Any],
+    *,
+    strategy: str,
+    hypothesis: str,
+    reason: str,
+    round_id: int,
+) -> Dict[str, Any]:
+    if not strategy and not hypothesis:
+        return solve_state
+    record = {
+        "strategy": strategy or "unknown",
+        "hypothesis": hypothesis or "",
+        "reason": reason or "failed",
+        "round": round_id,
+        "status": "failed",
+    }
+    failed_strategies = list(solve_state.get("failed_strategies", []) or [])
+    if record not in failed_strategies:
+        failed_strategies.append(record)
+    return merge_solve_state(solve_state, failed_strategies=failed_strategies)
 
 
 def reroute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:

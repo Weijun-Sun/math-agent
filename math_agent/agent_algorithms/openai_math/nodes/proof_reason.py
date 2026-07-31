@@ -137,6 +137,8 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         pending_tool_requests=pending_requests,
         proof_candidate=proof_candidate,
         proof_submissions=proof_candidate.get("parts", []),
+        current_strategy=_current_strategy(route, action_data, protocol_error),
+        active_hypothesis=_active_hypothesis(parsed, route, action_data),
         # Proof workflow follows the same compact previous-step state policy.
         conversation_messages=[],
         errors=[protocol_error] if protocol_error else [],
@@ -237,6 +239,30 @@ def _build_prompt(
         "证明完整时再提交statement与proof。本轮允许调用一个或多个互不依赖的必要工具。\n"
         f"{json.dumps(payload, ensure_ascii=False, default=str)}"
     )
+
+
+def _current_strategy(route: Any, action_data: Dict[str, Any], protocol_error: Dict[str, Any]) -> str:
+    if protocol_error:
+        error_code = str(protocol_error.get("error_code") or "").strip()
+        if error_code:
+            return f"recover_from_{error_code.lower()}"
+    action = str(action_data.get("action") or "").strip().lower()
+    parts = [str(route.subject or "").strip(), str(route.subfield or "").strip(), action]
+    return ":".join(part for part in parts if part) or "proof_reasoning"
+
+
+def _active_hypothesis(parsed: Any, route: Any, action_data: Dict[str, Any]) -> str:
+    conclusions = list(action_data.get("conclusions", []) or [])
+    if conclusions:
+        first = conclusions[0]
+        if isinstance(first, dict):
+            text = str(first.get("statement") or first.get("proof") or first.get("content") or "").strip()
+            if text:
+                return text[:240]
+    target = str(getattr(parsed, "target", "") or "").strip()
+    if target:
+        return target[:240]
+    return f"{route.subject}:{route.subfield}"
 
 
 def _response_artifact(response: ModelResponse) -> Dict[str, Any]:

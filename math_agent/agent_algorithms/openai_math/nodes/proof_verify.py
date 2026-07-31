@@ -21,11 +21,12 @@ def proof_verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         item for item in list(state_value(state, "proof_submissions", []) or [])
         if isinstance(item, dict)
     ]
+    hard_constraints = list(state_value(state, "hard_constraints", []) or [])
     evidence = _successful_tool_evidence(state.get("solve_state", {}))
     response = None
     try:
         response = agent.openai_proof_verifier_agent(
-            _build_prompt(state, submissions, evidence),
+            _build_prompt(state, submissions, evidence, hard_constraints),
             temperature=0.0,
             max_tokens=min(4096, max(2048, int(agent.config.max_tokens))),
         )
@@ -102,6 +103,7 @@ def proof_verify_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         conclusions={str(item["conclusion_id"]): item for item in conclusion_records},
         verified_conclusions=verified,
         failed_conclusions=failed,
+        counterexamples=[{"type": "proof_verification_failed", "hard_constraints": hard_constraints}] if not accepted and hard_constraints else [],
         proof_repair_hint="" if accepted else verdict["repair_hints"],
         errors=[] if accepted else [
             {
@@ -141,14 +143,15 @@ def _successful_tool_evidence(solve_state: Dict[str, Any]) -> Dict[str, str]:
     return mapping
 
 
-def _build_prompt(state: Dict[str, Any], submissions: list[Dict[str, Any]], evidence: Dict[str, str]) -> str:
+def _build_prompt(state: Dict[str, Any], submissions: list[Dict[str, Any]], evidence: Dict[str, str], hard_constraints: list[str]) -> str:
     payload = {
         "problem": state.get("problem", ""),
         "proof_submissions": submissions,
         "available_tool_ids": sorted(evidence),
+        "hard_constraints": hard_constraints,
     }
     return (
-        "请在干净上下文中逐段核验以下完整证明。任何实质错误或未证明缺口都必须判 wrong。\n"
+        "请在干净上下文中逐段核验以下完整证明。任何实质错误、未证明缺口或明显违反 hard_constraints 的内容都必须判 wrong。\n"
         f"{json.dumps(payload, ensure_ascii=False, default=str)}"
     )
 
