@@ -1,0 +1,314 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "key": "abstract_algebra",
+    "name_zh": "抽象代数",
+    "name_en": "Abstract Algebra"
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "gcd_lcm",
+        "description": "Compute the nonnegative greatest common divisor and least common multiple of one or more integers. Returns: An object with integer fields gcd and lcm; both are nonnegative, and lcm is zero when any input is zero. Conditions: numbers must contain at least one integer; zero and negative values are allowed.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "numbers": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 1,
+              "description": "A non-empty array of integers whose common gcd and lcm are requested; zero and negative entries are accepted."
+            }
+          },
+          "required": [
+            "numbers"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "modular_inverse",
+        "description": "Compute the multiplicative inverse of an integer modulo a positive modulus. Returns: The unique inverse r satisfying 0 <= r < modulus; when no inverse exists, the function returns None and the dispatcher reports a failed tool call. Conditions: modulus must be at least 2, and a successful result exists exactly when gcd(a, modulus) = 1.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "a": {
+              "type": "integer",
+              "description": "Any integer a whose residue class is to be inverted modulo modulus."
+            },
+            "modulus": {
+              "type": "integer",
+              "minimum": 2,
+              "description": "The integer modulus m; it must satisfy m >= 2."
+            }
+          },
+          "required": [
+            "a",
+            "modulus"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "prime_factorization",
+        "description": "Factor a nonunit nonzero integer into prime powers. Returns: A JSON object whose keys are decimal factor strings and whose values are positive integer exponents; a negative input also includes key -1 with exponent 1. Conditions: number must satisfy number <= -2 or number >= 2.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "number": {
+              "type": "integer",
+              "description": "The integer to factor; its absolute value must be at least 2."
+            }
+          },
+          "required": [
+            "number"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "rule_cyclic_group_generator_count",
+        "description": "Compute the number of generators of a finite cyclic group of known order using Euler's totient. Returns: A StructuredResult object containing final_answer = phi(order), routing metadata, rule metadata, and applicability checks. Conditions: order must be a positive integer.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "order": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The positive integer order n of the finite cyclic group C_n."
+            }
+          },
+          "required": [
+            "order"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "rule_finite_field_generator_count",
+        "description": "Count elements that generate a finite extension field over a stated base field by Mobius inversion. Returns: A StructuredResult object containing the number of full-degree elements in final_answer plus routing, rule, engine, and check metadata. Conditions: base_field_order and extension_field_order must be prime powers q and Q with Q = q^n for an integer n > 1.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "base_field_order": {
+              "type": "integer",
+              "minimum": 2,
+              "description": "The prime-power order q of the base field F_q, for example 2 for F_2."
+            },
+            "extension_field_order": {
+              "type": "integer",
+              "minimum": 2,
+              "description": "The prime-power order Q of the extension field F_Q; Q must equal q^n for an integer n > 1."
+            }
+          },
+          "required": [
+            "base_field_order",
+            "extension_field_order"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "rule_number_theory_arithmetic",
+        "description": "Parse and solve exactly one short explicit integer-arithmetic request: gcd of two integers, a modular inverse, a CRT system, Euler's totient, or modular exponentiation. Returns: A StructuredResult object containing the normalized result in final_answer plus routing, rule, engine, summary, and check metadata; None when no supported unambiguous pattern is parsed. Conditions: problem must contain explicit integer literals and exactly one supported target; CRT input must contain at least two congruences for x with positive moduli.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "problem": {
+              "type": "string",
+              "description": "A short textual calculation using a supported explicit form such as gcd(a,b), modular inverse of a mod m, x congruent to r mod m, varphi(n), or base^exponent mod modulus."
+            }
+          },
+          "required": [
+            "problem"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "rule_zn_unit_count",
+        "description": "Compute the number of units in the quotient ring Z/nZ using Euler's totient. Returns: A StructuredResult object containing final_answer = phi(modulus), routing metadata, rule metadata, and applicability checks. Conditions: modulus must be a positive integer.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "modulus": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The positive integer modulus n defining the quotient ring Z/nZ."
+            }
+          },
+          "required": [
+            "modulus"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "solve_linear_congruence",
+        "description": "Solve the linear congruence a*x congruent to b modulo a positive modulus. Returns: A sorted array of every incongruent solution in the canonical range 0 through modulus - 1, or an empty array when no solution exists. Conditions: a and b may be any integers, modulus must be at least 1, and coprimality is not required.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "a": {
+              "type": "integer",
+              "description": "The integer coefficient a multiplying the unknown residue x."
+            },
+            "b": {
+              "type": "integer",
+              "description": "The integer right-hand side b of the congruence."
+            },
+            "modulus": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The positive modulus m; m = 1 is allowed and has the single canonical residue 0."
+            }
+          },
+          "required": [
+            "a",
+            "b",
+            "modulus"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "contracts": {
+    "gcd_lcm": {
+      "binding": {
+        "module": "math_agent.math_tools.abstract_algebra.number_theory_tools",
+        "callable": "gcd_lcm"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "numbers must contain at least one integer; zero and negative values are allowed."
+      ],
+      "returns": {
+        "type": "object",
+        "description": "An object with integer fields gcd and lcm; both are nonnegative, and lcm is zero when any input is zero."
+      }
+    },
+    "modular_inverse": {
+      "binding": {
+        "module": "math_agent.math_tools.abstract_algebra.number_theory_tools",
+        "callable": "modular_inverse"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "modulus must be at least 2, and a successful result exists exactly when gcd(a, modulus) = 1."
+      ],
+      "returns": {
+        "type": "integer_or_none",
+        "description": "The unique inverse r satisfying 0 <= r < modulus, or None when gcd(a, modulus) is not 1."
+      }
+    },
+    "prime_factorization": {
+      "binding": {
+        "module": "math_agent.math_tools.abstract_algebra.number_theory_tools",
+        "callable": "prime_factorization"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "number must satisfy number <= -2 or number >= 2."
+      ],
+      "returns": {
+        "type": "object_or_none",
+        "description": "An object mapping decimal factor strings to positive integer exponents; negative inputs also include factor -1 with exponent 1, and invalid unit or zero inputs return None."
+      }
+    },
+    "rule_cyclic_group_generator_count": {
+      "binding": {
+        "module": "math_agent.math_tools.abstract_algebra.rule_tools",
+        "callable": "rule_cyclic_group_generator_count"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "order must be a positive integer."
+      ],
+      "returns": {
+        "type": "structured_result_or_none",
+        "description": "A StructuredResult object with final_answer equal to phi(order), or None when order is not positive."
+      }
+    },
+    "rule_finite_field_generator_count": {
+      "binding": {
+        "module": "math_agent.math_tools.abstract_algebra.rule_tools",
+        "callable": "rule_finite_field_generator_count"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "base_field_order and extension_field_order must be prime powers q and Q with Q = q^n for an integer n > 1."
+      ],
+      "returns": {
+        "type": "structured_result_or_none",
+        "description": "A StructuredResult object with the Mobius-inversion count of full-degree elements in final_answer, or None when the orders do not define a proper finite-field extension."
+      }
+    },
+    "rule_number_theory_arithmetic": {
+      "binding": {
+        "module": "math_agent.math_tools.abstract_algebra.rule_tools",
+        "callable": "rule_number_theory_arithmetic"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "problem must contain explicit integer literals and exactly one supported target; CRT input must contain at least two congruences for x with positive moduli."
+      ],
+      "returns": {
+        "type": "structured_result_or_none",
+        "description": "A StructuredResult object with the normalized integer, residue, or no-solution text in final_answer, or None when no supported pattern is parsed."
+      }
+    },
+    "rule_zn_unit_count": {
+      "binding": {
+        "module": "math_agent.math_tools.abstract_algebra.rule_tools",
+        "callable": "rule_zn_unit_count"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "modulus must be a positive integer."
+      ],
+      "returns": {
+        "type": "structured_result_or_none",
+        "description": "A StructuredResult object with final_answer equal to phi(modulus), or None when modulus is not positive."
+      }
+    },
+    "solve_linear_congruence": {
+      "binding": {
+        "module": "math_agent.math_tools.abstract_algebra.number_theory_tools",
+        "callable": "solve_linear_congruence"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "a and b may be any integers, modulus must be at least 1, and coprimality is not required."
+      ],
+      "returns": {
+        "type": "array",
+        "description": "A sorted array of every solution in the canonical range 0 through modulus - 1, or an empty array when no solution exists."
+      }
+    }
+  }
+}

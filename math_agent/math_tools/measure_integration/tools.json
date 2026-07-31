@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "key": "measure_integration",
+    "name_zh": "测度积分",
+    "name_en": "Measure Theory and Integration"
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "is_sigma_algebra",
+        "description": "Check whether a finite family of subsets is a sigma-algebra on the supplied universe. Returns: A Boolean result indicating whether the stated condition holds. Domain: measure theory and integration. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: universe, subsets.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "universe": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A JSON array containing every element of the finite universal set."
+            },
+            "subsets": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "description": "A JSON array of subsets, where each subset is represented by a JSON array of elements."
+            }
+          },
+          "required": [
+            "universe",
+            "subsets"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "lebesgue_measure_interval",
+        "description": "Compute the total Lebesgue measure of supplied pairwise-disjoint finite intervals. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: measure theory and integration. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: intervals.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "intervals": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "description": "A JSON array of two-element interval arrays [lower, upper]."
+            }
+          },
+          "required": [
+            "intervals"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "contracts": {
+    "is_sigma_algebra": {
+      "binding": {
+        "module": "math_agent.math_tools.measure_integration.measure_tools",
+        "callable": "is_sigma_algebra"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: universe, subsets."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A Boolean result indicating whether the stated condition holds."
+      }
+    },
+    "lebesgue_measure_interval": {
+      "binding": {
+        "module": "math_agent.math_tools.measure_integration.measure_tools",
+        "callable": "lebesgue_measure_interval"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: intervals."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    }
+  }
+}

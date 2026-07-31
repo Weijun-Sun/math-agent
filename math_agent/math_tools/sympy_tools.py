@@ -2,11 +2,10 @@
 
 这个文件故意保持很薄。真正的工具入口放在 10 个核心工具模块里，例如
 ``linear_algebra_tools``、``calculus_tools`` 和 ``discrete_tools``。
-共享的解析、格式化和运行时辅助函数放在 ``math_tools.common`` 下面。
+共享的解析、格式化和运行时辅助函数放在 ``math_tools.basic_common`` 下面。
 """
 
-from .advanced_math_tools import simple_residue
-from .calculus_tools import (
+from .mathematical_analysis.calculus_tools import (
     arccot_derivative,
     arctan_derivative,
     axis_path_probe_2d,
@@ -62,17 +61,18 @@ from .calculus_tools import (
     successive_ratio_limit,
     vertical_asymptote_value,
 )
-from .common.formatter import format_answer, normalize_result
-from .common.parser import (
+from .basic_common.formatter import format_answer, normalize_result
+from .basic_common.parser import (
     _normalize_expression_for_sympify,
     extract_latex_fragments,
     latex_to_sympy,
     parse_latex_safe,
     regex_extract_and_sympify,
 )
-from .common.runtime import SYMPY_TIMEOUT, run_with_timeout
-from .common.validator import sympy_equivalent
-from .equation_tools import (
+from .basic_common.runtime import SYMPY_TIMEOUT, run_with_timeout
+from .basic_common.sympy_backend import combinatorics_counting, number_theory_arithmetic, simple_residue
+from .basic_common.validator import sympy_equivalent
+from .basic_common.equation_tools import (
     complete_square,
     normalize_algebraic_identity,
     partial_fraction,
@@ -92,7 +92,7 @@ from .equation_tools import (
     solve_polynomial_roots,
     solve_system,
 )
-from .fourier_tools import (
+from .mathematical_analysis.fourier_tools import (
     angular_frequency_from_period,
     abs_cos_period,
     cosine_product_to_sum,
@@ -122,8 +122,7 @@ from .fourier_tools import (
     symmetric_integral_even,
     symmetric_integral_odd,
 )
-from .discrete_tools import combinatorics_counting, number_theory_arithmetic
-from .expression_tools import (
+from .basic_common.expression_tools import (
     cancel_fraction,
     cancel_numerator_denominator,
     collect_factor,
@@ -137,8 +136,8 @@ from .expression_tools import (
     rational_number,
     root_to_fractional_power,
 )
-from .linear_algebra_tools import linear_algebra_symbolic
-from .trig_exp_log_tools import (
+from .basic_common.sympy_backend import linear_algebra_symbolic
+from .basic_common.trig_exp_log_tools import (
     cot_to_sin_cos,
     csc_square_identity,
     log_coefficient_to_power,

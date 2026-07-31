@@ -1,0 +1,129 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "key": "functional_analysis",
+    "name_zh": "泛函分析",
+    "name_en": "Functional Analysis"
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "functional_inner_product",
+        "description": "Compute inner product. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: functional analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: values_a, values_b.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "values_a": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "The JSON array representing the first vector."
+            },
+            "values_b": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "The JSON array representing the second vector, aligned with values_a."
+            }
+          },
+          "required": [
+            "values_a",
+            "values_b"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "lp_norm",
+        "description": "Compute the finite-dimensional Lp norm of a vector for a supplied positive p. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: functional analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: values.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "values": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "A JSON array of numeric or SymPy-compatible symbolic values."
+            },
+            "p": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "A probability value in [0, 1], or a SymPy-compatible probability expression.",
+              "default": 2
+            }
+          },
+          "required": [
+            "values"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "contracts": {
+    "functional_inner_product": {
+      "binding": {
+        "module": "math_agent.math_tools.functional_analysis.functional_tools",
+        "callable": "inner_product"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: values_a, values_b."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "lp_norm": {
+      "binding": {
+        "module": "math_agent.math_tools.functional_analysis.functional_tools",
+        "callable": "lp_norm"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: values."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    }
+  }
+}

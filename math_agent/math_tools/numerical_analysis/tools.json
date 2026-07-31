@@ -1,0 +1,343 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "key": "numerical_analysis",
+    "name_zh": "数值分析",
+    "name_en": "Numerical Analysis"
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "bisection_method",
+        "description": "Approximate a root by bisection on an interval whose endpoint function values have opposite signs. Returns: A JSON object containing the computed fields described above. Domain: numerical analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: function, left, right.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "function": {
+              "type": "string",
+              "description": "A numerical function expression as a string. Use only the variables documented for this tool and SymPy-compatible syntax such as x**2 - 1."
+            },
+            "left": {
+              "type": "number",
+              "description": "The numerical left endpoint of the root bracket."
+            },
+            "right": {
+              "type": "number",
+              "description": "The numerical right endpoint of the root bracket."
+            },
+            "tolerance": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A positive numerical stopping tolerance.",
+              "default": 1e-08
+            },
+            "max_iter": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The maximum positive number of numerical iterations.",
+              "default": 100
+            }
+          },
+          "required": [
+            "function",
+            "left",
+            "right"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "euler_method",
+        "description": "Approximate the initial-value problem y' = f(x, y) with the forward Euler method. Returns: A JSON array containing the computed values described above. Domain: numerical analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: function, x0, y0, h, steps.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "function": {
+              "type": "string",
+              "description": "A numerical function expression as a string. Use only the variables documented for this tool and SymPy-compatible syntax such as x**2 - 1."
+            },
+            "x0": {
+              "type": "number",
+              "description": "The numerical initial x value or initial root estimate."
+            },
+            "y0": {
+              "type": "number",
+              "description": "The numerical initial y value."
+            },
+            "h": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "The positive numerical step size."
+            },
+            "steps": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The positive integer number of numerical integration or ODE steps."
+            }
+          },
+          "required": [
+            "function",
+            "x0",
+            "y0",
+            "h",
+            "steps"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "newton_iteration",
+        "description": "Approximate a root with Newton's method using explicit function and derivative expressions in x. Returns: A JSON object containing the computed fields described above. Domain: numerical analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: function, derivative, x0.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "function": {
+              "type": "string",
+              "description": "A numerical function expression as a string. Use only the variables documented for this tool and SymPy-compatible syntax such as x**2 - 1."
+            },
+            "derivative": {
+              "type": "string",
+              "description": "The derivative function expression as a string in x, using SymPy-compatible syntax such as 2*x."
+            },
+            "x0": {
+              "type": "number",
+              "description": "The numerical initial x value or initial root estimate."
+            },
+            "tolerance": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A positive numerical stopping tolerance.",
+              "default": 1e-08
+            },
+            "max_iter": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The maximum positive number of numerical iterations.",
+              "default": 50
+            }
+          },
+          "required": [
+            "function",
+            "derivative",
+            "x0"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "runge_kutta_4",
+        "description": "Approximate the initial-value problem y' = f(x, y) with the classical fourth-order Runge-Kutta method. Returns: A JSON array containing the computed values described above. Domain: numerical analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: function, x0, y0, h, steps.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "function": {
+              "type": "string",
+              "description": "A numerical function expression as a string. Use only the variables documented for this tool and SymPy-compatible syntax such as x**2 - 1."
+            },
+            "x0": {
+              "type": "number",
+              "description": "The numerical initial x value or initial root estimate."
+            },
+            "y0": {
+              "type": "number",
+              "description": "The numerical initial y value."
+            },
+            "h": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "The positive numerical step size."
+            },
+            "steps": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The positive integer number of numerical integration or ODE steps."
+            }
+          },
+          "required": [
+            "function",
+            "x0",
+            "y0",
+            "h",
+            "steps"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "simpson_rule",
+        "description": "Approximate a definite integral with the composite Simpson rule using a positive even number of subintervals. Returns: The computed numerical result, or None when the input cannot be parsed or the operation is not applicable. Domain: numerical analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: function, a, b, n.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "function": {
+              "type": "string",
+              "description": "A numerical function expression as a string. Use only the variables documented for this tool and SymPy-compatible syntax such as x**2 - 1."
+            },
+            "a": {
+              "type": "number",
+              "description": "The numerical lower integration endpoint."
+            },
+            "b": {
+              "type": "number",
+              "description": "The numerical upper integration endpoint."
+            },
+            "n": {
+              "type": "integer",
+              "minimum": 2,
+              "multipleOf": 2,
+              "description": "The positive even number of equal subintervals."
+            }
+          },
+          "required": [
+            "function",
+            "a",
+            "b",
+            "n"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "trapezoidal_rule",
+        "description": "Approximate a definite integral with the composite trapezoidal rule over n equal subintervals. Returns: The computed numerical result. Domain: numerical analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: function, a, b, n.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "function": {
+              "type": "string",
+              "description": "A numerical function expression as a string. Use only the variables documented for this tool and SymPy-compatible syntax such as x**2 - 1."
+            },
+            "a": {
+              "type": "number",
+              "description": "The numerical lower integration endpoint."
+            },
+            "b": {
+              "type": "number",
+              "description": "The numerical upper integration endpoint."
+            },
+            "n": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The positive number of equal subintervals."
+            }
+          },
+          "required": [
+            "function",
+            "a",
+            "b",
+            "n"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "contracts": {
+    "bisection_method": {
+      "binding": {
+        "module": "math_agent.math_tools.numerical_analysis.numeric_tools",
+        "callable": "bisection_method"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: function, left, right."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A JSON object containing the computed fields described above."
+      }
+    },
+    "euler_method": {
+      "binding": {
+        "module": "math_agent.math_tools.numerical_analysis.numeric_tools",
+        "callable": "euler_method"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: function, x0, y0, h, steps."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A JSON array containing the computed values described above."
+      }
+    },
+    "newton_iteration": {
+      "binding": {
+        "module": "math_agent.math_tools.numerical_analysis.numeric_tools",
+        "callable": "newton_iteration"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: function, derivative, x0."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A JSON object containing the computed fields described above."
+      }
+    },
+    "runge_kutta_4": {
+      "binding": {
+        "module": "math_agent.math_tools.numerical_analysis.numeric_tools",
+        "callable": "runge_kutta_4"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: function, x0, y0, h, steps."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A JSON array containing the computed values described above."
+      }
+    },
+    "simpson_rule": {
+      "binding": {
+        "module": "math_agent.math_tools.numerical_analysis.numeric_tools",
+        "callable": "simpson_rule"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: function, a, b, n."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed numerical result, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "trapezoidal_rule": {
+      "binding": {
+        "module": "math_agent.math_tools.numerical_analysis.numeric_tools",
+        "callable": "trapezoidal_rule"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: function, a, b, n."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed numerical result."
+      }
+    }
+  }
+}

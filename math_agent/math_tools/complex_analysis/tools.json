@@ -1,0 +1,394 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "key": "complex_analysis",
+    "name_zh": "复分析",
+    "name_en": "Complex Analysis"
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "cauchy_riemann_check",
+        "description": "Check the Cauchy-Riemann equations for supplied real and imaginary component expressions. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: complex analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: u_expr, v_expr.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "u_expr": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "A SymPy-compatible symbolic expression used as u expr in cauchy riemann check."
+            },
+            "v_expr": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "A SymPy-compatible symbolic expression used as v expr in cauchy riemann check."
+            },
+            "variables": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "A JSON array of variable names in the exact order expected by the operation.",
+              "default": [
+                "x",
+                "y"
+              ]
+            }
+          },
+          "required": [
+            "u_expr",
+            "v_expr"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "complex_argument",
+        "description": "Compute the principal argument of a complex number or expression. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: complex analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: value.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The numeric or symbolic value used by this operation."
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "complex_conjugate",
+        "description": "Compute the complex conjugate of a number or symbolic expression. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: complex analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: value.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The numeric or symbolic value used by this operation."
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "complex_modulus",
+        "description": "Compute the modulus of a complex number or expression. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: complex analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: value.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The numeric or symbolic value used by this operation."
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "mobius_transform",
+        "description": "Evaluate the Mobius transformation (a*z + b)/(c*z + d) at a supplied complex value. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: complex analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: z_value, a, b, c, d.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "z_value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The complex input z at which to evaluate the Mobius transformation."
+            },
+            "a": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The coefficient a in the Mobius transform (a*z + b)/(c*z + d)."
+            },
+            "b": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The coefficient b in the Mobius transform (a*z + b)/(c*z + d)."
+            },
+            "c": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The coefficient c in the Mobius transform (a*z + b)/(c*z + d)."
+            },
+            "d": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The coefficient d in the Mobius transform (a*z + b)/(c*z + d)."
+            }
+          },
+          "required": [
+            "z_value",
+            "a",
+            "b",
+            "c",
+            "d"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "residue_at",
+        "description": "Compute a complex residue. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: complex analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: expression, pole.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "expression": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers."
+            },
+            "pole": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "description": "The pole at which the residue is computed, written as a number or a SymPy-compatible expression."
+            },
+            "variable": {
+              "type": "string",
+              "description": "The variable name with respect to which the operation is performed.",
+              "default": "z"
+            }
+          },
+          "required": [
+            "expression",
+            "pole"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "rule_simple_residue",
+        "description": "Solve one directly parseable complex-residue problem with the deterministic residue rule. Returns: A structured residue result as a JSON object, or None when the rule cannot parse the problem. Domain: complex analysis, deterministic rules. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "problem": {
+              "type": "string",
+              "description": "The complete residue problem text containing the function and target pole."
+            },
+            "subject": {
+              "type": "string",
+              "description": "The routed subject label attached to a successful structured result.",
+              "default": "complex_analysis"
+            }
+          },
+          "required": [
+            "problem"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "contracts": {
+    "cauchy_riemann_check": {
+      "binding": {
+        "module": "math_agent.math_tools.complex_analysis.complex_tools",
+        "callable": "cauchy_riemann_check"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: u_expr, v_expr."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "complex_argument": {
+      "binding": {
+        "module": "math_agent.math_tools.complex_analysis.complex_tools",
+        "callable": "complex_argument"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: value."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "complex_conjugate": {
+      "binding": {
+        "module": "math_agent.math_tools.complex_analysis.complex_tools",
+        "callable": "complex_conjugate"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: value."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "complex_modulus": {
+      "binding": {
+        "module": "math_agent.math_tools.complex_analysis.complex_tools",
+        "callable": "complex_modulus"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: value."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "mobius_transform": {
+      "binding": {
+        "module": "math_agent.math_tools.complex_analysis.complex_tools",
+        "callable": "mobius_transform"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: z_value, a, b, c, d."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "residue_at": {
+      "binding": {
+        "module": "math_agent.math_tools.complex_analysis.complex_tools",
+        "callable": "residue_at"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: expression, pole."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+      }
+    },
+    "rule_simple_residue": {
+      "binding": {
+        "module": "math_agent.math_tools.complex_analysis.rule_tools",
+        "callable": "rule_simple_residue"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "Required arguments: problem."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A structured residue result as a JSON object, or None when the rule cannot parse the problem."
+      }
+    }
+  }
+}
