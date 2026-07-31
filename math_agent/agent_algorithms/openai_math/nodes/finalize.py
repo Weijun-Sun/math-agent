@@ -33,18 +33,21 @@ def _best_effort_candidate_answer(candidate: Dict[str, Any]) -> str:
 
 def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     route = route_from_graph_state(state)
+    formatter_required = bool(agent.config.enable_answer_formatter)
     raw_verified_conclusions = state_value(state, "verified_conclusions", {}) or {}
     if isinstance(raw_verified_conclusions, dict):
         verified_conclusions = [
             item
             for item in raw_verified_conclusions.values()
-            if isinstance(item, dict) and item.get("answer_formatter_used")
+            if isinstance(item, dict)
+            and (not formatter_required or item.get("answer_formatter_used"))
         ]
     else:
         verified_conclusions = [
             item
             for item in raw_verified_conclusions
-            if isinstance(item, dict) and item.get("answer_formatter_used")
+            if isinstance(item, dict)
+            and (not formatter_required or item.get("answer_formatter_used"))
         ]
     if verified_conclusions:
         compiler_artifact, _ = answer_compiler.compile(
@@ -77,6 +80,7 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 "conclusions_count": len(verified_conclusions),
                 "verification_status": state_value(state, "verification_status", "pending"),
                 "answer_valid": bool(final_response and final_response != "UNKNOWN"),
+                "final_answer": final_response,
             },
         }
         return {
@@ -132,18 +136,17 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                         "verification_status": "disabled",
                         "answer_available": answer_available,
                         "format_valid": format_valid,
+                        "final_answer": final_answer,
                     },
                 }
             ],
         }
 
     policy_artifact = state_value(state, "policy_artifact", {}) or {}
-    remaining = dict(state_value(state, "remaining_budget", {}) or {})
     allow_best_effort = (
         isinstance(policy_artifact, dict)
         and bool(policy_artifact.get("answer_formatter_used"))
         and bool(state_value(state, "fallback_reason_used", False))
-        and int(remaining.get("reasoning_rounds", 0) or 0) <= 0
     )
     if not allow_best_effort:
         policy_artifact = {}
@@ -159,14 +162,14 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     structured_result = {
         "final_answer": final_answer,
         "answer": final_response,
-        "source": "budget_exhausted_fallback" if final_answer != "UNKNOWN" else "finalization_rejected",
+        "source": "system_fallback" if final_answer != "UNKNOWN" else "finalization_rejected",
         "conclusions_count": 0,
         "compiler_artifact": compiler_artifact,
         "policy_status": str(policy_artifact.get("status", "partial")),
         "policy_method": str(policy_artifact.get("method", "unknown")),
         "policy_confidence": min(0.35, float(policy_artifact.get("confidence", 0.0) or 0.0)),
         "metadata": {
-            "finalization_source": "budget_exhausted_fallback" if final_answer != "UNKNOWN" else "finalization_rejected",
+            "finalization_source": "system_fallback" if final_answer != "UNKNOWN" else "finalization_rejected",
             "conclusions_count": 0,
             "answer_formatter_used": bool(policy_artifact.get("answer_formatter_used")),
         },
@@ -175,10 +178,11 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "step": "finalize",
         "event_type": "answer_finalized",
         "content": {
-            "source": "budget_exhausted_fallback" if final_answer != "UNKNOWN" else "finalization_rejected",
+            "source": "system_fallback" if final_answer != "UNKNOWN" else "finalization_rejected",
             "conclusions_count": 0,
             "verification_status": state_value(state, "verification_status", "pending"),
             "answer_valid": bool(final_response and final_response != "UNKNOWN"),
+            "final_answer": final_response,
         },
     }
     return {

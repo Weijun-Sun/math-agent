@@ -33,8 +33,8 @@ def append_turn(
     *,
     user_content: str,
     response: ModelResponse,
-    max_messages: int,
-    max_chars: int,
+    max_messages: int | None = None,
+    max_chars: int = 256 * 1024,
 ) -> list[dict[str, Any]]:
     messages = [*history, {"role": "user", "content": user_content}, assistant_message(response)]
     return trim(messages, max_messages=max_messages, max_chars=max_chars)
@@ -44,8 +44,8 @@ def append_tool_results(
     history: list[dict[str, Any]],
     results: list[dict[str, Any]],
     *,
-    max_messages: int,
-    max_chars: int,
+    max_messages: int | None = None,
+    max_chars: int = 256 * 1024,
 ) -> list[dict[str, Any]]:
     known_call_ids = {
         str(call.get("id") or "")
@@ -84,12 +84,12 @@ def append_tool_results(
 def trim(
     history: list[dict[str, Any]],
     *,
-    max_messages: int,
-    max_chars: int,
+    max_messages: int | None = None,
+    max_chars: int = 256 * 1024,
 ) -> list[dict[str, Any]]:
     messages = [dict(message) for message in history if isinstance(message, dict)]
     while len(messages) > 2 and (
-        len(messages) > max(2, max_messages)
+        (max_messages is not None and len(messages) > max(2, max_messages))
         or _character_count(messages) > max(1000, max_chars)
     ):
         messages.pop(0)

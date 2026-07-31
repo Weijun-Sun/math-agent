@@ -17,7 +17,8 @@ class OpenAIMathGraphState(TypedDict, total=False):
     session_id: str
     protocol_version: str
     solve_state: Dict[str, Any]
-    trace: Annotated[list[Dict[str, Any]], operator.add]
+    event_log: Annotated[list[Dict[str, Any]], operator.add]
+    llm_context: Dict[str, Any]
     final_response: str
     structured_result: Dict[str, Any]
 
@@ -39,14 +40,14 @@ def string_list(value: Any) -> list[str]:
 
 
 def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[str, Any]:
-    max_tool_calls = safe_int(metadata.get("max_tool_calls"), 0)
-    max_reasoning_rounds = safe_int(metadata.get("max_reasoning_rounds"), 0)
     max_reroutes = safe_int(metadata.get("max_reroutes"), 0)
     return {
         "protocol_version": mathmcp_protocol.PROTOCOL_VERSION,
         "session_id": session_id or str(metadata.get("session_id") or ""),
         "current_phase": "initialize",
+        "problem": "",
         "route": {},
+        "route_history": [],
         "active_capabilities": [],
         "active_tools": [],
         "loaded_tools": [],
@@ -63,22 +64,178 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "counterexamples": [],
         "proof_obligations": [],
         "unresolved_obligations": [],
-        "max_tool_calls": max_tool_calls,
         "used_tool_calls": 0,
-        "max_reasoning_rounds": max_reasoning_rounds,
         "used_reasoning_rounds": 0,
         "max_reroutes": max_reroutes,
         "used_reroutes": 0,
         "verification_status": "pending",
+        "solve_progress": [],
         "_tool_seq": 0,
         "_conclusion_seq": 0,
         "remaining_budget": {
-            "tool_calls": max_tool_calls,
-            "reasoning_rounds": max_reasoning_rounds,
             "reroutes": max_reroutes,
         },
         "conversation_messages": [],
     }
+
+
+def normalize_node_result(
+    result: Dict[str, Any] | None,
+    state: OpenAIMathGraphState | Dict[str, Any],
+    *,
+    node: str,
+) -> Dict[str, Any]:
+    """Convert a node's legacy trace payload into append-only event_log data."""
+
+    normalized = dict(result or {})
+    raw_events = normalized.pop("event_log", None)
+    if raw_events is None:
+        raw_events = normalized.pop("trace", [])
+    if isinstance(raw_events, dict):
+        raw_events = [raw_events]
+    if not isinstance(raw_events, list):
+        raw_events = []
+
+    previous = state.get("event_log", []) if isinstance(state, dict) else []
+    previous_count = len(previous) if isinstance(previous, list) else 0
+    events: list[Dict[str, Any]] = []
+    for offset, item in enumerate(raw_events, start=1):
+        if not isinstance(item, dict):
+            continue
+        event = dict(item)
+        event.setdefault("event_id", f"event_{previous_count + offset:05d}")
+        event.setdefault("node", node)
+        events.append(event)
+    normalized["event_log"] = events
+    return normalized
+
+
+def render_trace(event_log: Any) -> list[Dict[str, Any]]:
+    """Render a compact, human-readable trace from the full event stream."""
+
+    if not isinstance(event_log, list):
+        return []
+    rendered: list[Dict[str, Any]] = []
+    for item in event_log:
+        if not isinstance(item, dict):
+            continue
+        content = item.get("content", {})
+        rendered.append(
+            {
+                "event_id": item.get("event_id", ""),
+                "step": item.get("step", ""),
+                "event_type": item.get("event_type", ""),
+                "content": _compact_trace_content(
+                    str(item.get("event_type") or ""),
+                    content if isinstance(content, dict) else {"value": content},
+                ),
+            }
+        )
+    return rendered
+
+
+def _compact_trace_content(event_type: str, content: Dict[str, Any]) -> Dict[str, Any]:
+    keys_by_event = {
+        "algorithm_selected": ("algorithm", "version"),
+        "problem_received": ("idx", "problem"),
+        "problem_understood": (
+            "problem_type",
+            "subfield_candidates",
+            "target",
+            "domain",
+            "answer_type",
+            "parse_ok",
+            "fallback_used",
+            "parse_error",
+        ),
+        "workflow_selected": ("workflow",),
+        "route_selected": ("subject", "subfield", "methods", "fallback_methods", "rules", "tools"),
+        "context_assembled": ("applicable_rules", "forbidden_step_count"),
+        "action_proposed": ("round", "action", "tool_call_count", "conclusion_count", "error_code"),
+        "action_rejected": ("round", "action", "tool_call_count", "error_code"),
+        "answer_formatted": ("round", "success", "part_count", "answer", "parse_error"),
+        "answer_finalized": (
+            "source",
+            "verification_status",
+            "answer_available",
+            "answer_valid",
+            "format_valid",
+            "final_answer",
+        ),
+        "answer_unavailable": ("source", "verification_status", "final_answer"),
+        "proof_finalized": (
+            "source",
+            "conclusions_count",
+            "verification_status",
+            "answer_valid",
+            "final_answer",
+        ),
+        "proof_finalization_rejected": (
+            "source",
+            "conclusions_count",
+            "verification_status",
+            "answer_valid",
+            "final_answer",
+        ),
+    }
+    if event_type == "tools_executed":
+        requests = [
+            {
+                "request_id": request.get("id") or request.get("request_id", ""),
+                "tool_name": request.get("tool_name", ""),
+                "arguments": request.get("arguments", {}),
+            }
+            for request in content.get("requests", [])
+            if isinstance(request, dict)
+        ]
+        results = [
+            {
+                "request_id": result.get("request_id", ""),
+                "tool_name": result.get("tool_name", ""),
+                "status": result.get("status", ""),
+                "result": result.get("result", ""),
+                "error": result.get("error", ""),
+                "error_type": result.get("error_type", ""),
+                "retryable": bool(result.get("retryable", False)),
+            }
+            for result in content.get("results", [])
+            if isinstance(result, dict)
+        ]
+        return {"round": content.get("round", 0), "requests": requests, "results": results}
+
+    keys = keys_by_event.get(event_type)
+    if keys is None:
+        return {
+            key: value
+            for key, value in content.items()
+            if key not in {"model", "context", "cache_key", "raw_response", "normalized_response"}
+        }
+    return {key: content[key] for key in keys if key in content and content[key] not in (None, "", [], {})}
+
+
+def append_route_history(
+    solve_state: Dict[str, Any] | None,
+    route: Dict[str, Any],
+    *,
+    event: str,
+    reason: str = "",
+    requested_tool: str = "",
+) -> Dict[str, Any]:
+    """Append a compact route snapshot while keeping the current route separate."""
+
+    updated = merge_solve_state(solve_state)
+    history = list(updated.get("route_history", []) or [])
+    record: Dict[str, Any] = {
+        "step": len(history) + 1,
+        "event": str(event or "route_selected"),
+        "route": dict(route or {}),
+    }
+    if reason:
+        record["reason"] = str(reason)
+    if requested_tool:
+        record["requested_tool"] = str(requested_tool)
+    updated["route_history"] = [*history, record]
+    return updated
 
 
 def state_scope(state: OpenAIMathGraphState) -> Dict[str, Any]:
@@ -110,6 +267,8 @@ def merge_solve_state(solve_state: Dict[str, Any] | None, **updates: Any) -> Dic
             merged[key] = value
     for key in mapping_fields:
         merged.setdefault(key, {})
+    merged.setdefault("route_history", [])
+    merged.setdefault("problem", "")
     merged.setdefault("remaining_budget", {})
     merged.setdefault("_tool_seq", 0)
     merged.setdefault("_conclusion_seq", 0)
@@ -119,11 +278,7 @@ def merge_solve_state(solve_state: Dict[str, Any] | None, **updates: Any) -> Dic
 def refresh_remaining_budget(solve_state: Dict[str, Any]) -> Dict[str, Any]:
     refreshed = dict(solve_state or {})
     remaining = dict(refreshed.get("remaining_budget", {}) or {})
-    for key, max_key, used_key in (
-        ("tool_calls", "max_tool_calls", "used_tool_calls"),
-        ("reasoning_rounds", "max_reasoning_rounds", "used_reasoning_rounds"),
-        ("reroutes", "max_reroutes", "used_reroutes"),
-    ):
+    for key, max_key, used_key in (("reroutes", "max_reroutes", "used_reroutes"),):
         if max_key in refreshed:
             remaining[key] = max(0, safe_int(refreshed.get(max_key), 0) - safe_int(refreshed.get(used_key), 0))
     refreshed["remaining_budget"] = remaining
@@ -140,6 +295,8 @@ def commit_tool_evidence(
     result_type: str = "",
     verified: bool = False,
     error: str = "",
+    error_type: str = "",
+    retryable: bool = False,
     phase: str = "",
     count_tool_call: bool = False,
 ) -> tuple[Dict[str, Any], Dict[str, Any]]:
@@ -155,6 +312,8 @@ def commit_tool_evidence(
         result_type=result_type,
         verified=verified,
         error=error or None,
+        error_type=error_type,
+        retryable=retryable,
     ).to_dict()
     tool_record["phase"] = phase
     tool_evidence = dict(updated.get("tool_evidence", {}) or {})
@@ -351,6 +510,7 @@ def state_summary(state: MathState | None) -> Dict[str, Any]:
 __all__ = [
     "OpenAIMathGraphState",
     "NodeResult",
+    "append_route_history",
     "commit_conclusion",
     "commit_tool_evidence",
     "facts_from_parsed",
@@ -358,10 +518,12 @@ __all__ = [
     "math_state_from_graph_state",
     "merge_solve_state",
     "normalize_conclusion_type",
+    "normalize_node_result",
     "parsed_problem_from_graph_state",
     "refresh_remaining_budget",
     "route_from_dict",
     "route_from_graph_state",
+    "render_trace",
     "rule_context_from_graph_state",
     "safe_int",
     "state_summary",

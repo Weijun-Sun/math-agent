@@ -9,12 +9,13 @@ from math_agent.agent_algorithms.openai_math.config import AgentConfig
 from math_agent.agent_algorithms.openai_math.prompts import (
     EXTRACT_PROMPT,
     FINAL_ANSWER_FORMATTER_PROMPT,
-    POLICY_PROMPT,
+    REASON_SYSTEM_PROMPT,
     PROOF_REASON_PROMPT,
     PROOF_VERIFIER_PROMPT,
     VERIFIER_PROMPT,
 )
 from math_agent.mathmcp.tool_executor import MathToolDispatcher
+from math_agent.mathmcp.helper_llm import LocalGoalLLM
 from math_agent.schemas.model_response_adapter import ModelResponse, normalize_model_response
 
 
@@ -57,9 +58,9 @@ class OpenAIModelAgent:
         request: Dict[str, Any] = {
             "messages": messages,
             "temperature": kwargs.get("temperature", 0.2),
-            "max_tokens": kwargs.get("max_tokens", 4096),
+            "max_tokens": kwargs.get("max_tokens", 12288),
         }
-        for name in ("model", "n", "tools", "top_p", "stream"):
+        for name in ("model", "n", "tools", "tool_choice", "top_p", "stream"):
             if name in supported and name in kwargs:
                 request[name] = kwargs[name]
         raw_response = self.client.chat(**request)
@@ -97,7 +98,12 @@ class OpenAIMathEnvironment:
 
     def __init__(self, client: Any, config: AgentConfig | None = None) -> None:
         self.config = config or AgentConfig()
-        self.openai_reason_llm = OpenAIModelAgent(client, POLICY_PROMPT, "openai_reason_llm")
+        self.helper_llm = LocalGoalLLM(
+            client,
+            max_tokens=int(self.config.policy_max_tokens),
+            temperature=float(self.config.policy_temperature),
+        )
+        self.openai_reason_llm = OpenAIModelAgent(client, REASON_SYSTEM_PROMPT, "openai_reason_llm")
         self.openai_extract_llm = OpenAIModelAgent(client, EXTRACT_PROMPT, "openai_extract_llm")
         self.openai_answer_formatter_llm = OpenAIModelAgent(
             client,
@@ -111,7 +117,11 @@ class OpenAIMathEnvironment:
             PROOF_VERIFIER_PROMPT,
             "openai_proof_verifier_agent",
         )
-        self.tool_dispatcher = MathToolDispatcher()
+        self.tool_dispatcher = MathToolDispatcher(
+            timeout=120.0,
+            helper_llm=self.helper_llm,
+            helper_timeout=120.0,
+        )
 
 
 def build_environment(

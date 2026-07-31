@@ -15,7 +15,7 @@ class AgentConfig:
     verifier_voting_times: int = 2
     policy_temperature: float = 0.6
     verifier_temperature: float = 0.0
-    max_tokens: int = 4096
+    max_tokens: int = 12288
     policy_max_tokens: int = POLICY_MAX_TOKENS_SINGLE
     extractor_max_tokens: int = EXTRACTOR_MAX_TOKENS
     extractor_max_attempts: int = 2
@@ -23,13 +23,11 @@ class AgentConfig:
     enable_dynamic_tools: bool = True
     enable_verifier: bool = False
     enable_fallback_reason: bool = True
-    fallback_max_tokens: int = 4096
+    enable_answer_formatter: bool = True
+    enable_recover: bool = False
+    fallback_max_tokens: int = 12288
     answer_formatter_max_tokens: int = 2048
-    max_conversation_messages: int = 12
-    max_conversation_chars: int = 16000
-    max_rounds: int = 5
-    max_tool_rounds: int = 2
-    max_tool_calls_per_round: int = 5
+    max_conversation_chars: int = 256 * 1024
     max_fallback_calls: int = 1
     verifier_accept_threshold: float = 0.5
 

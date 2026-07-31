@@ -134,6 +134,20 @@ class ReasoningAgent:
             normalized["algorithm_name"] = self.algorithm_name
             normalized["algorithm_version"] = self.algorithm_version
             normalized["algorithm_description"] = self.algorithm_description
+            entry_event = {
+                "event_id": "event_entry",
+                "node": "entry",
+                "step": "entry",
+                "event_type": "algorithm_selected",
+                "content": {
+                    "algorithm": self.algorithm_name,
+                    "version": self.algorithm_version,
+                    "target": self.algorithm_spec.target,
+                },
+            }
+            event_log = normalized.get("event_log")
+            if isinstance(event_log, list):
+                normalized["event_log"] = [entry_event, *event_log]
             normalized["trace"] = self._prepend_entry_trace(normalized.get("trace", []))
         return _json_safe(normalized)
 

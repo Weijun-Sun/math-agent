@@ -53,10 +53,15 @@ def build_prompt(
     conclusions = policy.get("conclusions", []) if isinstance(policy, dict) else []
     raw_response = str(candidate.get("raw_response") or "")[-6000:]
     current_answer = str(candidate.get("answer") or "")
-    part_template = "\n".join(
-        f"{PART_MARKER.format(part_id=part_id)}\n该小问最终答案"
-        for part_id in range(1, expected_count + 1)
-    )
+    if expected_count == 1:
+        part_template = "最终答案"
+        part_instruction = "单问题直接填写最终答案，不要添加 PART 标记。"
+    else:
+        part_template = "\n".join(
+            f"{PART_MARKER.format(part_id=part_id)}\n该小问最终答案"
+            for part_id in range(1, expected_count + 1)
+        )
+        part_instruction = "多问题必须按照 PART_n 标记逐个填写，不能遗漏、合并或交换小问。"
     return (
         "你是最终答案整理器，不负责重新解题、纠错或补充推导。\n"
         "请从已经完成的求解结果中原样找出最终答案，保留公式、区间、条件和小问顺序。\n"
@@ -67,7 +72,7 @@ def build_prompt(
         f"原始求解输出：\n{raw_response}\n\n"
         "必须严格使用下面的标记格式，只输出这一段：\n"
         f"{ANSWER_BEGIN}\n{part_template}\n{ANSWER_END}\n"
-        "每个 PART 只能填写对应小问的最终答案。单问题也必须使用 PART_1。"
+        f"{part_instruction}"
     )
 
 
@@ -78,6 +83,8 @@ def extract_marked_parts(text: str, expected_count: int) -> tuple[Dict[int, str]
     block = matches[-1].group(1).strip()
     part_matches = list(_PART_PATTERN.finditer(block))
     if not part_matches:
+        if expected_count == 1 and block:
+            return {1: block}, ""
         return {}, "part_markers_missing"
 
     parts: Dict[int, str] = {}

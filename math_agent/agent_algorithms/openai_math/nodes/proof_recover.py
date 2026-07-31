@@ -6,6 +6,7 @@ from typing import Any, Dict
 from .route import adjust_route, route_to_dict, select_active_tools
 from ..state import (
     NodeResult,
+    append_route_history,
     merge_solve_state,
     parsed_problem_from_graph_state,
     refresh_remaining_budget,
@@ -16,8 +17,6 @@ from ..state import (
 
 
 def proof_recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
-    remaining = dict(state_value(state, "remaining_budget", {}) or {})
-    remaining_rounds = safe_int(remaining.get("reasoning_rounds"), 0)
     fallback_used = bool(state_value(state, "proof_fallback_used", False))
     repair_hint = str(
         state_value(state, "proof_repair_hint", "")
@@ -26,12 +25,14 @@ def proof_recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     ).strip()
     if fallback_used:
         decision = "proof_finalize"
-    elif remaining_rounds > 0:
-        decision = "proof_reason"
-    elif bool(agent.config.enable_fallback_reason) and not _has_finalizable_proof(agent, state):
+    elif (
+        bool(agent.config.enable_fallback_reason)
+        and _system_exception_requires_fallback(agent, state)
+        and not _has_finalizable_proof(agent, state)
+    ):
         decision = "proof_fallback"
     else:
-        decision = "proof_finalize"
+        decision = "proof_reason"
 
     round_id = safe_int(state_value(state, "round_id", 0), 0)
     solve_state = merge_solve_state(
@@ -60,7 +61,6 @@ def proof_recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 "content": {
                     "decision": decision,
                     "repair_hint": repair_hint,
-                    "remaining_reasoning_rounds": remaining_rounds,
                 },
             }
         ],
@@ -71,6 +71,28 @@ def after_proof_recover(agent: Any, state: Dict[str, Any]) -> str:
     del agent
     decision = str(state_value(state, "proof_recovery_decision", "proof_finalize") or "proof_finalize")
     return decision if decision in {"proof_reason", "proof_fallback", "proof_finalize"} else "proof_finalize"
+
+
+def _system_exception_requires_fallback(agent: Any, state: Dict[str, Any]) -> bool:
+    """Allow proof fallback only for host/protocol/transport exhaustion."""
+
+    request_error = str(
+        state_value(state, "model_request_error", "")
+        or state_value(state, "request_error", "")
+        or ""
+    ).strip()
+    if request_error:
+        return True
+
+    action_error = state_value(state, "action_request_error", {}) or {}
+    if isinstance(action_error, dict):
+        error_code = str(action_error.get("error_code") or "").strip()
+        if error_code == "TOOL_NOT_FOUND":
+            return True
+        if error_code in {"PROTOCOL_PARSE_ERROR", "INVALID_ACTION", "INVALID_ARGUMENTS"}:
+            return safe_int(state_value(state, "action_failure_streak", 0), 0) >= 2
+
+    return False
 
 
 def _has_finalizable_proof(agent: Any, state: Dict[str, Any]) -> bool:
@@ -128,6 +150,13 @@ def proof_reroute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     solve_state = merge_solve_state(
         solve_state,
         round_id=safe_int(state_value(state, "round_id", 0), 0) + 1,
+    )
+    solve_state = append_route_history(
+        solve_state,
+        route_payload,
+        event="proof_reroute",
+        reason=repair_hint,
+        requested_tool=requested_tool,
     )
     return {
         "solve_state": solve_state,

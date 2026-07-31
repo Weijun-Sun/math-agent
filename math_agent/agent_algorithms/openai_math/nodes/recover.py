@@ -7,6 +7,7 @@ from .route import adjust_route, route_to_dict, select_active_tools
 
 from ..state import (
     NodeResult,
+    append_route_history,
     merge_solve_state,
     parsed_problem_from_graph_state,
     refresh_remaining_budget,
@@ -45,9 +46,8 @@ def recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "budgets": budgets,
         "verification_report": state_value(state, "verification_report", {}),
     }
-    remaining_rounds = safe_int(budgets.get("reasoning_rounds"), 0)
     fallback_used = bool(state_value(state, "fallback_reason_used", False))
-    if remaining_rounds > 0 and not fallback_used:
+    if not fallback_used:
         payload["round_id"] = round_id + 1
     solve_state = merge_solve_state(
         state.get("solve_state", {}),
@@ -102,12 +102,35 @@ def after_recover(agent: Any, state: Dict[str, Any]) -> str:
         return "finalize"
     if bool(state_value(state, "fallback_reason_used", False)):
         return "finalize"
-    remaining = dict(state_value(state, "remaining_budget", {}) or {})
-    if safe_int(remaining.get("reasoning_rounds"), 0) > 0:
-        return "reason"
-    if bool(agent.config.enable_fallback_reason) and not _has_finalizable_answer(agent, state):
+    if (
+        bool(agent.config.enable_fallback_reason)
+        and _system_exception_requires_fallback(agent, state)
+        and not _has_finalizable_answer(agent, state)
+    ):
         return "fallback_reason"
-    return "finalize"
+    return "reason"
+
+
+def _system_exception_requires_fallback(agent: Any, state: Dict[str, Any]) -> bool:
+    """Allow fallback only for host/protocol/transport exhaustion."""
+
+    request_error = str(
+        state_value(state, "model_request_error", "")
+        or state_value(state, "request_error", "")
+        or ""
+    ).strip()
+    if request_error:
+        return True
+
+    action_error = state_value(state, "action_request_error", {}) or {}
+    if isinstance(action_error, dict):
+        error_code = str(action_error.get("error_code") or "").strip()
+        if error_code == "TOOL_NOT_FOUND":
+            return True
+        if error_code in {"PROTOCOL_PARSE_ERROR", "INVALID_ACTION", "INVALID_ARGUMENTS"}:
+            return safe_int(state_value(state, "action_failure_streak", 0), 0) >= 2
+
+    return False
 
 
 def _has_finalizable_answer(agent: Any, state: Dict[str, Any]) -> bool:
@@ -196,6 +219,13 @@ def reroute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     solve_state = merge_solve_state(
         solve_state,
         round_id=int(state_value(state, "round_id", 0) or 0) + 1,
+    )
+    solve_state = append_route_history(
+        solve_state,
+        payload,
+        event="reroute",
+        reason=repair_hint,
+        requested_tool=requested_tool,
     )
     return {
         "solve_state": solve_state,
