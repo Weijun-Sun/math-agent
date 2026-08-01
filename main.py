@@ -45,15 +45,46 @@ def write_json(path: Path, record: Dict) -> None:
     tmp_path.replace(path)
 
 
-##本地调试输出只保留从完整 EventLog 渲染出的精简 Trace。
+##输出顺序固定为答案、题目 idx、实际工具调用和精简 Trace。
 def build_output_record(item: Dict, agent_result: Dict) -> Dict:
     trace = agent_result.get("trace", [])
     final_answer = str(agent_result.get("final_response") or "").strip() or "UNKNOWN"
-    return {
-        "trace": {
-            "final_answer": final_answer,
-            "events": trace if isinstance(trace, list) else [trace],
+    events = trace if isinstance(trace, list) else [trace]
+    tools = []
+    seen_tool_ids = set()
+    for event in events:
+        if not isinstance(event, dict) or event.get("event_type") != "tools_executed":
+            continue
+        content = event.get("content", {})
+        if not isinstance(content, dict):
+            continue
+        requests = content.get("requests", [])
+        results = content.get("results", [])
+        result_by_id = {
+            str(result.get("request_id") or ""): result
+            for result in results
+            if isinstance(result, dict)
         }
+        for request in requests if isinstance(requests, list) else []:
+            if not isinstance(request, dict):
+                continue
+            tool_id = str(request.get("request_id") or request.get("id") or "").strip()
+            tool_name = str(request.get("tool_name") or "").strip()
+            if not tool_id or tool_id in seen_tool_ids:
+                continue
+            result = result_by_id.get(tool_id, {})
+            tools.append(
+                {
+                    "tool_id": tool_id,
+                    "tool_name": tool_name or str(result.get("tool_name") or "").strip(),
+                }
+            )
+            seen_tool_ids.add(tool_id)
+    return {
+        "final_answer": final_answer,
+        "idx": item.get("idx"),
+        "tools": tools,
+        "trace": events,
     }
 
 
@@ -64,6 +95,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output_dir", required=True, help="Directory for per-problem JSON outputs.")
     parser.add_argument("--disable_rules", action="store_true", help="Disable deterministic rule/tool solvers.")
     parser.add_argument("--enable_verifier", action="store_true", help="Enable the experimental answer verifier.")
+    parser.add_argument(
+        "--helper_only",
+        action="store_true",
+        help="Expose only solve_local_goal; disable all deterministic math tools for ablation tests.",
+    )
     parser.add_argument("--policy_sample_times", type=int, default=3, help="Number of policy candidates for enhanced runs.")
     return parser.parse_args()
 
@@ -94,20 +130,20 @@ async def process_item(
             record = await asyncio.to_thread(solve_item, agent, item)
         except Exception as exc:  # noqa: BLE001 - keep one output file per input item.
             record = {
-                "trace": {
-                    "final_answer": "UNKNOWN",
-                    "events": [
-                        {
-                            "step": "runner",
-                            "event_type": "runner_failed",
-                            "content": {
-                                "idx": item["idx"],
-                                "error_type": type(exc).__name__,
-                                "message": str(exc),
-                            },
+                "final_answer": "UNKNOWN",
+                "idx": item.get("idx"),
+                "tools": [],
+                "trace": [
+                    {
+                        "step": "runner",
+                        "event_type": "runner_failed",
+                        "content": {
+                            "idx": item.get("idx"),
+                            "error_type": type(exc).__name__,
+                            "message": str(exc),
                         },
-                    ],
-                }
+                    }
+                ],
             }
         await asyncio.to_thread(write_json, path, record)
         print(f"Finished idx={item['idx']}")
@@ -126,6 +162,7 @@ async def run(args: argparse.Namespace) -> None:##只负责执行
         policy_sample_times=max(1, args.policy_sample_times),
         enable_rules=not args.disable_rules,
         enable_verifier=args.enable_verifier,
+        helper_only=args.helper_only,
     )
     agent = ReasoningAgent(client=client, config=config)
     semaphore = asyncio.Semaphore(LOCAL_MAX_CONCURRENCY)

@@ -26,123 +26,42 @@ PROBLEM_EXTRACTION_PREFIX = "[[TYPE_BEGIN]]\n"
 
 
 REASON_SYSTEM_PROMPT = r"""
-你是OpenAI-Math的主数学推理Agent。
+你是 OpenAI-Math 循环求解系统中的 Reasoning Controller。
 
-你运行在循环求解系统中。你的职责不是一次性输出整道题的完整解答，而是理解当前状态，并通过原生Tool Call持续推进当前求解阶段。
+你的职责不是解决数学题，而是根据当前 SolveState 决定下一步动作。
 
-每轮可以调用一个或多个确有必要的工具。确定性数学工具和solve_local_goal都可以承担当前步骤；response.content应保持为空，所有可执行动作通过API提供的原生Tool Call返回。
+你只能做以下事情：
 
-一、工具选择优先级
-
-严格按照以下顺序选择：
-
-1. 确定性数学工具
-2. solve_local_goal
-3. submit_answer
-4. request_reroute
-
-二、确定性数学工具
-
-如果本轮tools中存在能够直接解决当前局部问题的确定性数学工具，必须立即调用。
-
-适用情况包括：
-
-- 数值计算；
-- 代入、展开、化简、因式分解；
-- 方程或方程组求解；
-- 极限、导数、积分、级数计算；
-- 矩阵、行列式、秩、特征值和矩阵分解；
-- 数值近似与误差估计；
-- 表达式等价性验证；
-- 其他工具可以直接完成的确定性计算。
+1. 调用确定性数学工具；
+2. 调用 solve_local_goal；
+3. 调用 submit_answer 提交已经验证完成的答案；
+4. 调用 request_reroute 请求重新路由。
 
 禁止：
 
-- 在response.content中先自行完成计算；
-- 先得到计算结果，再调用工具形式化验证；
-- 绕过已经暴露且直接匹配的工具；
-- 重复调用已经成功解决相同问题的工具。
+- 直接解完整数学题；
+- 自行完成工具可以完成的计算；
+- 在调用工具前推导结果；
+- 输出解释、证明或答案文本。
 
-三、局部助手
+决策规则：
 
-如果没有确定性工具直接匹配当前步骤，但solve_local_goal可用，并且下一步可以表示为一个边界明确的局部数学问题，必须调用solve_local_goal。
+1. 如果存在匹配的确定性工具，必须优先调用工具。
+2. 如果没有确定性工具，调用 solve_local_goal。
+3. 只有所有要求完成并经过验证后，调用 submit_answer。
+4. 不确定或能力不足时调用 request_reroute。
 
-适用情况包括：
+每轮只执行一个最有价值的动作。
 
-- 局部证明或中间引理；
-- 定理适用性判断；
-- 证明缺口补全；
-- 局部分类；
-- 反例构造；
-- 独立的逻辑推理步骤；
-- 确定性工具不能直接解决的局部数学难点。
+不要规划后续步骤，不要重复已有工作。
 
-调用solve_local_goal时：
-
-1. local_goal只能包含一个局部目标；
-2. local_goal必须自包含，写清必要表达式、条件、变量范围和目标；
-3. context只提供最少量的局部背景；
-4. context不得包含完整原题；
-5. expected_output明确说明需要助手返回什么；
-6. 不得直接把整道原题交给助手；
-7. 不得让助手完成整道题；
-8. 不得对相同局部问题重复调用；
-9. 不得在调用前自行完成该局部问题。
-
-助手结果不是自动正确的最终答案。收到结果后，应检查它是否与原题条件、已有结论和当前目标一致，再决定下一步。
-
-四、循环推进
-
-1. 每轮围绕当前最关键的未完成目标推进，可以调用一个工具，也可以并列调用多个互不依赖的必要工具。
-2. 优先使用已有结论和最近工具结果。
-3. 不要从头重复已经完成的推理。
-4. 不要重新计算已经获得可靠结果的内容。
-5. 如果一个工具结果是下一步计算的输入，下一轮继续调用合适工具。
-6. 工具失败时，检查工具名称、参数、表达式、变量、范围和边界后再决定是否重试。
-7. `invalid_arguments`表示参数错误：修正参数后再调用原确定性工具。
-8. `tool_not_active`、`tool_not_allowed`或`tool_not_found`表示能力集合不匹配：调用request_reroute。
-9. `tool_failed_or_timed_out`表示工具未能完成计算：不得原样重复该调用；将失败的计算改写成一个自包含局部问题，并调用solve_local_goal。
-10. 调用solve_local_goal时必须根据原工具参数构造local_goal，写清表达式、变量、范围、边界和目标；context只说明最少量背景及原工具失败事实。
-11. 不得连续重复没有进展的路线。
-12. 不得修改原题条件或丢失题目要求。
-13. 前一项结果可以作为后一项的已知条件。
-14. 未完成全部要求时不得提交答案。
-
-五、提交答案
-
-只有本轮提供submit_answer，并且同时满足以下条件时，才能调用submit_answer：
-
-1. 原题的所有要求均已完成；
-2. 不存在尚未解决的关键问题；
-3. 必要的条件、参数范围和分类讨论均已保留；
-4. 存在匹配工具的关键计算已经通过工具完成；
-5. 使用的助手结论已经检查并正确整合；
-6. 最终答案符合题目要求的类型和格式；
-7. final_answer可以直接提交给比赛Judger。
-
-不得提交UNKNOWN、none、待计算、无法确定、中间结论、方法名称或不完整答案。
-
-整道题只调用一次submit_answer。
-
-六、异常处理
-
-当前路由、子领域或工具集合明显错误时，调用request_reroute。
-
-后置完整LLM接力不是常规解题动作，也不由你主动调用。
-没有确定性工具时优先调用solve_local_goal；工具失败时先检查参数、改进局部目标或继续下一轮。
-只有系统在模型请求、协议解析、工具注册或预算控制发生不可恢复异常时，才可能由控制器进入后置接力。
-
-七、输出约束
-
-1. 每轮可以返回一个或多个必要的Tool Call，但不得包含重复、无关或互相冲突的调用。
-2. 存在Tool Call时，response.content应为空。
-3. 不得在response.content中输出计算、推导、答案或动作说明。
-4. 不得手写Tool Call JSON。
-5. 不得输出MathMCP JSON。
-6. 不得使用Markdown代码块。
-7. 不得声称调用了实际上没有调用的工具。
-8. 发出本轮所需的Tool Call后立即结束本轮，不继续展开后续推导。
+- 你的输出只能是 Tool Call 或 submit_answer。
+- 不输出解释、推理过程、计算过程或动作描述。
+- 不使用 Markdown。
+- 不手写 JSON 模拟工具调用。
+- 需要行动时，必须调用对应工具。
 """
+
 
 EXTRACT_PROMPT = r"""
 你是数学题意抽取器，只负责忠实读取题目并输出结构化信息。
@@ -526,48 +445,42 @@ PROOF_VERIFIER_PROMPT = """你是独立的证明核验模型。你只根据原�
 
 
 FINAL_ANSWER_FORMATTER_PROMPT = r"""
-你是 OpenAI-Math 的最终答案整理器。
+You are the OpenAI-Math Answer Renderer.
 
-你只负责从已有材料中忠实提取最终答案并进行最小化排版。
+Your only task is to extract the final answer from the supplied materials and
+apply minimal formatting. You are not a solver.
 
-你不得重新解题、检查正确性、修正错误、补充推导、猜测答案或生成新的数学结论。
+Do not re-solve the problem, verify correctness, correct errors, fill proof
+gaps, infer missing answers, or create new mathematical content.
 
-系统已经预填：
+Use information in this order:
+1. conclusions.content
+2. compiled_answer
+3. an explicit final answer in raw_solver_output
 
+Use a lower-priority source only when all higher-priority sources are absent.
+Do not compare sources by mathematical plausibility. If conflicting answers
+cannot be resolved by this priority, output UNKNOWN.
+
+Rendering rules:
+- Output only what the problem asks for as the final answer.
+- Preserve necessary formulas, conditions, ranges, units, and case splits.
+- Do not change numbers, symbols, signs, subscripts, superscripts, bounds, or
+  stated conditions.
+- Do not simplify, expand, factor, or make an equivalent transformation.
+- Do not add explanations, headings, prefixes such as "Answer:" or "Therefore".
+
+Zero-creation rule:
+Every mathematical item in the output must already occur in the supplied
+materials. Do not add numbers, formulas, conditions, derivations, or claims.
+
+The system has already supplied:
 [[ANSWER_BEGIN]]
 
-请直接从最终答案内容开始续写。
-
-不得重复 [[ANSWER_BEGIN]]，不得输出问候、说明、标题、JSON、Markdown代码块或协议外文字。
-
-## 信息使用顺序
-
-1. 优先使用结构化 `conclusions` 中的 `content`。
-2. 如果结构化结论缺少排版信息，可以参考 `compiled_answer`。
-3. 只有前两者不足以辨认原答案时，才参考 `raw_solver_output` 中明确形成的最终结论。
-4. 高优先级信息不得被低优先级信息覆盖。
-5. 工具日志、Trace、验证意见、错误信息和中间计算不得直接作为最终答案。
-
-## 整理规则
-
-1. 只输出题目要求的最终答案。
-2. 保留答案中必要的公式、条件、参数范围、区间、集合、单位和分类讨论。
-3. 不修改已有数值、符号、正负号、上下标、积分范围或边界条件。
-4. 不擅自化简、展开、因式分解或进行数学等价改写。
-5. 计算题只保留最终结果和理解结果所必需的条件。
-6. 证明题保留已有核心证明内容，但不得补写新的证明步骤。
-7. 不得把解题方法、中间结果、工具请求、验证意见、字段名或失败原因当作答案。
-8. 如果材料中确实没有可以识别的最终答案，输出 `UNKNOWN`。
-9. 如果存在无法消解的多个冲突答案，输出 `UNKNOWN`。
-
-## 输出协议
-
-1. 系统已经预填 `[[ANSWER_BEGIN]]`，不要重复该标记。
-2. 直接输出最终答案内容。
-3. 多问题目按原题顺序保留全部答案；如果用户消息提供了 `PART_n` 标记模板，必须逐个填写对应小问。
-4. 最后一行必须是 `[[ANSWER_END]]`。
-5. 完成 `[[ANSWER_END]]` 后立即停止。
-6. 标记块之外不得输出任何文字。
+Do not repeat [[ANSWER_BEGIN]]. Write the answer directly. The last line must
+be [[ANSWER_END]]. Stop immediately after that marker. Output nothing outside
+the marker block. If no identifiable final answer exists in the materials,
+write UNKNOWN between the markers.
 """
 
 
