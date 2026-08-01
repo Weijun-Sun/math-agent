@@ -47,7 +47,13 @@ def write_json(path: Path, record: Dict) -> None:
 
 ##输出顺序固定为答案、题目 idx、实际工具调用和精简 Trace。
 def build_output_record(item: Dict, agent_result: Dict) -> Dict:
-    trace = agent_result.get("trace", [])
+    full_trace = os.environ.get("OPENAI_MATH_FULL_TRACE", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    trace = agent_result.get("event_log" if full_trace else "trace", [])
     final_answer = str(agent_result.get("final_response") or "").strip() or "UNKNOWN"
     events = trace if isinstance(trace, list) else [trace]
     tools = []

@@ -90,6 +90,10 @@ def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                     "answer": formatted.get("answer", "UNKNOWN"),
                     "parse_error": parse_error,
                     "model": model_response_trace(response),
+                    "diagnostics": {
+                        "raw_response": raw_response,
+                        "model_response": response.to_dict() if response is not None else {},
+                    },
                 },
             }
         )

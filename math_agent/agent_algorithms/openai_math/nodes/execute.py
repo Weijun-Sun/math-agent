@@ -63,16 +63,41 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     )
 
     tool_evidence: List[Dict[str, Any]] = []
+    request_by_id = {
+        str(request.get("id") or request.get("request_id") or ""): request
+        for request in fresh_requests
+        if isinstance(request, dict)
+    }
     for index, result in enumerate(results, start=1):
         status = str(result.get("status") or "failed").strip().lower()
+        request = request_by_id.get(str(result.get("request_id") or ""), {})
+        arguments = request.get("arguments", {}) if isinstance(request, dict) else {}
+        if not isinstance(arguments, dict):
+            arguments = {}
+        subproblem = (
+            arguments.get("local_goal")
+            or arguments.get("expression")
+            or arguments.get("problem")
+            or result.get("tool_name")
+        )
+        raw_result = result.get("result")
+        result_status = (
+            str(raw_result.get("status") or "").strip().lower()
+            if isinstance(raw_result, dict)
+            else ""
+        )
+        helper_result_usable = status == "llm_returned" and result_status == "success"
         solve_state, tool_record = commit_tool_evidence(
             solve_state,
             request_id=str(result.get("request_id") or f"tool_{index}"),
             source={"type": "tool", "name": result.get("tool_name", "")},
             status=status,
             result=result.get("result"),
+            subproblem=str(subproblem or "").strip(),
             result_type=str(result.get("result_type") or ""),
             verified=status == "success",
+            usable=status == "success" or helper_result_usable,
+            result_status=result_status or ("success" if status == "success" else ""),
             error=str(result.get("message") or result.get("error") or ""),
             error_type=str(result.get("error_type") or ""),
             retryable=bool(result.get("retryable", False)),
@@ -125,8 +150,12 @@ def _progress_steps_from_results(
             or result.get("tool_name")
         )
         raw_result = result.get("result")
+        result_status = ""
+        if isinstance(raw_result, dict):
+            result_status = str(raw_result.get("status") or "").strip().lower()
         if isinstance(raw_result, dict) and "result" in raw_result:
             raw_result = raw_result.get("result")
+        outer_status = str(result.get("status") or "failed").strip().lower()
         progress.append(
             {
                 "step": offset,
@@ -134,7 +163,11 @@ def _progress_steps_from_results(
                 "subproblem": str(subproblem or "").strip(),
                 "tool_name": str(result.get("tool_name") or "").strip(),
                 "result": _result_text(raw_result, result.get("message")),
-                "status": str(result.get("status") or "failed").strip(),
+                "status": outer_status,
+                "result_status": result_status,
+                "usable": outer_status == "success" or (
+                    outer_status == "llm_returned" and result_status == "success"
+                ),
                 "error_type": str(result.get("error_type") or "").strip(),
                 "error": str(result.get("message") or result.get("error") or "").strip(),
                 "retryable": bool(result.get("retryable", False)),

@@ -100,7 +100,7 @@ class OpenAIMathEnvironment:
         self.config = config or AgentConfig()
         self.helper_llm = LocalGoalLLM(
             client,
-            max_tokens=int(self.config.policy_max_tokens),
+            max_tokens=int(self.config.helper_max_tokens),
             temperature=float(self.config.policy_temperature),
         )
         self.openai_reason_llm = OpenAIModelAgent(client, REASON_SYSTEM_PROMPT, "openai_reason_llm")

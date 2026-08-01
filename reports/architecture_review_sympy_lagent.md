@@ -290,7 +290,7 @@ response = self.policy_agent(
     user_message,
     session_id=f"{idx}:policy:{round_id}:{sample_id}",
     temperature=self.config.policy_temperature,
-    max_tokens=self.config.policy_max_tokens,
+    max_tokens=self.config.reason_max_tokens,
 )
 answer = self._extract_final_answer(response.content)
 ```
@@ -300,7 +300,7 @@ answer = self._extract_final_answer(response.content)
 response_text = self.policy_agent(
     f"题目：\n{problem}\n\n{route_summary}{rule_summary}...",
     temperature=self.config.policy_temperature,
-    max_tokens=self.config.policy_max_tokens,
+    max_tokens=self.config.reason_max_tokens,
 )
 answer = self._extract_final_answer(response_text)
 ```

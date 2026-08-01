@@ -41,6 +41,7 @@ def string_list(value: Any) -> list[str]:
 
 def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[str, Any]:
     max_reroutes = safe_int(metadata.get("max_reroutes"), 0)
+    max_reasoning_rounds = safe_int(metadata.get("max_reasoning_rounds"), 10)
     return {
         "protocol_version": mathmcp_protocol.PROTOCOL_VERSION,
         "session_id": session_id or str(metadata.get("session_id") or ""),
@@ -66,6 +67,7 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "unresolved_obligations": [],
         "used_tool_calls": 0,
         "used_reasoning_rounds": 0,
+        "max_reasoning_rounds": max_reasoning_rounds,
         "max_reroutes": max_reroutes,
         "used_reroutes": 0,
         "verification_status": "pending",
@@ -74,6 +76,7 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "_conclusion_seq": 0,
         "remaining_budget": {
             "reroutes": max_reroutes,
+            "reasoning_rounds": max_reasoning_rounds,
         },
         "conversation_messages": [],
     }
@@ -278,7 +281,10 @@ def merge_solve_state(solve_state: Dict[str, Any] | None, **updates: Any) -> Dic
 def refresh_remaining_budget(solve_state: Dict[str, Any]) -> Dict[str, Any]:
     refreshed = dict(solve_state or {})
     remaining = dict(refreshed.get("remaining_budget", {}) or {})
-    for key, max_key, used_key in (("reroutes", "max_reroutes", "used_reroutes"),):
+    for key, max_key, used_key in (
+        ("reroutes", "max_reroutes", "used_reroutes"),
+        ("reasoning_rounds", "max_reasoning_rounds", "used_reasoning_rounds"),
+    ):
         if max_key in refreshed:
             remaining[key] = max(0, safe_int(refreshed.get(max_key), 0) - safe_int(refreshed.get(used_key), 0))
     refreshed["remaining_budget"] = remaining
@@ -292,8 +298,11 @@ def commit_tool_evidence(
     source: Dict[str, Any],
     status: str,
     result: Any,
+    subproblem: str = "",
     result_type: str = "",
     verified: bool = False,
+    usable: bool = False,
+    result_status: str = "",
     error: str = "",
     error_type: str = "",
     retryable: bool = False,
@@ -316,6 +325,9 @@ def commit_tool_evidence(
         retryable=retryable,
     ).to_dict()
     tool_record["phase"] = phase
+    tool_record["subproblem"] = str(subproblem or "").strip()
+    tool_record["usable"] = bool(usable)
+    tool_record["result_status"] = str(result_status or "").strip().lower()
     tool_evidence = dict(updated.get("tool_evidence", {}) or {})
     tool_evidence[tool_record["tool_id"]] = tool_record
     updated["tool_evidence"] = tool_evidence

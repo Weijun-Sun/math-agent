@@ -34,7 +34,7 @@ REASON_SYSTEM_PROMPT = r"""
 
 1. 调用确定性数学工具；
 2. 调用 solve_local_goal；
-3. 调用 submit_answer 提交已经验证完成的答案；
+3. 调用 submit_answer 提交已经完成的答案；
 4. 调用 request_reroute 请求重新路由。
 
 禁止：
@@ -48,8 +48,9 @@ REASON_SYSTEM_PROMPT = r"""
 
 1. 如果存在匹配的确定性工具，必须优先调用工具。
 2. 如果没有确定性工具，调用 solve_local_goal。
-3. 只有所有要求完成并经过验证后，调用 submit_answer。
-4. 不确定或能力不足时调用 request_reroute。
+3. solve_local_goal 返回 result_status=success 且 usable=true 时，该局部结论可以直接使用。llm_returned 只表示结果来源于助手，不表示失败或需要再次验证。
+4. 不得为了验证同一个局部结论而重复调用 solve_local_goal。请直接基于该结论推进下一步；如果原题全部要求已经完成，调用 submit_answer。
+5. 助手返回 result_status=uncertain，或结果与题目条件明显冲突时，才重新拆分目标或调用 request_reroute。
 
 每轮只执行一个最有价值的动作。
 

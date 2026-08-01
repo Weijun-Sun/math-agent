@@ -16,6 +16,8 @@ class SolveStepSummary:
     tool_name: str
     result: str
     status: str
+    result_status: str = ""
+    usable: bool = False
     request_id: str = ""
     error_type: str = ""
     error: str = ""
@@ -64,6 +66,8 @@ def build(state: dict[str, Any]) -> ReasoningContext:
                     tool_name=_clip(item.get("tool_name"), 100),
                     result=_clip(item.get("result"), 800),
                     status=_clip(item.get("status"), 60),
+                    result_status=_clip(item.get("result_status"), 60),
+                    usable=bool(item.get("usable", False)),
                     error_type=_clip(item.get("error_type"), 100),
                     error=_clip(item.get("error"), 600),
                     retryable=bool(item.get("retryable", False)),
@@ -178,7 +182,12 @@ def build_message_context(
             or ""
         ).strip(),
         "verified_facts": _compact_evidence(solve_state.get("tool_evidence", {}), verified=True),
-        "unverified_results": _compact_evidence(solve_state.get("tool_evidence", {}), verified=False),
+        "usable_results": _compact_evidence(
+            solve_state.get("tool_evidence", {}), verified=False, usable_only=True
+        ),
+        "unverified_results": _compact_evidence(
+            solve_state.get("tool_evidence", {}), verified=False, exclude_usable=True
+        ),
         "failed_results": _compact_evidence(solve_state.get("tool_evidence", {}), verified=False, failed_only=True),
         "completed_step_count": len(progress_items),
         "route_history": route_history,
@@ -204,6 +213,8 @@ def build_message_context(
             },
             "result": {
                 "status": _clip(item.get("status"), 60),
+                "result_status": _clip(item.get("result_status"), 60),
+                "usable": bool(item.get("usable", False)),
                 "content": _clip(item.get("result"), 1000),
                 **(
                     {
@@ -235,6 +246,8 @@ def _compact_evidence(
     verified: bool,
     include_failed: bool = False,
     failed_only: bool = False,
+    usable_only: bool = False,
+    exclude_usable: bool = False,
 ) -> list[dict[str, Any]]:
     records = value.values() if isinstance(value, dict) else value if isinstance(value, list) else []
     compact: list[dict[str, Any]] = []
@@ -242,10 +255,15 @@ def _compact_evidence(
         if not isinstance(item, dict):
             continue
         is_verified = bool(item.get("verified")) and str(item.get("status") or "").lower() == "success"
+        is_usable = bool(item.get("usable"))
         status = str(item.get("status") or "").lower()
         if failed_only and status != "failed":
             continue
         if (verified and not is_verified) or (not verified and is_verified):
+            continue
+        if usable_only and not is_usable:
+            continue
+        if exclude_usable and is_usable:
             continue
         if status == "failed" and not include_failed and not failed_only:
             continue
@@ -256,6 +274,9 @@ def _compact_evidence(
             "tool_id": str(item.get("tool_id") or ""),
             "source": (item.get("source") or {}).get("name", "") if isinstance(item.get("source"), dict) else "",
             "status": str(item.get("status") or ""),
+            "result_status": str(item.get("result_status") or ""),
+            "usable": is_usable,
+            "subproblem": _clip(item.get("subproblem"), 1200),
             "content": _clip(result, 1200),
         }
         if status == "failed":

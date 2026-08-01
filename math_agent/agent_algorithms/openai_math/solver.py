@@ -80,7 +80,9 @@ class OpenAIMathSolver:
             # the interim implementation.
             final_state = self._workflow.invoke(
                 graph_state,
-                config={"recursion_limit": 100000},
+                # The state-level reasoning budget is the real policy limit;
+                # this is only an emergency graph execution ceiling.
+                config={"recursion_limit": 100},
             )
         except Exception as exc:  # noqa: BLE001 - keep per-item execution resilient.
             final_state = self._graph_error_state(exc, graph_state)
@@ -90,6 +92,7 @@ class OpenAIMathSolver:
         session_id = str(metadata.get("session_id") or mathmcp_protocol.new_protocol_id("session"))
         runtime_limits = dict(metadata)
         runtime_limits.setdefault("max_reroutes", 1)
+        runtime_limits.setdefault("max_reasoning_rounds", self.config.max_reasoning_rounds)
         return {
             "problem": problem,
             "metadata": dict(metadata),

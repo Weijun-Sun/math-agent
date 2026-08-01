@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from .constants import (
     EXTRACTOR_MAX_TOKENS,
-    POLICY_MAX_TOKENS_SINGLE,
+    REASON_MAX_TOKENS_SINGLE,
 )
 
 
@@ -16,7 +16,9 @@ class AgentConfig:
     policy_temperature: float = 0.6
     verifier_temperature: float = 0.0
     max_tokens: int = 12288
-    policy_max_tokens: int = POLICY_MAX_TOKENS_SINGLE
+    max_reasoning_rounds: int = 10
+    reason_max_tokens: int = REASON_MAX_TOKENS_SINGLE
+    helper_max_tokens: int = 16000
     extractor_max_tokens: int = EXTRACTOR_MAX_TOKENS
     extractor_max_attempts: int = 2
     enable_rules: bool = True

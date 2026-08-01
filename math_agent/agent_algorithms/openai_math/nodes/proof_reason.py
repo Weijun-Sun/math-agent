@@ -17,6 +17,7 @@ from ..state import (
     parsed_problem_from_graph_state,
     route_from_graph_state,
     rule_context_from_graph_state,
+    refresh_remaining_budget,
     safe_int,
     state_value,
 )
@@ -38,6 +39,7 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         loaded_tools=active_tools,
     )
     solve_state["used_reasoning_rounds"] = safe_int(solve_state.get("used_reasoning_rounds"), 0) + 1
+    solve_state = refresh_remaining_budget(solve_state)
     llm_context = progress_context.build_message_context(
         {**state, "solve_state": solve_state},
         parsed=parsed,
@@ -58,7 +60,7 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         assistant_prefix = ""
         kwargs: Dict[str, Any] = {
             "temperature": min(0.3, float(agent.config.policy_temperature)),
-            "max_tokens": int(agent.config.policy_max_tokens),
+            "max_tokens": int(agent.config.reason_max_tokens),
         }
         math_tools: list[Dict[str, Any]] = []
         if agent.config.enable_dynamic_tools and active_tools:
@@ -168,6 +170,19 @@ def after_proof_reason(agent: Any, state: Dict[str, Any]) -> str:
     remaining = dict(state_value(state, "remaining_budget", {}) or {})
     remaining_reroutes = safe_int(remaining.get("reroutes"), 0)
     action_error = state_value(state, "action_request_error", {}) or {}
+    action = str(state_value(state, "policy_action", "") or "").strip().lower()
+    max_rounds = safe_int(
+        state_value(state, "max_reasoning_rounds", getattr(agent.config, "max_reasoning_rounds", 10)),
+        getattr(agent.config, "max_reasoning_rounds", 10),
+    )
+    used_rounds = safe_int(state_value(state, "used_reasoning_rounds", 0), 0)
+    if max_rounds > 0 and used_rounds >= max_rounds and action != "submit_answer":
+        if safe_int(state_value(state, "fallback_calls_used", 0), 0) < safe_int(
+            getattr(agent.config, "max_fallback_calls", 1), 1
+        ):
+            return "proof_fallback"
+        return "proof_finalize"
+
     if isinstance(action_error, dict) and action_error:
         if action_error.get("error_code") == "TOOL_NOT_ACTIVE" and remaining_reroutes > 0:
             return "reroute"
@@ -175,7 +190,6 @@ def after_proof_reason(agent: Any, state: Dict[str, Any]) -> str:
             return "proof_recover"
         return "proof_recover"
 
-    action = str(state_value(state, "policy_action", "") or "").strip().lower()
     if action == "call_tools":
         pending = list(state_value(state, "pending_tool_requests", []) or [])
         return "execute" if pending else "proof_recover"

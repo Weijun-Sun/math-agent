@@ -16,6 +16,7 @@ from ..state import (
     parsed_problem_from_graph_state,
     route_from_graph_state,
     rule_context_from_graph_state,
+    refresh_remaining_budget,
     safe_int,
     state_value,
 )
@@ -37,6 +38,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         loaded_tools=active_tools,
     )
     solve_state["used_reasoning_rounds"] = safe_int(solve_state.get("used_reasoning_rounds"), 0) + 1
+    solve_state = refresh_remaining_budget(solve_state)
 
     reasoning_context = progress_context.build({**state, "solve_state": solve_state})
     llm_context = progress_context.build_message_context(
@@ -160,6 +162,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         conversation_messages=[],
     )
     event_type = "action_rejected" if protocol_error else "action_proposed"
+    diagnostic_response = response.to_dict() if response is not None else {}
     return {
         "solve_state": solve_state,
         "llm_context": llm_context,
@@ -175,6 +178,17 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                     "error_code": protocol_error.get("error_code", ""),
                     "model": model_response_trace(response),
                     "context": progress_context.diagnostics(reasoning_context),
+                    "diagnostics": {
+                        "artifact_parse_ok": bool(artifact.get("parse_ok", False)),
+                        "artifact_parse_error": str(artifact.get("parse_error") or ""),
+                        "request_error": request_error,
+                        "raw_response": str(artifact.get("raw_response") or ""),
+                        "normalized_response": str(artifact.get("normalized_response") or ""),
+                        "model_response": diagnostic_response,
+                        "llm_context": llm_context,
+                        "action_request": action_data,
+                        "protocol_error": protocol_error,
+                    },
                 },
             }
         ],
@@ -188,6 +202,23 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
     candidates = list(state_value(state, "compiled_candidates", []) or [])
     remaining = dict(state_value(state, "remaining_budget", {}) or {})
     remaining_reroutes = safe_int(remaining.get("reroutes"), 0)
+    action = str(state_value(state, "policy_action", "") or "").strip().lower()
+    max_rounds = safe_int(
+        state_value(state, "max_reasoning_rounds", getattr(agent.config, "max_reasoning_rounds", 10)),
+        getattr(agent.config, "max_reasoning_rounds", 10),
+    )
+    used_rounds = safe_int(state_value(state, "used_reasoning_rounds", 0), 0)
+    if max_rounds > 0 and used_rounds >= max_rounds and action != "submit_answer":
+        if candidates:
+            return _answer_destination(agent)
+        if (
+            bool(agent.config.enable_fallback_reason)
+            and safe_int(state_value(state, "fallback_calls_used", 0), 0)
+            < safe_int(getattr(agent.config, "max_fallback_calls", 1), 1)
+        ):
+            return "fallback_reason"
+        return "finalize"
+
     if action_error:
         error_code = str(action_error.get("error_code") or "")
         if error_code == "TOOL_NOT_ACTIVE" and remaining_reroutes > 0:
@@ -196,7 +227,6 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
             return "recover"
         return "recover"
 
-    action = str(state_value(state, "policy_action", "") or "").strip().lower()
     if action == "call_tools":
         pending = state_value(state, "pending_tool_requests", [])
         return "execute" if isinstance(pending, list) and pending else "recover"
@@ -255,6 +285,8 @@ def _build_reason_prompt(
         "没有直接匹配的确定性工具，或此前工具失败且无法有效重试时，调用solve_local_goal处理自包含的局部问题。"
         "读取M_compact.failed_results中的error_type和recommended_action：参数错误时修正参数；工具未激活或不存在时请求重路由；"
         "tool_failed_or_timed_out时不要原样重复调用，必须把该计算改写成自包含local_goal并调用solve_local_goal。"
+        "M_compact.usable_results中usable=true且result_status=success的助手结论可以直接使用；"
+        "llm_returned仅表示来源于助手，不需要再次调用solve_local_goal验证同一结论。"
         "只有当前能力域或工具集合明显错误时才请求重路由；已有充分结论并完成全部要求时才提交答案。"
         "本轮可以调用一个工具，也可以并列调用多个互不依赖的必要工具。\n"
         f"{json.dumps(payload, ensure_ascii=False, default=str)}"
@@ -485,7 +517,7 @@ def _tool_hints(route: Any, parsed: Any) -> list[str]:
 
 
 def _max_tokens_for_route(agent: Any, route: Any) -> int:
-    return int(agent.config.policy_max_tokens)
+    return int(agent.config.reason_max_tokens)
 
 
 def model_response_trace(response: ModelResponse | None) -> Dict[str, Any]:
