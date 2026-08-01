@@ -10,52 +10,32 @@
       "type": "function",
       "function": {
         "name": "anova_f_statistic",
-        "description": "Compute the nested-model ANOVA F statistic from residual sums of squares and degrees of freedom. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: linear regression. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: ssr_reduced, ssr_full, df_reduced, df_full, n.",
+        "description": "Use when the partial F statistic for two nested linear-regression models is required from their residual sums of squares and residual degrees of freedom. Trigger only when ssr_reduced belongs to the reduced model and ssr_full belongs to the nested full model. Do not use for unrelated or non-nested model comparisons, and do not use when ssr_full is zero. Returns: The exact statistic F = ((SSR_reduced - SSR_full)/(df_reduced - df_full))/(SSR_full/df_full) as a normalized symbolic string, or null when parsing fails or any nested-model condition is not satisfied. Conditions: ssr_reduced >= ssr_full > 0, df_reduced > df_full > 0, and n > df_full.",
         "parameters": {
           "type": "object",
           "properties": {
             "ssr_reduced": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "string"
-                }
-              ],
-              "description": "The residual sum of squares for the reduced regression model."
+              "anyOf": [{"type": "number"}, {"type": "string"}],
+              "description": "Residual sum of squares SSR_reduced for the reduced model. Provide a nonnegative number or a SymPy-compatible exact expression; it must be at least ssr_full."
             },
             "ssr_full": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "string"
-                }
-              ],
-              "description": "The residual sum of squares for the full regression model."
+              "anyOf": [{"type": "number"}, {"type": "string"}],
+              "description": "Residual sum of squares SSR_full for the full model. Provide a strictly positive number or a SymPy-compatible exact expression so the denominator is finite."
             },
             "df_reduced": {
               "type": "integer",
-              "description": "The positive residual degrees of freedom of the reduced model."
+              "description": "Positive residual degrees of freedom of the reduced model. It must be an integer strictly greater than df_full."
             },
             "df_full": {
               "type": "integer",
-              "description": "The positive residual degrees of freedom of the full model."
+              "description": "Positive residual degrees of freedom of the full model. It must be an integer smaller than df_reduced and smaller than n."
             },
             "n": {
               "type": "integer",
-              "description": "The total number of observations in the full regression model."
+              "description": "Number of observations used by the full model. It must be an integer strictly greater than df_full."
             }
           },
-          "required": [
-            "ssr_reduced",
-            "ssr_full",
-            "df_reduced",
-            "df_full",
-            "n"
-          ],
+          "required": ["ssr_reduced", "ssr_full", "df_reduced", "df_full", "n"],
           "additionalProperties": false
         }
       }
@@ -64,43 +44,22 @@
       "type": "function",
       "function": {
         "name": "mean_squared_error",
-        "description": "Compute the mean squared difference between observed and fitted values. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: linear regression. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: y_values, fitted_values.",
+        "description": "Use when the mean squared error between paired observed responses and fitted responses is required. Trigger only when the two sequences refer to the same observations in the same order. Do not use for an unbiased residual variance estimate unless the requested divisor is explicitly the observation count n. Returns: The exact MSE = sum((y_i - yhat_i)^2)/n as a normalized symbolic string, or null when either sequence is empty, their lengths differ, or an entry cannot be parsed. Conditions: y_values and fitted_values are nonempty finite sequences of numeric values or SymPy-compatible scalar expressions with equal length.",
         "parameters": {
           "type": "object",
           "properties": {
             "y_values": {
               "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "description": "A JSON array of values required as y values by mean squared error."
+              "items": {"anyOf": [{"type": "number"}, {"type": "string"}]},
+              "description": "Nonempty sequence of observed response values y_i. Each item must be a number or a SymPy-compatible scalar expression. Keep the observation order."
             },
             "fitted_values": {
               "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "description": "A JSON array of fitted values aligned with y_values."
+              "items": {"anyOf": [{"type": "number"}, {"type": "string"}]},
+              "description": "Nonempty sequence of fitted response values yhat_i, aligned one-for-one and in the same order with y_values."
             }
           },
-          "required": [
-            "y_values",
-            "fitted_values"
-          ],
+          "required": ["y_values", "fitted_values"],
           "additionalProperties": false
         }
       }
@@ -109,7 +68,7 @@
       "type": "function",
       "function": {
         "name": "ols_coefficients",
-        "description": "Compute ordinary least-squares regression coefficients from a design matrix and response vector. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: linear regression. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_matrix, y_values.",
+        "description": "Use when the ordinary least-squares coefficient vector beta for one explicit design matrix is required. Trigger only when the design matrix has one row per response, at least as many rows as columns, and full column rank. Do not use for rank-deficient, underdetermined, or differently sized data; do not flatten matrix rows. Returns: The exact coefficient column vector beta = (X^T X)^(-1) X^T y as a normalized symbolic matrix string, or null when dimensions, rank, or parsing conditions fail. Conditions: x_matrix is nonempty rectangular, y_values is nonempty with len(y_values) equal to the number of rows, the number of rows is at least the number of columns, and X has full column rank.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -117,38 +76,17 @@
               "type": "array",
               "items": {
                 "type": "array",
-                "items": {
-                  "anyOf": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "string"
-                    }
-                  ]
-                }
+                "items": {"anyOf": [{"type": "number"}, {"type": "string"}]}
               },
-              "description": "A rectangular two-dimensional JSON design matrix, for example [[1, 2], [1, 3]], with one observation per row. Never flatten the rows."
+              "description": "Nonempty rectangular design matrix X, with one observation per row and one predictor or intercept column per entry. Example shape: [[1, 2], [1, 3]]. Every entry must be numeric or a SymPy-compatible scalar expression; never flatten rows."
             },
             "y_values": {
               "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "description": "A JSON array of values required as y values by ols coefficients."
+              "items": {"anyOf": [{"type": "number"}, {"type": "string"}]},
+              "description": "Nonempty response vector y with exactly one numeric or SymPy-compatible scalar entry for each row of x_matrix."
             }
           },
-          "required": [
-            "x_matrix",
-            "y_values"
-          ],
+          "required": ["x_matrix", "y_values"],
           "additionalProperties": false
         }
       }
@@ -157,43 +95,22 @@
       "type": "function",
       "function": {
         "name": "r_squared",
-        "description": "Compute the coefficient of determination from observed and fitted values. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: linear regression. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: y_values, fitted_values.",
+        "description": "Use when the coefficient of determination for paired observed and fitted responses is required. Trigger only when both sequences describe the same observations in the same order and the observed responses are not all equal. Do not use when SST = sum((y_i - mean(y))^2) is zero. Returns: The exact R^2 = 1 - sum((y_i - yhat_i)^2)/sum((y_i - mean(y))^2) as a normalized symbolic string, or null when either sequence is empty, their lengths differ, the observed responses are constant, or an entry cannot be parsed. Conditions: y_values and fitted_values are nonempty finite sequences of numeric values or SymPy-compatible scalar expressions with equal length, and y_values has nonzero total sum of squares.",
         "parameters": {
           "type": "object",
           "properties": {
             "y_values": {
               "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "description": "A JSON array of values required as y values by r squared."
+              "items": {"anyOf": [{"type": "number"}, {"type": "string"}]},
+              "description": "Nonempty sequence of observed response values y_i in observation order. The values must not all be equal, because R^2 is undefined when their total sum of squares is zero."
             },
             "fitted_values": {
               "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "description": "A JSON array of fitted values aligned with y_values."
+              "items": {"anyOf": [{"type": "number"}, {"type": "string"}]},
+              "description": "Nonempty sequence of fitted response values yhat_i, aligned one-for-one and in the same order with y_values."
             }
           },
-          "required": [
-            "y_values",
-            "fitted_values"
-          ],
+          "required": ["y_values", "fitted_values"],
           "additionalProperties": false
         }
       }
@@ -202,7 +119,7 @@
       "type": "function",
       "function": {
         "name": "regression_residuals",
-        "description": "Compute observed-minus-fitted residuals from a design matrix, responses, and OLS coefficients. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: linear regression. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_matrix, y_values.",
+        "description": "Use when the ordinary least-squares residual vector e = y - X beta is required for one explicit full-column-rank design matrix. Trigger only when the design matrix has one row per response, at least as many rows as columns, and full column rank. Do not use for rank-deficient or underdetermined designs; the tool computes beta internally from the supplied X and y. Returns: The exact residual column vector y - X(X^T X)^(-1)X^T y as a normalized symbolic matrix string, or null when dimensions, rank, or parsing conditions fail. Conditions: x_matrix is nonempty rectangular, y_values is nonempty with len(y_values) equal to the number of rows, the number of rows is at least the number of columns, and X has full column rank.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -210,38 +127,17 @@
               "type": "array",
               "items": {
                 "type": "array",
-                "items": {
-                  "anyOf": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "string"
-                    }
-                  ]
-                }
+                "items": {"anyOf": [{"type": "number"}, {"type": "string"}]}
               },
-              "description": "A rectangular two-dimensional JSON design matrix, for example [[1, 2], [1, 3]], with one observation per row. Never flatten the rows."
+              "description": "Nonempty rectangular design matrix X, with one observation per row and one predictor or intercept column per entry. Every entry must be numeric or a SymPy-compatible scalar expression; never flatten rows."
             },
             "y_values": {
               "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "description": "A JSON array of values required as y values by regression residuals."
+              "items": {"anyOf": [{"type": "number"}, {"type": "string"}]},
+              "description": "Nonempty response vector y with exactly one numeric or SymPy-compatible scalar entry for each row of x_matrix."
             }
           },
-          "required": [
-            "x_matrix",
-            "y_values"
-          ],
+          "required": ["x_matrix", "y_values"],
           "additionalProperties": false
         }
       }
@@ -250,43 +146,22 @@
       "type": "function",
       "function": {
         "name": "residual_sum_squares",
-        "description": "Compute the sum of squared differences between observed and fitted values. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: linear regression. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: y_values, fitted_values.",
+        "description": "Use when the residual sum of squares for paired observed and fitted responses is required. Trigger only when both sequences describe the same observations in the same order. Do not use for mean squared error, total sum of squares, or a sequence pair with different lengths. Returns: The exact SSR = sum((y_i - yhat_i)^2) as a normalized symbolic string, or null when either sequence is empty, their lengths differ, or an entry cannot be parsed. Conditions: y_values and fitted_values are nonempty finite sequences of numeric values or SymPy-compatible scalar expressions with equal length.",
         "parameters": {
           "type": "object",
           "properties": {
             "y_values": {
               "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "description": "A JSON array of values required as y values by residual sum squares."
+              "items": {"anyOf": [{"type": "number"}, {"type": "string"}]},
+              "description": "Nonempty sequence of observed response values y_i. Each item must be a number or a SymPy-compatible scalar expression. Keep the observation order."
             },
             "fitted_values": {
               "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "description": "A JSON array of fitted values aligned with y_values."
+              "items": {"anyOf": [{"type": "number"}, {"type": "string"}]},
+              "description": "Nonempty sequence of fitted response values yhat_i, aligned one-for-one and in the same order with y_values."
             }
           },
-          "required": [
-            "y_values",
-            "fitted_values"
-          ],
+          "required": ["y_values", "fitted_values"],
           "additionalProperties": false
         }
       }
@@ -294,94 +169,40 @@
   ],
   "contracts": {
     "anova_f_statistic": {
-      "binding": {
-        "module": "math_agent.math_tools.linear_regression.regression_tools",
-        "callable": "anova_f_statistic"
-      },
+      "binding": {"module": "math_agent.math_tools.linear_regression.regression_tools", "callable": "anova_f_statistic"},
       "exposure": "reasoning",
-      "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: ssr_reduced, ssr_full, df_reduced, df_full, n."
-      ],
-      "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
-      }
+      "conditions": ["Conditions: ssr_reduced >= ssr_full > 0, df_reduced > df_full > 0, and n > df_full."],
+      "returns": {"type": "normalized_symbolic_string_or_none", "description": "The exact nested-model partial F statistic as a normalized symbolic string, or None when parsing fails or a nested-model condition is not satisfied."}
     },
     "mean_squared_error": {
-      "binding": {
-        "module": "math_agent.math_tools.linear_regression.regression_tools",
-        "callable": "mean_squared_error"
-      },
+      "binding": {"module": "math_agent.math_tools.linear_regression.regression_tools", "callable": "mean_squared_error"},
       "exposure": "reasoning",
-      "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: y_values, fitted_values."
-      ],
-      "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
-      }
+      "conditions": ["Conditions: y_values and fitted_values are nonempty finite sequences of numeric values or SymPy-compatible scalar expressions with equal length."],
+      "returns": {"type": "normalized_symbolic_string_or_none", "description": "The exact mean squared error sum((y_i - yhat_i)^2)/n as a normalized symbolic string, or None when inputs are empty, misaligned, or unparseable."}
     },
     "ols_coefficients": {
-      "binding": {
-        "module": "math_agent.math_tools.linear_regression.regression_tools",
-        "callable": "ols_coefficients"
-      },
+      "binding": {"module": "math_agent.math_tools.linear_regression.regression_tools", "callable": "ols_coefficients"},
       "exposure": "reasoning",
-      "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: x_matrix, y_values."
-      ],
-      "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
-      }
+      "conditions": ["Conditions: x_matrix is nonempty rectangular, y_values is nonempty with len(y_values) equal to the number of rows, the number of rows is at least the number of columns, and X has full column rank."],
+      "returns": {"type": "normalized_symbolic_string_or_none", "description": "The exact OLS coefficient column vector as a normalized symbolic matrix string, or None when dimensions, rank, or parsing conditions fail."}
     },
     "r_squared": {
-      "binding": {
-        "module": "math_agent.math_tools.linear_regression.regression_tools",
-        "callable": "r_squared"
-      },
+      "binding": {"module": "math_agent.math_tools.linear_regression.regression_tools", "callable": "r_squared"},
       "exposure": "reasoning",
-      "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: y_values, fitted_values."
-      ],
-      "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
-      }
+      "conditions": ["Conditions: y_values and fitted_values are nonempty finite sequences of numeric values or SymPy-compatible scalar expressions with equal length, and y_values has nonzero total sum of squares."],
+      "returns": {"type": "normalized_symbolic_string_or_none", "description": "The exact coefficient of determination R^2 as a normalized symbolic string, or None when inputs are invalid or total observed variation is zero."}
     },
     "regression_residuals": {
-      "binding": {
-        "module": "math_agent.math_tools.linear_regression.regression_tools",
-        "callable": "regression_residuals"
-      },
+      "binding": {"module": "math_agent.math_tools.linear_regression.regression_tools", "callable": "regression_residuals"},
       "exposure": "reasoning",
-      "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: x_matrix, y_values."
-      ],
-      "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
-      }
+      "conditions": ["Conditions: x_matrix is nonempty rectangular, y_values is nonempty with len(y_values) equal to the number of rows, the number of rows is at least the number of columns, and X has full column rank."],
+      "returns": {"type": "normalized_symbolic_string_or_none", "description": "The exact OLS residual column vector as a normalized symbolic matrix string, or None when dimensions, rank, or parsing conditions fail."}
     },
     "residual_sum_squares": {
-      "binding": {
-        "module": "math_agent.math_tools.linear_regression.regression_tools",
-        "callable": "residual_sum_squares"
-      },
+      "binding": {"module": "math_agent.math_tools.linear_regression.regression_tools", "callable": "residual_sum_squares"},
       "exposure": "reasoning",
-      "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: y_values, fitted_values."
-      ],
-      "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
-      }
+      "conditions": ["Conditions: y_values and fitted_values are nonempty finite sequences of numeric values or SymPy-compatible scalar expressions with equal length."],
+      "returns": {"type": "normalized_symbolic_string_or_none", "description": "The exact residual sum of squares as a normalized symbolic string, or None when inputs are empty, misaligned, or unparseable."}
     }
   }
 }

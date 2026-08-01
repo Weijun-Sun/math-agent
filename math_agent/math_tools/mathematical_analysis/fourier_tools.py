@@ -18,7 +18,7 @@ def angular_frequency_from_period(period: Any) -> str | None:
         period: The positive period of the function, written as a number or a SymPy-compatible expression.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        The exact result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -332,7 +332,7 @@ def fourier_coefficients(function_expr: Any, period: Any, variable: str = "x") -
         variable: The variable name with respect to which the operation is performed.
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        A structured result containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -366,7 +366,7 @@ def fourier_coefficients_on_half_period(function_expr: Any, half_period: Any, va
         variable: The variable name with respect to which the operation is performed.
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        A structured result containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -399,7 +399,7 @@ def even_fourier_coefficients(function_expr: Any, period: Any, variable: str = "
         variable: The variable name with respect to which the operation is performed.
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        A structured result containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     x = sympy.Symbol(variable)
@@ -430,7 +430,7 @@ def even_fourier_coefficients_on_half_period(function_expr: Any, half_period: An
         variable: The variable name with respect to which the operation is performed.
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        A structured result containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     x = sympy.Symbol(variable)
@@ -578,7 +578,7 @@ def tan_substitution_power_form(sin_power: int, cos_power: int) -> dict[str, str
         cos_power: The non-negative integer exponent of the cosine factor.
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        A structured result containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:

@@ -10,14 +10,14 @@ def rule_simple_residue(
     subject: str = "complex_analysis",
 ) -> dict[str, Any] | None:
     """Description:
-    Solve one directly parseable complex-residue problem with the deterministic residue rule.
+    Use this tool whenever a short raw problem statement explicitly asks for one residue and contains one parseable function and target pole. The function may be written as LaTeX or as a plain SymPy-style expression such as f(z)=1/((z-2)*(z-3)^2). Do not manually extract the expression, solve the residue, or pass a multi-part complex-analysis problem. Treat a returned final_answer as authoritative for the parsed residue request; a missing result means the text was not safely recognized.
 
     Args:
-        problem: The complete residue problem text containing the function and target pole.
-        subject: The routed subject label attached to a successful structured result.
+        problem: The complete single-residue problem text containing one explicit LaTeX or plain SymPy-style function formula and the target pole; do not pass unrelated context or multiple tasks.
+        subject: The routing label stored in a successful structured result; normally keep the default "complex_analysis".
 
     Returns:
-        A structured residue result as a JSON object, or None when the rule cannot parse the problem.
+        A StructuredResult-compatible object containing final_answer and rule metadata, or None when the supported residue pattern cannot be parsed.
     """
 
     from math_agent.rule_tools.rule_solvers import solve_problem_by_rule

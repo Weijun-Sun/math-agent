@@ -1,6 +1,7 @@
 # OpenAI-Math 工具执行节点：只执行 Reason 节点提交的工具请求，并把结果写回 ToolEvidence 与 tool_feedback。
 from __future__ import annotations
 
+import json
 from typing import Any, Dict, List
 
 from .route import select_active_tools
@@ -132,7 +133,7 @@ def _progress_steps_from_results(
                 "request_id": str(result.get("request_id") or "").strip(),
                 "subproblem": str(subproblem or "").strip(),
                 "tool_name": str(result.get("tool_name") or "").strip(),
-                "result": str(raw_result or result.get("message") or "").strip(),
+                "result": _result_text(raw_result, result.get("message")),
                 "status": str(result.get("status") or "failed").strip(),
                 "error_type": str(result.get("error_type") or "").strip(),
                 "error": str(result.get("message") or result.get("error") or "").strip(),
@@ -140,4 +141,14 @@ def _progress_steps_from_results(
             }
         )
     return progress
+
+
+def _result_text(result: Any, fallback: Any = "") -> str:
+    """Keep every tool result readable, including falsey structured values."""
+
+    if result is not None:
+        if isinstance(result, (dict, list, tuple, bool, int, float)):
+            return json.dumps(result, ensure_ascii=False, default=str)
+        return str(result).strip()
+    return str(fallback or "").strip()
 

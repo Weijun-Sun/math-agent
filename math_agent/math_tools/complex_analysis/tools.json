@@ -10,7 +10,7 @@
       "type": "function",
       "function": {
         "name": "cauchy_riemann_check",
-        "description": "Check the Cauchy-Riemann equations for supplied real and imaginary component expressions. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: complex analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: u_expr, v_expr.",
+        "description": "Use this tool whenever the two Cauchy-Riemann residuals for f=u+I*v must be checked symbolically from explicit component formulas. Do not manually differentiate the components or claim analyticity from inspection before calling this tool. Treat the returned residuals as authoritative for the supplied formulas. satisfied=true means both residuals simplify to zero; it does not prove differentiability or analyticity on a domain. Returns: An object with satisfied, u_x_minus_v_y, and u_y_plus_v_x, or None when the expressions or variable names cannot be processed. Conditions: u_expr and v_expr must be parseable component formulas in exactly the two variable names supplied by variables.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -23,7 +23,7 @@
                   "type": "string"
                 }
               ],
-              "description": "A SymPy-compatible symbolic expression used as u expr in cauchy riemann check."
+              "description": "The real-component formula u(x,y) in SymPy-compatible syntax, using the names supplied in variables."
             },
             "v_expr": {
               "anyOf": [
@@ -34,7 +34,7 @@
                   "type": "string"
                 }
               ],
-              "description": "A SymPy-compatible symbolic expression used as v expr in cauchy riemann check."
+              "description": "The imaginary-component formula v(x,y) in SymPy-compatible syntax, using the names supplied in variables."
             },
             "variables": {
               "type": "array",
@@ -43,7 +43,7 @@
               },
               "minItems": 2,
               "maxItems": 2,
-              "description": "A JSON array of variable names in the exact order expected by the operation.",
+              "description": "Exactly two variable-name strings in [x_variable, y_variable] order; defaults to [\"x\", \"y\"].",
               "default": [
                 "x",
                 "y"
@@ -62,7 +62,7 @@
       "type": "function",
       "function": {
         "name": "complex_argument",
-        "description": "Compute the principal argument of a complex number or expression. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: complex analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: value.",
+        "description": "Use this tool whenever the principal argument Arg(z) of one explicit complex number or symbolic expression is required. Do not manually choose a quadrant, evaluate atan2, or infer a branch before calling this tool. Treat the returned normalized symbolic string as the authoritative principal argument; this tool does not return every multivalued argument. Returns: The principal argument as a normalized symbolic string, or None when value cannot be parsed. Conditions: value must be a number or one SymPy-compatible expression using I for the imaginary unit.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -75,7 +75,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The numeric or symbolic value used by this operation."
+              "description": "One complex number or SymPy-compatible expression, such as \"-1 + sqrt(3)*I\"; use I for the imaginary unit and explicit operators."
             }
           },
           "required": [
@@ -89,7 +89,7 @@
       "type": "function",
       "function": {
         "name": "complex_conjugate",
-        "description": "Compute the complex conjugate of a number or symbolic expression. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: complex analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: value.",
+        "description": "Use this tool whenever the exact complex conjugate of one explicit number or symbolic expression is required. Do not manually change signs of imaginary terms or simplify the conjugate before calling this tool. Treat the returned normalized symbolic string as authoritative; symbols without real-valued assumptions may remain inside conjugate(...). Returns: The exact conjugate as a normalized symbolic string, or None when value cannot be parsed. Conditions: value must be a number or one SymPy-compatible expression using I for the imaginary unit.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -102,7 +102,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The numeric or symbolic value used by this operation."
+              "description": "One complex number or SymPy-compatible expression, such as \"2 - 5*I\" or \"z**2 + I\"; use I for the imaginary unit."
             }
           },
           "required": [
@@ -116,7 +116,7 @@
       "type": "function",
       "function": {
         "name": "complex_modulus",
-        "description": "Compute the modulus of a complex number or expression. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: complex analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: value.",
+        "description": "Use this tool whenever the exact modulus |z| of one explicit complex number or symbolic expression is required. Do not manually expand real and imaginary parts, compute a square root, or calculate the modulus before calling this tool. Treat the returned normalized symbolic string as the authoritative modulus for the supplied expression. Returns: The exact modulus as a normalized symbolic string, or None when value cannot be parsed. Conditions: value must be a number or one SymPy-compatible expression using I for the imaginary unit.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -129,7 +129,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The numeric or symbolic value used by this operation."
+              "description": "One complex number or SymPy-compatible expression, such as \"3 + 4*I\" or \"x + I*y\"; use I for the imaginary unit and explicit * and ** operators."
             }
           },
           "required": [
@@ -143,7 +143,7 @@
       "type": "function",
       "function": {
         "name": "mobius_transform",
-        "description": "Evaluate the Mobius transformation (a*z + b)/(c*z + d) at a supplied complex value. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: complex analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: z_value, a, b, c, d.",
+        "description": "Use this tool whenever the value of the specified fractional-linear expression (a*z+b)/(c*z+d) is required at one explicit complex input. Do not manually substitute, simplify the fraction, or evaluate it before calling this tool. Treat the returned normalized symbolic string as authoritative for the supplied coefficients. This function evaluates the displayed quotient and does not independently validate whether the coefficients define a genuine Mobius map or whether the denominator is nonzero. Returns: The evaluated fractional-linear expression as a normalized symbolic string, or None when an input cannot be parsed or the quotient cannot be evaluated. Conditions: All five inputs must be numeric or SymPy-compatible. For a genuine Mobius map, the caller must ensure a*d-b*c != 0; for a finite value, the caller must ensure c*z_value+d != 0.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -156,7 +156,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The complex input z at which to evaluate the Mobius transformation."
+              "description": "The complex number or SymPy-compatible expression substituted for z; use I for the imaginary unit."
             },
             "a": {
               "anyOf": [
@@ -167,7 +167,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The coefficient a in the Mobius transform (a*z + b)/(c*z + d)."
+              "description": "Coefficient a in the numerator term a*z+b, supplied as a number or SymPy-compatible expression."
             },
             "b": {
               "anyOf": [
@@ -178,7 +178,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The coefficient b in the Mobius transform (a*z + b)/(c*z + d)."
+              "description": "Coefficient b in the numerator term a*z+b, supplied as a number or SymPy-compatible expression."
             },
             "c": {
               "anyOf": [
@@ -189,7 +189,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The coefficient c in the Mobius transform (a*z + b)/(c*z + d)."
+              "description": "Coefficient c in the denominator term c*z+d, supplied as a number or SymPy-compatible expression."
             },
             "d": {
               "anyOf": [
@@ -200,7 +200,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The coefficient d in the Mobius transform (a*z + b)/(c*z + d)."
+              "description": "Coefficient d in the denominator term c*z+d, supplied as a number or SymPy-compatible expression."
             }
           },
           "required": [
@@ -218,7 +218,7 @@
       "type": "function",
       "function": {
         "name": "residue_at",
-        "description": "Compute a complex residue. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: complex analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: expression, pole.",
+        "description": "Use this tool whenever the exact residue of an explicit meromorphic expression at a stated finite isolated point is required. Do not manually form a Laurent series, limit, or derivative formula before calling this tool. Treat the returned normalized symbolic string as the authoritative coefficient of (variable-pole)**(-1) for the supplied expression. Returns: The exact residue as a normalized symbolic string, or None when the expression, pole, or variable cannot be processed. Conditions: expression must be SymPy-compatible, pole must be a finite number or expression, and variable must name the complex symbol used in expression. The operation extracts the residue at the stated finite point; it does not establish that the point is an isolated singularity.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -231,7 +231,7 @@
                   "type": "string"
                 }
               ],
-              "description": "A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers."
+              "description": "The meromorphic function in SymPy-compatible syntax, for example \"1/((z-2)*(z-3)**2)\"; use explicit * and ** operators."
             },
             "pole": {
               "anyOf": [
@@ -242,11 +242,11 @@
                   "type": "string"
                 }
               ],
-              "description": "The pole at which the residue is computed, written as a number or a SymPy-compatible expression."
+              "description": "The finite point at which to extract the residue, supplied as a number or SymPy-compatible expression such as \"2\" or \"I\"."
             },
             "variable": {
               "type": "string",
-              "description": "The variable name with respect to which the operation is performed.",
+              "description": "The single symbol used by expression and treated as the complex variable; defaults to \"z\".",
               "default": "z"
             }
           },
@@ -262,17 +262,17 @@
       "type": "function",
       "function": {
         "name": "rule_simple_residue",
-        "description": "Solve one directly parseable complex-residue problem with the deterministic residue rule. Returns: A structured residue result as a JSON object, or None when the rule cannot parse the problem. Domain: complex analysis, deterministic rules. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Use this tool whenever a short raw problem statement explicitly asks for one residue and contains one parseable function and target pole. The function may be written as LaTeX or as a plain SymPy-style expression such as f(z)=1/((z-2)*(z-3)^2). Do not manually extract the expression, solve the residue, or pass a multi-part complex-analysis problem. Treat a returned final_answer as authoritative for the parsed residue request; a missing result means the text was not safely recognized. Returns: A StructuredResult-compatible object containing final_answer and rule metadata, or None when the supported residue pattern cannot be parsed. Conditions: problem must contain exactly one supported residue request with an explicit function and target pole. subject should normally remain complex_analysis.",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "The complete residue problem text containing the function and target pole."
+              "description": "The complete single-residue problem text containing one explicit LaTeX or plain SymPy-style function formula and the target pole; do not pass unrelated context or multiple tasks."
             },
             "subject": {
               "type": "string",
-              "description": "The routed subject label attached to a successful structured result.",
+              "description": "The routing label stored in a successful structured result; normally keep the default \"complex_analysis\".",
               "default": "complex_analysis"
             }
           },
@@ -292,12 +292,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: u_expr, v_expr."
+        "u_expr and v_expr must be parseable component formulas in exactly the two variable names supplied by variables.",
+        "satisfied=true means both residuals simplify to zero; it does not prove differentiability or analyticity on a domain."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+        "description": "An object with satisfied, u_x_minus_v_y, and u_y_plus_v_x, or None when the expressions or variable names cannot be processed."
       }
     },
     "complex_argument": {
@@ -307,12 +307,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: value."
+        "value must be a number or one SymPy-compatible expression using I for the imaginary unit."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "description": "The principal argument as a normalized symbolic string, or None when value cannot be parsed."
       }
     },
     "complex_conjugate": {
@@ -322,12 +321,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: value."
+        "value must be a number or one SymPy-compatible expression using I for the imaginary unit."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "description": "The exact conjugate as a normalized symbolic string, or None when value cannot be parsed."
       }
     },
     "complex_modulus": {
@@ -337,12 +335,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: value."
+        "value must be a number or one SymPy-compatible expression using I for the imaginary unit."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "description": "The exact modulus as a normalized symbolic string, or None when value cannot be parsed."
       }
     },
     "mobius_transform": {
@@ -352,12 +349,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: z_value, a, b, c, d."
+        "All five inputs must be numeric or SymPy-compatible.",
+        "For a genuine Mobius map, the caller must ensure a*d-b*c != 0; for a finite value, the caller must ensure c*z_value+d != 0."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "description": "The evaluated fractional-linear expression as a normalized symbolic string, or None when an input cannot be parsed or the quotient cannot be evaluated."
       }
     },
     "residue_at": {
@@ -367,12 +364,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: expression, pole."
+        "expression must be SymPy-compatible, pole must be a finite number or expression, and variable must name the complex symbol used in expression.",
+        "The operation extracts the residue at the stated finite point; it does not establish that the point is an isolated singularity."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "description": "The exact residue as a normalized symbolic string, or None when the expression, pole, or variable cannot be processed."
       }
     },
     "rule_simple_residue": {
@@ -382,12 +379,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "one parseable function and target pole.",
+        "subject should normally remain complex_analysis."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "A structured residue result as a JSON object, or None when the rule cannot parse the problem."
+        "description": "A StructuredResult-compatible object containing final_answer and rule metadata, or None when the supported residue pattern cannot be parsed."
       }
     }
   }

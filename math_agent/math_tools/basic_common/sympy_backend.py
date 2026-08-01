@@ -476,7 +476,7 @@ def _extract_matrix_entries(problem: str) -> Optional[list[list[str]]]:
 
 
 def _extract_residue_params(problem: str) -> Optional[tuple[sympy.Expr, str]]:
-    """Extract (pole_location, function_latex) from a residue problem."""
+    """Extract a pole and one explicit LaTeX or SymPy-text function expression."""
     # Extract pole location z=a
     patterns = [
         r"z\s*=\s*([+\-]?\d+(?:\s*/\s*\d+)?)",
@@ -504,6 +504,20 @@ def _extract_residue_params(problem: str) -> Optional[tuple[sympy.Expr, str]]:
         # Strip f(z)= prefix if present in the latex itself
         f_latex = re.sub(r"^[fF]\s*\(\s*z\s*\)\s*=\s*", "", f_latex).strip()
         return pole, f_latex
+
+    # Also accept plain text such as f(z)=1/((z-2)*(z-3)^2) at z=2.
+    # Stop before the pole clause so natural-language text is never sent to SymPy.
+    plain_match = re.search(
+        r"f\s*\(\s*z\s*\)\s*=\s*"
+        r"(?P<expression>.+?)"
+        r"(?=\s+(?:at|where)\s+z\s*=|\s*(?:在|于)\s*z\s*=|\s*[。；;]|$)",
+        problem,
+        re.IGNORECASE,
+    )
+    if plain_match:
+        expression = plain_match.group("expression").strip().rstrip(".,")
+        if expression:
+            return pole, expression
 
     # Try to find a \frac expression
     fragments = extract_latex_fragments(problem)

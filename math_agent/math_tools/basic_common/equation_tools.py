@@ -16,14 +16,14 @@ def _symbols(names: Sequence[str]) -> list[sympy.Symbol]:
 
 def solve_equation(problem: str, variable: str = "x") -> str | None:
     """Description:
-    Solve equation.
+    Solve one equation or expression equal to zero for one variable. Use only for a single-variable equation; do not pass a full word problem or a system.
 
     Args:
-        problem: A mathematical expression or short problem statement containing only the information needed by this tool.
-        variable: The variable name with respect to which the operation is performed.
+        problem: One equation, or an expression interpreted as equal to zero, in SymPy or supported LaTeX syntax.
+        variable: The exact symbol name whose solution set is requested.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     expr = parse_expression(problem)
@@ -42,11 +42,11 @@ def solve_equation_expr(left: Any, right: Any = 0, variable: str = "x") -> str |
 
     Args:
         left: The left-hand-side expression of the equation left = right.
-        right: The right-hand-side expression of the equation left = right.
-        variable: The variable name with respect to which the operation is performed.
+        right: The right-hand-side expression of the same equation, in SymPy-compatible syntax; defaults to 0.
+        variable: The exact symbol whose solution set is requested.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     symbol = sympy.Symbol(variable)
@@ -59,14 +59,14 @@ def solve_equation_expr(left: Any, right: Any = 0, variable: str = "x") -> str |
 
 def solve_system(equations: Sequence[Any], variables: Sequence[str]) -> str | None:
     """Description:
-    Solve a symbolic system of equations.
+    Solve a simultaneous symbolic system for the listed variables. Use when multiple equations must be solved together, not for a single equation.
 
     Args:
-        equations: A JSON array of equations. Write each item as left = right or as an expression equal to zero.
-        variables: A JSON array of variable names whose solutions are requested.
+        equations: A non-empty sequence of equations. Each item must be an expression interpreted as zero, or a parseable left-hand/right-hand equation representation.
+        variables: A non-empty sequence of exact variable names whose simultaneous solutions are requested.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -79,14 +79,14 @@ def solve_system(equations: Sequence[Any], variables: Sequence[str]) -> str | No
 
 def solve_linear_system(coefficients: Sequence[Sequence[Any]], constants: Sequence[Any]) -> str | None:
     """Description:
-    Solve linear system.
+    Solve a linear system A*x=b using Gauss-Jordan elimination.
 
     Args:
-        coefficients: A rectangular two-dimensional JSON coefficient matrix A in A*x = b, for example [[1, 2], [3, 4]].
-        constants: A JSON array containing the right-hand-side constants of the system.
+        coefficients: A rectangular non-empty coefficient matrix A in A*x=b, for example [[1, 2], [3, 4]]. Its column count must match the number of unknowns.
+        constants: A non-empty sequence of right-hand-side constants. Its length must equal the number of matrix rows.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -99,14 +99,14 @@ def solve_linear_system(coefficients: Sequence[Sequence[Any]], constants: Sequen
 
 def solve_inequality(inequality: Any, variable: str = "x") -> str | None:
     """Description:
-    Solve inequality.
+    Solve one real one-variable inequality and return its solution set. Use for relational expressions such as x**2-1 > 0, not for a system of inequalities.
 
     Args:
-        inequality: A one-variable inequality in SymPy-compatible text syntax.
-        variable: The variable name with respect to which the operation is performed.
+        inequality: One parseable relational expression containing exactly one real variable.
+        variable: The exact symbol name whose real solution set is requested.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     symbol = sympy.Symbol(variable)
@@ -119,14 +119,14 @@ def solve_inequality(inequality: Any, variable: str = "x") -> str | None:
 
 def solve_polynomial_roots(problem: str, variable: str = "x") -> str | None:
     """Description:
-    Solve polynomial roots.
+    Compute all algebraic roots, including multiplicities, of one univariate polynomial.
 
     Args:
-        problem: A mathematical expression or short problem statement containing only the information needed by this tool.
-        variable: The variable name with respect to which the operation is performed.
+        problem: One polynomial expression in the declared variable, written in SymPy or supported LaTeX syntax.
+        variable: The exact polynomial variable; coefficients may remain symbolic.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     expr = parse_expression(problem)
@@ -150,7 +150,7 @@ def polynomial_division(dividend: Any, divisor: Any, variable: str = "x") -> str
         variable: The variable name with respect to which the operation is performed.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     symbol = sympy.Symbol(variable)
@@ -170,11 +170,11 @@ def complete_square(expression: Any, variable: str = "x") -> str | None:
     Complete the square for a quadratic expression.
 
     Args:
-        expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        variable: The variable name with respect to which the operation is performed.
+        expression: One quadratic polynomial in SymPy-compatible syntax, with a nonzero coefficient of variable**2.
+        variable: The exact symbol with respect to which the quadratic is completed.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     symbol = sympy.Symbol(variable)
@@ -195,11 +195,11 @@ def quadratic_coefficients(expression: Any, variable: str = "x") -> str | None:
     Extract the coefficients a, b, and c from a quadratic expression a*x**2 + b*x + c.
 
     Args:
-        expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        variable: The variable name with respect to which the operation is performed.
+        expression: One quadratic polynomial in SymPy-compatible syntax.
+        variable: The exact polynomial variable; defaults to x.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -218,11 +218,11 @@ def quadratic_half_linear_coefficient(expression: Any, variable: str = "x") -> s
     Compute b/(2*a) from a quadratic expression for completing the square.
 
     Args:
-        expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        variable: The variable name with respect to which the operation is performed.
+        expression: One quadratic polynomial a*variable**2+b*variable+c with a nonzero.
+        variable: The exact polynomial variable; defaults to x.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -241,11 +241,11 @@ def quadratic_square_added(expression: Any, variable: str = "x") -> str | None:
     Compute (b/(2*a))**2 from a quadratic expression for completing the square.
 
     Args:
-        expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        variable: The variable name with respect to which the operation is performed.
+        expression: One quadratic polynomial a*variable**2+b*variable+c with a nonzero.
+        variable: The exact polynomial variable; defaults to x.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -264,11 +264,11 @@ def quadratic_vertex(expression: Any, variable: str = "x") -> str | None:
     Compute the vertex coordinates of a one-variable quadratic function.
 
     Args:
-        expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        variable: The variable name with respect to which the operation is performed.
+        expression: One quadratic polynomial a*variable**2+b*variable+c with a nonzero.
+        variable: The exact polynomial variable; defaults to x.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -286,7 +286,7 @@ def quadratic_vertex(expression: Any, variable: str = "x") -> str | None:
 
 def quadratic_discriminant_from_coefficients(a: Any, b: Any, c: Any) -> str | None:
     """Description:
-    Derive quadratic discriminant from coefficients.
+    Compute the quadratic discriminant b**2 - 4*a*c directly from three coefficients.
 
     Args:
         a: The nonzero quadratic coefficient a in a*x**2 + b*x + c.
@@ -294,7 +294,7 @@ def quadratic_discriminant_from_coefficients(a: Any, b: Any, c: Any) -> str | No
         c: The constant coefficient c in a*x**2 + b*x + c.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -308,14 +308,14 @@ def quadratic_discriminant_from_coefficients(a: Any, b: Any, c: Any) -> str | No
 
 def quadratic_discriminant(expression: Any, variable: str = "x") -> str | None:
     """Description:
-    Compute a quadratic discriminant.
+    Compute b**2 - 4*a*c for one quadratic polynomial in a declared variable.
 
     Args:
-        expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        variable: The variable name with respect to which the operation is performed.
+        expression: One quadratic polynomial in SymPy-compatible syntax with nonzero quadratic coefficient.
+        variable: The exact polynomial variable.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -334,12 +334,12 @@ def perfect_square_expand(sign: int = 1, variable: str = "x", parameter: str = "
     Expand either (x + a)**2 or (x - a)**2 according to the sign parameter.
 
     Args:
-        sign: Use 1 for the plus form and -1 for the minus form.
-        variable: The variable name with respect to which the operation is performed.
-        parameter: The parameter variable name used by the expression or parameterization.
+        sign: Use 1 or any nonnegative integer for (variable+parameter)**2; use a negative integer for (variable-parameter)**2.
+        variable: The symbol used for x; defaults to x.
+        parameter: The symbol used for a; defaults to a.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -355,11 +355,11 @@ def partial_fraction(problem: str, variable: str = "x") -> str | None:
     Decompose a rational function into partial fractions in the declared variable.
 
     Args:
-        problem: A mathematical expression or short problem statement containing only the information needed by this tool.
-        variable: The variable name with respect to which the operation is performed.
+        problem: One rational expression in SymPy or supported LaTeX syntax.
+        variable: The exact variable used for the decomposition; defaults to x.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     expr = parse_expression(problem)
@@ -370,13 +370,13 @@ def partial_fraction(problem: str, variable: str = "x") -> str | None:
 
 def simplify_rational_function(problem: str) -> str | None:
     """Description:
-    Simplify rational function.
+    Put one rational function into a canceled symbolic form by combining numerator and denominator factors. Denominator restrictions are not returned, so retain them from the original problem.
 
     Args:
-        problem: A mathematical expression or short problem statement containing only the information needed by this tool.
+        problem: One rational expression in SymPy or supported LaTeX syntax.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     expr = parse_expression(problem)

@@ -10,7 +10,7 @@
       "type": "function",
       "function": {
         "name": "curvature_parametric",
-        "description": "Compute the curvature of a regular plane curve given by x(t) and y(t). Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: differential geometry. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_expr, y_expr.",
+        "description": "Use this tool when the scalar curvature of the plane curve r(t)=(x(t), y(t)) is required. The tool evaluates kappa=abs(x'(t)*y''(t)-y'(t)*x''(t))/(x'(t)**2+y'(t)**2)**(3/2) symbolically. Do not manually differentiate or simplify the curvature before calling this tool. The function does not independently prove regularity or check that the speed is nonzero on a domain. Returns: The symbolic curvature as a normalized string, or None when an expression cannot be parsed. Conditions: x_expr and y_expr must be parseable in the same parameter, and the intended curve segment must have nonzero speed.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -23,7 +23,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The x-coordinate expression of the parameterized curve."
+              "description": "The x(t) coordinate formula in SymPy-compatible syntax; it must use the symbol named by parameter."
             },
             "y_expr": {
               "anyOf": [
@@ -34,11 +34,11 @@
                   "type": "string"
                 }
               ],
-              "description": "The y-coordinate expression of the parameterized curve."
+              "description": "The y(t) coordinate formula in SymPy-compatible syntax; it must use the symbol named by parameter."
             },
             "parameter": {
               "type": "string",
-              "description": "The parameter variable name used by the expression or parameterization.",
+              "description": "The single parameter symbol used in both coordinate formulas; defaults to \"t\".",
               "default": "t"
             }
           },
@@ -54,7 +54,7 @@
       "type": "function",
       "function": {
         "name": "line_integral_scalar",
-        "description": "Integrate using line integral scalar. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: differential geometry. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: field, parameterization, parameter, lower, upper.",
+        "description": "Use this tool when the scalar line integral integral_a^b field(r(t))*||r'(t)|| dt is required for an explicit planar or spatial parameterized curve. The first, second, and third coordinates are substituted for x, y, and z in field, respectively. Do not manually substitute the curve or compute its speed before calling this tool. Returns: The exact scalar line integral as a normalized string, or None when the field, curve, or bounds cannot be parsed. Conditions: field and every coordinate must be parseable, parameterization must be ordered by coordinate, and lower and upper must define the intended parameter interval.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -67,7 +67,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The scalar-field expression evaluated along the parameterized curve."
+              "description": "A scalar-field formula in SymPy-compatible syntax using x, y, and optionally z."
             },
             "parameterization": {
               "type": "array",
@@ -81,11 +81,11 @@
                   }
                 ]
               },
-              "description": "A JSON array of coordinate expressions defining the curve in the declared parameter."
+              "description": "An ordered JSON array [x(t), y(t)] or [x(t), y(t), z(t)] of coordinate formulas in the declared parameter."
             },
             "parameter": {
               "type": "string",
-              "description": "The parameter variable name used by the expression or parameterization."
+              "description": "The single parameter symbol used in field substitutions and all coordinate formulas."
             },
             "lower": {
               "anyOf": [
@@ -96,7 +96,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The lower endpoint of the interval or integration range."
+              "description": "The lower integration endpoint as a number or SymPy-compatible expression."
             },
             "upper": {
               "anyOf": [
@@ -107,7 +107,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The upper endpoint of the interval or integration range."
+              "description": "The upper integration endpoint as a number or SymPy-compatible expression."
             }
           },
           "required": [
@@ -125,7 +125,7 @@
       "type": "function",
       "function": {
         "name": "space_curve_arc_length",
-        "description": "Compute the arc length of a parameterized three-dimensional curve over a parameter interval. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: differential geometry. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_expr, y_expr, z_expr.",
+        "description": "Use this tool when the arc length integral integral_a^b ||r'(t)|| dt of a space curve r(t)=(x(t), y(t), z(t)) is required. Do not manually differentiate the coordinates or integrate the speed before calling this tool. Returns: The exact arc length as a normalized symbolic string, or None when a coordinate or endpoint cannot be parsed. Conditions: all coordinates and endpoints must be parseable and the intended curve must have a defined speed on the interval.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -138,7 +138,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The x-coordinate expression of the parameterized curve."
+              "description": "The x(t) coordinate formula in SymPy-compatible syntax using parameter."
             },
             "y_expr": {
               "anyOf": [
@@ -149,7 +149,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The y-coordinate expression of the parameterized curve."
+              "description": "The y(t) coordinate formula in SymPy-compatible syntax using parameter."
             },
             "z_expr": {
               "anyOf": [
@@ -160,11 +160,11 @@
                   "type": "string"
                 }
               ],
-              "description": "The z-coordinate expression of the parameterized curve."
+              "description": "The z(t) coordinate formula in SymPy-compatible syntax using parameter."
             },
             "parameter": {
               "type": "string",
-              "description": "The parameter variable name used by the expression or parameterization.",
+              "description": "The single parameter symbol used in all three coordinate formulas; defaults to \"t\".",
               "default": "t"
             },
             "lower": {
@@ -176,7 +176,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The lower endpoint of the interval or integration range.",
+              "description": "The lower integration endpoint; defaults to 0.",
               "default": 0
             },
             "upper": {
@@ -188,7 +188,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The upper endpoint of the interval or integration range.",
+              "description": "The upper integration endpoint; defaults to 1.",
               "default": 1
             }
           },
@@ -205,7 +205,7 @@
       "type": "function",
       "function": {
         "name": "space_curve_curvature_torsion",
-        "description": "Compute curvature and torsion of a parameterized three-dimensional curve, optionally at one parameter value. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: differential geometry. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_expr, y_expr, z_expr.",
+        "description": "Use this tool when curvature and torsion of the space curve r(t)=(x(t), y(t), z(t)) are required. It returns kappa=||r'(t) cross r''(t)||/||r'(t)||**3 and tau=((r'(t) cross r''(t)) dot r'''(t))/||r'(t) cross r''(t)||**2. Do not manually differentiate, take cross products, or simplify these quantities before calling this tool. Returns: An object with string fields kappa and torsion, or None when an input cannot be parsed. Conditions: the curve must have nonzero speed and nonzero ||r' cross r''|| wherever curvature and torsion are interpreted.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -218,7 +218,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The x-coordinate expression of the parameterized curve."
+              "description": "The x(t) coordinate formula in SymPy-compatible syntax using parameter."
             },
             "y_expr": {
               "anyOf": [
@@ -229,7 +229,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The y-coordinate expression of the parameterized curve."
+              "description": "The y(t) coordinate formula in SymPy-compatible syntax using parameter."
             },
             "z_expr": {
               "anyOf": [
@@ -240,11 +240,11 @@
                   "type": "string"
                 }
               ],
-              "description": "The z-coordinate expression of the parameterized curve."
+              "description": "The z(t) coordinate formula in SymPy-compatible syntax using parameter."
             },
             "parameter": {
               "type": "string",
-              "description": "The parameter variable name used by the expression or parameterization.",
+              "description": "The single parameter symbol used in all three coordinate formulas; defaults to \"t\".",
               "default": "t"
             },
             "eval_point": {
@@ -263,7 +263,7 @@
                   "type": "string"
                 }
               ],
-              "description": "An optional parameter value at which to evaluate the symbolic curve result."
+              "description": "Optional number or SymPy-compatible parameter value at which both results are substituted; omit for symbolic results."
             }
           },
           "required": [
@@ -279,7 +279,7 @@
       "type": "function",
       "function": {
         "name": "space_curve_frenet_frame",
-        "description": "Compute the tangent, normal, and binormal vectors of a regular parameterized space curve. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: differential geometry. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_expr, y_expr, z_expr.",
+        "description": "Use this tool when the Frenet frame of the space curve r(t)=(x(t), y(t), z(t)) is required. It returns T=r'/||r'||, B=(r' cross r'')/||r' cross r''||, and N=B cross T. Do not manually normalize derivatives or cross products before calling this tool. Returns: An object with string fields T, N, and B containing column-matrix vectors, or None when an input cannot be parsed or the curve is non-regular. Conditions: ||r'|| and ||r' cross r''|| must be nonzero on the intended evaluation set.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -292,7 +292,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The x-coordinate expression of the parameterized curve."
+              "description": "The x(t) coordinate formula in SymPy-compatible syntax using parameter."
             },
             "y_expr": {
               "anyOf": [
@@ -303,7 +303,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The y-coordinate expression of the parameterized curve."
+              "description": "The y(t) coordinate formula in SymPy-compatible syntax using parameter."
             },
             "z_expr": {
               "anyOf": [
@@ -314,11 +314,11 @@
                   "type": "string"
                 }
               ],
-              "description": "The z-coordinate expression of the parameterized curve."
+              "description": "The z(t) coordinate formula in SymPy-compatible syntax using parameter."
             },
             "parameter": {
               "type": "string",
-              "description": "The parameter variable name used by the expression or parameterization.",
+              "description": "The single parameter symbol used in all three coordinate formulas; defaults to \"t\".",
               "default": "t"
             },
             "eval_point": {
@@ -337,7 +337,7 @@
                   "type": "string"
                 }
               ],
-              "description": "An optional parameter value at which to evaluate the symbolic curve result."
+              "description": "Optional number or SymPy-compatible parameter value at which T, N, and B are substituted; omit for symbolic vectors."
             }
           },
           "required": [
@@ -353,7 +353,7 @@
       "type": "function",
       "function": {
         "name": "surface_christoffel_symbols",
-        "description": "Compute the nonzero Christoffel symbols of the second kind for a regular parameterized surface. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: differential geometry. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_uv, y_uv, z_uv.",
+        "description": "Use this tool when the nonzero Christoffel symbols of the second kind for the induced metric of r(u,v)=(x(u,v), y(u,v), z(u,v)) are required. It computes Gamma^k_ij from the metric g_ij=r_i dot r_j and returns only symbolically nonzero entries. Do not manually differentiate the metric or invert it before calling this tool. Returns: An object mapping keys such as Gamma^1_11 to normalized symbolic strings; only nonzero entries are included. Returns None when an expression cannot be parsed or the metric is not invertible. Conditions: the coordinate formulas must define a nondegenerate induced metric on the intended domain.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -366,7 +366,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The x-coordinate expression of the parameterized surface r(u, v)."
+              "description": "The x(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var."
             },
             "y_uv": {
               "anyOf": [
@@ -377,7 +377,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The y-coordinate expression of the parameterized surface r(u, v)."
+              "description": "The y(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var."
             },
             "z_uv": {
               "anyOf": [
@@ -388,16 +388,16 @@
                   "type": "string"
                 }
               ],
-              "description": "The z-coordinate expression of the parameterized surface r(u, v)."
+              "description": "The z(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var."
             },
             "u_var": {
               "type": "string",
-              "description": "The name of the first surface parameter variable.",
+              "description": "The first surface parameter symbol; defaults to \"u\".",
               "default": "u"
             },
             "v_var": {
               "type": "string",
-              "description": "The name of the second surface parameter variable.",
+              "description": "The second surface parameter symbol; defaults to \"v\".",
               "default": "v"
             }
           },
@@ -414,7 +414,7 @@
       "type": "function",
       "function": {
         "name": "surface_first_fundamental_form",
-        "description": "Compute the E, F, and G coefficients of the first fundamental form of a parameterized surface. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: differential geometry. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_uv, y_uv, z_uv.",
+        "description": "Use this tool when the first fundamental form coefficients of r(u,v)=(x(u,v), y(u,v), z(u,v)) are required. It computes E=r_u dot r_u, F=r_u dot r_v, and G=r_v dot r_v. Do not manually differentiate the surface or form these dot products before calling this tool. Returns: An object with string fields E, F, and G, or None when an expression cannot be parsed. Conditions: all three coordinate formulas must use the declared parameter symbols consistently.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -427,7 +427,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The x-coordinate expression of the parameterized surface r(u, v)."
+              "description": "The x(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var."
             },
             "y_uv": {
               "anyOf": [
@@ -438,7 +438,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The y-coordinate expression of the parameterized surface r(u, v)."
+              "description": "The y(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var."
             },
             "z_uv": {
               "anyOf": [
@@ -449,16 +449,16 @@
                   "type": "string"
                 }
               ],
-              "description": "The z-coordinate expression of the parameterized surface r(u, v)."
+              "description": "The z(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var."
             },
             "u_var": {
               "type": "string",
-              "description": "The name of the first surface parameter variable.",
+              "description": "The first surface parameter symbol; defaults to \"u\".",
               "default": "u"
             },
             "v_var": {
               "type": "string",
-              "description": "The name of the second surface parameter variable.",
+              "description": "The second surface parameter symbol; defaults to \"v\".",
               "default": "v"
             }
           },
@@ -475,7 +475,7 @@
       "type": "function",
       "function": {
         "name": "surface_gauss_mean_curvature",
-        "description": "Compute Gaussian curvature K and mean curvature H of a regular parameterized surface. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: differential geometry. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_uv, y_uv, z_uv.",
+        "description": "Use this tool when Gaussian curvature K and mean curvature H of r(u,v)=(x(u,v), y(u,v), z(u,v)) are required. It computes K=(L*N-M**2)/(E*G-F**2) and H=(E*N+G*L-2*F*M)/(2*(E*G-F**2)) using the normal r_u cross r_v. Do not manually form the fundamental forms or curvature formulas before calling this tool. Returns: An object with string fields K and H, or None when an expression cannot be parsed or the surface metric is degenerate. Conditions: r_u cross r_v and E*G-F**2 must be nonzero on the intended domain; H follows the normal r_u cross r_v.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -488,7 +488,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The x-coordinate expression of the parameterized surface r(u, v)."
+              "description": "The x(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var."
             },
             "y_uv": {
               "anyOf": [
@@ -499,7 +499,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The y-coordinate expression of the parameterized surface r(u, v)."
+              "description": "The y(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var."
             },
             "z_uv": {
               "anyOf": [
@@ -510,16 +510,16 @@
                   "type": "string"
                 }
               ],
-              "description": "The z-coordinate expression of the parameterized surface r(u, v)."
+              "description": "The z(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var."
             },
             "u_var": {
               "type": "string",
-              "description": "The name of the first surface parameter variable.",
+              "description": "The first surface parameter symbol; defaults to \"u\".",
               "default": "u"
             },
             "v_var": {
               "type": "string",
-              "description": "The name of the second surface parameter variable.",
+              "description": "The second surface parameter symbol; defaults to \"v\".",
               "default": "v"
             }
           },
@@ -536,7 +536,7 @@
       "type": "function",
       "function": {
         "name": "surface_second_fundamental_form",
-        "description": "Compute the L, M, and N coefficients of the second fundamental form of a regular parameterized surface. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: differential geometry. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: x_uv, y_uv, z_uv.",
+        "description": "Use this tool when the second fundamental form coefficients of r(u,v)=(x(u,v), y(u,v), z(u,v)) are required. It uses the oriented unit normal n=(r_u cross r_v)/||r_u cross r_v|| and computes L=r_uu dot n, M=r_uv dot n, and N=r_vv dot n. Do not manually differentiate the surface or choose a different normal orientation before calling this tool. Returns: An object with string fields L, M, and N, or None when an expression cannot be parsed or r_u cross r_v is identically zero. Conditions: the surface must be regular on the intended domain, and the returned signs use the normal r_u cross r_v.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -549,7 +549,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The x-coordinate expression of the parameterized surface r(u, v)."
+              "description": "The x(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var."
             },
             "y_uv": {
               "anyOf": [
@@ -560,7 +560,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The y-coordinate expression of the parameterized surface r(u, v)."
+              "description": "The y(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var."
             },
             "z_uv": {
               "anyOf": [
@@ -571,16 +571,16 @@
                   "type": "string"
                 }
               ],
-              "description": "The z-coordinate expression of the parameterized surface r(u, v)."
+              "description": "The z(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var."
             },
             "u_var": {
               "type": "string",
-              "description": "The name of the first surface parameter variable.",
+              "description": "The first surface parameter symbol; defaults to \"u\".",
               "default": "u"
             },
             "v_var": {
               "type": "string",
-              "description": "The name of the second surface parameter variable.",
+              "description": "The second surface parameter symbol; defaults to \"v\".",
               "default": "v"
             }
           },
@@ -602,12 +602,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: x_expr, y_expr."
+        "x_expr and y_expr must be parseable in the same parameter, and the intended curve segment must have nonzero speed."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "description": "The symbolic curvature as a normalized string, or None when an expression cannot be parsed."
       }
     },
     "line_integral_scalar": {
@@ -617,12 +616,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: field, parameterization, parameter, lower, upper."
+        "field and every coordinate must be parseable, parameterization must be ordered by coordinate, and lower and upper must define the intended parameter interval."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "description": "The exact scalar line integral as a normalized string, or None when the field, curve, or bounds cannot be parsed."
       }
     },
     "space_curve_arc_length": {
@@ -632,12 +630,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: x_expr, y_expr, z_expr."
+        "all coordinates and endpoints must be parseable and the intended curve must have a defined speed on the interval."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "description": "The exact arc length as a normalized symbolic string, or None when a coordinate or endpoint cannot be parsed."
       }
     },
     "space_curve_curvature_torsion": {
@@ -647,12 +644,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: x_expr, y_expr, z_expr."
+        "the curve must have nonzero speed and nonzero ||r' cross r''|| wherever curvature and torsion are interpreted."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+        "description": "An object with string fields kappa and torsion, or None when an input cannot be parsed."
       }
     },
     "space_curve_frenet_frame": {
@@ -662,12 +658,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: x_expr, y_expr, z_expr."
+        "||r'|| and ||r' cross r''|| must be nonzero on the intended evaluation set."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+        "description": "An object with string fields T, N, and B containing column-matrix vectors, or None when an input cannot be parsed or the curve is non-regular."
       }
     },
     "surface_christoffel_symbols": {
@@ -677,12 +672,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: x_uv, y_uv, z_uv."
+        "the coordinate formulas must define a nondegenerate induced metric on the intended domain."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+        "description": "An object mapping keys such as Gamma^1_11 to normalized symbolic strings; only nonzero entries are included. Returns None when an expression cannot be parsed or the metric is not invertible."
       }
     },
     "surface_first_fundamental_form": {
@@ -692,12 +686,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: x_uv, y_uv, z_uv."
+        "all three coordinate formulas must use the declared parameter symbols consistently."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+        "description": "An object with string fields E, F, and G, or None when an expression cannot be parsed."
       }
     },
     "surface_gauss_mean_curvature": {
@@ -707,12 +700,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: x_uv, y_uv, z_uv."
+        "r_u cross r_v and E*G-F**2 must be nonzero on the intended domain; H follows the normal r_u cross r_v."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+        "description": "An object with string fields K and H, or None when an expression cannot be parsed or the surface metric is degenerate."
       }
     },
     "surface_second_fundamental_form": {
@@ -722,12 +714,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: x_uv, y_uv, z_uv."
+        "the surface must be regular on the intended domain, and the returned signs use the normal r_u cross r_v."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+        "description": "An object with string fields L, M, and N, or None when an expression cannot be parsed or r_u cross r_v is identically zero."
       }
     }
   }

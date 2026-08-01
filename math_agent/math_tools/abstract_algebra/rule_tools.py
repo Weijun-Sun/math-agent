@@ -40,7 +40,7 @@ def rule_number_theory_arithmetic(
     problem: str,
 ) -> dict[str, Any] | None:
     """Description:
-    Parse and solve exactly one short explicit integer-arithmetic request: gcd of two integers, a modular inverse, a CRT system, Euler's totient, or modular exponentiation.
+    Use this tool whenever one short explicit text request asks for exactly one supported integer-arithmetic operation: gcd, modular inverse, CRT, Euler's totient, or modular exponentiation. Do not manually parse or solve the arithmetic, and do not pass multi-step or ambiguous problems. Treat a returned final_answer as authoritative for the parsed operation; a missing result means the text was not safely recognized.
 
     Args:
         problem: A short textual calculation using a supported explicit form such as gcd(a,b), modular inverse of a mod m, x congruent to r mod m, varphi(n), or base^exponent mod modulus.
@@ -57,7 +57,7 @@ def rule_finite_field_generator_count(
     extension_field_order: int,
 ) -> dict[str, Any] | None:
     """Description:
-    Count elements that generate a finite extension field over a stated base field by Mobius inversion.
+    Use this tool whenever the exact number of elements generating a stated finite-field extension F_Q over F_q is required. Do not manually apply Mobius inversion, count candidate elements, or infer the extension degree before calling this tool. Treat the returned final_answer as the authoritative generator count when the two field orders define a valid proper extension.
 
     Args:
         base_field_order: The prime-power order q of the base field F_q, for example 2 for F_2.
@@ -80,7 +80,7 @@ def rule_cyclic_group_generator_count(
     order: int,
 ) -> dict[str, Any] | None:
     """Description:
-    Compute the number of generators of a finite cyclic group of known order using Euler's totient.
+    Use this tool whenever the exact number of generators of a finite cyclic group with a stated positive order is required. Do not manually compute Euler's totient or enumerate group elements before calling this tool. Treat the returned final_answer as the authoritative generator count for the stated cyclic-group order.
 
     Args:
         order: The positive integer order n of the finite cyclic group C_n.
@@ -102,7 +102,7 @@ def rule_zn_unit_count(
     modulus: int,
 ) -> dict[str, Any] | None:
     """Description:
-    Compute the number of units in the quotient ring Z/nZ using Euler's totient.
+    Use this tool whenever the exact number of units in the quotient ring Z/nZ is required for a stated positive modulus. Do not manually compute Euler's totient or enumerate residue classes before calling this tool. Treat the returned final_answer as the authoritative unit count for the stated modulus.
 
     Args:
         modulus: The positive integer modulus n defining the quotient ring Z/nZ.

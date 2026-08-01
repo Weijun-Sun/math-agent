@@ -17,7 +17,7 @@ def rule_elementary_calculus(
         subject: The routed subject label attached to a successful structured result.
 
     Returns:
-        A structured calculus result as a JSON object, or None when the rule cannot parse the problem.
+        A structured calculus result, or None when the rule cannot parse the problem.
     """
 
     from math_agent.rule_tools.rule_solvers import solve_problem_by_rule

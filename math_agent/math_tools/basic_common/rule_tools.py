@@ -14,12 +14,12 @@ def rule_solve_by_priority(
     Run deterministic rule solvers in the requested priority order.
 
     Args:
-        problem: The complete mathematical problem text to parse with deterministic rules.
-        subject: The routed subject label attached to a successful structured result.
-        rule_priority: An optional ordered JSON array of deterministic rule names to try first.
+        problem: The complete mathematical problem text passed to the deterministic rule solver.
+        subject: The routed subject label attached to a successful result; use a stable category name.
+        rule_priority: An optional ordered sequence of rule names to try first; omit it to use the solver default order.
 
     Returns:
-        A structured rule result as a JSON object, or None when no deterministic rule applies.
+        A structured rule-result mapping, or None when no deterministic rule applies.
     """
 
     from math_agent.rule_tools.rule_solvers import solve_problem_by_priority

@@ -1,4 +1,4 @@
-"""Discrete Mathematics tools (????)."""
+"""Deterministic tools for finite sets, relations, graphs, logic, and counting."""
 
 from __future__ import annotations
 
@@ -11,13 +11,13 @@ import sympy
 
 def set_union(sets: Sequence[Iterable[Any]]) -> set[Any]:
     """Description:
-    Return the union of a JSON array of finite sets.
+    Use when the union of explicit finite sets is required. Do not manually remove duplicates before calling this tool.
 
     Args:
-        sets: A JSON array of finite sets, where each set is represented by a JSON array of elements.
+        sets: An outer array of finite sets; each inner array is one set of scalar elements.
 
     Returns:
-        A JSON array containing the distinct computed elements described above.
+        A set of every distinct input element; the dispatcher returns it as an order-independent array.
     """
 
     result: set[Any] = set()
@@ -27,13 +27,13 @@ def set_union(sets: Sequence[Iterable[Any]]) -> set[Any]:
 
 def set_intersection(sets: Sequence[Iterable[Any]]) -> set[Any]:
     """Description:
-    Return the intersection of a JSON array of finite sets.
+    Use when the common elements of explicit finite sets are required. Do not manually compare the sets before calling this tool.
 
     Args:
-        sets: A JSON array of finite sets, where each set is represented by a JSON array of elements.
+        sets: An outer array of finite sets; each inner array is one set of scalar elements. An empty outer array is allowed.
 
     Returns:
-        A JSON array containing the distinct computed elements described above.
+        A set of elements present in every input set; an empty outer array returns an empty set.
     """
 
     if not sets:
@@ -45,73 +45,92 @@ def set_intersection(sets: Sequence[Iterable[Any]]) -> set[Any]:
 
 def set_difference(a: Iterable[Any], b: Iterable[Any]) -> set[Any]:
     """Description:
-    Return all elements in the first finite set that are absent from the second.
+    Use when the set difference A minus B is required for two explicit finite sets. Do not manually remove elements before calling this tool.
 
     Args:
-        a: A JSON array representing the set from which elements are removed.
-        b: A JSON array representing the set of elements to remove from a.
+        a: An array of scalar elements representing set A, the minuend in A minus B.
+        b: An array of scalar elements representing set B, whose elements are removed from A.
 
     Returns:
-        A JSON array containing the distinct computed elements described above.
+        A set of elements in A but not B; the dispatcher returns an order-independent array.
     """
 
     return set(a) - set(b)
 
-def relation_properties(elements: Iterable[Any], relation: Iterable[tuple[Any, Any]]) -> dict[str, bool]:
+def relation_properties(elements: Sequence[Any], relation: Sequence[Sequence[Any]]) -> dict[str, bool]:
     """Description:
-    Determine whether a finite binary relation is reflexive, symmetric, transitive, and an equivalence relation.
+    Use when the reflexivity, symmetry, transitivity, and equivalence status of one explicit finite binary relation must be checked. Do not infer these properties from a partial relation before calling this tool.
 
     Args:
-        elements: A JSON array containing the elements of the finite underlying set.
-        relation: A JSON array of ordered pairs; each pair is a two-element array [first, second].
+        elements: An array containing the complete finite base set on which the relation is evaluated.
+        relation: An array of ordered pairs; each pair must be exactly [first, second].
 
     Returns:
-        A JSON object containing the computed fields described above.
+        Boolean fields reflexive, symmetric, transitive, and equivalence.
     """
 
     elems = set(elements)
-    rel = set(relation)
+    rel = {tuple(pair) for pair in relation}
     reflexive = all((x, x) in rel for x in elems)
     symmetric = all((b, a) in rel for a, b in rel)
     transitive = all((a, d) in rel for a, b in rel for c, d in rel if b == c)
     return {"reflexive": reflexive, "symmetric": symmetric, "transitive": transitive, "equivalence": reflexive and symmetric and transitive}
 
-def function_properties(domain: Iterable[Any], codomain: Iterable[Any], mapping: dict[Any, Any]) -> dict[str, bool]:
+def function_properties(
+    domain: Sequence[Any],
+    codomain: Sequence[Any],
+    mapping_keys: Sequence[str],
+    mapping_values: Sequence[Any],
+) -> dict[str, bool]:
     """Description:
-    Determine whether a finite mapping is well-defined, injective, surjective, and bijective.
+    Use when an explicit finite function must be checked for well-definedness, injectivity, surjectivity, and bijectivity. Do not assume the function is valid before calling this tool.
 
     Args:
-        domain: A JSON array containing the finite domain elements of the mapping.
-        codomain: A JSON array containing the finite codomain elements of the mapping.
-        mapping: A JSON object mapping each domain element, represented as a string key, to its image.
+        domain: An array of finite domain elements. Each element is matched to mapping_keys after conversion to its string form.
+        codomain: An array containing the finite codomain elements; every mapping image must belong to this set.
+        mapping_keys: An array of string keys aligned with mapping_values. It must contain each domain element exactly once after string conversion.
+        mapping_values: An array of scalar function images aligned by position with mapping_keys. Its length must equal the length of mapping_keys.
 
     Returns:
-        A JSON object containing the computed fields described above.
+        Boolean fields well_defined, injective, surjective, and bijective.
     """
 
     dom = set(domain)
     cod = set(codomain)
-    images = [mapping.get(x) for x in dom]
-    well_defined = None not in images and set(images) <= cod
+    keys = list(mapping_keys)
+    values = list(mapping_values)
+    mapping = dict(zip(keys, values)) if len(keys) == len(values) else {}
+    images = [mapping.get(str(x)) for x in dom]
+    keys_are_unique = len(keys) == len(set(keys))
+    complete_mapping = len(keys) == len(dom) and keys_are_unique and set(keys) == {str(x) for x in dom}
+    if not complete_mapping:
+        images = []
+    well_defined = complete_mapping and None not in images and set(images) <= cod
     injective = well_defined and len(set(images)) == len(images)
     surjective = well_defined and set(images) == cod
     return {"well_defined": well_defined, "injective": injective, "surjective": surjective, "bijective": injective and surjective}
 
-def truth_table(expression: Any, variables: Sequence[str]) -> list[dict[str, Any]] | None:
+def truth_table(expression: str, variables: Sequence[str]) -> list[dict[str, Any]] | None:
     """Description:
-    Generate every Boolean assignment and truth value for a propositional expression.
+    Use when the complete truth table of one propositional Boolean expression is required. Do not manually enumerate assignments or evaluate the expression before calling this tool.
 
     Args:
-        expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        variables: A JSON array of variable names in the exact order expected by the operation.
+        expression: A SymPy-compatible Boolean expression using the supplied variable names and operators such as &, |, and ~.
+        variables: An array of distinct variable names; include every symbol used in expression. This order controls row columns.
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        A list of 2^m rows. Each row has one boolean field for every supplied
+        variable and a boolean value field. Returns None when the expression
+        cannot be parsed or Boolean evaluation fails.
     """
 
     try:
+        if len(set(variables)) != len(variables):
+            return None
         symbols = [sympy.Symbol(var) for var in variables]
         expr = sympy.sympify(expression)
+        if not {str(symbol) for symbol in expr.free_symbols}.issubset(set(variables)):
+            return None
         rows = []
         for values in sympy.utilities.iterables.product([False, True], repeat=len(symbols)):
             assignment = dict(zip(symbols, values))
@@ -124,69 +143,73 @@ def truth_table(expression: Any, variables: Sequence[str]) -> list[dict[str, Any
 
 def combination_count(n: int, k: int) -> int:
     """Description:
-    Compute C(n,k).
+    Use when the exact number of unordered selections of k distinct objects from n objects is required. Do not manually evaluate the binomial coefficient before calling this tool.
 
     Args:
-        n: The non-negative total number n of distinct objects.
-        k: The number k of selected objects, with 0 <= k <= n.
+        n: A non-negative integer n, the total number of distinct available objects.
+        k: An integer k, the number of selected objects; it must satisfy 0 <= k <= n.
 
     Returns:
-        The computed integer result.
+        The exact integer binomial coefficient C(n,k).
     """
 
     return comb(n, k)
 
 def permutation_count(n: int, k: int) -> int:
     """Description:
-    Compute P(n,k).
+    Use when the exact number of ordered selections of k distinct objects from n objects is required. Do not manually evaluate the falling factorial before calling this tool.
 
     Args:
-        n: The non-negative total number n of distinct objects.
-        k: The number k of ordered selections, with 0 <= k <= n.
+        n: A non-negative integer n, the total number of distinct available objects.
+        k: An integer k, the number of ordered selections; it must satisfy 0 <= k <= n.
 
     Returns:
-        The computed integer result.
+        The exact integer P(n,k) = n!/(n-k)!.
     """
 
     return perm(n, k)
 
 def multiset_combination_count(n: int, k: int) -> int:
     """Description:
-    Count multiset combination outcomes.
+    Use when selecting k objects from n types with unlimited repetition and without regard to order. Do not manually evaluate the stars-and-bars count before calling this tool.
 
     Args:
-        n: The positive number n of available object types.
-        k: The non-negative number k of objects selected with repetition.
+        n: A positive integer n, the number of available object types.
+        k: A non-negative integer k, the total number selected with unlimited repetition and without regard to order.
 
     Returns:
-        The computed integer result.
+        The exact integer C(n+k-1,k).
     """
 
     return comb(n + k - 1, k)
 
 def inclusion_exclusion_counts(counts: Sequence[int]) -> int:
     """Description:
-    Compute a finite union size from inclusion-exclusion totals ordered by intersection degree.
+    Use when all inclusion-exclusion intersection totals are already known and only their alternating sum is required. Do not derive missing intersection sizes or parse a raw counting problem here.
 
     Args:
-        counts: A JSON array of inclusion-exclusion totals ordered by intersection degree: singles, pairs, triples, and so on.
+        counts: An array [S1, S2, S3, ...], where Si is the sum of all i-wise intersection sizes; the tool returns S1-S2+S3-... .
 
     Returns:
-        The computed integer result.
+        The exact integer alternating sum S1 - S2 + S3 - ... . An empty
+        input sequence returns 0.
     """
 
     return sum(((-1) ** idx) * value for idx, value in enumerate(counts))
 
 def graph_adjacency(edges: Iterable[tuple[Any, Any]], directed: bool = False) -> dict[Any, set[Any]]:
     """Description:
-    Build an adjacency mapping from a finite edge list for a directed or undirected graph.
+    Use when an adjacency mapping is required for an explicit finite graph. Do not infer missing edges or compute another graph property before calling this tool.
 
     Args:
-        edges: A JSON array of graph edges; each edge is a two-element array [source, target].
-        directed: Whether each edge is directed. Use false for an undirected graph.
+        edges: An array of edges; each edge must be exactly [source, target], using scalar vertex labels.
+        directed: Set true for source-to-target adjacency only; set false to add both directions for an undirected graph. Defaults to false.
 
     Returns:
-        A JSON object containing the computed fields described above.
+        A mapping from each encountered vertex to its neighbor set. For an
+        undirected graph, every edge [a, b] appears as both a -> b and b -> a;
+        for a directed graph only a -> b is added. The dispatcher serializes
+        neighbor sets as arrays.
     """
 
     graph: dict[Any, set[Any]] = {}
@@ -199,14 +222,16 @@ def graph_adjacency(edges: Iterable[tuple[Any, Any]], directed: bool = False) ->
 
 def is_connected(edges: Iterable[tuple[Any, Any]], nodes: Iterable[Any] | None = None) -> bool:
     """Description:
-    Check whether every supplied node belongs to one connected component of an undirected graph.
+    Use when connectivity of an explicit undirected graph must be checked. Do not use this for directed reachability or weighted connectivity.
 
     Args:
-        edges: A JSON array of graph edges; each edge is a two-element array [source, target].
-        nodes: An optional JSON array containing every graph node, including isolated nodes.
+        edges: An array of undirected edges; each edge must be exactly [source, target], using scalar vertex labels.
+        nodes: Optional array containing the complete vertex set, including isolated vertices. Omit it to infer vertices from edges.
 
     Returns:
-        A Boolean result indicating whether the stated condition holds.
+        True exactly when every supplied vertex lies in one connected
+        component. If nodes is omitted, vertices are inferred from edges; an
+        empty explicit vertex set returns True.
     """
 
     graph = graph_adjacency(edges)
@@ -226,15 +251,17 @@ def is_connected(edges: Iterable[tuple[Any, Any]], nodes: Iterable[Any] | None =
 
 def shortest_path_unweighted(edges: Iterable[tuple[Any, Any]], start: Any, target: Any) -> list[Any] | None:
     """Description:
-    Return a shortest node path between two vertices in an unweighted graph.
+    Use when one shortest path is required in an explicit unweighted undirected graph. Do not use for weighted edges or directed reachability.
 
     Args:
-        edges: A JSON array of graph edges; each edge is a two-element array [source, target].
-        start: The lower summation index or starting value, written as a number or a SymPy-compatible expression.
-        target: The destination node whose shortest path from start is requested.
+        edges: An array of undirected edges; each edge must be exactly [source, target], using scalar vertex labels.
+        start: The starting vertex label; this is not a summation index or symbolic expression.
+        target: The destination vertex label whose shortest path from start is requested.
 
     Returns:
-        A JSON array containing the computed values described above, or None when the input cannot be parsed or the operation is not applicable.
+        A vertex list from start to target with minimum edge count, including
+        both endpoints, or None if no path exists. If start equals target, the
+        result is [start].
     """
 
     graph = graph_adjacency(edges)
@@ -252,13 +279,13 @@ def shortest_path_unweighted(edges: Iterable[tuple[Any, Any]], start: Any, targe
 
 def euler_planar_edge_bound(vertices: int) -> int | None:
     """Description:
-    Return the edge upper bound 3*v - 6 for a simple connected planar graph with v >= 3.
+    Use when the standard Euler edge upper bound for a simple connected planar graph with at least three vertices is required. Do not apply it to graphs with loops, multiple edges, or disconnected graphs without separate handling.
 
     Args:
-        vertices: The number of vertices in the simple connected planar graph.
+        vertices: An integer v, the number of vertices; use v >= 3 for the simple connected planar graph bound.
 
     Returns:
-        The computed integer result, or None when the input cannot be parsed or the operation is not applicable.
+        The integer 3v - 6, or None when v < 3.
     """
 
     if vertices < 3:
@@ -267,13 +294,13 @@ def euler_planar_edge_bound(vertices: int) -> int | None:
 
 def cayley_tree_count(n: int) -> int:
     """Description:
-    Count cayley tree outcomes.
+    Use Cayley's formula when the number of labeled trees on exactly n labeled vertices is required. Do not use this for unlabeled trees or forests.
 
     Args:
-        n: The positive number n of labeled vertices.
+        n: A positive integer n; the graph has exactly n distinct labeled vertices.
 
     Returns:
-        The computed integer result.
+        The integer n^(n-2) for n >= 2, with value 1 for n = 1.
     """
 
     if n < 1:
@@ -282,13 +309,13 @@ def cayley_tree_count(n: int) -> int:
 
 def fibonacci_number(n: int) -> int:
     """Description:
-    Return F_n for the Fibonacci sequence with F_0 = 0 and F_1 = 1.
+    Use when the exact nth Fibonacci number is required under the convention F_0 = 0 and F_1 = 1. Do not use a different indexing convention.
 
     Args:
-        n: The non-negative Fibonacci index n, with F_0 = 0 and F_1 = 1.
+        n: A non-negative integer index n under the convention F_0 = 0 and F_1 = 1.
 
     Returns:
-        The computed integer result.
+        The exact integer F_n.
     """
 
     if n < 0:
@@ -300,15 +327,15 @@ def fibonacci_number(n: int) -> int:
 
 def recurrence_linear_first_order(c: int, d: int, a0: int = 0) -> str:
     """Description:
-    Return a closed form for the recurrence a_n = c*a_(n-1) + d with initial value a_0.
+    Use when the closed form of the first-order affine recurrence a_n = c*a_(n-1) + d for n >= 1 is required. Do not use for a different order, index origin, or nonconstant coefficients.
 
     Args:
-        c: The multiplier c in a_n = c*a_(n-1) + d.
-        d: The additive constant d in a_n = c*a_(n-1) + d.
-        a0: The initial recurrence value a_0.
+        c: An integer c, the multiplier of a_(n-1) in a_n = c*a_(n-1) + d.
+        d: An integer d, the constant term in a_n = c*a_(n-1) + d.
+        a0: An integer a0 equal to the initial value a_0; defaults to 0.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string.
+        A symbolic string giving the closed form for a_n.
     """
 
     if c == 1:

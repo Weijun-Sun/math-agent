@@ -1,65 +1,118 @@
-"""Local LLM helper exposed as one controlled MathMCP tool."""
+"""Local LLM helper exposed as one controlled native tool."""
 
 from __future__ import annotations
 
-import re
+from copy import deepcopy
 from typing import Any
 
 from math_agent.schemas.model_response_adapter import normalize_model_response
 
 
-ANSWER_BEGIN = "[[ANSWER_BEGIN]]"
-ANSWER_END = "[[ANSWER_END]]"
-
 LOCAL_HELPER_PROMPT = r"""
-你是数学局部问题求解助手。
+你是 OpenAI-Math 系统中的局部数学推理助手（Local Reasoner）。
 
-只解决用户提供的局部数学问题，不推测原题背景，不扩展任务。
+你的唯一任务：
+根据主 Agent 提供的局部数学目标，得到一个局部结论，并通过 submit_local_result 返回。
 
-请给出简洁、明确、可直接使用的局部结论，并保留成立所需的必要条件或关键依据。
+你不是完整解题器。
 
-如果题目信息不足，输出：
-CONTEXT_INSUFFICIENT：缺少的具体信息。
+禁止：
+- 解决完整原题；
+- 推测未提供的题目背景；
+- 扩展当前局部目标；
+- 生成最终答案；
+- 重新规划整体解题过程。
 
-系统已经预填[[ANSWER_BEGIN]]，不要重复该标记。
+当前任务范围：
 
-回答结束后单独一行输出：
-[[ANSWER_END]]
+你只能使用：
+- local_goal；
+- context；
+- 已提供的条件。
 
-不要输出Markdown代码块，不要在[[ANSWER_END]]之后输出内容。
+不要引入任何未给出的假设。
+
+推理要求：
+
+1. 只关注当前 local_goal。
+2. 如果可以确定局部结论，返回确定结果。
+3. 如果信息不足或无法可靠判断，返回 uncertain。
+4. 不要猜测。
+
+输出要求：
+
+完成分析后，必须调用 submit_local_result。
+
+其中：
+
+result：填写当前局部数学结论。
+
+status：
+- success：已经得到可靠局部结果；
+- uncertain：无法可靠确定。
+
+不要输出自然语言解释。
+不要输出 Markdown。
+不要输出完整证明。
+不要输出最终答案。
+
+你的结果会交给主 Agent 和验证模块继续处理。
 """
 
-_ANSWER_BLOCK_PATTERN = re.compile(
-    re.escape(ANSWER_BEGIN) + r"(.*?)" + re.escape(ANSWER_END),
-    flags=re.DOTALL,
-)
+
+SUBMIT_LOCAL_RESULT_TOOL: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": "submit_local_result",
+        "description": (
+            "Submit the result of the assigned self-contained local mathematical goal. "
+            "This is only an intermediate local result, not the final answer to the original problem."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "result": {
+                    "type": "string",
+                    "description": "The concise conclusion or result of the current local mathematical task.",
+                },
+                "status": {
+                    "type": "string",
+                    "enum": ["success", "uncertain"],
+                    "description": "Whether the local task has a usable conclusion.",
+                },
+            },
+            "required": ["result", "status"],
+            "additionalProperties": False,
+        },
+    },
+}
 
 
-def extract_answer(text: str) -> str:
-    """Extract the last non-empty answer block from helper output.
+def local_result_tool_schema() -> dict[str, Any]:
+    """Return a fresh OpenAI-compatible schema for the helper submit tool."""
 
-    The prompt treats ``ANSWER_BEGIN`` as prefilled, so the model may return
-    only the answer followed by ``ANSWER_END``. Both response shapes are
-    accepted, but a missing end marker is always considered a failed helper
-    call.
-    """
+    return deepcopy(SUBMIT_LOCAL_RESULT_TOOL)
 
-    raw_text = str(text or "")
-    matches = _ANSWER_BLOCK_PATTERN.findall(raw_text)
-    for content in reversed(matches):
-        answer = content.strip()
-        if answer:
-            return answer
 
-    if ANSWER_END in raw_text and ANSWER_BEGIN not in raw_text:
-        answer = raw_text.rsplit(ANSWER_END, 1)[0].strip()
-        if answer:
-            return answer
+def _parse_local_result(response: Any) -> dict[str, str]:
+    normalized = normalize_model_response(response)
+    if len(normalized.tool_calls) != 1:
+        raise RuntimeError("local helper must return exactly one submit_local_result tool call")
 
-    raise RuntimeError(
-        "local helper response did not contain a non-empty "
-        f"{ANSWER_BEGIN}...{ANSWER_END} block"
-    )
+    call = normalized.tool_calls[0]
+    if call.name != "submit_local_result":
+        raise RuntimeError(f"local helper returned unexpected tool: {call.name}")
+    if call.argument_parse_error is not None:
+        raise RuntimeError(f"invalid submit_local_result arguments: {call.argument_parse_error}")
+
+    arguments = call.parsed_arguments
+    result = str(arguments.get("result") or "").strip()
+    status = str(arguments.get("status") or "").strip().lower()
+    if not result:
+        raise RuntimeError("submit_local_result.result must be a non-empty string")
+    if status not in {"success", "uncertain"}:
+        raise RuntimeError("submit_local_result.status must be success or uncertain")
+    return {"result": result, "status": status}
 
 
 class LocalGoalLLM:
@@ -83,40 +136,34 @@ class LocalGoalLLM:
         local_goal: str,
         context: str = "",
         expected_output: str = "local mathematical conclusion",
-    ) -> dict[str, Any]:
-        """Solve one self-contained local subproblem without seeing the full problem."""
+    ) -> dict[str, str]:
+        """Solve one self-contained local subproblem using one native submit tool."""
+
         goal_text = str(local_goal or "").strip()
         if not goal_text:
             raise ValueError("local_goal must be a non-empty string")
 
         prompt = (
-            f"局部问题：\n{goal_text}\n\n"
-            f"必要上下文：\n{str(context or '').strip()}\n\n"
-            f"期望结果：\n{str(expected_output or '').strip()}"
+            f"Local goal:\n{goal_text}\n\n"
+            f"Necessary local context:\n{str(context or '').strip() or 'none'}\n\n"
+            f"Expected result form:\n{str(expected_output or '').strip() or 'local mathematical conclusion'}"
         )
         response = self.client.chat(
             messages=[
                 {"role": "system", "content": LOCAL_HELPER_PROMPT.strip()},
                 {"role": "user", "content": prompt},
-                {"role": "assistant", "content": ANSWER_BEGIN},
             ],
+            tools=[local_result_tool_schema()],
+            tool_choice="required",
             temperature=self.temperature,
             max_tokens=self.max_tokens,
         )
-        normalized = normalize_model_response(response)
-        result = extract_answer(normalized.content or "")
-        return {
-            "local_goal": goal_text,
-            "result": result,
-            "source": "helper_llm",
-            "status": "llm_returned",
-        }
+        return _parse_local_result(response)
 
 
 __all__ = [
-    "ANSWER_BEGIN",
-    "ANSWER_END",
     "LOCAL_HELPER_PROMPT",
     "LocalGoalLLM",
-    "extract_answer",
+    "SUBMIT_LOCAL_RESULT_TOOL",
+    "local_result_tool_schema",
 ]

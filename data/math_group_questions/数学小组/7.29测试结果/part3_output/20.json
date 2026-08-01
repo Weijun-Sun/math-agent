@@ -1,0 +1,312 @@
+{
+  "idx": 20,
+  "status": "success",
+  "final_response": "命题：设{Xn}为随机变量序列，其特征函数φn(t)逐点收敛到函数φ(t)，且φ在t=0处连续。则存在随机变量X，使得X的特征函数为φ，且Xn依分布收敛到X。\n证明：证明分为四步：先由特征函数在0处的连续性及逐点收敛得到分布列的紧性；再用Prokhorov定理（或一维Helly选择定理）取出依分布收敛的子列；接着利用依分布收敛推出特征函数逐点收敛，从而确定极限随机变量的特征函数恰为φ；最后用子列论证说明全序列必依分布收敛到该极限。\n\n**第一步：证明{Xn}的分布列是紧的。**\n记F_n为X_n的分布函数，φ_n(t)=E[e^{itX_n}]=∫ e^{itx}dF_n(x)。对任意u>0，有如下经典不等式（参见Billingsley《Probability and Measure》第30节）：\n\\[ P(|X_n|\\ge 2/u)\\le \\frac{7}{u}\\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi_n(t)\\bigr)\\,dt. \\tag{1} \\]\n其中Re表示实部。由于|φ_n(t)|≤1，被积函数以2为界。由假设φ_n(t)→φ(t)对每个t成立，且|1-Re φ_n(t)|≤2，根据勒贝格控制收敛定理，对固定的u>0有\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi_n(t)\\bigr)\\,dt \\longrightarrow \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi(t)\\bigr)\\,dt,\\quad n\\to\\infty. \\]\n又因为φ在0处连续且φ(0)=1，故当u→0时\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi(t)\\bigr)\\,dt \\to 0. \\]\n于是，对任意ε>0，先取u>0足够小使得\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi(t)\\bigr)\\,dt < \\frac{\\varepsilon u}{14}. \\]\n再取N足够大，使得当n≥N时\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi_n(t)\\bigr)\\,dt < \\frac{\\varepsilon u}{7}. \\]\n代入(1)得，当n≥N时\n\\[ P(|X_n|\\ge 2/u)\\le \\frac{7}{u}\\cdot\\frac{\\varepsilon u}{7}=\\varepsilon. \\]\n对有限个n<N，由于每个X_n是随机变量，可取M_n使得P(|X_n|>M_n)<ε。令M=\\max\\{2/u,M_1,\\dots,M_{N-1}\\}，则对所有n都有P(|X_n|>M)<ε。故{X_n}的分布列是紧的。\n\n**第二步：取出收敛子列。**\n由紧性及Prokhorov定理（在一维情形下可用Helly选择定理），存在子列{X_{n_k}}及随机变量X，使得X_{n_k}依分布收敛到X，记作X_{n_k}\\Rightarrow X。\n\n**第三步：确定极限随机变量的特征函数。**\n若X_{n_k}\\Rightarrow X，则对任意固定的t∈ℝ，函数x\\mapsto e^{itx}是有界连续函数。依分布收敛的定义给出\n\\[ E[e^{itX_{n_k}}]\\longrightarrow E[e^{itX}],\\quad k\\to\\infty. \\]\n即φ_{n_k}(t)→φ_X(t)，其中φ_X是X的特征函数。但由题设φ_{n_k}(t)→φ(t)，故对所有t∈ℝ有φ_X(t)=φ(t)。因此φ确实是某个随机变量X的特征函数。\n\n**第四步：证明全序列依分布收敛到X。**\n假设X_n不依分布收敛到X，则存在有界连续函数f及ε>0，使得|E[f(X_n)]-E[f(X)]|≥ε对无穷多个n成立。取这些n构成子列{X_{m_j}}。由第一步，{X_{m_j}}仍是紧的，故存在进一步子列{X_{m_{j_l}}}依分布收敛到某个随机变量Y。同第三步的论证，Y的特征函数满足φ_Y(t)=φ(t)对所有t成立。由特征函数的唯一性（两个分布的特征函数相同则分布相同），Y与X同分布。于是X_{m_{j_l}}\\Rightarrow Y意味着E[f(X_{m_{j_l}})]→E[f(Y)]=E[f(X)]，这与|E[f(X_{m_j})]-E[f(X)]|≥ε矛盾。因此原序列必依分布收敛到X。\n\n综上，存在随机变量X，其特征函数为φ，且X_n依分布收敛到X。证毕。",
+  "structured_result": {
+    "final_answer": "命题：设{Xn}为随机变量序列，其特征函数φn(t)逐点收敛到函数φ(t)，且φ在t=0处连续。则存在随机变量X，使得X的特征函数为φ，且Xn依分布收敛到X。\n证明：证明分为四步：先由特征函数在0处的连续性及逐点收敛得到分布列的紧性；再用Prokhorov定理（或一维Helly选择定理）取出依分布收敛的子列；接着利用依分布收敛推出特征函数逐点收敛，从而确定极限随机变量的特征函数恰为φ；最后用子列论证说明全序列必依分布收敛到该极限。\n\n**第一步：证明{Xn}的分布列是紧的。**\n记F_n为X_n的分布函数，φ_n(t)=E[e^{itX_n}]=∫ e^{itx}dF_n(x)。对任意u>0，有如下经典不等式（参见Billingsley《Probability and Measure》第30节）：\n\\[ P(|X_n|\\ge 2/u)\\le \\frac{7}{u}\\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi_n(t)\\bigr)\\,dt. \\tag{1} \\]\n其中Re表示实部。由于|φ_n(t)|≤1，被积函数以2为界。由假设φ_n(t)→φ(t)对每个t成立，且|1-Re φ_n(t)|≤2，根据勒贝格控制收敛定理，对固定的u>0有\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi_n(t)\\bigr)\\,dt \\longrightarrow \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi(t)\\bigr)\\,dt,\\quad n\\to\\infty. \\]\n又因为φ在0处连续且φ(0)=1，故当u→0时\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi(t)\\bigr)\\,dt \\to 0. \\]\n于是，对任意ε>0，先取u>0足够小使得\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi(t)\\bigr)\\,dt < \\frac{\\varepsilon u}{14}. \\]\n再取N足够大，使得当n≥N时\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi_n(t)\\bigr)\\,dt < \\frac{\\varepsilon u}{7}. \\]\n代入(1)得，当n≥N时\n\\[ P(|X_n|\\ge 2/u)\\le \\frac{7}{u}\\cdot\\frac{\\varepsilon u}{7}=\\varepsilon. \\]\n对有限个n<N，由于每个X_n是随机变量，可取M_n使得P(|X_n|>M_n)<ε。令M=\\max\\{2/u,M_1,\\dots,M_{N-1}\\}，则对所有n都有P(|X_n|>M)<ε。故{X_n}的分布列是紧的。\n\n**第二步：取出收敛子列。**\n由紧性及Prokhorov定理（在一维情形下可用Helly选择定理），存在子列{X_{n_k}}及随机变量X，使得X_{n_k}依分布收敛到X，记作X_{n_k}\\Rightarrow X。\n\n**第三步：确定极限随机变量的特征函数。**\n若X_{n_k}\\Rightarrow X，则对任意固定的t∈ℝ，函数x\\mapsto e^{itx}是有界连续函数。依分布收敛的定义给出\n\\[ E[e^{itX_{n_k}}]\\longrightarrow E[e^{itX}],\\quad k\\to\\infty. \\]\n即φ_{n_k}(t)→φ_X(t)，其中φ_X是X的特征函数。但由题设φ_{n_k}(t)→φ(t)，故对所有t∈ℝ有φ_X(t)=φ(t)。因此φ确实是某个随机变量X的特征函数。\n\n**第四步：证明全序列依分布收敛到X。**\n假设X_n不依分布收敛到X，则存在有界连续函数f及ε>0，使得|E[f(X_n)]-E[f(X)]|≥ε对无穷多个n成立。取这些n构成子列{X_{m_j}}。由第一步，{X_{m_j}}仍是紧的，故存在进一步子列{X_{m_{j_l}}}依分布收敛到某个随机变量Y。同第三步的论证，Y的特征函数满足φ_Y(t)=φ(t)对所有t成立。由特征函数的唯一性（两个分布的特征函数相同则分布相同），Y与X同分布。于是X_{m_{j_l}}\\Rightarrow Y意味着E[f(X_{m_{j_l}})]→E[f(Y)]=E[f(X)]，这与|E[f(X_{m_j})]-E[f(X)]|≥ε矛盾。因此原序列必依分布收敛到X。\n\n综上，存在随机变量X，其特征函数为φ，且X_n依分布收敛到X。证毕。",
+    "answer": "命题：设{Xn}为随机变量序列，其特征函数φn(t)逐点收敛到函数φ(t)，且φ在t=0处连续。则存在随机变量X，使得X的特征函数为φ，且Xn依分布收敛到X。\n证明：证明分为四步：先由特征函数在0处的连续性及逐点收敛得到分布列的紧性；再用Prokhorov定理（或一维Helly选择定理）取出依分布收敛的子列；接着利用依分布收敛推出特征函数逐点收敛，从而确定极限随机变量的特征函数恰为φ；最后用子列论证说明全序列必依分布收敛到该极限。\n\n**第一步：证明{Xn}的分布列是紧的。**\n记F_n为X_n的分布函数，φ_n(t)=E[e^{itX_n}]=∫ e^{itx}dF_n(x)。对任意u>0，有如下经典不等式（参见Billingsley《Probability and Measure》第30节）：\n\\[ P(|X_n|\\ge 2/u)\\le \\frac{7}{u}\\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi_n(t)\\bigr)\\,dt. \\tag{1} \\]\n其中Re表示实部。由于|φ_n(t)|≤1，被积函数以2为界。由假设φ_n(t)→φ(t)对每个t成立，且|1-Re φ_n(t)|≤2，根据勒贝格控制收敛定理，对固定的u>0有\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi_n(t)\\bigr)\\,dt \\longrightarrow \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi(t)\\bigr)\\,dt,\\quad n\\to\\infty. \\]\n又因为φ在0处连续且φ(0)=1，故当u→0时\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi(t)\\bigr)\\,dt \\to 0. \\]\n于是，对任意ε>0，先取u>0足够小使得\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi(t)\\bigr)\\,dt < \\frac{\\varepsilon u}{14}. \\]\n再取N足够大，使得当n≥N时\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi_n(t)\\bigr)\\,dt < \\frac{\\varepsilon u}{7}. \\]\n代入(1)得，当n≥N时\n\\[ P(|X_n|\\ge 2/u)\\le \\frac{7}{u}\\cdot\\frac{\\varepsilon u}{7}=\\varepsilon. \\]\n对有限个n<N，由于每个X_n是随机变量，可取M_n使得P(|X_n|>M_n)<ε。令M=\\max\\{2/u,M_1,\\dots,M_{N-1}\\}，则对所有n都有P(|X_n|>M)<ε。故{X_n}的分布列是紧的。\n\n**第二步：取出收敛子列。**\n由紧性及Prokhorov定理（在一维情形下可用Helly选择定理），存在子列{X_{n_k}}及随机变量X，使得X_{n_k}依分布收敛到X，记作X_{n_k}\\Rightarrow X。\n\n**第三步：确定极限随机变量的特征函数。**\n若X_{n_k}\\Rightarrow X，则对任意固定的t∈ℝ，函数x\\mapsto e^{itx}是有界连续函数。依分布收敛的定义给出\n\\[ E[e^{itX_{n_k}}]\\longrightarrow E[e^{itX}],\\quad k\\to\\infty. \\]\n即φ_{n_k}(t)→φ_X(t)，其中φ_X是X的特征函数。但由题设φ_{n_k}(t)→φ(t)，故对所有t∈ℝ有φ_X(t)=φ(t)。因此φ确实是某个随机变量X的特征函数。\n\n**第四步：证明全序列依分布收敛到X。**\n假设X_n不依分布收敛到X，则存在有界连续函数f及ε>0，使得|E[f(X_n)]-E[f(X)]|≥ε对无穷多个n成立。取这些n构成子列{X_{m_j}}。由第一步，{X_{m_j}}仍是紧的，故存在进一步子列{X_{m_{j_l}}}依分布收敛到某个随机变量Y。同第三步的论证，Y的特征函数满足φ_Y(t)=φ(t)对所有t成立。由特征函数的唯一性（两个分布的特征函数相同则分布相同），Y与X同分布。于是X_{m_{j_l}}\\Rightarrow Y意味着E[f(X_{m_{j_l}})]→E[f(Y)]=E[f(X)]，这与|E[f(X_{m_j})]-E[f(X)]|≥ε矛盾。因此原序列必依分布收敛到X。\n\n综上，存在随机变量X，其特征函数为φ，且X_n依分布收敛到X。证毕。",
+    "source": "verified_proof",
+    "conclusions_count": 1,
+    "compiler_artifact": {
+      "answer": "命题：设{Xn}为随机变量序列，其特征函数φn(t)逐点收敛到函数φ(t)，且φ在t=0处连续。则存在随机变量X，使得X的特征函数为φ，且Xn依分布收敛到X。\n证明：证明分为四步：先由特征函数在0处的连续性及逐点收敛得到分布列的紧性；再用Prokhorov定理（或一维Helly选择定理）取出依分布收敛的子列；接着利用依分布收敛推出特征函数逐点收敛，从而确定极限随机变量的特征函数恰为φ；最后用子列论证说明全序列必依分布收敛到该极限。\n\n**第一步：证明{Xn}的分布列是紧的。**\n记F_n为X_n的分布函数，φ_n(t)=E[e^{itX_n}]=∫ e^{itx}dF_n(x)。对任意u>0，有如下经典不等式（参见Billingsley《Probability and Measure》第30节）：\n\\[ P(|X_n|\\ge 2/u)\\le \\frac{7}{u}\\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi_n(t)\\bigr)\\,dt. \\tag{1} \\]\n其中Re表示实部。由于|φ_n(t)|≤1，被积函数以2为界。由假设φ_n(t)→φ(t)对每个t成立，且|1-Re φ_n(t)|≤2，根据勒贝格控制收敛定理，对固定的u>0有\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi_n(t)\\bigr)\\,dt \\longrightarrow \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi(t)\\bigr)\\,dt,\\quad n\\to\\infty. \\]\n又因为φ在0处连续且φ(0)=1，故当u→0时\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi(t)\\bigr)\\,dt \\to 0. \\]\n于是，对任意ε>0，先取u>0足够小使得\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi(t)\\bigr)\\,dt < \\frac{\\varepsilon u}{14}. \\]\n再取N足够大，使得当n≥N时\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi_n(t)\\bigr)\\,dt < \\frac{\\varepsilon u}{7}. \\]\n代入(1)得，当n≥N时\n\\[ P(|X_n|\\ge 2/u)\\le \\frac{7}{u}\\cdot\\frac{\\varepsilon u}{7}=\\varepsilon. \\]\n对有限个n<N，由于每个X_n是随机变量，可取M_n使得P(|X_n|>M_n)<ε。令M=\\max\\{2/u,M_1,\\dots,M_{N-1}\\}，则对所有n都有P(|X_n|>M)<ε。故{X_n}的分布列是紧的。\n\n**第二步：取出收敛子列。**\n由紧性及Prokhorov定理（在一维情形下可用Helly选择定理），存在子列{X_{n_k}}及随机变量X，使得X_{n_k}依分布收敛到X，记作X_{n_k}\\Rightarrow X。\n\n**第三步：确定极限随机变量的特征函数。**\n若X_{n_k}\\Rightarrow X，则对任意固定的t∈ℝ，函数x\\mapsto e^{itx}是有界连续函数。依分布收敛的定义给出\n\\[ E[e^{itX_{n_k}}]\\longrightarrow E[e^{itX}],\\quad k\\to\\infty. \\]\n即φ_{n_k}(t)→φ_X(t)，其中φ_X是X的特征函数。但由题设φ_{n_k}(t)→φ(t)，故对所有t∈ℝ有φ_X(t)=φ(t)。因此φ确实是某个随机变量X的特征函数。\n\n**第四步：证明全序列依分布收敛到X。**\n假设X_n不依分布收敛到X，则存在有界连续函数f及ε>0，使得|E[f(X_n)]-E[f(X)]|≥ε对无穷多个n成立。取这些n构成子列{X_{m_j}}。由第一步，{X_{m_j}}仍是紧的，故存在进一步子列{X_{m_{j_l}}}依分布收敛到某个随机变量Y。同第三步的论证，Y的特征函数满足φ_Y(t)=φ(t)对所有t成立。由特征函数的唯一性（两个分布的特征函数相同则分布相同），Y与X同分布。于是X_{m_{j_l}}\\Rightarrow Y意味着E[f(X_{m_{j_l}})]→E[f(Y)]=E[f(X)]，这与|E[f(X_{m_j})]-E[f(X)]|≥ε矛盾。因此原序列必依分布收敛到X。\n\n综上，存在随机变量X，其特征函数为φ，且X_n依分布收敛到X。证毕。",
+      "parts": [
+        {
+          "part_id": 1,
+          "statement": "设{Xn}为随机变量序列，其特征函数φn(t)逐点收敛到函数φ(t)，且φ在t=0处连续。则存在随机变量X，使得X的特征函数为φ，且Xn依分布收敛到X。",
+          "proof": "证明分为四步：先由特征函数在0处的连续性及逐点收敛得到分布列的紧性；再用Prokhorov定理（或一维Helly选择定理）取出依分布收敛的子列；接着利用依分布收敛推出特征函数逐点收敛，从而确定极限随机变量的特征函数恰为φ；最后用子列论证说明全序列必依分布收敛到该极限。\n\n**第一步：证明{Xn}的分布列是紧的。**\n记F_n为X_n的分布函数，φ_n(t)=E[e^{itX_n}]=∫ e^{itx}dF_n(x)。对任意u>0，有如下经典不等式（参见Billingsley《Probability and Measure》第30节）：\n\\[ P(|X_n|\\ge 2/u)\\le \\frac{7}{u}\\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi_n(t)\\bigr)\\,dt. \\tag{1} \\]\n其中Re表示实部。由于|φ_n(t)|≤1，被积函数以2为界。由假设φ_n(t)→φ(t)对每个t成立，且|1-Re φ_n(t)|≤2，根据勒贝格控制收敛定理，对固定的u>0有\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi_n(t)\\bigr)\\,dt \\longrightarrow \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi(t)\\bigr)\\,dt,\\quad n\\to\\infty. \\]\n又因为φ在0处连续且φ(0)=1，故当u→0时\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi(t)\\bigr)\\,dt \\to 0. \\]\n于是，对任意ε>0，先取u>0足够小使得\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi(t)\\bigr)\\,dt < \\frac{\\varepsilon u}{14}. \\]\n再取N足够大，使得当n≥N时\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi_n(t)\\bigr)\\,dt < \\frac{\\varepsilon u}{7}. \\]\n代入(1)得，当n≥N时\n\\[ P(|X_n|\\ge 2/u)\\le \\frac{7}{u}\\cdot\\frac{\\varepsilon u}{7}=\\varepsilon. \\]\n对有限个n<N，由于每个X_n是随机变量，可取M_n使得P(|X_n|>M_n)<ε。令M=\\max\\{2/u,M_1,\\dots,M_{N-1}\\}，则对所有n都有P(|X_n|>M)<ε。故{X_n}的分布列是紧的。\n\n**第二步：取出收敛子列。**\n由紧性及Prokhorov定理（在一维情形下可用Helly选择定理），存在子列{X_{n_k}}及随机变量X，使得X_{n_k}依分布收敛到X，记作X_{n_k}\\Rightarrow X。\n\n**第三步：确定极限随机变量的特征函数。**\n若X_{n_k}\\Rightarrow X，则对任意固定的t∈ℝ，函数x\\mapsto e^{itx}是有界连续函数。依分布收敛的定义给出\n\\[ E[e^{itX_{n_k}}]\\longrightarrow E[e^{itX}],\\quad k\\to\\infty. \\]\n即φ_{n_k}(t)→φ_X(t)，其中φ_X是X的特征函数。但由题设φ_{n_k}(t)→φ(t)，故对所有t∈ℝ有φ_X(t)=φ(t)。因此φ确实是某个随机变量X的特征函数。\n\n**第四步：证明全序列依分布收敛到X。**\n假设X_n不依分布收敛到X，则存在有界连续函数f及ε>0，使得|E[f(X_n)]-E[f(X)]|≥ε对无穷多个n成立。取这些n构成子列{X_{m_j}}。由第一步，{X_{m_j}}仍是紧的，故存在进一步子列{X_{m_{j_l}}}依分布收敛到某个随机变量Y。同第三步的论证，Y的特征函数满足φ_Y(t)=φ(t)对所有t成立。由特征函数的唯一性（两个分布的特征函数相同则分布相同），Y与X同分布。于是X_{m_{j_l}}\\Rightarrow Y意味着E[f(X_{m_{j_l}})]→E[f(Y)]=E[f(X)]，这与|E[f(X_{m_j})]-E[f(X)]|≥ε矛盾。因此原序列必依分布收敛到X。\n\n综上，存在随机变量X，其特征函数为φ，且X_n依分布收敛到X。证毕。",
+          "answer": "命题：设{Xn}为随机变量序列，其特征函数φn(t)逐点收敛到函数φ(t)，且φ在t=0处连续。则存在随机变量X，使得X的特征函数为φ，且Xn依分布收敛到X。\n证明：证明分为四步：先由特征函数在0处的连续性及逐点收敛得到分布列的紧性；再用Prokhorov定理（或一维Helly选择定理）取出依分布收敛的子列；接着利用依分布收敛推出特征函数逐点收敛，从而确定极限随机变量的特征函数恰为φ；最后用子列论证说明全序列必依分布收敛到该极限。\n\n**第一步：证明{Xn}的分布列是紧的。**\n记F_n为X_n的分布函数，φ_n(t)=E[e^{itX_n}]=∫ e^{itx}dF_n(x)。对任意u>0，有如下经典不等式（参见Billingsley《Probability and Measure》第30节）：\n\\[ P(|X_n|\\ge 2/u)\\le \\frac{7}{u}\\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi_n(t)\\bigr)\\,dt. \\tag{1} \\]\n其中Re表示实部。由于|φ_n(t)|≤1，被积函数以2为界。由假设φ_n(t)→φ(t)对每个t成立，且|1-Re φ_n(t)|≤2，根据勒贝格控制收敛定理，对固定的u>0有\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi_n(t)\\bigr)\\,dt \\longrightarrow \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi(t)\\bigr)\\,dt,\\quad n\\to\\infty. \\]\n又因为φ在0处连续且φ(0)=1，故当u→0时\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi(t)\\bigr)\\,dt \\to 0. \\]\n于是，对任意ε>0，先取u>0足够小使得\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi(t)\\bigr)\\,dt < \\frac{\\varepsilon u}{14}. \\]\n再取N足够大，使得当n≥N时\n\\[ \\int_{-u}^{u}\\bigl(1-\\operatorname{Re}\\varphi_n(t)\\bigr)\\,dt < \\frac{\\varepsilon u}{7}. \\]\n代入(1)得，当n≥N时\n\\[ P(|X_n|\\ge 2/u)\\le \\frac{7}{u}\\cdot\\frac{\\varepsilon u}{7}=\\varepsilon. \\]\n对有限个n<N，由于每个X_n是随机变量，可取M_n使得P(|X_n|>M_n)<ε。令M=\\max\\{2/u,M_1,\\dots,M_{N-1}\\}，则对所有n都有P(|X_n|>M)<ε。故{X_n}的分布列是紧的。\n\n**第二步：取出收敛子列。**\n由紧性及Prokhorov定理（在一维情形下可用Helly选择定理），存在子列{X_{n_k}}及随机变量X，使得X_{n_k}依分布收敛到X，记作X_{n_k}\\Rightarrow X。\n\n**第三步：确定极限随机变量的特征函数。**\n若X_{n_k}\\Rightarrow X，则对任意固定的t∈ℝ，函数x\\mapsto e^{itx}是有界连续函数。依分布收敛的定义给出\n\\[ E[e^{itX_{n_k}}]\\longrightarrow E[e^{itX}],\\quad k\\to\\infty. \\]\n即φ_{n_k}(t)→φ_X(t)，其中φ_X是X的特征函数。但由题设φ_{n_k}(t)→φ(t)，故对所有t∈ℝ有φ_X(t)=φ(t)。因此φ确实是某个随机变量X的特征函数。\n\n**第四步：证明全序列依分布收敛到X。**\n假设X_n不依分布收敛到X，则存在有界连续函数f及ε>0，使得|E[f(X_n)]-E[f(X)]|≥ε对无穷多个n成立。取这些n构成子列{X_{m_j}}。由第一步，{X_{m_j}}仍是紧的，故存在进一步子列{X_{m_{j_l}}}依分布收敛到某个随机变量Y。同第三步的论证，Y的特征函数满足φ_Y(t)=φ(t)对所有t成立。由特征函数的唯一性（两个分布的特征函数相同则分布相同），Y与X同分布。于是X_{m_{j_l}}\\Rightarrow Y意味着E[f(X_{m_{j_l}})]→E[f(Y)]=E[f(X)]，这与|E[f(X_{m_j})]-E[f(X)]|≥ε矛盾。因此原序列必依分布收敛到X。\n\n综上，存在随机变量X，其特征函数为φ，且X_n依分布收敛到X。证毕。",
+          "status": "verified",
+          "evidence_ids": []
+        }
+      ],
+      "part_count": 1,
+      "missing_parts": [],
+      "answer_valid": true,
+      "needs_repair": false,
+      "source": "verified_proof"
+    },
+    "policy_status": "verified",
+    "policy_method": "proof_workflow",
+    "policy_confidence": 1.0,
+    "metadata": {
+      "selected_workflow": "proof",
+      "finalization_source": "verified_proof",
+      "conclusions_count": 1
+    }
+  },
+  "trace": [
+    {
+      "step": "entry",
+      "event_type": "algorithm_selected",
+      "content": {
+        "algorithm": "openai_math",
+        "version": "1.0",
+        "target": "math_agent.agent_algorithms.openai_math.solver:OpenAIMathSolver"
+      }
+    },
+    {
+      "step": "input",
+      "event_type": "problem_received",
+      "content": {
+        "idx": 20,
+        "problem": "设{Xn}为随机变量序列，其特征函数$\\varphi n(t)$逐点收敛到函数$\\varphi(t)，且\\varphi$在t=0处连续。证明Xn依分布收敛到某个随机变量X（其特征函数为$\\varphi$）。"
+      }
+    },
+    {
+      "step": "extract",
+      "event_type": "problem_understood",
+      "content": {
+        "problem_type": [
+          "证明题"
+        ],
+        "variables": [
+          "Xn: 随机变量序列",
+          "φn(t): Xn的特征函数",
+          "φ(t): 极限函数",
+          "X: 目标随机变量"
+        ],
+        "conditions": [
+          "φn(t)逐点收敛到φ(t)",
+          "φ(t)在t=0处连续"
+        ],
+        "target": "证明Xn依分布收敛到某个随机变量X，且X的特征函数为φ",
+        "domain": "概率论",
+        "difficulty": "hard",
+        "possible_methods": [
+          "Lévy连续性定理",
+          "特征函数方法",
+          "依分布收敛判定"
+        ],
+        "parts": [
+          {
+            "id": 1,
+            "label": "1",
+            "target": "证明Xn依分布收敛到某个随机变量X（其特征函数为φ）",
+            "answer_type": "proof"
+          }
+        ],
+        "part_count": 1,
+        "is_multi_part": false,
+        "answer_format": "proof",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 543,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 554,
+            "completion_tokens": 258,
+            "total_tokens": 812
+          }
+        },
+        "parse_ok": true,
+        "fallback_used": false,
+        "parse_error": ""
+      }
+    },
+    {
+      "step": "workflow_select",
+      "event_type": "workflow_selected",
+      "content": {
+        "workflow": "proof"
+      }
+    },
+    {
+      "step": "route",
+      "event_type": "route_selected",
+      "content": {
+        "subject": "probability_statistics",
+        "subfield": "probability_expectation",
+        "difficulty": "hard",
+        "answer_format": "proof",
+        "part_count": 1,
+        "active_tools": [
+          "rule_combinatorics_counting",
+          "expectation_discrete",
+          "conditional_probability",
+          "combination_count",
+          "trapezoidal_rule",
+          "total_probability",
+          "simpson_rule",
+          "probability_from_pdf"
+        ],
+        "required_evidence": [],
+        "verifier_profile": "probability_check",
+        "budgets": {
+          "tool_calls": 8,
+          "reasoning_rounds": 2,
+          "reroutes": 1
+        }
+      }
+    },
+    {
+      "step": "context",
+      "event_type": "context_assembled",
+      "content": {
+        "applicable_rules": [
+          "combinatorics_counting",
+          "probability_expectation"
+        ],
+        "forbidden_step_count": 3
+      }
+    },
+    {
+      "step": "proof_reason_0",
+      "event_type": "proof_action_proposed",
+      "content": {
+        "round": 0,
+        "action": "call_tools",
+        "proof_part_count": 0,
+        "tool_call_count": 1,
+        "error_code": "",
+        "model": {
+          "finish_reason": "tool_calls",
+          "content_length": 2,
+          "tool_call_count": 1,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 1506,
+            "completion_tokens": 3779,
+            "total_tokens": 5285
+          }
+        }
+      }
+    },
+    {
+      "step": "execute",
+      "event_type": "tools_executed",
+      "content": {
+        "round": 0,
+        "active_tools": [
+          "rule_combinatorics_counting",
+          "expectation_discrete",
+          "conditional_probability",
+          "combination_count",
+          "trapezoidal_rule",
+          "total_probability",
+          "simpson_rule",
+          "probability_from_pdf"
+        ],
+        "requests": [
+          {
+            "id": "chatcmpl-tool-KntMZooPMRS9ktX2Wwg33R",
+            "tool_name": "rule_combinatorics_counting",
+            "arguments": {
+              "problem": "设{Xn}为随机变量序列，其特征函数φn(t)逐点收敛到函数φ(t)，且φ在t=0处连续。证明Xn依分布收敛到某个随机变量X（其特征函数为φ）。",
+              "subject": "probability_statistics"
+            }
+          }
+        ],
+        "results": [
+          {
+            "request_id": "chatcmpl-tool-KntMZooPMRS9ktX2Wwg33R",
+            "tool_name": "rule_combinatorics_counting",
+            "status": "failed",
+            "result": null,
+            "error": "tool_failed_or_timed_out",
+            "result_type": "error",
+            "evidence": "",
+            "retryable": true,
+            "error_type": "tool_failed_or_timed_out",
+            "message": "tool execution failed or timed out",
+            "cached": false,
+            "cache_key": "{\"arguments\":{\"problem\":\"设{Xn}为随机变量序列，其特征函数φn(t)逐点收敛到函数φ(t)，且φ在t=0处连续。证明Xn依分布收敛到某个随机变量X（其特征函数为φ）。\",\"subject\":\"probability_statistics\"},\"tool_name\":\"rule_combinatorics_counting\"}"
+          }
+        ],
+        "skipped_duplicate_count": 0,
+        "context": {
+          "message_count": 3,
+          "character_count": 1490
+        }
+      }
+    },
+    {
+      "step": "proof_reason_1",
+      "event_type": "proof_action_proposed",
+      "content": {
+        "round": 1,
+        "action": "call_tools",
+        "proof_part_count": 0,
+        "tool_call_count": 1,
+        "error_code": "",
+        "model": {
+          "finish_reason": "tool_calls",
+          "content_length": 173,
+          "tool_call_count": 1,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 2014,
+            "completion_tokens": 1443,
+            "total_tokens": 3457
+          }
+        }
+      }
+    },
+    {
+      "step": "proof_fallback",
+      "event_type": "proof_fallback_generated",
+      "content": {
+        "proof_part_count": 1,
+        "parse_ok": true,
+        "request_error": "",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 4361,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 1616,
+            "completion_tokens": 4965,
+            "total_tokens": 6581
+          }
+        }
+      }
+    },
+    {
+      "step": "proof_precheck",
+      "event_type": "proof_prechecked",
+      "content": {
+        "passed": true,
+        "issues": [],
+        "checked_parts": 1,
+        "expected_parts": 1
+      }
+    },
+    {
+      "step": "proof_verify",
+      "event_type": "proof_accepted",
+      "content": {
+        "passed": true,
+        "verification_policy": "proof_precheck_then_cold_verifier",
+        "verdict": "correct",
+        "verification_report": {
+          "summary": "该证明采用经典的四步法（紧性→子列收敛→确定极限特征函数→子列论证全序列收敛）。首先检查不等式(1)：这是一条已知的集中性不等式（见于Billingsley），系数7虽非最优但不影响逻辑有效性。其次检查控制收敛定理的应用：被积函数有界2，收敛条件满足，应用合法。再次检查紧性论证：对无穷序列一致取M=2/u仅对充分大n成立，对有限个n单独取Mn再取max，逻辑严密。最后检查子列论证：特征函数唯一性的应用及矛盾推导均正确。未发现实质性错误或未证明跳步。",
+          "critical_errors": [],
+          "gaps": []
+        },
+        "repair_hints": "",
+        "part_count": 1,
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 367,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 2730,
+            "completion_tokens": 193,
+            "total_tokens": 2923
+          }
+        }
+      }
+    },
+    {
+      "step": "proof_finalize",
+      "event_type": "proof_finalized",
+      "content": {
+        "source": "verified_proof",
+        "conclusions_count": 1,
+        "answer_valid": true
+      }
+    }
+  ]
+}

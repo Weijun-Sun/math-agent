@@ -82,6 +82,9 @@ def build_route(agent: Any, problem: str, parsed: ParsedProblem | None = None) -
 def select_active_tools(agent: Any, route: RouteDecision, parsed: ParsedProblem | None = None) -> list[str]:
     """Expose only the tools relevant to this route through the dispatcher catalog."""
 
+    if bool(getattr(agent.config, "helper_only", False)):
+        return ["solve_local_goal"] if agent.tool_dispatcher.has_available_tool("solve_local_goal") else []
+
     hints: list[str] = [route.subject, route.subfield]
     hints.extend(route.tools)
     hints.extend(route.rules)

@@ -10,13 +10,13 @@
       "type": "function",
       "function": {
         "name": "absolute_value",
-        "description": "Evaluate absolute value. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Evaluate the absolute value of one real or symbolic expression. Use for an explicit absolute-value request, not for solving an absolute-value equation or inequality. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem. Input constraints: problem: One expression inside the absolute value, written in SymPy or supported LaTeX syntax..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "A mathematical expression or short problem statement containing only the information needed by this tool."
+              "description": "One expression inside the absolute value, written in SymPy or supported LaTeX syntax."
             }
           },
           "required": [
@@ -30,7 +30,7 @@
       "type": "function",
       "function": {
         "name": "cancel_fraction",
-        "description": "Cancel common factors in a rational expression. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: expression.",
+        "description": "Cancel common symbolic factors in one rational expression while preserving its mathematical value on the original domain. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: expression. Input constraints: expression: One rational expression in SymPy-compatible syntax. Any denominator must be nonzero on the intended domain..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -43,7 +43,7 @@
                   "type": "string"
                 }
               ],
-              "description": "A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers."
+              "description": "One rational expression in SymPy-compatible syntax. Any denominator must be nonzero on the intended domain."
             }
           },
           "required": [
@@ -57,7 +57,7 @@
       "type": "function",
       "function": {
         "name": "cancel_numerator_denominator",
-        "description": "Cancel common symbolic factors between an explicit numerator and denominator. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: numerator, denominator.",
+        "description": "Cancel common symbolic factors between an explicit numerator and denominator. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: numerator, denominator. Input constraints: numerator: The numerator expression in SymPy-compatible text syntax.; denominator: The denominator expression in SymPy-compatible text syntax; it must be nonzero when division is required..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -96,7 +96,7 @@
       "type": "function",
       "function": {
         "name": "collect_factor",
-        "description": "Collect terms of a symbolic expression with respect to a supplied factor. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: expression, factor.",
+        "description": "Collect terms of a symbolic expression with respect to a supplied factor. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: expression, factor. Input constraints: expression: One symbolic expression in SymPy-compatible syntax.; factor: The exact symbolic expression whose powers should be collected..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -109,7 +109,7 @@
                   "type": "string"
                 }
               ],
-              "description": "A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers."
+              "description": "One symbolic expression in SymPy-compatible syntax."
             },
             "factor": {
               "anyOf": [
@@ -120,7 +120,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The symbolic factor with respect to which terms are collected."
+              "description": "The exact symbolic expression whose powers should be collected."
             }
           },
           "required": [
@@ -135,13 +135,13 @@
       "type": "function",
       "function": {
         "name": "combine_log",
-        "description": "Combine logarithms using log laws. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, trigonometry, logarithms. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Combine logarithms using log laws. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem. Input constraints: problem: One sum or difference of logarithms to combine. The usual real-log positivity conditions must hold for the identity to be valid..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "A mathematical expression or short problem statement containing only the information needed by this tool."
+              "description": "One sum or difference of logarithms to combine. The usual real-log positivity conditions must hold for the identity to be valid."
             }
           },
           "required": [
@@ -155,7 +155,7 @@
       "type": "function",
       "function": {
         "name": "complete_square",
-        "description": "Complete the square for a quadratic expression. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, equations, algebra. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: expression.",
+        "description": "Complete the square for a quadratic expression. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: expression. Input constraints: expression: One quadratic polynomial in SymPy-compatible syntax, with a nonzero coefficient of variable**2..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -168,11 +168,11 @@
                   "type": "string"
                 }
               ],
-              "description": "A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers."
+              "description": "One quadratic polynomial in SymPy-compatible syntax, with a nonzero coefficient of variable**2."
             },
             "variable": {
               "type": "string",
-              "description": "The variable name with respect to which the operation is performed.",
+              "description": "The exact symbol with respect to which the quadratic is completed.",
               "default": "x"
             }
           },
@@ -187,13 +187,13 @@
       "type": "function",
       "function": {
         "name": "compute_arithmetic",
-        "description": "Exact arithmetic and power calculation. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: expression.",
+        "description": "Compute exact arithmetic, powers, and other fully specified numeric or symbolic expressions. Use for a closed calculation; do not pass a word problem or an equation that requires solving. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: expression. Input constraints: expression: One numeric or symbolic expression in SymPy-compatible syntax, using explicit operators such as ** for powers..",
         "parameters": {
           "type": "object",
           "properties": {
             "expression": {
               "type": "string",
-              "description": "A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers."
+              "description": "One numeric or symbolic expression in SymPy-compatible syntax, using explicit operators such as ** for powers."
             }
           },
           "required": [
@@ -207,13 +207,13 @@
       "type": "function",
       "function": {
         "name": "cot_to_sin_cos",
-        "description": "Rewrite cot to sin cos. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, trigonometry, logarithms. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "description": "Rewrite cot(variable) as cos(variable)/sin(variable) for a symbolic identity. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Inputs must be parseable in the notation stated by the parameter descriptions.",
         "parameters": {
           "type": "object",
           "properties": {
             "variable": {
               "type": "string",
-              "description": "The variable name with respect to which the operation is performed.",
+              "description": "The symbol used as the argument of cot; defaults to x.",
               "default": "x"
             }
           },
@@ -226,7 +226,7 @@
       "type": "function",
       "function": {
         "name": "decimal_approximation",
-        "description": "Evaluate a symbolic expression to the requested number of decimal digits. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: expression.",
+        "description": "Evaluate a symbolic expression to the requested number of decimal digits. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: expression. Input constraints: expression: One numeric or symbolic expression in SymPy-compatible syntax..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -239,12 +239,12 @@
                   "type": "string"
                 }
               ],
-              "description": "A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers."
+              "description": "One numeric or symbolic expression in SymPy-compatible syntax."
             },
             "digits": {
               "type": "integer",
               "minimum": 1,
-              "description": "The positive integer number of decimal or significant digits to return.",
+              "description": "A positive integer precision passed to SymPy numerical evaluation; defaults to 15.",
               "default": 15
             }
           },
@@ -259,7 +259,7 @@
       "type": "function",
       "function": {
         "name": "degree_to_radian",
-        "description": "Rewrite degree to radian. Returns: The computed mathematical result as a normalized symbolic string. Domain: basic common tools, trigonometry, logarithms. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: degree.",
+        "description": "Convert one angle from degrees to an exact radian expression. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string. Conditions: Required arguments: degree. Input constraints: degree: A numeric or SymPy-compatible angle measured in degrees..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -275,7 +275,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The angle measured in degrees, as a number or SymPy-compatible expression."
+              "description": "A numeric or SymPy-compatible angle measured in degrees."
             }
           },
           "required": [
@@ -289,7 +289,7 @@
       "type": "function",
       "function": {
         "name": "direct_substitution",
-        "description": "Substitute values into an expression. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: expression, substitutions.",
+        "description": "Substitute values into an expression. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: expression, substitutions. Input constraints: expression: One expression to transform, written in SymPy-compatible syntax with explicit operators such as ** for powers.; substitutions: A mapping from variable names to numeric values or SymPy-compatible replacement expressions. This tool does not require every symbol to be replaced..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -302,7 +302,7 @@
                   "type": "string"
                 }
               ],
-              "description": "A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers."
+              "description": "One expression to transform, written in SymPy-compatible syntax with explicit operators such as ** for powers."
             },
             "substitutions": {
               "type": "object",
@@ -316,7 +316,7 @@
                   }
                 ]
               },
-              "description": "A JSON object mapping variable names to numeric or SymPy-compatible replacement values."
+              "description": "A mapping from variable names to numeric values or SymPy-compatible replacement expressions. This tool does not require every symbol to be replaced."
             }
           },
           "required": [
@@ -331,7 +331,7 @@
       "type": "function",
       "function": {
         "name": "distribute_expand",
-        "description": "Expand products and integer powers in a symbolic expression. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: expression.",
+        "description": "Expand products and integer powers in a symbolic expression. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: expression. Input constraints: expression: One product or power expression in SymPy-compatible syntax, using ** for powers and explicit multiplication..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -344,7 +344,7 @@
                   "type": "string"
                 }
               ],
-              "description": "A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers."
+              "description": "One product or power expression in SymPy-compatible syntax, using ** for powers and explicit multiplication."
             }
           },
           "required": [
@@ -358,13 +358,13 @@
       "type": "function",
       "function": {
         "name": "exact_trig_value",
-        "description": "Evaluate exact trig value. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, trigonometry, logarithms. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Evaluate a trigonometric expression exactly, preserving radicals and rational multiples of pi where possible. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem. Input constraints: problem: One trigonometric expression in SymPy or supported LaTeX syntax, such as sin(pi/6)..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "A mathematical expression or short problem statement containing only the information needed by this tool."
+              "description": "One trigonometric expression in SymPy or supported LaTeX syntax, such as sin(pi/6)."
             }
           },
           "required": [
@@ -378,13 +378,13 @@
       "type": "function",
       "function": {
         "name": "expand_expression",
-        "description": "Expand products and powers. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Expand products, powers, and polynomial expressions without factoring or solving them. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem. Input constraints: problem: One numeric or symbolic expression in SymPy or supported LaTeX syntax; do not include a full word problem..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "A mathematical expression or short problem statement containing only the information needed by this tool."
+              "description": "One numeric or symbolic expression in SymPy or supported LaTeX syntax; do not include a full word problem."
             }
           },
           "required": [
@@ -398,13 +398,13 @@
       "type": "function",
       "function": {
         "name": "expand_log",
-        "description": "Expand logarithms using log laws. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, trigonometry, logarithms. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Expand logarithms using log laws. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem. Input constraints: problem: One logarithmic expression whose products, quotients, or powers should be expanded. Positivity assumptions may be required for equality over the reals..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "A mathematical expression or short problem statement containing only the information needed by this tool."
+              "description": "One logarithmic expression whose products, quotients, or powers should be expanded. Positivity assumptions may be required for equality over the reals."
             }
           },
           "required": [
@@ -418,7 +418,7 @@
       "type": "function",
       "function": {
         "name": "factor_common",
-        "description": "Factor common. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: expression.",
+        "description": "Factor a symbolic expression and expose common multiplicative factors. Use for polynomial or algebraic factorization, not for merely collecting terms or solving for roots. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: expression. Input constraints: expression: One polynomial or symbolic expression in SymPy-compatible syntax, using ** for powers and explicit multiplication where needed..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -431,7 +431,7 @@
                   "type": "string"
                 }
               ],
-              "description": "A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers."
+              "description": "One polynomial or symbolic expression in SymPy-compatible syntax, using ** for powers and explicit multiplication where needed."
             }
           },
           "required": [
@@ -445,13 +445,13 @@
       "type": "function",
       "function": {
         "name": "factor_expression",
-        "description": "Factor a symbolic expression. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Factor a polynomial or algebraic expression into multiplicative factors. Use for factorization, not for root solving or numerical evaluation. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem. Input constraints: problem: One polynomial or symbolic expression in SymPy or supported LaTeX syntax..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "A mathematical expression or short problem statement containing only the information needed by this tool."
+              "description": "One polynomial or symbolic expression in SymPy or supported LaTeX syntax."
             }
           },
           "required": [
@@ -465,13 +465,13 @@
       "type": "function",
       "function": {
         "name": "inverse_trig_value",
-        "description": "Evaluate inverse trig value. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, trigonometry, logarithms. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: function_name, value.",
+        "description": "Evaluate one inverse trigonometric function on a supplied argument using its principal real branch when applicable. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: function_name, value. Input constraints: function_name: One supported name: arcsin, arccos, arctan, or arccot.; value: The numeric or symbolic argument. For real arcsin/arccos, use a value in [-1, 1]..",
         "parameters": {
           "type": "object",
           "properties": {
             "function_name": {
               "type": "string",
-              "description": "The inverse trigonometric function name, such as asin, acos, or atan."
+              "description": "One supported name: arcsin, arccos, arctan, or arccot."
             },
             "value": {
               "anyOf": [
@@ -485,7 +485,7 @@
                   "type": "number"
                 }
               ],
-              "description": "The numeric or symbolic value used by this operation."
+              "description": "The numeric or symbolic argument. For real arcsin/arccos, use a value in [-1, 1]."
             }
           },
           "required": [
@@ -500,7 +500,7 @@
       "type": "function",
       "function": {
         "name": "log_coefficient_to_power",
-        "description": "Rewrite log coefficient to power. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, trigonometry, logarithms. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: coefficient, base.",
+        "description": "Apply c*log(A)=log(A**c) to a coefficient and a positive logarithm argument. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: coefficient, base. Input constraints: coefficient: The numeric or symbolic coefficient used by the formula.; base: The numeric or symbolic base expression used by the logarithmic or power identity..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -545,7 +545,7 @@
       "type": "function",
       "function": {
         "name": "log_difference_to_quotient",
-        "description": "Rewrite log difference to quotient. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, trigonometry, logarithms. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: left, right.",
+        "description": "Apply log(A)-log(B)=log(A/B) to two positive logarithm arguments. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: left, right. Input constraints: left: The argument A of the first term log(A) in log(A) - log(B).; right: The argument B of the second term log(B) in log(A) - log(B)..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -590,7 +590,7 @@
       "type": "function",
       "function": {
         "name": "log_power_to_coefficient",
-        "description": "Rewrite log power to coefficient. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, trigonometry, logarithms. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: base, exponent.",
+        "description": "Apply log(A**b)=b*log(A) to a positive base expression and an exponent. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: base, exponent. Input constraints: base: The numeric or symbolic base expression used by the logarithmic or power identity.; exponent: The numeric or symbolic exponent used by the formula..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -635,7 +635,7 @@
       "type": "function",
       "function": {
         "name": "log_product_to_sum",
-        "description": "Rewrite log product to sum. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, trigonometry, logarithms. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: left, right.",
+        "description": "Apply log(A*B)=log(A)+log(B) to two positive logarithm arguments. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: left, right. Input constraints: left: The first positive logarithm argument A in log(A*B).; right: The second positive logarithm argument B in log(A*B)..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -680,7 +680,7 @@
       "type": "function",
       "function": {
         "name": "log_quotient_to_difference",
-        "description": "Rewrite log quotient to difference. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, trigonometry, logarithms. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: numerator, denominator.",
+        "description": "Apply log(A/B)=log(A)-log(B) to positive numerator and denominator arguments. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: numerator, denominator. Input constraints: numerator: The numerator expression in SymPy-compatible text syntax.; denominator: The denominator expression in SymPy-compatible text syntax; it must be nonzero when division is required..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -725,7 +725,7 @@
       "type": "function",
       "function": {
         "name": "log_sum_to_product",
-        "description": "Rewrite log sum to product. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, trigonometry, logarithms. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: left, right.",
+        "description": "Apply log(A)+log(B)=log(A*B) to two positive logarithm arguments. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: left, right. Input constraints: left: The argument A of the first term log(A) in log(A) + log(B).; right: The argument B of the second term log(B) in log(A) + log(B)..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -770,13 +770,13 @@
       "type": "function",
       "function": {
         "name": "numeric_evaluate",
-        "description": "Evaluate an expression numerically. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Evaluate a parseable expression to a decimal approximation. Use when a numerical value is requested rather than an exact symbolic form. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem. Input constraints: problem: One expression in SymPy or supported LaTeX syntax; it must become numerically evaluable after substitutions..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "A mathematical expression or short problem statement containing only the information needed by this tool."
+              "description": "One expression in SymPy or supported LaTeX syntax; it must become numerically evaluable after substitutions."
             },
             "substitutions": {
               "anyOf": [
@@ -797,12 +797,12 @@
                   "type": "string"
                 }
               ],
-              "description": "An optional JSON object mapping variable names to numeric or SymPy-compatible replacement values before evaluation."
+              "description": "An optional mapping from variable names to numeric or SymPy-compatible replacement values applied before evaluation."
             },
             "digits": {
               "type": "integer",
               "minimum": 1,
-              "description": "The positive integer number of decimal or significant digits to return.",
+              "description": "A positive integer precision passed to SymPy numerical evaluation.",
               "default": 15
             }
           },
@@ -817,17 +817,17 @@
       "type": "function",
       "function": {
         "name": "partial_fraction",
-        "description": "Decompose a rational function into partial fractions in the declared variable. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, equations, algebra. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Decompose a rational function into partial fractions in the declared variable. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem. Input constraints: problem: One rational expression in SymPy or supported LaTeX syntax..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "A mathematical expression or short problem statement containing only the information needed by this tool."
+              "description": "One rational expression in SymPy or supported LaTeX syntax."
             },
             "variable": {
               "type": "string",
-              "description": "The variable name with respect to which the operation is performed.",
+              "description": "The exact variable used for the decomposition; defaults to x.",
               "default": "x"
             }
           },
@@ -842,23 +842,23 @@
       "type": "function",
       "function": {
         "name": "perfect_square_expand",
-        "description": "Expand either (x + a)**2 or (x - a)**2 according to the sign parameter. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, equations, algebra. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "description": "Expand either (x + a)**2 or (x - a)**2 according to the sign parameter. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Inputs must be parseable in the notation stated by the parameter descriptions.",
         "parameters": {
           "type": "object",
           "properties": {
             "sign": {
               "type": "integer",
-              "description": "Use 1 for the plus form and -1 for the minus form.",
+              "description": "Use 1 or any nonnegative integer for (variable+parameter)**2; use a negative integer for (variable-parameter)**2.",
               "default": 1
             },
             "variable": {
               "type": "string",
-              "description": "The variable name with respect to which the operation is performed.",
+              "description": "The symbol used for x; defaults to x.",
               "default": "x"
             },
             "parameter": {
               "type": "string",
-              "description": "The parameter variable name used by the expression or parameterization.",
+              "description": "The symbol used for a; defaults to a.",
               "default": "a"
             }
           },
@@ -871,7 +871,7 @@
       "type": "function",
       "function": {
         "name": "polynomial_division",
-        "description": "Divide one polynomial by another and return both quotient and remainder. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, equations, algebra. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: dividend, divisor.",
+        "description": "Divide one polynomial by another and return both quotient and remainder. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: dividend, divisor. Input constraints: dividend: The polynomial expression to be divided, written in SymPy-compatible syntax.; divisor: The nonzero polynomial divisor, written in SymPy-compatible syntax..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -915,7 +915,7 @@
       "type": "function",
       "function": {
         "name": "quadratic_coefficients",
-        "description": "Extract the coefficients a, b, and c from a quadratic expression a*x**2 + b*x + c. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, equations, algebra. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: expression.",
+        "description": "Extract the coefficients a, b, and c from a quadratic expression a*x**2 + b*x + c. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: expression. Input constraints: expression: One quadratic polynomial in SymPy-compatible syntax..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -928,11 +928,11 @@
                   "type": "string"
                 }
               ],
-              "description": "A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers."
+              "description": "One quadratic polynomial in SymPy-compatible syntax."
             },
             "variable": {
               "type": "string",
-              "description": "The variable name with respect to which the operation is performed.",
+              "description": "The exact polynomial variable; defaults to x.",
               "default": "x"
             }
           },
@@ -947,7 +947,7 @@
       "type": "function",
       "function": {
         "name": "quadratic_discriminant",
-        "description": "Compute a quadratic discriminant. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, equations, algebra. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: expression.",
+        "description": "Compute b**2 - 4*a*c for one quadratic polynomial in a declared variable. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: expression. Input constraints: expression: One quadratic polynomial in SymPy-compatible syntax with nonzero quadratic coefficient..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -960,11 +960,11 @@
                   "type": "string"
                 }
               ],
-              "description": "A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers."
+              "description": "One quadratic polynomial in SymPy-compatible syntax with nonzero quadratic coefficient."
             },
             "variable": {
               "type": "string",
-              "description": "The variable name with respect to which the operation is performed.",
+              "description": "The exact polynomial variable.",
               "default": "x"
             }
           },
@@ -979,7 +979,7 @@
       "type": "function",
       "function": {
         "name": "quadratic_discriminant_from_coefficients",
-        "description": "Derive quadratic discriminant from coefficients. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, equations, algebra. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: a, b, c.",
+        "description": "Compute the quadratic discriminant b**2 - 4*a*c directly from three coefficients. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: a, b, c. Input constraints: a: The nonzero quadratic coefficient a in a*x**2 + b*x + c.; b: The linear coefficient b in a*x**2 + b*x + c.; c: The constant coefficient c in a*x**2 + b*x + c..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1030,7 +1030,7 @@
       "type": "function",
       "function": {
         "name": "quadratic_half_linear_coefficient",
-        "description": "Compute b/(2*a) from a quadratic expression for completing the square. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, equations, algebra. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: expression.",
+        "description": "Compute b/(2*a) from a quadratic expression for completing the square. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: expression. Input constraints: expression: One quadratic polynomial a*variable**2+b*variable+c with a nonzero..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1043,11 +1043,11 @@
                   "type": "string"
                 }
               ],
-              "description": "A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers."
+              "description": "One quadratic polynomial a*variable**2+b*variable+c with a nonzero."
             },
             "variable": {
               "type": "string",
-              "description": "The variable name with respect to which the operation is performed.",
+              "description": "The exact polynomial variable; defaults to x.",
               "default": "x"
             }
           },
@@ -1062,7 +1062,7 @@
       "type": "function",
       "function": {
         "name": "quadratic_square_added",
-        "description": "Compute (b/(2*a))**2 from a quadratic expression for completing the square. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, equations, algebra. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: expression.",
+        "description": "Compute (b/(2*a))**2 from a quadratic expression for completing the square. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: expression. Input constraints: expression: One quadratic polynomial a*variable**2+b*variable+c with a nonzero..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1075,11 +1075,11 @@
                   "type": "string"
                 }
               ],
-              "description": "A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers."
+              "description": "One quadratic polynomial a*variable**2+b*variable+c with a nonzero."
             },
             "variable": {
               "type": "string",
-              "description": "The variable name with respect to which the operation is performed.",
+              "description": "The exact polynomial variable; defaults to x.",
               "default": "x"
             }
           },
@@ -1094,7 +1094,7 @@
       "type": "function",
       "function": {
         "name": "quadratic_vertex",
-        "description": "Compute the vertex coordinates of a one-variable quadratic function. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, equations, algebra. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: expression.",
+        "description": "Compute the vertex coordinates of a one-variable quadratic function. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: expression. Input constraints: expression: One quadratic polynomial a*variable**2+b*variable+c with a nonzero..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1107,11 +1107,11 @@
                   "type": "string"
                 }
               ],
-              "description": "A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers."
+              "description": "One quadratic polynomial a*variable**2+b*variable+c with a nonzero."
             },
             "variable": {
               "type": "string",
-              "description": "The variable name with respect to which the operation is performed.",
+              "description": "The exact polynomial variable; defaults to x.",
               "default": "x"
             }
           },
@@ -1126,13 +1126,13 @@
       "type": "function",
       "function": {
         "name": "radian_to_degree",
-        "description": "Rewrite radian to degree. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, trigonometry, logarithms. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: radian.",
+        "description": "Convert one angle from radians to a simplified degree expression. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: radian. Input constraints: radian: One angle expression measured in radians, written in SymPy or supported LaTeX syntax..",
         "parameters": {
           "type": "object",
           "properties": {
             "radian": {
               "type": "string",
-              "description": "The angle in radians, written as a number or a SymPy-compatible symbolic expression."
+              "description": "One angle expression measured in radians, written in SymPy or supported LaTeX syntax."
             }
           },
           "required": [
@@ -1146,7 +1146,7 @@
       "type": "function",
       "function": {
         "name": "rational_add",
-        "description": "Add two rational or symbolic expressions and simplify the result. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: left, right.",
+        "description": "Add two rational or symbolic expressions and simplify the result. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: left, right. Input constraints: left: The first numeric, rational, or symbolic addend in SymPy-compatible syntax.; right: The second numeric, rational, or symbolic addend in SymPy-compatible syntax..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1159,7 +1159,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The first rational or symbolic expression to add."
+              "description": "The first numeric, rational, or symbolic addend in SymPy-compatible syntax."
             },
             "right": {
               "anyOf": [
@@ -1170,7 +1170,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The second rational or symbolic expression to add."
+              "description": "The second numeric, rational, or symbolic addend in SymPy-compatible syntax."
             }
           },
           "required": [
@@ -1185,7 +1185,7 @@
       "type": "function",
       "function": {
         "name": "rational_divide",
-        "description": "Divide a numerator expression by a nonzero denominator and simplify the quotient. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: numerator, denominator.",
+        "description": "Divide a numerator expression by a nonzero denominator and simplify the quotient. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: numerator, denominator. Input constraints: numerator: The numerator expression in SymPy-compatible text syntax.; denominator: The denominator expression in SymPy-compatible text syntax; it must be nonzero when division is required..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1224,7 +1224,7 @@
       "type": "function",
       "function": {
         "name": "rational_number",
-        "description": "Construct and simplify an exact rational number from a numerator and denominator. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: numerator.",
+        "description": "Construct and simplify an exact rational number from a numerator and denominator. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: numerator. Input constraints: numerator: The numerator expression in SymPy-compatible text syntax..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1263,7 +1263,7 @@
       "type": "function",
       "function": {
         "name": "reciprocal_root_to_fractional_power",
-        "description": "Rewrite reciprocal root to fractional power. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: radicand.",
+        "description": "Rewrite the reciprocal of the degree-th root as radicand**(-1/degree). Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: radicand. Input constraints: radicand: The numeric or symbolic expression inside the root..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1287,7 +1287,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The positive integer root degree; use 2 for a reciprocal square root.",
+              "description": "A nonzero positive root degree; use 2 for a reciprocal square root.",
               "default": 2
             }
           },
@@ -1302,7 +1302,7 @@
       "type": "function",
       "function": {
         "name": "root_to_fractional_power",
-        "description": "Rewrite root to fractional power. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: radicand.",
+        "description": "Rewrite the degree-th root of a radicand as a fractional power radicand**(1/degree). Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: radicand. Input constraints: radicand: The numeric or symbolic expression inside the root..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1326,7 +1326,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The positive integer root degree; use 2 for a square root.",
+              "description": "A nonzero positive root degree; use 2 for a square root.",
               "default": 2
             }
           },
@@ -1341,17 +1341,17 @@
       "type": "function",
       "function": {
         "name": "rule_solve_by_priority",
-        "description": "Run deterministic rule solvers in the requested priority order. Returns: A structured rule result as a JSON object, or None when no deterministic rule applies. Domain: basic common tools, deterministic rules. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Run deterministic rule solvers in the requested priority order. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A structured rule-result mapping, or None when no deterministic rule applies. Conditions: Required arguments: problem. Input constraints: problem: The complete mathematical problem text passed to the deterministic rule solver..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "The complete mathematical problem text to parse with deterministic rules."
+              "description": "The complete mathematical problem text passed to the deterministic rule solver."
             },
             "subject": {
               "type": "string",
-              "description": "The routed subject label attached to a successful structured result.",
+              "description": "The routed subject label attached to a successful result; use a stable category name.",
               "default": "general"
             },
             "rule_priority": {
@@ -1366,7 +1366,7 @@
                   "type": "string"
                 }
               ],
-              "description": "An optional ordered JSON array of deterministic rule names to try first."
+              "description": "An optional ordered sequence of rule names to try first; omit it to use the solver default order."
             }
           },
           "required": [
@@ -1380,17 +1380,17 @@
       "type": "function",
       "function": {
         "name": "sign_at_value",
-        "description": "Evaluate sign at value. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem, variable, value.",
+        "description": "Determine whether a one-variable expression is positive, negative, or zero after substituting one value. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem, variable, value. Input constraints: problem: One expression containing variable, written in SymPy or supported LaTeX syntax.; variable: The exact symbol name to replace in problem.; value: The numeric or symbolic value substituted for variable; it must make the expression evaluable..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "A mathematical expression or short problem statement containing only the information needed by this tool."
+              "description": "One expression containing variable, written in SymPy or supported LaTeX syntax."
             },
             "variable": {
               "type": "string",
-              "description": "The variable name with respect to which the operation is performed."
+              "description": "The exact symbol name to replace in problem."
             },
             "value": {
               "anyOf": [
@@ -1401,7 +1401,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The numeric or symbolic value used by this operation."
+              "description": "The numeric or symbolic value substituted for variable; it must make the expression evaluable."
             }
           },
           "required": [
@@ -1417,17 +1417,17 @@
       "type": "function",
       "function": {
         "name": "sign_intervals",
-        "description": "Determine the intervals on which a one-variable expression is positive, negative, or zero. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Determine the intervals on which a one-variable expression is positive, negative, or zero. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem. Input constraints: problem: One real-valued expression in the declared variable, written in SymPy or supported LaTeX syntax..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "A mathematical expression or short problem statement containing only the information needed by this tool."
+              "description": "One real-valued expression in the declared variable, written in SymPy or supported LaTeX syntax."
             },
             "variable": {
               "type": "string",
-              "description": "The variable name with respect to which the operation is performed.",
+              "description": "The exact real symbol whose positive, negative, and zero sets are requested.",
               "default": "x"
             }
           },
@@ -1442,13 +1442,13 @@
       "type": "function",
       "function": {
         "name": "simplify_expression",
-        "description": "Simplify one symbolic expression. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Simplify one complete symbolic expression without changing its mathematical value. Use for algebraic simplification, not expansion, factoring, numerical approximation, or equation solving. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem. Input constraints: problem: One parseable expression in SymPy or supported LaTeX syntax. Do not include a full word problem, an equation to solve, or prose outside the expression..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "A mathematical expression or short problem statement containing only the information needed by this tool."
+              "description": "One parseable expression in SymPy or supported LaTeX syntax. Do not include a full word problem, an equation to solve, or prose outside the expression."
             }
           },
           "required": [
@@ -1462,13 +1462,13 @@
       "type": "function",
       "function": {
         "name": "simplify_fraction",
-        "description": "Simplify fraction. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Combine and cancel a rational expression while preserving its symbolic form. Use when the input is a quotient or contains rational subexpressions; do not use for decimal approximation. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem. Input constraints: problem: One rational expression in SymPy or supported LaTeX syntax. Denominators must be nonzero on the intended domain..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "A mathematical expression or short problem statement containing only the information needed by this tool."
+              "description": "One rational expression in SymPy or supported LaTeX syntax. Denominators must be nonzero on the intended domain."
             }
           },
           "required": [
@@ -1482,13 +1482,13 @@
       "type": "function",
       "function": {
         "name": "simplify_log_expression",
-        "description": "Simplify log expression. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, trigonometry, logarithms. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Simplify one logarithmic expression by applying logarithm combination and algebraic simplification. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem. Input constraints: problem: One parseable logarithmic expression; real-domain identities require positive log arguments..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "A mathematical expression or short problem statement containing only the information needed by this tool."
+              "description": "One parseable logarithmic expression; real-domain identities require positive log arguments."
             }
           },
           "required": [
@@ -1502,13 +1502,13 @@
       "type": "function",
       "function": {
         "name": "simplify_radical",
-        "description": "Simplify radical. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Simplify radicals and rationalize suitable denominators in one symbolic expression. Use for radical algebra, not numerical approximation. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem. Input constraints: problem: One expression containing radicals, written in SymPy or supported LaTeX syntax..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "A mathematical expression or short problem statement containing only the information needed by this tool."
+              "description": "One expression containing radicals, written in SymPy or supported LaTeX syntax."
             }
           },
           "required": [
@@ -1522,13 +1522,13 @@
       "type": "function",
       "function": {
         "name": "simplify_rational_function",
-        "description": "Simplify rational function. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, equations, algebra. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Put one rational function into a canceled symbolic form by combining numerator and denominator factors. Denominator restrictions are not returned, so retain them from the original problem. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem. Input constraints: problem: One rational expression in SymPy or supported LaTeX syntax..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "A mathematical expression or short problem statement containing only the information needed by this tool."
+              "description": "One rational expression in SymPy or supported LaTeX syntax."
             }
           },
           "required": [
@@ -1542,13 +1542,13 @@
       "type": "function",
       "function": {
         "name": "simplify_trig_exp_log",
-        "description": "Simplify trig exp log. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, trigonometry, logarithms. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Simplify a symbolic expression containing trigonometric, exponential, or logarithmic terms using standard SymPy identities. Do not use for solving equations or numerical approximation. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem. Input constraints: problem: One parseable symbolic expression; include all terms in the requested identity and no surrounding prose..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "A mathematical expression or short problem statement containing only the information needed by this tool."
+              "description": "One parseable symbolic expression; include all terms in the requested identity and no surrounding prose."
             }
           },
           "required": [
@@ -1562,17 +1562,17 @@
       "type": "function",
       "function": {
         "name": "solve_equation",
-        "description": "Solve equation. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, equations, algebra. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Solve one equation or expression equal to zero for one variable. Use only for a single-variable equation; do not pass a full word problem or a system. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem. Input constraints: problem: One equation, or an expression interpreted as equal to zero, in SymPy or supported LaTeX syntax..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "A mathematical expression or short problem statement containing only the information needed by this tool."
+              "description": "One equation, or an expression interpreted as equal to zero, in SymPy or supported LaTeX syntax."
             },
             "variable": {
               "type": "string",
-              "description": "The variable name with respect to which the operation is performed.",
+              "description": "The exact symbol name whose solution set is requested.",
               "default": "x"
             }
           },
@@ -1587,7 +1587,7 @@
       "type": "function",
       "function": {
         "name": "solve_equation_expr",
-        "description": "Solve a single equation left = right. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, equations, algebra. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: left.",
+        "description": "Solve a single equation left = right. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: left. Input constraints: left: The left-hand-side expression of the equation left = right..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1611,12 +1611,12 @@
                   "type": "string"
                 }
               ],
-              "description": "The right-hand-side expression of the equation left = right.",
+              "description": "The right-hand-side expression of the same equation, in SymPy-compatible syntax; defaults to 0.",
               "default": 0
             },
             "variable": {
               "type": "string",
-              "description": "The variable name with respect to which the operation is performed.",
+              "description": "The exact symbol whose solution set is requested.",
               "default": "x"
             }
           },
@@ -1631,7 +1631,7 @@
       "type": "function",
       "function": {
         "name": "solve_inequality",
-        "description": "Solve inequality. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, equations, algebra. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: inequality.",
+        "description": "Solve one real one-variable inequality and return its solution set. Use for relational expressions such as x**2-1 > 0, not for a system of inequalities. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: inequality. Input constraints: inequality: One parseable relational expression containing exactly one real variable..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1644,11 +1644,11 @@
                   "type": "string"
                 }
               ],
-              "description": "A one-variable inequality in SymPy-compatible text syntax."
+              "description": "One parseable relational expression containing exactly one real variable."
             },
             "variable": {
               "type": "string",
-              "description": "The variable name with respect to which the operation is performed.",
+              "description": "The exact symbol name whose real solution set is requested.",
               "default": "x"
             }
           },
@@ -1663,7 +1663,7 @@
       "type": "function",
       "function": {
         "name": "solve_linear_system",
-        "description": "Solve linear system. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, equations, algebra. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: coefficients, constants.",
+        "description": "Solve a linear system A*x=b using Gauss-Jordan elimination. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: coefficients, constants. Input constraints: coefficients: A rectangular non-empty coefficient matrix A in A*x=b, for example [[1, 2], [3, 4]]. Its column count must match the number of unknowns.; constants: A non-empty sequence of right-hand-side constants. Its length must equal the number of matrix rows..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1682,7 +1682,7 @@
                   ]
                 }
               },
-              "description": "A rectangular two-dimensional JSON coefficient matrix A in A*x = b, for example [[1, 2], [3, 4]]."
+              "description": "A rectangular non-empty coefficient matrix A in A*x=b, for example [[1, 2], [3, 4]]. Its column count must match the number of unknowns."
             },
             "constants": {
               "type": "array",
@@ -1696,7 +1696,7 @@
                   }
                 ]
               },
-              "description": "A JSON array containing the right-hand-side constants of the system."
+              "description": "A non-empty sequence of right-hand-side constants. Its length must equal the number of matrix rows."
             }
           },
           "required": [
@@ -1711,17 +1711,17 @@
       "type": "function",
       "function": {
         "name": "solve_polynomial_roots",
-        "description": "Solve polynomial roots. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, equations, algebra. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Compute all algebraic roots, including multiplicities, of one univariate polynomial. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem. Input constraints: problem: One polynomial expression in the declared variable, written in SymPy or supported LaTeX syntax..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "A mathematical expression or short problem statement containing only the information needed by this tool."
+              "description": "One polynomial expression in the declared variable, written in SymPy or supported LaTeX syntax."
             },
             "variable": {
               "type": "string",
-              "description": "The variable name with respect to which the operation is performed.",
+              "description": "The exact polynomial variable; coefficients may remain symbolic.",
               "default": "x"
             }
           },
@@ -1736,7 +1736,7 @@
       "type": "function",
       "function": {
         "name": "solve_system",
-        "description": "Solve a symbolic system of equations. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, equations, algebra. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: equations, variables.",
+        "description": "Solve a simultaneous symbolic system for the listed variables. Use when multiple equations must be solved together, not for a single equation. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: equations, variables. Input constraints: equations: A non-empty sequence of equations. Each item must be an expression interpreted as zero, or a parseable left-hand/right-hand equation representation.; variables: A non-empty sequence of exact variable names whose simultaneous solutions are requested..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1752,14 +1752,14 @@
                   }
                 ]
               },
-              "description": "A JSON array of equations. Write each item as left = right or as an expression equal to zero."
+              "description": "A non-empty sequence of equations. Each item must be an expression interpreted as zero, or a parseable left-hand/right-hand equation representation."
             },
             "variables": {
               "type": "array",
               "items": {
                 "type": "string"
               },
-              "description": "A JSON array of variable names whose solutions are requested."
+              "description": "A non-empty sequence of exact variable names whose simultaneous solutions are requested."
             }
           },
           "required": [
@@ -1774,13 +1774,13 @@
       "type": "function",
       "function": {
         "name": "substitute_and_evaluate",
-        "description": "Evaluate substitute and evaluate. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, symbolic algebra, expressions. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem, substitutions.",
+        "description": "Substitute named values into a symbolic expression and simplify the resulting expression. Use when the requested operation is evaluation after replacement, not symbolic substitution alone. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem, substitutions. Input constraints: problem: One expression containing the variables to replace, written in SymPy or supported LaTeX syntax.; substitutions: A mapping from variable names to numeric values or SymPy-compatible replacement expressions. Keys must match symbols in problem..",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "A mathematical expression or short problem statement containing only the information needed by this tool."
+              "description": "One expression containing the variables to replace, written in SymPy or supported LaTeX syntax."
             },
             "substitutions": {
               "type": "object",
@@ -1794,7 +1794,7 @@
                   }
                 ]
               },
-              "description": "A JSON object mapping variable names to numeric or SymPy-compatible replacement values."
+              "description": "A mapping from variable names to numeric values or SymPy-compatible replacement expressions. Keys must match symbols in problem."
             }
           },
           "required": [
@@ -1809,7 +1809,7 @@
       "type": "function",
       "function": {
         "name": "trig_power_integral_rule",
-        "description": "Apply the power integral rule. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, trigonometry, logarithms. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: exponent.",
+        "description": "Apply the power integral rule. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: exponent. Input constraints: exponent: The numeric or symbolic exponent n in the integrand variable**n..",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1822,11 +1822,11 @@
                   "type": "string"
                 }
               ],
-              "description": "The numeric or symbolic exponent used by the formula."
+              "description": "The numeric or symbolic exponent n in the integrand variable**n."
             },
             "variable": {
               "type": "string",
-              "description": "The variable name with respect to which the operation is performed.",
+              "description": "The integration variable; defaults to t. If n=-1, the result is log(abs(variable)).",
               "default": "t"
             }
           },
@@ -1841,13 +1841,13 @@
       "type": "function",
       "function": {
         "name": "trig_reciprocal_integral_rule",
-        "description": "Apply the reciprocal integral rule. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, trigonometry, logarithms. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
+        "description": "Apply the reciprocal integral rule. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Inputs must be parseable in the notation stated by the parameter descriptions.",
         "parameters": {
           "type": "object",
           "properties": {
             "variable": {
               "type": "string",
-              "description": "The variable name with respect to which the operation is performed.",
+              "description": "The integration variable in the reciprocal integrand 1/variable; defaults to u.",
               "default": "u"
             }
           },
@@ -1860,17 +1860,17 @@
       "type": "function",
       "function": {
         "name": "trig_tan_substitution_power_form",
-        "description": "Compute tan substitution power form. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, trigonometry, logarithms. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: sin_power, cos_power.",
+        "description": "Rewrite sin(x)**m*cos(x)**n dx using t=tan(x), including the transformed integrand and substitution relations. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A mapping with substitution, sin_x, cos_x, dx, and transformed_integrand fields, or None when the exponents are invalid. Conditions: Required arguments: sin_power, cos_power. Input constraints: sin_power: A non-negative integer m in sin(x)**m.; cos_power: A non-negative integer n in cos(x)**n..",
         "parameters": {
           "type": "object",
           "properties": {
             "sin_power": {
               "type": "integer",
-              "description": "The non-negative integer exponent of the sine factor."
+              "description": "A non-negative integer m in sin(x)**m."
             },
             "cos_power": {
               "type": "integer",
-              "description": "The non-negative integer exponent of the cosine factor."
+              "description": "A non-negative integer n in cos(x)**n."
             }
           },
           "required": [
@@ -1885,13 +1885,13 @@
       "type": "function",
       "function": {
         "name": "trig_value",
-        "description": "Exact trigonometric value. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: basic common tools, trigonometry, logarithms. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: function_name, angle.",
+        "description": "Evaluate one supported trigonometric function exactly at a supplied angle. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: function_name, angle. Input constraints: function_name: One of sin, cos, tan, cot, sec, or csc; case-insensitive.; angle: The angle expression. Use radians by default, or provide a numeric degree value when degree is true..",
         "parameters": {
           "type": "object",
           "properties": {
             "function_name": {
               "type": "string",
-              "description": "The trigonometric function name: sin, cos, tan, cot, sec, or csc."
+              "description": "One of sin, cos, tan, cot, sec, or csc; case-insensitive."
             },
             "angle": {
               "anyOf": [
@@ -1905,11 +1905,11 @@
                   "type": "number"
                 }
               ],
-              "description": "The angle to evaluate, written as a number or a SymPy-compatible symbolic expression."
+              "description": "The angle expression. Use radians by default, or provide a numeric degree value when degree is true."
             },
             "degree": {
               "type": "boolean",
-              "description": "Whether angle is measured in degrees. Use false when angle is in radians.",
+              "description": "True if angle is measured in degrees; false if angle is measured in radians. Defaults to false.",
               "default": false
             }
           },
@@ -1930,12 +1930,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "Required arguments: problem.",
+        "Input constraints: problem: One expression inside the absolute value, written in SymPy or supported LaTeX syntax.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "cancel_fraction": {
@@ -1945,12 +1945,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: expression."
+        "Required arguments: expression.",
+        "Input constraints: expression: One rational expression in SymPy-compatible syntax. Any denominator must be nonzero on the intended domain.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "cancel_numerator_denominator": {
@@ -1960,12 +1960,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: numerator, denominator."
+        "Required arguments: numerator, denominator.",
+        "Input constraints: numerator: The numerator expression in SymPy-compatible text syntax.; denominator: The denominator expression in SymPy-compatible text syntax; it must be nonzero when division is required.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "collect_factor": {
@@ -1975,12 +1975,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: expression, factor."
+        "Required arguments: expression, factor.",
+        "Input constraints: expression: One symbolic expression in SymPy-compatible syntax.; factor: The exact symbolic expression whose powers should be collected.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "combine_log": {
@@ -1990,12 +1990,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "Required arguments: problem.",
+        "Input constraints: problem: One sum or difference of logarithms to combine. The usual real-log positivity conditions must hold for the identity to be valid.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "complete_square": {
@@ -2005,12 +2005,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: expression."
+        "Required arguments: expression.",
+        "Input constraints: expression: One quadratic polynomial in SymPy-compatible syntax, with a nonzero coefficient of variable**2.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "compute_arithmetic": {
@@ -2020,12 +2020,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: expression."
+        "Required arguments: expression.",
+        "Input constraints: expression: One numeric or symbolic expression in SymPy-compatible syntax, using explicit operators such as ** for powers.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "cot_to_sin_cos": {
@@ -2035,11 +2035,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions."
+        "Inputs must be parseable in the notation stated by the parameter descriptions."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "decimal_approximation": {
@@ -2049,12 +2049,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: expression."
+        "Required arguments: expression.",
+        "Input constraints: expression: One numeric or symbolic expression in SymPy-compatible syntax.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "degree_to_radian": {
@@ -2064,12 +2064,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: degree."
+        "Required arguments: degree.",
+        "Input constraints: degree: A numeric or SymPy-compatible angle measured in degrees.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string."
       }
     },
     "direct_substitution": {
@@ -2079,12 +2079,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: expression, substitutions."
+        "Required arguments: expression, substitutions.",
+        "Input constraints: expression: One expression to transform, written in SymPy-compatible syntax with explicit operators such as ** for powers.; substitutions: A mapping from variable names to numeric values or SymPy-compatible replacement expressions. This tool does not require every symbol to be replaced.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "distribute_expand": {
@@ -2094,12 +2094,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: expression."
+        "Required arguments: expression.",
+        "Input constraints: expression: One product or power expression in SymPy-compatible syntax, using ** for powers and explicit multiplication.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "exact_trig_value": {
@@ -2109,12 +2109,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "Required arguments: problem.",
+        "Input constraints: problem: One trigonometric expression in SymPy or supported LaTeX syntax, such as sin(pi/6).."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "expand_expression": {
@@ -2124,12 +2124,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "Required arguments: problem.",
+        "Input constraints: problem: One numeric or symbolic expression in SymPy or supported LaTeX syntax; do not include a full word problem.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "expand_log": {
@@ -2139,12 +2139,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "Required arguments: problem.",
+        "Input constraints: problem: One logarithmic expression whose products, quotients, or powers should be expanded. Positivity assumptions may be required for equality over the reals.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "factor_common": {
@@ -2154,12 +2154,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: expression."
+        "Required arguments: expression.",
+        "Input constraints: expression: One polynomial or symbolic expression in SymPy-compatible syntax, using ** for powers and explicit multiplication where needed.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "factor_expression": {
@@ -2169,12 +2169,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "Required arguments: problem.",
+        "Input constraints: problem: One polynomial or symbolic expression in SymPy or supported LaTeX syntax.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "inverse_trig_value": {
@@ -2184,12 +2184,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: function_name, value."
+        "Required arguments: function_name, value.",
+        "Input constraints: function_name: One supported name: arcsin, arccos, arctan, or arccot.; value: The numeric or symbolic argument. For real arcsin/arccos, use a value in [-1, 1].."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "log_coefficient_to_power": {
@@ -2199,12 +2199,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: coefficient, base."
+        "Required arguments: coefficient, base.",
+        "Input constraints: coefficient: The numeric or symbolic coefficient used by the formula.; base: The numeric or symbolic base expression used by the logarithmic or power identity.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "log_difference_to_quotient": {
@@ -2214,12 +2214,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: left, right."
+        "Required arguments: left, right.",
+        "Input constraints: left: The argument A of the first term log(A) in log(A) - log(B).; right: The argument B of the second term log(B) in log(A) - log(B).."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "log_power_to_coefficient": {
@@ -2229,12 +2229,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: base, exponent."
+        "Required arguments: base, exponent.",
+        "Input constraints: base: The numeric or symbolic base expression used by the logarithmic or power identity.; exponent: The numeric or symbolic exponent used by the formula.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "log_product_to_sum": {
@@ -2244,12 +2244,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: left, right."
+        "Required arguments: left, right.",
+        "Input constraints: left: The first positive logarithm argument A in log(A*B).; right: The second positive logarithm argument B in log(A*B).."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "log_quotient_to_difference": {
@@ -2259,12 +2259,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: numerator, denominator."
+        "Required arguments: numerator, denominator.",
+        "Input constraints: numerator: The numerator expression in SymPy-compatible text syntax.; denominator: The denominator expression in SymPy-compatible text syntax; it must be nonzero when division is required.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "log_sum_to_product": {
@@ -2274,12 +2274,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: left, right."
+        "Required arguments: left, right.",
+        "Input constraints: left: The argument A of the first term log(A) in log(A) + log(B).; right: The argument B of the second term log(B) in log(A) + log(B).."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "numeric_evaluate": {
@@ -2289,12 +2289,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "Required arguments: problem.",
+        "Input constraints: problem: One expression in SymPy or supported LaTeX syntax; it must become numerically evaluable after substitutions.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "partial_fraction": {
@@ -2304,12 +2304,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "Required arguments: problem.",
+        "Input constraints: problem: One rational expression in SymPy or supported LaTeX syntax.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "perfect_square_expand": {
@@ -2319,11 +2319,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions."
+        "Inputs must be parseable in the notation stated by the parameter descriptions."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "polynomial_division": {
@@ -2333,12 +2333,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: dividend, divisor."
+        "Required arguments: dividend, divisor.",
+        "Input constraints: dividend: The polynomial expression to be divided, written in SymPy-compatible syntax.; divisor: The nonzero polynomial divisor, written in SymPy-compatible syntax.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "quadratic_coefficients": {
@@ -2348,12 +2348,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: expression."
+        "Required arguments: expression.",
+        "Input constraints: expression: One quadratic polynomial in SymPy-compatible syntax.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "quadratic_discriminant": {
@@ -2363,12 +2363,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: expression."
+        "Required arguments: expression.",
+        "Input constraints: expression: One quadratic polynomial in SymPy-compatible syntax with nonzero quadratic coefficient.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "quadratic_discriminant_from_coefficients": {
@@ -2378,12 +2378,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: a, b, c."
+        "Required arguments: a, b, c.",
+        "Input constraints: a: The nonzero quadratic coefficient a in a*x**2 + b*x + c.; b: The linear coefficient b in a*x**2 + b*x + c.; c: The constant coefficient c in a*x**2 + b*x + c.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "quadratic_half_linear_coefficient": {
@@ -2393,12 +2393,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: expression."
+        "Required arguments: expression.",
+        "Input constraints: expression: One quadratic polynomial a*variable**2+b*variable+c with a nonzero.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "quadratic_square_added": {
@@ -2408,12 +2408,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: expression."
+        "Required arguments: expression.",
+        "Input constraints: expression: One quadratic polynomial a*variable**2+b*variable+c with a nonzero.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "quadratic_vertex": {
@@ -2423,12 +2423,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: expression."
+        "Required arguments: expression.",
+        "Input constraints: expression: One quadratic polynomial a*variable**2+b*variable+c with a nonzero.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "radian_to_degree": {
@@ -2438,12 +2438,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: radian."
+        "Required arguments: radian.",
+        "Input constraints: radian: One angle expression measured in radians, written in SymPy or supported LaTeX syntax.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "rational_add": {
@@ -2453,12 +2453,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: left, right."
+        "Required arguments: left, right.",
+        "Input constraints: left: The first numeric, rational, or symbolic addend in SymPy-compatible syntax.; right: The second numeric, rational, or symbolic addend in SymPy-compatible syntax.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "rational_divide": {
@@ -2468,12 +2468,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: numerator, denominator."
+        "Required arguments: numerator, denominator.",
+        "Input constraints: numerator: The numerator expression in SymPy-compatible text syntax.; denominator: The denominator expression in SymPy-compatible text syntax; it must be nonzero when division is required.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "rational_number": {
@@ -2483,12 +2483,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: numerator."
+        "Required arguments: numerator.",
+        "Input constraints: numerator: The numerator expression in SymPy-compatible text syntax.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "reciprocal_root_to_fractional_power": {
@@ -2498,12 +2498,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: radicand."
+        "Required arguments: radicand.",
+        "Input constraints: radicand: The numeric or symbolic expression inside the root.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "root_to_fractional_power": {
@@ -2513,12 +2513,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: radicand."
+        "Required arguments: radicand.",
+        "Input constraints: radicand: The numeric or symbolic expression inside the root.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "rule_solve_by_priority": {
@@ -2528,12 +2528,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "Required arguments: problem.",
+        "Input constraints: problem: The complete mathematical problem text passed to the deterministic rule solver.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "A structured rule result as a JSON object, or None when no deterministic rule applies."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A structured rule-result mapping, or None when no deterministic rule applies."
       }
     },
     "sign_at_value": {
@@ -2543,12 +2543,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem, variable, value."
+        "Required arguments: problem, variable, value.",
+        "Input constraints: problem: One expression containing variable, written in SymPy or supported LaTeX syntax.; variable: The exact symbol name to replace in problem.; value: The numeric or symbolic value substituted for variable; it must make the expression evaluable.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "sign_intervals": {
@@ -2558,12 +2558,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "Required arguments: problem.",
+        "Input constraints: problem: One real-valued expression in the declared variable, written in SymPy or supported LaTeX syntax.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "simplify_expression": {
@@ -2573,12 +2573,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "Required arguments: problem.",
+        "Input constraints: problem: One parseable expression in SymPy or supported LaTeX syntax. Do not include a full word problem, an equation to solve, or prose outside the expression.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "simplify_fraction": {
@@ -2588,12 +2588,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "Required arguments: problem.",
+        "Input constraints: problem: One rational expression in SymPy or supported LaTeX syntax. Denominators must be nonzero on the intended domain.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "simplify_log_expression": {
@@ -2603,12 +2603,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "Required arguments: problem.",
+        "Input constraints: problem: One parseable logarithmic expression; real-domain identities require positive log arguments.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "simplify_radical": {
@@ -2618,12 +2618,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "Required arguments: problem.",
+        "Input constraints: problem: One expression containing radicals, written in SymPy or supported LaTeX syntax.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "simplify_rational_function": {
@@ -2633,12 +2633,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "Required arguments: problem.",
+        "Input constraints: problem: One rational expression in SymPy or supported LaTeX syntax.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "simplify_trig_exp_log": {
@@ -2648,12 +2648,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "Required arguments: problem.",
+        "Input constraints: problem: One parseable symbolic expression; include all terms in the requested identity and no surrounding prose.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "solve_equation": {
@@ -2663,12 +2663,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "Required arguments: problem.",
+        "Input constraints: problem: One equation, or an expression interpreted as equal to zero, in SymPy or supported LaTeX syntax.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "solve_equation_expr": {
@@ -2678,12 +2678,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: left."
+        "Required arguments: left.",
+        "Input constraints: left: The left-hand-side expression of the equation left = right.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "solve_inequality": {
@@ -2693,12 +2693,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: inequality."
+        "Required arguments: inequality.",
+        "Input constraints: inequality: One parseable relational expression containing exactly one real variable.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "solve_linear_system": {
@@ -2708,12 +2708,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: coefficients, constants."
+        "Required arguments: coefficients, constants.",
+        "Input constraints: coefficients: A rectangular non-empty coefficient matrix A in A*x=b, for example [[1, 2], [3, 4]]. Its column count must match the number of unknowns.; constants: A non-empty sequence of right-hand-side constants. Its length must equal the number of matrix rows.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "solve_polynomial_roots": {
@@ -2723,12 +2723,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "Required arguments: problem.",
+        "Input constraints: problem: One polynomial expression in the declared variable, written in SymPy or supported LaTeX syntax.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "solve_system": {
@@ -2738,12 +2738,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: equations, variables."
+        "Required arguments: equations, variables.",
+        "Input constraints: equations: A non-empty sequence of equations. Each item must be an expression interpreted as zero, or a parseable left-hand/right-hand equation representation.; variables: A non-empty sequence of exact variable names whose simultaneous solutions are requested.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "substitute_and_evaluate": {
@@ -2753,12 +2753,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem, substitutions."
+        "Required arguments: problem, substitutions.",
+        "Input constraints: problem: One expression containing the variables to replace, written in SymPy or supported LaTeX syntax.; substitutions: A mapping from variable names to numeric values or SymPy-compatible replacement expressions. Keys must match symbols in problem.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "trig_power_integral_rule": {
@@ -2768,12 +2768,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: exponent."
+        "Required arguments: exponent.",
+        "Input constraints: exponent: The numeric or symbolic exponent n in the integrand variable**n.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "trig_reciprocal_integral_rule": {
@@ -2783,11 +2783,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions."
+        "Inputs must be parseable in the notation stated by the parameter descriptions."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     },
     "trig_tan_substitution_power_form": {
@@ -2797,12 +2797,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: sin_power, cos_power."
+        "Required arguments: sin_power, cos_power.",
+        "Input constraints: sin_power: A non-negative integer m in sin(x)**m.; cos_power: A non-negative integer n in cos(x)**n.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "structured_result_or_none",
+        "description": "A mapping with substitution, sin_x, cos_x, dx, and transformed_integrand fields, or None when the exponents are invalid."
       }
     },
     "trig_value": {
@@ -2812,12 +2812,12 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: function_name, angle."
+        "Required arguments: function_name, angle.",
+        "Input constraints: function_name: One of sin, cos, tan, cot, sec, or csc; case-insensitive.; angle: The angle expression. Use radians by default, or provide a numeric degree value when degree is true.."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
       }
     }
   }

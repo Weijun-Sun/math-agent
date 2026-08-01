@@ -1,4 +1,4 @@
-"""Numerical Analysis tools (????)."""
+"""Deterministic numerical-analysis tools for roots, quadrature, and ODEs."""
 
 from __future__ import annotations
 
@@ -26,17 +26,17 @@ def _numeric_function(
 
 def newton_iteration(function: Callable[[float], float] | str, derivative: Callable[[float], float] | str, x0: float, *, tolerance: float = 1e-8, max_iter: int = 50) -> dict[str, float | int | bool]:
     """Description:
-    Approximate a root with Newton's method using explicit function and derivative expressions in x.
+    Use when a numerical root of f(x)=0 is required and both f(x) and its derivative f'(x) are available explicitly. The iteration is x_(k+1)=x_k-f(x_k)/f'(x_k). Do not use this tool without a derivative, when the derivative is zero at an iterate, or when a guaranteed bracketed root is required; the returned convergence flag must be checked.
 
     Args:
-        function: A numerical function expression as a string. Use only the variables documented for this tool and SymPy-compatible syntax such as x**2 - 1.
-        derivative: The derivative function expression as a string in x, using SymPy-compatible syntax such as 2*x.
-        x0: The numerical initial x value or initial root estimate.
-        tolerance: A positive numerical stopping tolerance.
-        max_iter: The maximum positive number of numerical iterations.
+        function: The scalar function f(x), supplied as a callable or an expression string using only x, for example x**2 - 2.
+        derivative: The scalar derivative f'(x), supplied as a callable or an expression string using only x, for example 2*x. It must match function.
+        x0: The finite numerical starting value x_0 for Newton iteration; it is not required to be a bracket endpoint.
+        tolerance: Positive stopping tolerance. The tool reports convergence when the change between successive iterates is smaller than this value.
+        max_iter: Positive maximum number of Newton updates. If reached first, converged is False.
 
     Returns:
-        A JSON object containing the computed fields described above.
+        A structured result with root, iterations, converged, and residual fields. residual is abs(f(root)); converged is False if a zero derivative or the iteration limit prevents the stopping criterion.
     """
 
     function = _numeric_function(function, ("x",))
@@ -55,17 +55,17 @@ def newton_iteration(function: Callable[[float], float] | str, derivative: Calla
 
 def bisection_method(function: Callable[[float], float] | str, left: float, right: float, *, tolerance: float = 1e-8, max_iter: int = 100) -> dict[str, float | int | bool]:
     """Description:
-    Approximate a root by bisection on an interval whose endpoint function values have opposite signs.
+    Use when a numerical root of a continuous scalar function is bracketed on a finite interval. The method repeatedly halves [left,right] and preserves an endpoint sign change. Do not use unless the endpoint values have opposite signs or one endpoint is already a root; continuity on the interval is a mathematical assumption that this tool cannot prove.
 
     Args:
-        function: A numerical function expression as a string. Use only the variables documented for this tool and SymPy-compatible syntax such as x**2 - 1.
-        left: The numerical left endpoint of the root bracket.
-        right: The numerical right endpoint of the root bracket.
-        tolerance: A positive numerical stopping tolerance.
-        max_iter: The maximum positive number of numerical iterations.
+        function: The scalar function f(x), supplied as a callable or an expression string using only x, for example x**2 - 2.
+        left: The finite lower endpoint a of the root bracket; it must be strictly less than right.
+        right: The finite upper endpoint b of the root bracket; f(left)*f(right) must be nonpositive.
+        tolerance: Positive stopping tolerance for the midpoint residual or half interval width.
+        max_iter: Positive maximum number of bisection updates. If reached first, converged is False.
 
     Returns:
-        A JSON object containing the computed fields described above.
+        A structured result with root, iterations, converged, and residual fields, where residual is abs(f(root)). A same-sign initial bracket returns converged=False and does not certify a root.
     """
 
     function = _numeric_function(function, ("x",))
@@ -87,16 +87,16 @@ def bisection_method(function: Callable[[float], float] | str, left: float, righ
 
 def trapezoidal_rule(function: Callable[[float], float] | str, a: float, b: float, n: int) -> float:
     """Description:
-    Approximate a definite integral with the composite trapezoidal rule over n equal subintervals.
+    Use when a numerical approximation to integral_a^b f(x) dx is required with the composite trapezoidal rule. The interval is divided into n equal subintervals.
 
     Args:
-        function: A numerical function expression as a string. Use only the variables documented for this tool and SymPy-compatible syntax such as x**2 - 1.
-        a: The numerical lower integration endpoint.
-        b: The numerical upper integration endpoint.
-        n: The positive number of equal subintervals.
+        function: The scalar integrand f(x), supplied as a callable or an expression string using only x, for example x**2.
+        a: The finite lower integration endpoint. The implementation also supports a > b by returning a signed integral approximation.
+        b: The finite upper integration endpoint.
+        n: Positive integer number of equal subintervals.
 
     Returns:
-        The computed numerical result.
+        A floating-point approximation produced by the composite trapezoidal rule.
     """
 
     function = _numeric_function(function, ("x",))
@@ -105,16 +105,16 @@ def trapezoidal_rule(function: Callable[[float], float] | str, a: float, b: floa
 
 def simpson_rule(function: Callable[[float], float] | str, a: float, b: float, n: int) -> float | None:
     """Description:
-    Approximate a definite integral with the composite Simpson rule using a positive even number of subintervals.
+    Use when a numerical approximation to integral_a^b f(x) dx is required with the composite Simpson rule. The interval is divided into an even number of equal subintervals.
 
     Args:
-        function: A numerical function expression as a string. Use only the variables documented for this tool and SymPy-compatible syntax such as x**2 - 1.
-        a: The numerical lower integration endpoint.
-        b: The numerical upper integration endpoint.
-        n: The positive even number of equal subintervals.
+        function: The scalar integrand f(x), supplied as a callable or an expression string using only x, for example x**2.
+        a: The finite lower integration endpoint.
+        b: The finite upper integration endpoint.
+        n: Positive even integer number of equal subintervals; odd n is rejected.
 
     Returns:
-        The computed numerical result, or None when the input cannot be parsed or the operation is not applicable.
+        A floating-point Simpson approximation, or None when n is odd or an input expression cannot be evaluated.
     """
 
     if n % 2:
@@ -127,17 +127,17 @@ def simpson_rule(function: Callable[[float], float] | str, a: float, b: float, n
 
 def euler_method(function: Callable[[float, float], float] | str, x0: float, y0: float, h: float, steps: int) -> list[tuple[float, float]]:
     """Description:
-    Approximate the initial-value problem y' = f(x, y) with the forward Euler method.
+    Use when a numerical trajectory for the initial-value problem y'=f(x,y), y(x0)=y0 is required with the forward Euler method. Each step uses y_(k+1)=y_k+h*f(x_k,y_k).
 
     Args:
-        function: A numerical function expression as a string. Use only the variables documented for this tool and SymPy-compatible syntax such as x**2 - 1.
-        x0: The numerical initial x value or initial root estimate.
-        y0: The numerical initial y value.
-        h: The positive numerical step size.
-        steps: The positive integer number of numerical integration or ODE steps.
+        function: The right-hand side f(x,y), supplied as a callable or an expression string using only x and y, for example x + y.
+        x0: The initial independent-variable value x_0.
+        y0: The initial dependent-variable value y_0=fixed at x0.
+        h: Positive numerical step size between consecutive x values.
+        steps: Positive integer number of Euler updates; the result contains steps+1 points including the initial point.
 
     Returns:
-        A JSON array containing the computed values described above.
+        An ordered list of (x_k,y_k) numerical points, beginning with (x0,y0) and containing one point after each Euler update.
     """
 
     function = _numeric_function(function, ("x", "y"))
@@ -151,17 +151,17 @@ def euler_method(function: Callable[[float, float], float] | str, x0: float, y0:
 
 def runge_kutta_4(function: Callable[[float, float], float] | str, x0: float, y0: float, h: float, steps: int) -> list[tuple[float, float]]:
     """Description:
-    Approximate the initial-value problem y' = f(x, y) with the classical fourth-order Runge-Kutta method.
+    Use when a numerical trajectory for the initial-value problem y'=f(x,y), y(x0)=y0 is required with the classical fourth-order Runge-Kutta method. Each update combines the four standard slopes k1,k2,k3,k4.
 
     Args:
-        function: A numerical function expression as a string. Use only the variables documented for this tool and SymPy-compatible syntax such as x**2 - 1.
-        x0: The numerical initial x value or initial root estimate.
-        y0: The numerical initial y value.
-        h: The positive numerical step size.
-        steps: The positive integer number of numerical integration or ODE steps.
+        function: The right-hand side f(x,y), supplied as a callable or an expression string using only x and y, for example x + y.
+        x0: The initial independent-variable value x_0.
+        y0: The initial dependent-variable value y_0=fixed at x0.
+        h: Positive numerical step size between consecutive x values.
+        steps: Positive integer number of Runge-Kutta updates; the result contains steps+1 points including the initial point.
 
     Returns:
-        A JSON array containing the computed values described above.
+        An ordered list of (x_k,y_k) numerical points, beginning with (x0,y0) and containing one point after each Runge-Kutta update.
     """
 
     function = _numeric_function(function, ("x", "y"))

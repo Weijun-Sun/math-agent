@@ -1,4 +1,4 @@
-"""Statistical Inference tools (????)."""
+"""Deterministic tools for descriptive statistics and basic inference."""
 
 from __future__ import annotations
 
@@ -11,13 +11,13 @@ from ..basic_common.formatter import format_answer
 
 def sample_mean(data: Sequence[Any]) -> str | None:
     """Description:
-    Compute the arithmetic mean of a non-empty sample.
+    Use to compute the arithmetic sample mean sum(x_i)/n. Do not use with an empty sample or when the entries are not numeric or SymPy-compatible expressions.
 
     Args:
-        data: A non-empty JSON array of sample observations.
+        data: A non-empty sequence of numeric or SymPy-compatible observations.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for the sample mean, or None when the input cannot be parsed or the sample is empty.
     """
 
     try:
@@ -27,14 +27,14 @@ def sample_mean(data: Sequence[Any]) -> str | None:
 
 def sample_variance(data: Sequence[Any], unbiased: bool = True) -> str | None:
     """Description:
-    Compute sample variance using biased or unbiased normalization.
+    Use to compute the variance of one sample. With unbiased=True the denominator is n-1; with unbiased=False it is n. Do not use an empty sample; an unbiased estimate should have at least two observations.
 
     Args:
-        data: A JSON array of sample observations; at least two are needed when unbiased is true.
-        unbiased: Whether to use the sample correction with denominator n - 1 instead of n.
+        data: A sequence of numeric or SymPy-compatible observations.
+        unbiased: If true, use denominator n-1; if false, use denominator n. Defaults to true.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for the selected variance, or None when an input cannot be parsed.
     """
 
     try:
@@ -47,15 +47,15 @@ def sample_variance(data: Sequence[Any], unbiased: bool = True) -> str | None:
 
 def sample_covariance(x_data: Sequence[Any], y_data: Sequence[Any], unbiased: bool = True) -> str | None:
     """Description:
-    Compute covariance between two aligned samples using biased or unbiased normalization.
+    Use to compute covariance of two aligned samples. With unbiased=True the denominator is n-1; with unbiased=False it is n. Do not use empty or unequal-length samples.
 
     Args:
-        x_data: A JSON array of x observations aligned with y_data.
-        y_data: A JSON array of y observations or response values in row order.
-        unbiased: Whether to use the sample correction with denominator n - 1 instead of n.
+        x_data: A non-empty sequence of numeric or SymPy-compatible observations for X.
+        y_data: A same-length sequence of observations for Y, aligned by row with x_data.
+        unbiased: If true, use denominator n-1; if false, use denominator n. Defaults to true.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for the covariance, or None when inputs cannot be parsed or lengths differ.
     """
 
     try:
@@ -73,14 +73,14 @@ def sample_covariance(x_data: Sequence[Any], y_data: Sequence[Any], unbiased: bo
 
 def sample_correlation(x_data: Sequence[Any], y_data: Sequence[Any]) -> str | None:
     """Description:
-    Compute the Pearson sample correlation between two aligned data arrays.
+    Use to compute Pearson correlation r between two aligned samples. Do not use empty or unequal-length samples, or a sample with zero variation in either variable.
 
     Args:
-        x_data: A JSON array of x observations aligned with y_data.
-        y_data: A JSON array of y observations or response values in row order.
+        x_data: A non-empty sequence of numeric or SymPy-compatible observations for X.
+        y_data: A same-length sequence of observations for Y, aligned by row with x_data.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for Pearson r, or None when inputs cannot be parsed or lengths differ.
     """
 
     try:
@@ -99,16 +99,16 @@ def sample_correlation(x_data: Sequence[Any], y_data: Sequence[Any]) -> str | No
 
 def z_confidence_interval(mean: Any, sigma: Any, n: Any, z_value: Any) -> str | None:
     """Description:
-    Compute a two-sided z confidence interval for a population mean with known standard deviation.
+    Use to compute the two-sided z interval mean +/- z_value*sigma/sqrt(n) for a population mean when sigma is known. Do not use a Student-t critical value or a nonpositive sample size.
 
     Args:
-        mean: The population or distribution mean, written as a number or a SymPy-compatible expression.
-        sigma: The positive population standard deviation, written as a number or a SymPy-compatible expression.
-        n: The positive sample size n.
-        z_value: The standard-normal critical value or z score required by the formula.
+        mean: The observed sample mean or interval center, as a number or SymPy-compatible expression.
+        sigma: The known positive population standard deviation.
+        n: The positive sample size.
+        z_value: The positive standard-normal critical value for the desired two-sided confidence level.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized interval string '(lower, upper)', or None when an input cannot be parsed.
     """
 
     try:
@@ -120,16 +120,16 @@ def z_confidence_interval(mean: Any, sigma: Any, n: Any, z_value: Any) -> str | 
 
 def t_confidence_interval(mean: Any, sample_std: Any, n: Any, t_value: Any) -> str | None:
     """Description:
-    Compute a two-sided t confidence interval for a population mean.
+    Use to compute the two-sided Student-t interval mean +/- t_value*sample_std/sqrt(n) when population sigma is unknown. Do not use a z critical value or a nonpositive sample size.
 
     Args:
-        mean: The population or distribution mean, written as a number or a SymPy-compatible expression.
+        mean: The observed sample mean or interval center.
         sample_std: The positive sample standard deviation.
-        n: The positive sample size n.
-        t_value: The Student-t critical value required by the confidence interval.
+        n: The positive sample size.
+        t_value: The positive Student-t critical value, with degrees of freedom determined externally.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized interval string '(lower, upper)', or None when an input cannot be parsed.
     """
 
     try:
@@ -141,15 +141,15 @@ def t_confidence_interval(mean: Any, sample_std: Any, n: Any, t_value: Any) -> s
 
 def confidence_interval_proportion(successes: Any, n: Any, z_value: Any) -> str | None:
     """Description:
-    Compute a normal-approximation confidence interval for a population proportion.
+    Use to compute the Wald normal-approximation interval p_hat +/- z_value*sqrt(p_hat*(1-p_hat)/n), where p_hat=successes/n. Do not use when successes is outside [0,n] or when the normal approximation is inappropriate.
 
     Args:
-        successes: The non-negative number of observed successes.
-        n: The positive total sample size n.
-        z_value: The standard-normal critical value or z score required by the formula.
+        successes: The observed number of successes, satisfying 0 <= successes <= n.
+        n: The positive total sample size.
+        z_value: The positive standard-normal critical value for the desired two-sided confidence level.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized interval string '(lower, upper)', or None when an input cannot be parsed.
     """
 
     try:
@@ -163,16 +163,16 @@ def confidence_interval_proportion(successes: Any, n: Any, z_value: Any) -> str 
 
 def z_test_statistic(sample_mean_value: Any, null_mean: Any, sigma: Any, n: Any) -> str | None:
     """Description:
-    Compute one-sample z statistic.
+    Use to compute the one-sample z statistic (sample_mean_value-null_mean)/(sigma/sqrt(n)) when population sigma is known. Do not use a nonpositive sigma or sample size.
 
     Args:
-        sample_mean_value: The observed sample mean used in the test statistic.
-        null_mean: The population mean asserted by the null hypothesis.
-        sigma: The positive population standard deviation, written as a number or a SymPy-compatible expression.
-        n: The positive sample size n.
+        sample_mean_value: The observed sample mean.
+        null_mean: The population mean under the null hypothesis.
+        sigma: The known positive population standard deviation.
+        n: The positive sample size.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for the z statistic, or None when an input cannot be parsed.
     """
 
     try:
@@ -183,16 +183,16 @@ def z_test_statistic(sample_mean_value: Any, null_mean: Any, sigma: Any, n: Any)
 
 def t_test_statistic(sample_mean_value: Any, null_mean: Any, sample_std: Any, n: Any) -> str | None:
     """Description:
-    Compute a one-sample t statistic from sample mean, null mean, sample deviation, and sample size.
+    Use to compute the one-sample t statistic (sample_mean_value-null_mean)/(sample_std/sqrt(n)) when population sigma is unknown. Do not use a nonpositive sample standard deviation or sample size.
 
     Args:
-        sample_mean_value: The observed sample mean used in the test statistic.
-        null_mean: The population mean asserted by the null hypothesis.
+        sample_mean_value: The observed sample mean.
+        null_mean: The population mean under the null hypothesis.
         sample_std: The positive sample standard deviation.
-        n: The positive sample size n.
+        n: The positive sample size.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for the t statistic, or None when an input cannot be parsed.
     """
 
     try:
@@ -202,7 +202,16 @@ def t_test_statistic(sample_mean_value: Any, null_mean: Any, sample_std: Any, n:
         return None
 
 def fisher_information(log_likelihood: Any, parameter: str) -> str | None:
-    """Fisher 信息量的符号表达。"""
+    """Description:
+    Use to compute the observed Fisher information -d^2/dtheta^2 log_likelihood(theta) for a supplied log-likelihood expression. Do not use for expected Fisher information unless the expectation is already included in log_likelihood or computed separately.
+
+    Args:
+        log_likelihood: A SymPy-compatible symbolic log-likelihood expression containing the parameter named by parameter.
+        parameter: The parameter symbol name with respect to which the second derivative is taken, for example theta.
+
+    Returns:
+        A normalized symbolic string for the observed Fisher information, or None when the expression cannot be parsed or differentiated.
+    """
 
     theta = sympy.Symbol(parameter)
     try:
@@ -213,13 +222,13 @@ def fisher_information(log_likelihood: Any, parameter: str) -> str | None:
 
 def mle_bernoulli(samples: Sequence[Any]) -> str | None:
     """Description:
-    Compute the Bernoulli maximum-likelihood estimate from binary observations.
+    Use to compute the Bernoulli success-probability MLE p_hat = sum(x_i)/n from binary observations. Do not use samples containing values other than 0 and 1 or an empty sample.
 
     Args:
-        samples: A non-empty JSON array of sample observations.
+        samples: A non-empty sequence of binary observations, each equal to 0 or 1.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for p_hat, or None when the input cannot be parsed.
     """
 
     try:
@@ -230,13 +239,13 @@ def mle_bernoulli(samples: Sequence[Any]) -> str | None:
 
 def mle_poisson(samples: Sequence[Any]) -> str | None:
     """Description:
-    Compute the Poisson rate maximum-likelihood estimate from count observations.
+    Use to compute the Poisson rate MLE lambda_hat = sample mean from nonnegative count observations. Do not use an empty sample or observations that are not counts.
 
     Args:
-        samples: A non-empty JSON array of sample observations.
+        samples: A non-empty sequence of nonnegative integer count observations.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for lambda_hat, or None when the input cannot be parsed.
     """
 
     try:
@@ -247,13 +256,13 @@ def mle_poisson(samples: Sequence[Any]) -> str | None:
 
 def method_of_moments_mean(samples: Sequence[Any]) -> str | None:
     """Description:
-    Estimate a distribution mean by the first sample moment.
+    Use to estimate a distribution mean by matching the first theoretical moment to the first sample moment. This implementation returns the arithmetic sample mean. Do not use an empty sample.
 
     Args:
-        samples: A non-empty JSON array of sample observations.
+        samples: A non-empty sequence of numeric or SymPy-compatible observations.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for the first sample moment, or None when the input cannot be parsed.
     """
 
     return sample_mean(samples)

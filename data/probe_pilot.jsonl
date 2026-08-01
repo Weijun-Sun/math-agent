@@ -1,3 +1,0 @@
-{"idx": 200, "problem": "经济订货批量(EOQ)模型中，年需求 D=1000，每次订货成本 K=100，单位年持有成本 h=2，则最优订货量 Q* = sqrt(2KD/h) 等于多少（取整数）？", "answer": "316", "subject": "运筹学", "source": "probe"}
-{"idx": 201, "problem": "实数域上的向量空间 R^3 的维数（即任意一组基所含向量的个数）是多少？", "answer": "3", "subject": "高等代数", "source": "probe"}
-{"idx": 202, "problem": "在范畴论中，对任意态射 f: A -> B，恒等态射满足 id_B ∘ f 等于什么？", "answer": "f", "subject": "非基础及进阶课程", "source": "probe"}
