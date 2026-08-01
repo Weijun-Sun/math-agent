@@ -1,0 +1,294 @@
+{
+  "idx": 51,
+  "status": "success",
+  "final_response": "$\\hat\\mu=\\bar X=\\frac{1}{n}\\sum_{i=1}^n X_i$，$\\hat\\sigma^2=\\frac{1}{n}\\sum_{i=1}^n(X_i-\\bar X)^2$",
+  "structured_result": {
+    "final_answer": "$\\hat\\mu=\\bar X=\\frac{1}{n}\\sum_{i=1}^n X_i$，$\\hat\\sigma^2=\\frac{1}{n}\\sum_{i=1}^n(X_i-\\bar X)^2$",
+    "answer": "$\\hat\\mu=\\bar X=\\frac{1}{n}\\sum_{i=1}^n X_i$，$\\hat\\sigma^2=\\frac{1}{n}\\sum_{i=1}^n(X_i-\\bar X)^2$",
+    "source": "budget_exhausted_fallback",
+    "conclusions_count": 0,
+    "compiler_artifact": {
+      "answer": "$\\hat\\mu=\\bar X=\\frac{1}{n}\\sum_{i=1}^n X_i$，$\\hat\\sigma^2=\\frac{1}{n}\\sum_{i=1}^n(X_i-\\bar X)^2$",
+      "parts": [
+        {
+          "part_id": 1,
+          "answer": "$\\hat\\mu=\\bar X=\\frac{1}{n}\\sum_{i=1}^n X_i$，$\\hat\\sigma^2=\\frac{1}{n}\\sum_{i=1}^n(X_i-\\bar X)^2$",
+          "status": "proposed",
+          "conclusion_type": "symbolic",
+          "evidence_ids": []
+        }
+      ],
+      "part_count": 1,
+      "missing_parts": [],
+      "answer_valid": true,
+      "needs_repair": false,
+      "ignored_conclusions": [],
+      "duplicate_parts": [],
+      "source": "policy_conclusions"
+    },
+    "policy_status": "best_effort",
+    "policy_method": "fallback_reasoning",
+    "policy_confidence": 0.35,
+    "metadata": {
+      "finalization_source": "budget_exhausted_fallback",
+      "conclusions_count": 0,
+      "answer_formatter_used": true
+    }
+  },
+  "trace": [
+    {
+      "step": "entry",
+      "event_type": "algorithm_selected",
+      "content": {
+        "algorithm": "openai_math",
+        "version": "1.0",
+        "target": "math_agent.agent_algorithms.openai_math.solver:OpenAIMathSolver"
+      }
+    },
+    {
+      "step": "input",
+      "event_type": "problem_received",
+      "content": {
+        "idx": 51,
+        "problem": "设$X1,...,Xn~N(\\mu,\\sigma^{2})，求\\mu和\\sigma^{2}$的极大似然估计。"
+      }
+    },
+    {
+      "step": "extract",
+      "event_type": "problem_understood",
+      "content": {
+        "problem_type": [
+          "极大似然估计"
+        ],
+        "variables": [
+          "X1,...,Xn：来自正态总体的随机样本",
+          "μ：正态分布的总体均值（待估参数）",
+          "sigma^2：正态分布的总体方差（待估参数）"
+        ],
+        "conditions": [
+          "X1,...,Xn 独立同分布于 N(μ, sigma^2)",
+          "样本容量 n 为正整数",
+          "μ ∈ R",
+          "sigma^2 > 0"
+        ],
+        "target": "求 μ 和 sigma^2 的极大似然估计量",
+        "domain": "数理统计",
+        "difficulty": "medium",
+        "possible_methods": [
+          "极大似然估计法",
+          "对数似然函数",
+          "偏导数求极值"
+        ],
+        "parts": [
+          {
+            "id": 1,
+            "label": "1",
+            "target": "求 μ 和 sigma^2 的极大似然估计",
+            "answer_type": "expression"
+          }
+        ],
+        "part_count": 1,
+        "is_multi_part": false,
+        "answer_format": "single",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 600,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 527,
+            "completion_tokens": 286,
+            "total_tokens": 813
+          }
+        },
+        "parse_ok": true,
+        "fallback_used": false,
+        "parse_error": ""
+      }
+    },
+    {
+      "step": "workflow_select",
+      "event_type": "workflow_selected",
+      "content": {
+        "workflow": "general"
+      }
+    },
+    {
+      "step": "route",
+      "event_type": "route_selected",
+      "content": {
+        "subject": "general",
+        "subfield": "general",
+        "difficulty": "medium",
+        "answer_format": "auto",
+        "part_count": 1,
+        "active_tools": [
+          "simplify_expression",
+          "factor_expression",
+          "solve_equation_expr",
+          "limit_expr",
+          "derivative",
+          "definite_integral",
+          "determinant",
+          "matrix_rank"
+        ],
+        "required_evidence": [],
+        "verifier_profile": "llm_judge",
+        "budgets": {
+          "tool_calls": 5,
+          "reasoning_rounds": 2,
+          "reroutes": 1
+        }
+      }
+    },
+    {
+      "step": "context",
+      "event_type": "context_assembled",
+      "content": {
+        "applicable_rules": [],
+        "forbidden_step_count": 3
+      }
+    },
+    {
+      "step": "reason_0",
+      "event_type": "action_rejected",
+      "content": {
+        "round": 0,
+        "action": "stop",
+        "tool_call_count": 0,
+        "conclusion_count": 0,
+        "error_code": "PROTOCOL_PARSE_ERROR",
+        "model": {
+          "finish_reason": "length",
+          "content_length": 935,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 1577,
+            "completion_tokens": 1024,
+            "total_tokens": 2601
+          }
+        },
+        "context": {
+          "has_current_method": false,
+          "verified_fact_count": 0,
+          "recent_tool_evidence_count": 0,
+          "has_latest_failure": false
+        }
+      }
+    },
+    {
+      "step": "fallback_reason_0",
+      "event_type": "fallback_generated",
+      "content": {
+        "accepted": true,
+        "conclusion_count": 1,
+        "parse_error": "",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 1996,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 2222,
+            "completion_tokens": 1334,
+            "total_tokens": 3556
+          }
+        }
+      }
+    },
+    {
+      "step": "fallback_reason_0",
+      "content": {
+        "answer": "设 $X_1,\\dots,X_n \\sim N(\\mu,\\sigma^2)$ 为独立同分布样本。似然函数为 $L(\\mu,\\sigma^2)=\\prod_{i=1}^n \\frac{1}{\\sqrt{2\\pi\\sigma^2}}\\exp\\left(-\\frac{(X_i-\\mu)^2}{2\\sigma^2}\\right)=(2\\pi\\sigma^2)^{-n/2}\\exp\\left(-\\frac{1}{2\\sigma^2}\\sum_{i=1}^n(X_i-\\mu)^2\\right)$。对数似然函数为 $\\ell(\\mu,\\sigma^2)=-\\frac{n}{2}\\ln(2\\pi)-\\frac{n}{2}\\ln\\sigma^2-\\frac{1}{2\\sigma^2}\\sum_{i=1}^n(X_i-\\mu)^2$。对 $\\mu$ 求偏导得 $\\frac{\\partial\\ell}{\\partial\\mu}=\\frac{1}{\\sigma^2}\\sum_{i=1}^n(X_i-\\mu)$，令其为零解得 $\\hat\\mu=\\bar X=\\frac{1}{n}\\sum_{i=1}^n X_i$。对 $\\sigma^2$ 求偏导得 $\\frac{\\partial\\ell}{\\partial\\sigma^2}=-\\frac{n}{2\\sigma^2}+\\frac{1}{2(\\sigma^2)^2}\\sum_{i=1}^n(X_i-\\mu)^2$，令其为零并将 $\\mu$ 替换为 $\\hat\\mu=\\bar X$，解得 $\\hat\\sigma^2=\\frac{1}{n}\\sum_{i=1}^n(X_i-\\bar X)^2$。因此 $\\mu$ 的极大似然估计量为 $\\hat\\mu=\\bar X$，$\\sigma^2$ 的极大似然估计量为 $\\hat\\sigma^2=\\frac{1}{n}\\sum_{i=1}^n(X_i-\\bar X)^2$。",
+        "part_count": 1,
+        "missing_parts": [],
+        "ignored_conclusion_count": 0,
+        "duplicate_parts": [],
+        "source": "policy_conclusions"
+      },
+      "event_type": "answer_compiled"
+    },
+    {
+      "step": "format_answer",
+      "event_type": "answer_formatted",
+      "content": {
+        "round": 0,
+        "candidate_id": 901,
+        "source": "fallback_reason",
+        "success": true,
+        "part_count": 1,
+        "answer": "$\\hat\\mu=\\bar X=\\frac{1}{n}\\sum_{i=1}^n X_i$，$\\hat\\sigma^2=\\frac{1}{n}\\sum_{i=1}^n(X_i-\\bar X)^2$",
+        "parse_error": "",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 140,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 3004,
+            "completion_tokens": 73,
+            "total_tokens": 3077
+          }
+        }
+      }
+    },
+    {
+      "step": "verify",
+      "event_type": "deterministic_verifier",
+      "content": {
+        "valid": false,
+        "issues": [
+          {
+            "type": "missing_evidence",
+            "message": "MathConclusion 1 has no evidence_ids."
+          }
+        ],
+        "repair_hint": "Call an appropriate tool and bind the successful tool_evidence_record to the computed conclusion."
+      }
+    },
+    {
+      "step": "verify",
+      "event_type": "verification_failed",
+      "content": {
+        "round": 0,
+        "type": "verification_failed",
+        "message": "Candidate did not pass verification.",
+        "repair_hint": "Call an appropriate tool and bind the successful tool_evidence_record to the computed conclusion.",
+        "deterministic_issues": [
+          {
+            "type": "missing_evidence",
+            "message": "MathConclusion 1 has no evidence_ids."
+          }
+        ],
+        "llm_issues": []
+      }
+    },
+    {
+      "step": "recover",
+      "event_type": "recovery_selected",
+      "content": {
+        "action": "submit_answer",
+        "round": 0,
+        "repair_hint": "Call an appropriate tool and bind the successful tool_evidence_record to the computed conclusion.",
+        "pending_tool_count": 0,
+        "verification_passed": false,
+        "budgets": {
+          "tool_calls": 5,
+          "reasoning_rounds": 0,
+          "reroutes": 1
+        }
+      }
+    },
+    {
+      "step": "finalize",
+      "event_type": "answer_finalized",
+      "content": {
+        "source": "budget_exhausted_fallback",
+        "conclusions_count": 0,
+        "verification_status": "failed",
+        "answer_valid": true
+      }
+    }
+  ]
+}

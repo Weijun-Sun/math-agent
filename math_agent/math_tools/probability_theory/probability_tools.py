@@ -11,14 +11,14 @@ from ..basic_common.formatter import format_answer
 
 def conditional_probability(p_a_and_b: Any, p_b: Any) -> str | None:
     """Description:
-    Compute P(A|B).
+    Use to compute the conditional probability P(A|B) from P(A and B) / P(B). Do not use when P(B) is zero or when the two inputs do not describe the same events.
 
     Args:
-        p_a_and_b: The joint probability P(A and B), written as a number or a SymPy-compatible expression.
-        p_b: The probability P(B), written as a number or a SymPy-compatible expression.
+        p_a_and_b: The joint probability P(A and B), as a number or SymPy-compatible expression.
+        p_b: The conditioning-event probability P(B), as a nonzero number or SymPy-compatible expression.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for P(A|B), or None when an input cannot be parsed or the division cannot be formed.
     """
 
     try:
@@ -29,14 +29,14 @@ def conditional_probability(p_a_and_b: Any, p_b: Any) -> str | None:
 
 def total_probability(part_probabilities: Sequence[Any], conditional_probabilities: Sequence[Any]) -> str | None:
     """Description:
-    Compute a total probability from aligned partition and conditional probabilities.
+    Use to compute P(A) = sum_i P(B_i) P(A|B_i) for a finite partition {B_i}. Do not use unless both sequences are aligned, have equal nonzero length, and represent a partition; the implementation pairs entries positionally.
 
     Args:
-        part_probabilities: A JSON array of partition-event probabilities P(B_i).
-        conditional_probabilities: A JSON array of aligned conditional probabilities P(A|B_i).
+        part_probabilities: A sequence [P(B_1), ..., P(B_n)] of partition-event probabilities.
+        conditional_probabilities: A same-length sequence [P(A|B_1), ..., P(A|B_n)] aligned by index with part_probabilities.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for the total probability, or None when an input cannot be parsed.
     """
 
     try:
@@ -48,15 +48,15 @@ def total_probability(part_probabilities: Sequence[Any], conditional_probabiliti
 
 def bayes_probability(prior: Any, likelihood: Any, evidence: Any) -> str | None:
     """Description:
-    Compute a posterior probability as prior*likelihood/evidence.
+    Use to compute a posterior probability with Bayes' rule P(H|E) = P(H)P(E|H)/P(E). Do not use when evidence is zero or when likelihood is not P(E|H).
 
     Args:
-        prior: The prior probability, written as a number or a SymPy-compatible expression.
-        likelihood: The conditional likelihood, written as a number or a SymPy-compatible expression.
-        evidence: The marginal evidence probability, written as a number or a SymPy-compatible expression.
+        prior: The prior probability P(H), as a number or SymPy-compatible expression.
+        likelihood: The likelihood P(E|H), as a number or SymPy-compatible expression.
+        evidence: The marginal evidence probability P(E), nonzero for the requested division.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for P(H|E), or None when an input cannot be parsed or the division cannot be formed.
     """
 
     try:
@@ -67,15 +67,15 @@ def bayes_probability(prior: Any, likelihood: Any, evidence: Any) -> str | None:
 
 def are_independent(p_a: Any, p_b: Any, p_a_and_b: Any) -> bool | None:
     """Description:
-    Check whether independent.
+    Use to test event independence via P(A and B) = P(A)P(B). Do not use to test random-variable independence from insufficient event data.
 
     Args:
-        p_a: The probability P(A), written as a number or a SymPy-compatible expression.
-        p_b: The probability P(B), written as a number or a SymPy-compatible expression.
-        p_a_and_b: The joint probability P(A and B), written as a number or a SymPy-compatible expression.
+        p_a: The probability P(A), as a number or SymPy-compatible expression.
+        p_b: The probability P(B), as a number or SymPy-compatible expression.
+        p_a_and_b: The joint probability P(A and B), as a number or SymPy-compatible expression.
 
     Returns:
-        A Boolean result indicating whether the stated condition holds, or None when the input cannot be parsed or the operation is not applicable.
+        True when the symbolic equality holds, False otherwise, or None when an input cannot be parsed.
     """
 
     try:
@@ -86,14 +86,14 @@ def are_independent(p_a: Any, p_b: Any, p_a_and_b: Any) -> bool | None:
 
 def expectation_discrete(values: Sequence[Any], probabilities: Sequence[Any]) -> str | None:
     """Description:
-    Compute discrete expectation.
+    Use to compute E[X] = sum_i x_i p_i for a finite discrete distribution. Do not use unless values and probabilities are equal-length aligned sequences for one distribution.
 
     Args:
-        values: A JSON array of numeric or SymPy-compatible symbolic values.
-        probabilities: A JSON array of probabilities aligned positionally with the corresponding values or events.
+        values: A sequence [x_1, ..., x_n] of numeric or SymPy-compatible outcomes.
+        probabilities: A same-length sequence [p_1, ..., p_n] aligned with values, where p_i is the probability of x_i.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for E[X], or None when an input cannot be parsed.
     """
 
     try:
@@ -105,14 +105,14 @@ def expectation_discrete(values: Sequence[Any], probabilities: Sequence[Any]) ->
 
 def variance_discrete(values: Sequence[Any], probabilities: Sequence[Any]) -> str | None:
     """Description:
-    Compute discrete variance.
+    Use to compute Var(X) = E[X^2] - E[X]^2 for a finite discrete distribution. Do not use unless values and probabilities are equal-length aligned sequences for one normalized distribution.
 
     Args:
-        values: A JSON array of numeric or SymPy-compatible symbolic values.
-        probabilities: A JSON array of probabilities aligned positionally with the corresponding values or events.
+        values: A sequence [x_1, ..., x_n] of numeric or SymPy-compatible outcomes.
+        probabilities: A same-length sequence [p_1, ..., p_n] aligned with values, where p_i is the probability of x_i.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for Var(X), or None when an input cannot be parsed.
     """
 
     try:
@@ -125,15 +125,15 @@ def variance_discrete(values: Sequence[Any], probabilities: Sequence[Any]) -> st
 
 def covariance_discrete(x_values: Sequence[Any], y_values: Sequence[Any], probabilities: Sequence[Any]) -> str | None:
     """Description:
-    Compute covariance for aligned pairs of discrete values and probabilities.
+    Use to compute Cov(X,Y) = E[XY] - E[X]E[Y] for paired finite discrete outcomes. Do not use unless all three sequences have equal length and probabilities are aligned with each (x_i, y_i) pair.
 
     Args:
-        x_values: A JSON array of values required as x values by covariance discrete.
-        y_values: A JSON array of values required as y values by covariance discrete.
-        probabilities: A JSON array of probabilities aligned positionally with the corresponding values or events.
+        x_values: A sequence [x_1, ..., x_n] of outcomes for X.
+        y_values: A same-length sequence [y_1, ..., y_n] of outcomes for Y paired by index with x_values.
+        probabilities: A same-length sequence [p_1, ..., p_n] where p_i is the joint probability of (x_i, y_i).
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for Cov(X,Y), or None when an input cannot be parsed.
     """
 
     try:
@@ -147,13 +147,13 @@ def covariance_discrete(x_values: Sequence[Any], y_values: Sequence[Any], probab
 
 def bernoulli_stats(p: Any) -> dict[str, str] | None:
     """Description:
-    Compute the mean and variance for bernoulli.
+    Use for a Bernoulli random variable X in {0,1}; compute E[X] and Var(X). Do not use for a binomial variable with more than one trial.
 
     Args:
-        p: A probability value in [0, 1], or a SymPy-compatible probability expression.
+        p: The success probability, constrained to 0 <= p <= 1, as a number or SymPy-compatible expression.
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        A structured result with fields mean = p and variance = p*(1-p), or None when p cannot be parsed.
     """
 
     try:
@@ -165,14 +165,14 @@ def bernoulli_stats(p: Any) -> dict[str, str] | None:
 
 def binomial_stats(n: Any, p: Any) -> dict[str, str] | None:
     """Description:
-    Compute the mean and variance for binomial.
+    Use for X ~ Binomial(n,p); compute E[X] and Var(X). Do not use for a non-integer trial count or a non-Bernoulli trial model.
 
     Args:
-        n: The non-negative integer number of Bernoulli trials.
-        p: A probability value in [0, 1], or a SymPy-compatible probability expression.
+        n: The nonnegative integer number of independent Bernoulli trials.
+        p: The success probability, constrained to 0 <= p <= 1, as a number or SymPy-compatible expression.
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        A structured result with fields mean = n*p and variance = n*p*(1-p), or None when an input cannot be parsed.
     """
 
     try:
@@ -185,13 +185,13 @@ def binomial_stats(n: Any, p: Any) -> dict[str, str] | None:
 
 def poisson_stats(lam: Any) -> dict[str, str] | None:
     """Description:
-    Compute the mean and variance for poisson.
+    Use for X ~ Poisson(lambda); compute E[X] and Var(X). Do not use for a nonpositive rate.
 
     Args:
-        lam: The positive Poisson rate parameter, written as a number or a SymPy-compatible expression.
+        lam: The strictly positive Poisson rate lambda, as a number or SymPy-compatible expression.
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        A structured result with fields mean = lambda and variance = lambda, or None when lambda cannot be parsed.
     """
 
     try:
@@ -203,14 +203,14 @@ def poisson_stats(lam: Any) -> dict[str, str] | None:
 
 def uniform_continuous_stats(a: Any, b: Any) -> dict[str, str] | None:
     """Description:
-    Compute the mean and variance for uniform continuous.
+    Use for X ~ Uniform(a,b) on a finite interval with a < b; compute E[X] and Var(X). Do not use for a discrete uniform distribution or a reversed interval.
 
     Args:
-        a: The lower endpoint a of the uniform distribution U(a, b).
-        b: The upper endpoint b of the uniform distribution U(a, b), with b > a.
+        a: The lower real endpoint of the continuous uniform distribution.
+        b: The upper real endpoint, required to satisfy b > a.
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        A structured result with fields mean = (a+b)/2 and variance = (b-a)^2/12, or None when an endpoint cannot be parsed.
     """
 
     try:
@@ -226,13 +226,13 @@ def uniform_continuous_stats(a: Any, b: Any) -> dict[str, str] | None:
 
 def exponential_stats(rate: Any) -> dict[str, str] | None:
     """Description:
-    Compute the mean and variance for exponential.
+    Use for an exponential random variable with rate lambda; compute E[X] and Var(X). Do not use for a scale parameter unless it has first been converted to a rate.
 
     Args:
-        rate: The positive rate parameter, written as a number or a SymPy-compatible expression.
+        rate: The strictly positive rate lambda, as a number or SymPy-compatible expression.
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        A structured result with fields mean = 1/lambda and variance = 1/lambda^2, or None when lambda cannot be parsed.
     """
 
     try:
@@ -244,13 +244,13 @@ def exponential_stats(rate: Any) -> dict[str, str] | None:
 
 def normal_standard_cdf(x: Any) -> str | None:
     """Description:
-    Evaluate the normal standard cdf.
+    Use to evaluate Phi(x) = P(Z <= x) for a standard normal variable Z ~ N(0,1). Do not use for a nonstandard normal distribution; use normal_cdf instead.
 
     Args:
-        x: The real evaluation point x for the standard normal CDF P(Z <= x).
+        x: The real evaluation point for the standard normal CDF.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for Phi(x), or None when x cannot be parsed.
     """
 
     try:
@@ -262,15 +262,15 @@ def normal_standard_cdf(x: Any) -> str | None:
 
 def binomial_pmf(n: Any, k: Any, p: Any) -> str | None:
     """Description:
-    Compute binomial probability mass.
+    Use to compute P(X=k) for X ~ Binomial(n,p). Do not use unless n is a nonnegative integer and k is an integer with 0 <= k <= n.
 
     Args:
-        n: The non-negative integer number of Bernoulli trials.
-        k: The integer event count k in P(X = k).
-        p: A probability value in [0, 1], or a SymPy-compatible probability expression.
+        n: The nonnegative integer number of independent Bernoulli trials.
+        k: The integer success count, required to satisfy 0 <= k <= n.
+        p: The success probability, constrained to 0 <= p <= 1.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for the binomial mass, or None when an input cannot be parsed.
     """
 
     try:
@@ -285,15 +285,15 @@ def binomial_pmf(n: Any, k: Any, p: Any) -> str | None:
 
 def binomial_cdf(n: Any, k: Any, p: Any) -> str | None:
     """Description:
-    Evaluate the binomial cdf.
+    Use to compute P(X <= k) for X ~ Binomial(n,p) by summing masses from 0 through k. Do not use unless n is a nonnegative integer and k is an integer; for k < 0 the mathematical CDF is 0, but this wrapper is not intended for that case.
 
     Args:
-        n: The non-negative integer number of Bernoulli trials.
-        k: The integer upper event count k in P(X <= k).
-        p: A probability value in [0, 1], or a SymPy-compatible probability expression.
+        n: The nonnegative integer number of independent Bernoulli trials.
+        k: The integer upper success-count threshold in P(X <= k).
+        p: The success probability, constrained to 0 <= p <= 1.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for the finite binomial CDF sum, or None when an input cannot be parsed.
     """
 
     try:
@@ -308,14 +308,14 @@ def binomial_cdf(n: Any, k: Any, p: Any) -> str | None:
 
 def poisson_pmf(k: Any, lam: Any) -> str | None:
     """Description:
-    Compute Poisson probability mass.
+    Use to compute P(X=k) for X ~ Poisson(lambda). Do not use unless k is a nonnegative integer and lambda is positive.
 
     Args:
-        k: The non-negative integer event count k in P(X = k).
-        lam: The positive Poisson rate parameter, written as a number or a SymPy-compatible expression.
+        k: The nonnegative integer event count in P(X=k).
+        lam: The strictly positive Poisson rate lambda.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for the Poisson mass, or None when an input cannot be parsed.
     """
 
     try:
@@ -329,14 +329,14 @@ def poisson_pmf(k: Any, lam: Any) -> str | None:
 
 def poisson_cdf(k: Any, lam: Any) -> str | None:
     """Description:
-    Evaluate the poisson cdf.
+    Use to compute P(X <= k) for X ~ Poisson(lambda) by summing masses from 0 through k. Do not use unless k is a nonnegative integer and lambda is positive.
 
     Args:
-        k: The non-negative integer upper event count k in P(X <= k).
-        lam: The positive Poisson rate parameter, written as a number or a SymPy-compatible expression.
+        k: The nonnegative integer upper event-count threshold in P(X <= k).
+        lam: The strictly positive Poisson rate lambda.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for the finite Poisson CDF sum, or None when an input cannot be parsed.
     """
 
     try:
@@ -350,15 +350,15 @@ def poisson_cdf(k: Any, lam: Any) -> str | None:
 
 def normal_pdf(x: Any, mean: Any = 0, sigma: Any = 1) -> str | None:
     """Description:
-    Evaluate the normal pdf.
+    Use to evaluate the density f_X(x) for X ~ Normal(mean,sigma^2). Do not use unless sigma is strictly positive.
 
     Args:
-        x: The real evaluation point x for the normal density.
-        mean: The population or distribution mean, written as a number or a SymPy-compatible expression.
-        sigma: The positive population standard deviation, written as a number or a SymPy-compatible expression.
+        x: The real evaluation point at which the density is evaluated.
+        mean: The distribution mean mu, as a number or SymPy-compatible expression; defaults to 0.
+        sigma: The strictly positive standard deviation sigma, as a number or SymPy-compatible expression; defaults to 1.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for the normal density, or None when an input cannot be parsed.
     """
 
     try:
@@ -373,15 +373,15 @@ def normal_pdf(x: Any, mean: Any = 0, sigma: Any = 1) -> str | None:
 
 def normal_cdf(x: Any, mean: Any = 0, sigma: Any = 1) -> str | None:
     """Description:
-    Evaluate the normal cdf.
+    Use to evaluate P(X <= x) for X ~ Normal(mean,sigma^2). Do not use unless sigma is strictly positive.
 
     Args:
-        x: The real evaluation point x for the normal CDF P(X <= x).
-        mean: The population or distribution mean, written as a number or a SymPy-compatible expression.
-        sigma: The positive population standard deviation, written as a number or a SymPy-compatible expression.
+        x: The real upper threshold in P(X <= x).
+        mean: The distribution mean mu; defaults to 0.
+        sigma: The strictly positive standard deviation sigma; defaults to 1.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for the normal CDF, or None when an input cannot be parsed.
     """
 
     try:
@@ -397,14 +397,14 @@ def normal_cdf(x: Any, mean: Any = 0, sigma: Any = 1) -> str | None:
 
 def exponential_pdf(x: Any, rate: Any) -> str | None:
     """Description:
-    Evaluate the exponential pdf.
+    Use to evaluate f_X(x) = lambda*exp(-lambda*x) for an exponential variable with rate lambda. Do not use outside x >= 0 or with a nonpositive rate.
 
     Args:
-        x: The non-negative real evaluation point x for the exponential density.
-        rate: The positive rate parameter, written as a number or a SymPy-compatible expression.
+        x: The nonnegative real point at which the density is evaluated.
+        rate: The strictly positive rate lambda.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for the exponential density, or None when an input cannot be parsed.
     """
 
     try:
@@ -418,14 +418,14 @@ def exponential_pdf(x: Any, rate: Any) -> str | None:
 
 def exponential_cdf(x: Any, rate: Any) -> str | None:
     """Description:
-    Evaluate the exponential cdf.
+    Use to evaluate F_X(x) = 1-exp(-lambda*x) for an exponential variable with rate lambda. Do not use outside x >= 0 or with a nonpositive rate.
 
     Args:
-        x: The non-negative real evaluation point x for the exponential CDF P(X <= x).
-        rate: The positive rate parameter, written as a number or a SymPy-compatible expression.
+        x: The nonnegative real threshold in P(X <= x).
+        rate: The strictly positive rate lambda.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for the exponential CDF, or None when an input cannot be parsed.
     """
 
     try:
@@ -439,16 +439,16 @@ def exponential_cdf(x: Any, rate: Any) -> str | None:
 
 def continuous_expectation(pdf: Any, variable: str = "x", lower: Any = -sympy.oo, upper: Any = sympy.oo) -> str | None:
     """Description:
-    Integrate x times a probability density over the supplied support.
+    Use to compute E[X] = integral(variable * pdf, variable) over a stated support. Do not use unless pdf is a normalized density on the supplied interval and the integral converges.
 
     Args:
-        pdf: A probability density expression in the declared variable, using SymPy-compatible syntax.
-        variable: The variable name with respect to which the operation is performed.
-        lower: The lower endpoint of the interval or integration range.
-        upper: The upper endpoint of the interval or integration range.
+        pdf: A SymPy-compatible density expression using the symbol named by variable.
+        variable: The integration variable name; defaults to x.
+        lower: The lower support endpoint, finite or SymPy infinity; defaults to -oo.
+        upper: The upper support endpoint, finite or SymPy infinity; defaults to oo.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for the first moment, or None when parsing or integration fails.
     """
 
     symbol = sympy.Symbol(variable)
@@ -462,16 +462,16 @@ def continuous_expectation(pdf: Any, variable: str = "x", lower: Any = -sympy.oo
 
 def continuous_variance(pdf: Any, variable: str = "x", lower: Any = -sympy.oo, upper: Any = sympy.oo) -> str | None:
     """Description:
-    Compute variance from the first two moments of a probability density.
+    Use to compute Var(X) = E[X^2] - E[X]^2 from a continuous density over a stated support. Do not use unless pdf is normalized on the interval and both required integrals converge.
 
     Args:
-        pdf: A probability density expression in the declared variable, using SymPy-compatible syntax.
-        variable: The variable name with respect to which the operation is performed.
-        lower: The lower endpoint of the interval or integration range.
-        upper: The upper endpoint of the interval or integration range.
+        pdf: A SymPy-compatible density expression using the symbol named by variable.
+        variable: The integration variable name; defaults to x.
+        lower: The lower support endpoint; defaults to -oo.
+        upper: The upper support endpoint; defaults to oo.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for the variance, or None when parsing or integration fails.
     """
 
     symbol = sympy.Symbol(variable)
@@ -486,16 +486,16 @@ def continuous_variance(pdf: Any, variable: str = "x", lower: Any = -sympy.oo, u
 
 def probability_from_pdf(pdf: Any, variable: str, lower: Any, upper: Any) -> str | None:
     """Description:
-    Evaluate the probability from pdf.
+    Use to compute P(lower <= X <= upper) by integrating a continuous density over the requested interval. Do not use unless pdf is expressed in variable and lower <= upper.
 
     Args:
-        pdf: A probability density expression in the declared variable, using SymPy-compatible syntax.
-        variable: The variable name with respect to which the operation is performed.
-        lower: The lower endpoint of the interval or integration range.
-        upper: The upper endpoint of the interval or integration range.
+        pdf: A SymPy-compatible density expression using the symbol named by variable.
+        variable: The integration variable name.
+        lower: The lower interval endpoint.
+        upper: The upper interval endpoint, required to be no smaller than lower.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for the integrated probability, or None when parsing or integration fails.
     """
 
     symbol = sympy.Symbol(variable)
@@ -509,15 +509,15 @@ def probability_from_pdf(pdf: Any, variable: str, lower: Any, upper: Any) -> str
 
 def moment_generating_function_discrete(values: Sequence[Any], probabilities: Sequence[Any], variable: str = "t") -> str | None:
     """Description:
-    Construct the moment-generating function E[exp(t*X)] of a finite discrete distribution.
+    Use to construct M_X(t) = E[exp(tX)] for a finite discrete distribution. Do not use unless values and probabilities are equal-length aligned sequences and the MGF sum is finite for the requested symbolic variable.
 
     Args:
-        values: A JSON array of numeric or SymPy-compatible symbolic values.
-        probabilities: A JSON array of probabilities aligned positionally with the corresponding values or events.
-        variable: The variable name with respect to which the operation is performed.
+        values: A sequence [x_1, ..., x_n] of numeric or SymPy-compatible outcomes.
+        probabilities: A same-length sequence [p_1, ..., p_n] aligned by index with values.
+        variable: The symbolic MGF argument t; defaults to t.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic string for sum_i p_i*exp(variable*x_i), or None when an input cannot be parsed.
     """
 
     t = sympy.Symbol(variable)

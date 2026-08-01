@@ -1,4 +1,4 @@
-"""Complex Analysis tools (???)."""
+"""Deterministic symbolic tools for elementary Complex Analysis operations."""
 
 from __future__ import annotations
 
@@ -11,13 +11,13 @@ from ..basic_common.formatter import format_answer
 
 def complex_modulus(value: Any) -> str | None:
     """Description:
-    Compute the modulus of a complex number or expression.
+    Use this tool whenever the exact modulus |z| of one explicit complex number or symbolic expression is required. Do not manually expand real and imaginary parts, compute a square root, or calculate the modulus before calling this tool. Treat the returned normalized symbolic string as the authoritative modulus for the supplied expression.
 
     Args:
-        value: The numeric or symbolic value used by this operation.
+        value: One complex number or SymPy-compatible expression, such as "3 + 4*I" or "x + I*y"; use I for the imaginary unit and explicit * and ** operators.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        The exact modulus as a normalized symbolic string, or None when value cannot be parsed.
     """
 
     try:
@@ -27,13 +27,13 @@ def complex_modulus(value: Any) -> str | None:
 
 def complex_argument(value: Any) -> str | None:
     """Description:
-    Compute the principal argument of a complex number or expression.
+    Use this tool whenever the principal argument Arg(z) of one explicit complex number or symbolic expression is required. Do not manually choose a quadrant, evaluate atan2, or infer a branch before calling this tool. Treat the returned normalized symbolic string as the authoritative principal argument; this tool does not return every multivalued argument.
 
     Args:
-        value: The numeric or symbolic value used by this operation.
+        value: One complex number or SymPy-compatible expression, such as "-1 + sqrt(3)*I"; use I for the imaginary unit and explicit operators.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        The principal argument as a normalized symbolic string, or None when value cannot be parsed.
     """
 
     try:
@@ -43,13 +43,13 @@ def complex_argument(value: Any) -> str | None:
 
 def complex_conjugate(value: Any) -> str | None:
     """Description:
-    Compute the complex conjugate of a number or symbolic expression.
+    Use this tool whenever the exact complex conjugate of one explicit number or symbolic expression is required. Do not manually change signs of imaginary terms or simplify the conjugate before calling this tool. Treat the returned normalized symbolic string as authoritative; symbols without real-valued assumptions may remain inside conjugate(...).
 
     Args:
-        value: The numeric or symbolic value used by this operation.
+        value: One complex number or SymPy-compatible expression, such as "2 - 5*I" or "z**2 + I"; use I for the imaginary unit.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        The exact conjugate as a normalized symbolic string, or None when value cannot be parsed.
     """
 
     try:
@@ -59,19 +59,23 @@ def complex_conjugate(value: Any) -> str | None:
 
 def cauchy_riemann_check(u_expr: Any, v_expr: Any, variables: tuple[str, str] = ("x", "y")) -> dict[str, str | bool] | None:
     """Description:
-    Check the Cauchy-Riemann equations for supplied real and imaginary component expressions.
+    Use this tool whenever the two Cauchy-Riemann residuals for f=u+I*v must be checked symbolically from explicit component formulas. Do not manually differentiate the components or claim analyticity from inspection before calling this tool. Treat the returned residuals as authoritative for the supplied formulas. satisfied=true means both residuals simplify to zero; it does not prove differentiability or analyticity on a domain.
 
     Args:
-        u_expr: A SymPy-compatible symbolic expression used as u expr in cauchy riemann check.
-        v_expr: A SymPy-compatible symbolic expression used as v expr in cauchy riemann check.
-        variables: A JSON array of variable names in the exact order expected by the operation.
+        u_expr: The real-component formula u(x,y) in SymPy-compatible syntax, using the names supplied in variables.
+        v_expr: The imaginary-component formula v(x,y) in SymPy-compatible syntax, using the names supplied in variables.
+        variables: Exactly two variable-name strings in [x_variable, y_variable] order; defaults to ["x", "y"].
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        An object with satisfied, u_x_minus_v_y, and u_y_plus_v_x, or None when the expressions or variable names cannot be processed.
     """
 
-    x, y = [sympy.Symbol(var) for var in variables]
     try:
+        if not isinstance(variables, (list, tuple)) or len(variables) != 2:
+            return None
+        if not all(isinstance(var, str) and var for var in variables):
+            return None
+        x, y = [sympy.Symbol(var) for var in variables]
         u = sympy.sympify(u_expr)
         v = sympy.sympify(v_expr)
         first = sympy.simplify(sympy.diff(u, x) - sympy.diff(v, y))
@@ -82,15 +86,15 @@ def cauchy_riemann_check(u_expr: Any, v_expr: Any, variables: tuple[str, str] = 
 
 def residue_at(expression: Any, pole: Any, variable: str = "z") -> str | None:
     """Description:
-    Compute a complex residue.
+    Use this tool whenever the exact residue of an explicit meromorphic expression at a stated finite isolated point is required. Do not manually form a Laurent series, limit, or derivative formula before calling this tool. Treat the returned normalized symbolic string as the authoritative coefficient of (variable-pole)**(-1) for the supplied expression.
 
     Args:
-        expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        pole: The pole at which the residue is computed, written as a number or a SymPy-compatible expression.
-        variable: The variable name with respect to which the operation is performed.
+        expression: The meromorphic function in SymPy-compatible syntax, for example "1/((z-2)*(z-3)**2)"; use explicit * and ** operators.
+        pole: The finite point at which to extract the residue, supplied as a number or SymPy-compatible expression such as "2" or "I".
+        variable: The single symbol used by expression and treated as the complex variable; defaults to "z".
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        The exact residue as a normalized symbolic string, or None when the expression, pole, or variable cannot be processed.
     """
 
     z = sympy.Symbol(variable)
@@ -101,17 +105,17 @@ def residue_at(expression: Any, pole: Any, variable: str = "z") -> str | None:
 
 def mobius_transform(z_value: Any, a: Any, b: Any, c: Any, d: Any) -> str | None:
     """Description:
-    Evaluate the Mobius transformation (a*z + b)/(c*z + d) at a supplied complex value.
+    Use this tool whenever the value of the specified fractional-linear expression (a*z+b)/(c*z+d) is required at one explicit complex input. Do not manually substitute, simplify the fraction, or evaluate it before calling this tool. Treat the returned normalized symbolic string as authoritative for the supplied coefficients. This function evaluates the displayed quotient and does not independently validate whether the coefficients define a genuine Mobius map or whether the denominator is nonzero.
 
     Args:
-        z_value: The complex input z at which to evaluate the Mobius transformation.
-        a: The coefficient a in the Mobius transform (a*z + b)/(c*z + d).
-        b: The coefficient b in the Mobius transform (a*z + b)/(c*z + d).
-        c: The coefficient c in the Mobius transform (a*z + b)/(c*z + d).
-        d: The coefficient d in the Mobius transform (a*z + b)/(c*z + d).
+        z_value: The complex number or SymPy-compatible expression substituted for z; use I for the imaginary unit.
+        a: Coefficient a in the numerator term a*z+b, supplied as a number or SymPy-compatible expression.
+        b: Coefficient b in the numerator term a*z+b, supplied as a number or SymPy-compatible expression.
+        c: Coefficient c in the denominator term c*z+d, supplied as a number or SymPy-compatible expression.
+        d: Coefficient d in the denominator term c*z+d, supplied as a number or SymPy-compatible expression.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        The evaluated fractional-linear expression as a normalized symbolic string, or None when an input cannot be parsed or the quotient cannot be evaluated.
     """
 
     try:

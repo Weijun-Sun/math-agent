@@ -21,6 +21,7 @@ class AgentConfig:
     extractor_max_attempts: int = 2
     enable_rules: bool = True
     enable_dynamic_tools: bool = True
+    helper_only: bool = False
     enable_verifier: bool = False
     enable_fallback_reason: bool = True
     enable_answer_formatter: bool = True

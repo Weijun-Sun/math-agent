@@ -10,7 +10,7 @@
       "type": "function",
       "function": {
         "name": "gcd_lcm",
-        "description": "Compute the nonnegative greatest common divisor and least common multiple of one or more integers. Returns: An object with integer fields gcd and lcm; both are nonnegative, and lcm is zero when any input is zero. Conditions: numbers must contain at least one integer; zero and negative values are allowed.",
+        "description": "Use this tool whenever the exact greatest common divisor or least common multiple of explicit integers is required. Do not manually apply the Euclidean algorithm, prime-factor reasoning, or calculate an answer before calling this tool. Treat the returned gcd and lcm as the authoritative exact arithmetic result. Returns: An object with integer fields gcd and lcm; both are nonnegative, and lcm is zero when any input is zero. Conditions: numbers must contain at least one integer; zero and negative values are allowed.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -34,7 +34,7 @@
       "type": "function",
       "function": {
         "name": "modular_inverse",
-        "description": "Compute the multiplicative inverse of an integer modulo a positive modulus. Returns: The unique inverse r satisfying 0 <= r < modulus; when no inverse exists, the function returns None and the dispatcher reports a failed tool call. Conditions: modulus must be at least 2, and a successful result exists exactly when gcd(a, modulus) = 1.",
+        "description": "Use this tool whenever the exact multiplicative inverse of an integer modulo a stated modulus is required. Do not manually run the extended Euclidean algorithm or calculate an inverse before calling this tool. Treat the returned canonical residue as authoritative; a missing result means no inverse exists under the stated inputs. Returns: The unique inverse r satisfying 0 <= r < modulus; when no inverse exists, the function returns None and the dispatcher reports a failed tool call. Conditions: modulus must be at least 2, and a successful result exists exactly when gcd(a, modulus) = 1.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -60,7 +60,7 @@
       "type": "function",
       "function": {
         "name": "prime_factorization",
-        "description": "Factor a nonunit nonzero integer into prime powers. Returns: A JSON object whose keys are decimal factor strings and whose values are positive integer exponents; a negative input also includes key -1 with exponent 1. Conditions: number must satisfy number <= -2 or number >= 2.",
+        "description": "Use this tool whenever the exact prime-power factorization of an explicit nonunit integer is required. Do not manually trial-divide, guess factors, or factor the integer before calling this tool. Treat the returned factor-to-exponent mapping as the authoritative exact factorization. Returns: A JSON object whose keys are decimal factor strings and whose values are positive integer exponents; a negative input also includes key -1 with exponent 1. Conditions: number must satisfy number <= -2 or number >= 2.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -80,7 +80,7 @@
       "type": "function",
       "function": {
         "name": "rule_cyclic_group_generator_count",
-        "description": "Compute the number of generators of a finite cyclic group of known order using Euler's totient. Returns: A StructuredResult object containing final_answer = phi(order), routing metadata, rule metadata, and applicability checks. Conditions: order must be a positive integer.",
+        "description": "Use this tool whenever the exact number of generators of a finite cyclic group with a stated positive order is required. Do not manually compute Euler's totient or enumerate group elements before calling this tool. Treat the returned final_answer as the authoritative generator count for the stated cyclic-group order. Returns: A StructuredResult object containing final_answer = phi(order), routing metadata, rule metadata, and applicability checks. Conditions: order must be a positive integer.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -101,7 +101,7 @@
       "type": "function",
       "function": {
         "name": "rule_finite_field_generator_count",
-        "description": "Count elements that generate a finite extension field over a stated base field by Mobius inversion. Returns: A StructuredResult object containing the number of full-degree elements in final_answer plus routing, rule, engine, and check metadata. Conditions: base_field_order and extension_field_order must be prime powers q and Q with Q = q^n for an integer n > 1.",
+        "description": "Use this tool whenever the exact number of elements generating a stated finite-field extension F_Q over F_q is required. Do not manually apply Mobius inversion, count candidate elements, or infer the extension degree before calling this tool. Treat the returned final_answer as the authoritative generator count when the two field orders define a valid proper extension. Returns: A StructuredResult object containing the number of full-degree elements in final_answer plus routing, rule, engine, and check metadata. Conditions: base_field_order and extension_field_order must be prime powers q and Q with Q = q^n for an integer n > 1.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -128,7 +128,7 @@
       "type": "function",
       "function": {
         "name": "rule_number_theory_arithmetic",
-        "description": "Parse and solve exactly one short explicit integer-arithmetic request: gcd of two integers, a modular inverse, a CRT system, Euler's totient, or modular exponentiation. Returns: A StructuredResult object containing the normalized result in final_answer plus routing, rule, engine, summary, and check metadata; None when no supported unambiguous pattern is parsed. Conditions: problem must contain explicit integer literals and exactly one supported target; CRT input must contain at least two congruences for x with positive moduli.",
+        "description": "Use this tool whenever one short explicit text request asks for exactly one supported integer-arithmetic operation: gcd, modular inverse, CRT, Euler's totient, or modular exponentiation. Do not manually parse or solve the arithmetic, and do not pass multi-step or ambiguous problems. Treat a returned final_answer as authoritative for the parsed operation; a missing result means the text was not safely recognized. Returns: A StructuredResult object containing the normalized result in final_answer plus routing, rule, engine, summary, and check metadata; None when no supported unambiguous pattern is parsed. Conditions: problem must contain explicit integer literals and exactly one supported target; CRT input must contain at least two congruences for x with positive moduli.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -148,7 +148,7 @@
       "type": "function",
       "function": {
         "name": "rule_zn_unit_count",
-        "description": "Compute the number of units in the quotient ring Z/nZ using Euler's totient. Returns: A StructuredResult object containing final_answer = phi(modulus), routing metadata, rule metadata, and applicability checks. Conditions: modulus must be a positive integer.",
+        "description": "Use this tool whenever the exact number of units in the quotient ring Z/nZ is required for a stated positive modulus. Do not manually compute Euler's totient or enumerate residue classes before calling this tool. Treat the returned final_answer as the authoritative unit count for the stated modulus. Returns: A StructuredResult object containing final_answer = phi(modulus), routing metadata, rule metadata, and applicability checks. Conditions: modulus must be a positive integer.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -169,7 +169,7 @@
       "type": "function",
       "function": {
         "name": "solve_linear_congruence",
-        "description": "Solve the linear congruence a*x congruent to b modulo a positive modulus. Returns: A sorted array of every incongruent solution in the canonical range 0 through modulus - 1, or an empty array when no solution exists. Conditions: a and b may be any integers, modulus must be at least 1, and coprimality is not required.",
+        "description": "Use this tool whenever all exact residue-class solutions of a linear congruence a*x congruent to b modulo m are required. Do not manually reduce the congruence, assume coprimality, or enumerate residues before calling this tool. Treat the returned canonical residue list as the authoritative complete solution set. Returns: A sorted array of every incongruent solution in the canonical range 0 through modulus - 1, or an empty array when no solution exists. Conditions: a and b may be any integers, modulus must be at least 1, and coprimality is not required.",
         "parameters": {
           "type": "object",
           "properties": {

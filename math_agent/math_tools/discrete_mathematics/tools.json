@@ -10,13 +10,14 @@
       "type": "function",
       "function": {
         "name": "cayley_tree_count",
-        "description": "Count cayley tree outcomes. Returns: The computed integer result. Domain: discrete mathematics. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: n.",
+        "description": "Use Cayley's formula when the number of labeled trees on exactly n labeled vertices is required. Do not use this for unlabeled trees or forests. Returns: The integer count n^(n-2) for n >= 2; this implementation returns 1 for n = 1. Domain: discrete mathematics. Conditions: n must be a positive integer; the vertices are distinct and labeled.",
         "parameters": {
           "type": "object",
           "properties": {
             "n": {
               "type": "integer",
-              "description": "The positive number n of labeled vertices."
+              "minimum": 1,
+              "description": "A positive integer n; the graph has exactly n distinct labeled vertices."
             }
           },
           "required": [
@@ -30,17 +31,19 @@
       "type": "function",
       "function": {
         "name": "combination_count",
-        "description": "Compute C(n,k). Returns: The computed integer result. Domain: discrete mathematics. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: n, k.",
+        "description": "Use when the exact number of unordered selections of k distinct objects from n objects is required. Do not manually evaluate the binomial coefficient before calling this tool. Returns: The integer binomial coefficient C(n,k). Domain: discrete mathematics. Conditions: n is a non-negative integer and k is an integer with 0 <= k <= n.",
         "parameters": {
           "type": "object",
           "properties": {
             "n": {
               "type": "integer",
-              "description": "The non-negative total number n of distinct objects."
+              "minimum": 0,
+              "description": "A non-negative integer n, the total number of distinct available objects."
             },
             "k": {
               "type": "integer",
-              "description": "The number k of selected objects, with 0 <= k <= n."
+              "minimum": 0,
+              "description": "An integer k, the number of selected objects; it must satisfy 0 <= k <= n."
             }
           },
           "required": [
@@ -55,13 +58,14 @@
       "type": "function",
       "function": {
         "name": "euler_planar_edge_bound",
-        "description": "Return the edge upper bound 3*v - 6 for a simple connected planar graph with v >= 3. Returns: The computed integer result, or None when the input cannot be parsed or the operation is not applicable. Domain: discrete mathematics. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: vertices.",
+        "description": "Use when the standard Euler edge upper bound for a simple connected planar graph with at least three vertices is required. Do not apply it to graphs with loops, multiple edges, or disconnected graphs without separate handling. Returns: The integer bound 3v - 6, or null when v < 3. Domain: discrete mathematics. Conditions: vertices must be an integer; the theorem's graph assumptions must hold.",
         "parameters": {
           "type": "object",
           "properties": {
             "vertices": {
               "type": "integer",
-              "description": "The number of vertices in the simple connected planar graph."
+              "minimum": 0,
+              "description": "An integer v, the number of vertices; use v >= 3 for the simple connected planar graph bound."
             }
           },
           "required": [
@@ -75,13 +79,14 @@
       "type": "function",
       "function": {
         "name": "fibonacci_number",
-        "description": "Return F_n for the Fibonacci sequence with F_0 = 0 and F_1 = 1. Returns: The computed integer result. Domain: discrete mathematics. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: n.",
+        "description": "Use when the exact nth Fibonacci number is required under the convention F_0 = 0 and F_1 = 1. Do not use a different indexing convention. Returns: The exact integer F_n. Domain: discrete mathematics. Conditions: n must be a non-negative integer.",
         "parameters": {
           "type": "object",
           "properties": {
             "n": {
               "type": "integer",
-              "description": "The non-negative Fibonacci index n, with F_0 = 0 and F_1 = 1."
+              "minimum": 0,
+              "description": "A non-negative integer index n under the convention F_0 = 0 and F_1 = 1."
             }
           },
           "required": [
@@ -95,7 +100,7 @@
       "type": "function",
       "function": {
         "name": "function_properties",
-        "description": "Determine whether a finite mapping is well-defined, injective, surjective, and bijective. Returns: A JSON object containing the computed fields described above. Domain: discrete mathematics. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: domain, codomain, mapping.",
+        "description": "Use when an explicit finite function must be checked for well-definedness, injectivity, surjectivity, and bijectivity. Do not assume the function is valid before calling this tool. Returns: Boolean fields well_defined, injective, surjective, and bijective; bijective is injective and surjective. Domain: discrete mathematics. Conditions: domain and codomain are finite arrays; mapping_keys and mapping_values are aligned arrays, mapping_keys are unique string representations of all domain elements, and every image belongs to codomain.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -111,7 +116,7 @@
                   }
                 ]
               },
-              "description": "A JSON array containing the finite domain elements of the mapping."
+              "description": "An array of finite domain elements. Each element is matched to mapping_keys after conversion to its string form."
             },
             "codomain": {
               "type": "array",
@@ -125,11 +130,18 @@
                   }
                 ]
               },
-              "description": "A JSON array containing the finite codomain elements of the mapping."
+              "description": "An array containing the finite codomain elements; every mapping image must belong to this set."
             },
-            "mapping": {
-              "type": "object",
-              "additionalProperties": {
+            "mapping_keys": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "An array of string keys aligned with mapping_values. It must contain each domain element exactly once after string conversion."
+            },
+            "mapping_values": {
+              "type": "array",
+              "items": {
                 "anyOf": [
                   {
                     "type": "number"
@@ -139,13 +151,14 @@
                   }
                 ]
               },
-              "description": "A JSON object mapping each domain element, represented as a string key, to its image."
+              "description": "An array of scalar function images aligned by position with mapping_keys. Its length must equal the length of mapping_keys."
             }
           },
           "required": [
             "domain",
             "codomain",
-            "mapping"
+            "mapping_keys",
+            "mapping_values"
           ],
           "additionalProperties": false
         }
@@ -155,7 +168,7 @@
       "type": "function",
       "function": {
         "name": "graph_adjacency",
-        "description": "Build an adjacency mapping from a finite edge list for a directed or undirected graph. Returns: A JSON object containing the computed fields described above. Domain: discrete mathematics. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: edges.",
+        "description": "Use when an adjacency mapping is required for an explicit finite graph. Do not infer missing edges or compute another graph property before calling this tool. Returns: An object mapping each encountered vertex to its neighbor set; endpoints appear even if they have no outgoing neighbor, and the dispatcher converts neighbor sets to arrays. Domain: discrete mathematics. Conditions: each edge is [source, target]; directed=false adds both directions, while directed=true adds only source to target.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -176,11 +189,11 @@
                 "minItems": 2,
                 "maxItems": 2
               },
-              "description": "A JSON array of graph edges; each edge is a two-element array [source, target]."
+              "description": "An array of edges; each edge must be exactly [source, target], using scalar vertex labels."
             },
             "directed": {
               "type": "boolean",
-              "description": "Whether each edge is directed. Use false for an undirected graph.",
+              "description": "Set true for source-to-target adjacency only; set false to add both directions for an undirected graph. Defaults to false.",
               "default": false
             }
           },
@@ -195,7 +208,7 @@
       "type": "function",
       "function": {
         "name": "inclusion_exclusion_counts",
-        "description": "Compute a finite union size from inclusion-exclusion totals ordered by intersection degree. Returns: The computed integer result. Domain: discrete mathematics. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: counts.",
+        "description": "Use when all inclusion-exclusion intersection totals are already known and only their alternating sum is required. Do not derive missing intersection sizes or parse a raw counting problem here. Returns: The integer union size S1 - S2 + S3 - ... . Domain: discrete mathematics. Conditions: counts must be [S1, S2, S3, ...], where Si is the sum of all i-wise intersection sizes.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -204,7 +217,7 @@
               "items": {
                 "type": "integer"
               },
-              "description": "A JSON array of inclusion-exclusion totals ordered by intersection degree: singles, pairs, triples, and so on."
+              "description": "An array [S1, S2, S3, ...], where Si is the sum of all i-wise intersection sizes; the tool returns S1-S2+S3-... ."
             }
           },
           "required": [
@@ -218,7 +231,7 @@
       "type": "function",
       "function": {
         "name": "is_connected",
-        "description": "Check whether every supplied node belongs to one connected component of an undirected graph. Returns: A Boolean result indicating whether the stated condition holds. Domain: discrete mathematics. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: edges.",
+        "description": "Use when connectivity of an explicit undirected graph must be checked. Do not use this for directed reachability or weighted connectivity. Returns: true if every supplied vertex is reachable from one vertex; the empty graph is considered connected. Domain: discrete mathematics. Conditions: edges are undirected two-item pairs; if nodes is supplied it is the complete vertex set and may include isolated vertices, otherwise vertices are inferred from edges.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -239,28 +252,21 @@
                 "minItems": 2,
                 "maxItems": 2
               },
-              "description": "A JSON array of graph edges; each edge is a two-element array [source, target]."
+              "description": "An array of undirected edges; each edge must be exactly [source, target], using scalar vertex labels."
             },
             "nodes": {
-              "anyOf": [
-                {
-                  "type": "array",
-                  "items": {
-                    "anyOf": [
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "string"
-                      }
-                    ]
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
                   }
-                },
-                {
-                  "type": "string"
-                }
-              ],
-              "description": "An optional JSON array containing every graph node, including isolated nodes."
+                ]
+              },
+              "description": "Optional array containing the complete vertex set, including isolated vertices. Omit it to infer vertices from edges."
             }
           },
           "required": [
@@ -274,17 +280,19 @@
       "type": "function",
       "function": {
         "name": "multiset_combination_count",
-        "description": "Count multiset combination outcomes. Returns: The computed integer result. Domain: discrete mathematics. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: n, k.",
+        "description": "Use when selecting k objects from n types with unlimited repetition and without regard to order. Do not manually evaluate the stars-and-bars count before calling this tool. Returns: The integer count C(n+k-1,k). Domain: discrete mathematics. Conditions: n is a positive integer number of types and k is a non-negative integer total selection size.",
         "parameters": {
           "type": "object",
           "properties": {
             "n": {
               "type": "integer",
-              "description": "The positive number n of available object types."
+              "minimum": 1,
+              "description": "A positive integer n, the number of available object types."
             },
             "k": {
               "type": "integer",
-              "description": "The non-negative number k of objects selected with repetition."
+              "minimum": 0,
+              "description": "A non-negative integer k, the total number selected with unlimited repetition and without regard to order."
             }
           },
           "required": [
@@ -299,17 +307,19 @@
       "type": "function",
       "function": {
         "name": "permutation_count",
-        "description": "Compute P(n,k). Returns: The computed integer result. Domain: discrete mathematics. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: n, k.",
+        "description": "Use when the exact number of ordered selections of k distinct objects from n objects is required. Do not manually evaluate the falling factorial before calling this tool. Returns: The integer permutation count P(n,k) = n!/(n-k)!. Domain: discrete mathematics. Conditions: n is a non-negative integer and k is an integer with 0 <= k <= n.",
         "parameters": {
           "type": "object",
           "properties": {
             "n": {
               "type": "integer",
-              "description": "The non-negative total number n of distinct objects."
+              "minimum": 0,
+              "description": "A non-negative integer n, the total number of distinct available objects."
             },
             "k": {
               "type": "integer",
-              "description": "The number k of ordered selections, with 0 <= k <= n."
+              "minimum": 0,
+              "description": "An integer k, the number of ordered selections; it must satisfy 0 <= k <= n."
             }
           },
           "required": [
@@ -324,21 +334,21 @@
       "type": "function",
       "function": {
         "name": "recurrence_linear_first_order",
-        "description": "Return a closed form for the recurrence a_n = c*a_(n-1) + d with initial value a_0. Returns: The computed mathematical result as a normalized symbolic string. Domain: discrete mathematics. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: c, d.",
+        "description": "Use when the closed form of the first-order affine recurrence a_n = c*a_(n-1) + d for n >= 1 is required. Do not use for a different order, index origin, or nonconstant coefficients. Returns: A symbolic string; for c = 1 it is a0 + d*n, otherwise it is c^n*a0 + d*(c^n - 1)/(c - 1). Domain: discrete mathematics. Conditions: c and d are integer coefficients; a0 is the integer value a_0.",
         "parameters": {
           "type": "object",
           "properties": {
             "c": {
               "type": "integer",
-              "description": "The multiplier c in a_n = c*a_(n-1) + d."
+              "description": "An integer c, the multiplier of a_(n-1) in a_n = c*a_(n-1) + d."
             },
             "d": {
               "type": "integer",
-              "description": "The additive constant d in a_n = c*a_(n-1) + d."
+              "description": "An integer d, the constant term in a_n = c*a_(n-1) + d."
             },
             "a0": {
               "type": "integer",
-              "description": "The initial recurrence value a_0.",
+              "description": "An integer a0 equal to the initial value a_0; defaults to 0.",
               "default": 0
             }
           },
@@ -354,7 +364,7 @@
       "type": "function",
       "function": {
         "name": "relation_properties",
-        "description": "Determine whether a finite binary relation is reflexive, symmetric, transitive, and an equivalence relation. Returns: A JSON object containing the computed fields described above. Domain: discrete mathematics. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: elements, relation.",
+        "description": "Use when the reflexivity, symmetry, transitivity, and equivalence status of one explicit finite binary relation must be checked. Do not infer these properties from a partial relation before calling this tool. Returns: An object with boolean fields reflexive, symmetric, transitive, and equivalence; equivalence is true exactly when the other three fields are true. Domain: discrete mathematics. Conditions: elements is the complete finite base set; relation is an array of two-item ordered pairs.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -370,7 +380,7 @@
                   }
                 ]
               },
-              "description": "A JSON array containing the elements of the finite underlying set."
+              "description": "An array containing the complete finite base set on which the relation is evaluated."
             },
             "relation": {
               "type": "array",
@@ -389,7 +399,7 @@
                 "minItems": 2,
                 "maxItems": 2
               },
-              "description": "A JSON array of ordered pairs; each pair is a two-element array [first, second]."
+              "description": "An array of ordered pairs; each pair must be exactly [first, second]."
             }
           },
           "required": [
@@ -404,17 +414,17 @@
       "type": "function",
       "function": {
         "name": "rule_combinatorics_counting",
-        "description": "Solve one directly parseable finite counting, simple probability, or expectation problem. Returns: A structured counting result as a JSON object, or None when the rule cannot parse the problem. Domain: discrete mathematics, deterministic rules. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: problem.",
+        "description": "Use only when one short problem is directly parseable by the registered combinatorics counting rules. It may cover finite counting, simple probability, or expectation. Do not pass a multi-part problem, proof request, ambiguous wording, or a problem requiring an unsupported theorem. Returns: A structured result object with the rule solver's parsed answer and metadata, or null when no supported pattern is recognized. Domain: discrete mathematics. Conditions: problem must contain one explicit finite model and one supported target; subject is only a routing label.",
         "parameters": {
           "type": "object",
           "properties": {
             "problem": {
               "type": "string",
-              "description": "The complete discrete problem text containing an explicit finite counting model."
+              "description": "One short, self-contained discrete problem with one explicit finite counting, simple probability, or expectation target. Do not pass multi-part or unsupported problems."
             },
             "subject": {
               "type": "string",
-              "description": "The routed subject label attached to a successful structured result.",
+              "description": "Optional routing label copied into the structured result; it does not change the calculation. Defaults to combinatorics.",
               "default": "combinatorics"
             }
           },
@@ -429,7 +439,7 @@
       "type": "function",
       "function": {
         "name": "set_difference",
-        "description": "Return all elements in the first finite set that are absent from the second. Returns: A JSON array containing the distinct computed elements described above. Domain: discrete mathematics. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: a, b.",
+        "description": "Use when the set difference A minus B is required for two explicit finite sets. Do not manually remove elements before calling this tool. Returns: The distinct elements in A that are not in B; the dispatcher returns an order-independent array. Domain: discrete mathematics. Conditions: a and b are arrays of scalar elements.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -445,7 +455,7 @@
                   }
                 ]
               },
-              "description": "A JSON array representing the set from which elements are removed."
+              "description": "An array of scalar elements representing set A, the minuend in A minus B."
             },
             "b": {
               "type": "array",
@@ -459,7 +469,7 @@
                   }
                 ]
               },
-              "description": "A JSON array representing the set of elements to remove from a."
+              "description": "An array of scalar elements representing set B, whose elements are removed from A."
             }
           },
           "required": [
@@ -474,7 +484,7 @@
       "type": "function",
       "function": {
         "name": "set_intersection",
-        "description": "Return the intersection of a JSON array of finite sets. Returns: A JSON array containing the distinct computed elements described above. Domain: discrete mathematics. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: sets.",
+        "description": "Use when the common elements of explicit finite sets are required. Do not manually compare the sets before calling this tool. Returns: The distinct elements present in every input set; the dispatcher returns an order-independent array. An empty outer array returns the empty set. Domain: discrete mathematics. Conditions: sets is an outer array whose inner arrays are finite sets of scalar elements.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -493,7 +503,7 @@
                   ]
                 }
               },
-              "description": "A JSON array of finite sets, where each set is represented by a JSON array of elements."
+              "description": "An outer array of finite sets; each inner array is one set of scalar elements. An empty outer array is allowed."
             }
           },
           "required": [
@@ -507,7 +517,7 @@
       "type": "function",
       "function": {
         "name": "set_union",
-        "description": "Return the union of a JSON array of finite sets. Returns: A JSON array containing the distinct computed elements described above. Domain: discrete mathematics. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: sets.",
+        "description": "Use when the union of explicit finite sets is required. Do not manually remove duplicates before calling this tool. Returns: Every distinct element present in at least one input set; the dispatcher returns an order-independent array. Domain: discrete mathematics. Conditions: sets is an outer array whose inner arrays are finite sets of scalar elements.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -526,7 +536,7 @@
                   ]
                 }
               },
-              "description": "A JSON array of finite sets, where each set is represented by a JSON array of elements."
+              "description": "An outer array of finite sets; each inner array is one set of scalar elements."
             }
           },
           "required": [
@@ -540,7 +550,7 @@
       "type": "function",
       "function": {
         "name": "shortest_path_unweighted",
-        "description": "Return a shortest node path between two vertices in an unweighted graph. Returns: A JSON array containing the computed values described above, or None when the input cannot be parsed or the operation is not applicable. Domain: discrete mathematics. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: edges, start, target.",
+        "description": "Use when one shortest path is required in an explicit unweighted undirected graph. Do not use for weighted edges or directed reachability. Returns: A list of vertex labels from start to target with minimum edge count, including both endpoints, or null if no path exists. Domain: discrete mathematics. Conditions: edges are two-item undirected pairs and start and target are vertex labels.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -561,7 +571,7 @@
                 "minItems": 2,
                 "maxItems": 2
               },
-              "description": "A JSON array of graph edges; each edge is a two-element array [source, target]."
+              "description": "An array of undirected edges; each edge must be exactly [source, target], using scalar vertex labels."
             },
             "start": {
               "anyOf": [
@@ -572,7 +582,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The lower summation index or starting value, written as a number or a SymPy-compatible expression."
+              "description": "The starting vertex label; this is not a summation index or symbolic expression."
             },
             "target": {
               "anyOf": [
@@ -583,7 +593,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The destination node whose shortest path from start is requested."
+              "description": "The destination vertex label whose shortest path from start is requested."
             }
           },
           "required": [
@@ -599,27 +609,20 @@
       "type": "function",
       "function": {
         "name": "truth_table",
-        "description": "Generate every Boolean assignment and truth value for a propositional expression. Returns: A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable. Domain: discrete mathematics. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: expression, variables.",
+        "description": "Use when the complete truth table of one propositional Boolean expression is required. Do not manually enumerate assignments or evaluate the expression before calling this tool. Returns: A list with 2^m rows; each row contains one boolean field per variable and a boolean value field, or null if parsing or Boolean evaluation fails. Domain: discrete mathematics. Conditions: expression uses the supplied distinct variable names and SymPy-compatible Boolean operators such as &, |, and ~; variables order controls row columns.",
         "parameters": {
           "type": "object",
           "properties": {
             "expression": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "string"
-                }
-              ],
-              "description": "A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers."
+              "type": "string",
+              "description": "A SymPy-compatible Boolean expression using the supplied variable names and operators such as &, |, and ~."
             },
             "variables": {
               "type": "array",
               "items": {
                 "type": "string"
               },
-              "description": "A JSON array of variable names in the exact order expected by the operation."
+              "description": "An array of distinct variable names; include every symbol used in expression. This order controls row columns."
             }
           },
           "required": [
@@ -639,12 +642,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: n."
+        "n must be a positive integer; the vertices are distinct and labeled."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "The computed integer result."
+        "description": "The integer count n^(n-2) for n >= 2, with value 1 for n = 1."
       }
     },
     "combination_count": {
@@ -654,12 +656,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: n, k."
+        "n is a non-negative integer and k is an integer with 0 <= k <= n."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "The computed integer result."
+        "description": "The integer binomial coefficient C(n,k)."
       }
     },
     "euler_planar_edge_bound": {
@@ -669,12 +670,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: vertices."
+        "vertices must be an integer; the theorem's graph assumptions must hold."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "The computed integer result, or None when the input cannot be parsed or the operation is not applicable."
+        "description": "The integer bound 3v - 6, or None when v < 3."
       }
     },
     "fibonacci_number": {
@@ -684,12 +684,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: n."
+        "n must be a non-negative integer."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "The computed integer result."
+        "description": "The exact integer F_n under F_0 = 0 and F_1 = 1."
       }
     },
     "function_properties": {
@@ -699,12 +698,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: domain, codomain, mapping."
+        "domain and codomain are finite arrays; mapping_keys and mapping_values are aligned arrays, mapping_keys are unique string representations of all domain elements, and every image belongs to codomain."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "A JSON object containing the computed fields described above."
+        "description": "An object with boolean fields well_defined, injective, surjective, and bijective."
       }
     },
     "graph_adjacency": {
@@ -714,12 +712,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: edges."
+        "each edge is [source, target]; directed=false adds both directions, while directed=true adds only source to target."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "A JSON object containing the computed fields described above."
+        "description": "An adjacency object mapping each encountered vertex to an array of neighbors."
       }
     },
     "inclusion_exclusion_counts": {
@@ -729,12 +726,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: counts."
+        "counts must be [S1, S2, S3, ...], where Si is the sum of all i-wise intersection sizes."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "The computed integer result."
+        "description": "The integer alternating sum S1 - S2 + S3 - ... ."
       }
     },
     "is_connected": {
@@ -744,12 +740,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: edges."
+        "edges are undirected two-item pairs; if nodes is supplied it is the complete vertex set and may include isolated vertices, otherwise vertices are inferred from edges."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "A Boolean result indicating whether the stated condition holds."
+        "description": "True exactly when every supplied vertex is in one connected component."
       }
     },
     "multiset_combination_count": {
@@ -759,12 +754,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: n, k."
+        "n is a positive integer number of types and k is a non-negative integer total selection size."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "The computed integer result."
+        "description": "The integer count C(n+k-1,k)."
       }
     },
     "permutation_count": {
@@ -774,12 +768,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: n, k."
+        "n is a non-negative integer and k is an integer with 0 <= k <= n."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "The computed integer result."
+        "description": "The integer permutation count P(n,k) = n!/(n-k)!."
       }
     },
     "recurrence_linear_first_order": {
@@ -789,12 +782,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: c, d."
+        "c and d are integer coefficients; a0 is the integer value a_0."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string."
+        "description": "A symbolic string giving the closed form for a_n."
       }
     },
     "relation_properties": {
@@ -804,12 +796,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: elements, relation."
+        "elements is the complete finite base set; relation is an array of two-item ordered pairs."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "A JSON object containing the computed fields described above."
+        "description": "An object with boolean fields reflexive, symmetric, transitive, and equivalence."
       }
     },
     "rule_combinatorics_counting": {
@@ -819,12 +810,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: problem."
+        "problem must contain one explicit finite model and one supported target; subject is only a routing label."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "A structured counting result as a JSON object, or None when the rule cannot parse the problem."
+        "description": "A structured rule-solver result object, or None when no supported pattern is recognized."
       }
     },
     "set_difference": {
@@ -834,12 +824,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: a, b."
+        "a and b are arrays of scalar elements."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "A JSON array containing the distinct computed elements described above."
+        "description": "An array of distinct elements in A but not B; order is not significant."
       }
     },
     "set_intersection": {
@@ -849,12 +838,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: sets."
+        "sets is an outer array whose inner arrays are finite sets of scalar elements."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "A JSON array containing the distinct computed elements described above."
+        "description": "An array of distinct elements common to every input set; order is not significant."
       }
     },
     "set_union": {
@@ -864,12 +852,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: sets."
+        "sets is an outer array whose inner arrays are finite sets of scalar elements."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "A JSON array containing the distinct computed elements described above."
+        "description": "An array of every distinct element present in any input set; order is not significant."
       }
     },
     "shortest_path_unweighted": {
@@ -879,12 +866,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: edges, start, target."
+        "edges are two-item undirected pairs and start and target are vertex labels."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "A JSON array containing the computed values described above, or None when the input cannot be parsed or the operation is not applicable."
+        "description": "A minimum-edge path including start and target, or None when no path exists."
       }
     },
     "truth_table": {
@@ -894,12 +880,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: expression, variables."
+        "expression uses the supplied distinct variable names and SymPy-compatible Boolean operators such as &, |, and ~; variables order controls row columns."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable."
+        "description": "A list of 2^m assignment objects with boolean variable fields and a boolean value field, or None on failure."
       }
     }
   }

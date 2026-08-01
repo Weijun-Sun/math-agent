@@ -1,0 +1,223 @@
+{
+  "idx": 58,
+  "status": "success",
+  "final_response": "命题：设 $X_1,\\ldots,X_n$ 为独立同分布随机变量，$E(X_i)=\\mu$，$Var(X_i)=\\sigma^2<\\infty$，则样本均值 $\\bar{X}=\\frac{1}{n}\\sum_{i=1}^n X_i$ 依概率收敛于 $\\mu$，即 $\\bar{X}\\xrightarrow{P}\\mu$。\n证明：首先计算 $\\bar{X}$ 的期望与方差。\n\n由期望的线性性，\n$$E(\\bar{X})=E\\left(\\frac{1}{n}\\sum_{i=1}^n X_i\\right)=\\frac{1}{n}\\sum_{i=1}^n E(X_i)=\\frac{1}{n}\\cdot n\\mu=\\mu.$$\n\n由于 $X_1,\\ldots,X_n$ 相互独立，方差具有可加性，故\n$$Var(\\bar{X})=Var\\left(\\frac{1}{n}\\sum_{i=1}^n X_i\\right)=\\frac{1}{n^2}\\sum_{i=1}^n Var(X_i)=\\frac{1}{n^2}\\cdot n\\sigma^2=\\frac{\\sigma^2}{n}.$$\n\n接下来应用切比雪夫不等式。对任意给定的 $\\varepsilon>0$，切比雪夫不等式给出\n$$P\\left(|\\bar{X}-E(\\bar{X})|\\geq\\varepsilon\\right)\\leq\\frac{Var(\\bar{X})}{\\varepsilon^2}.$$\n\n将 $E(\\bar{X})=\\mu$ 与 $Var(\\bar{X})=\\sigma^2/n$ 代入，得\n$$P\\left(|\\bar{X}-\\mu|\\geq\\varepsilon\\right)\\leq\\frac{\\sigma^2}{n\\varepsilon^2}.$$\n\n当 $n\\to\\infty$ 时，右端 $\\frac{\\sigma^2}{n\\varepsilon^2}\\to 0$，因此\n$$\\lim_{n\\to\\infty}P\\left(|\\bar{X}-\\mu|\\geq\\varepsilon\\right)=0.$$\n\n依概率收敛的定义正是：对任意 $\\varepsilon>0$，$\\lim_{n\\to\\infty}P(|Y_n-Y|\\geq\\varepsilon)=0$。由此可知 $\\bar{X}\\xrightarrow{P}\\mu$。\n\n证毕。",
+  "structured_result": {
+    "final_answer": "命题：设 $X_1,\\ldots,X_n$ 为独立同分布随机变量，$E(X_i)=\\mu$，$Var(X_i)=\\sigma^2<\\infty$，则样本均值 $\\bar{X}=\\frac{1}{n}\\sum_{i=1}^n X_i$ 依概率收敛于 $\\mu$，即 $\\bar{X}\\xrightarrow{P}\\mu$。\n证明：首先计算 $\\bar{X}$ 的期望与方差。\n\n由期望的线性性，\n$$E(\\bar{X})=E\\left(\\frac{1}{n}\\sum_{i=1}^n X_i\\right)=\\frac{1}{n}\\sum_{i=1}^n E(X_i)=\\frac{1}{n}\\cdot n\\mu=\\mu.$$\n\n由于 $X_1,\\ldots,X_n$ 相互独立，方差具有可加性，故\n$$Var(\\bar{X})=Var\\left(\\frac{1}{n}\\sum_{i=1}^n X_i\\right)=\\frac{1}{n^2}\\sum_{i=1}^n Var(X_i)=\\frac{1}{n^2}\\cdot n\\sigma^2=\\frac{\\sigma^2}{n}.$$\n\n接下来应用切比雪夫不等式。对任意给定的 $\\varepsilon>0$，切比雪夫不等式给出\n$$P\\left(|\\bar{X}-E(\\bar{X})|\\geq\\varepsilon\\right)\\leq\\frac{Var(\\bar{X})}{\\varepsilon^2}.$$\n\n将 $E(\\bar{X})=\\mu$ 与 $Var(\\bar{X})=\\sigma^2/n$ 代入，得\n$$P\\left(|\\bar{X}-\\mu|\\geq\\varepsilon\\right)\\leq\\frac{\\sigma^2}{n\\varepsilon^2}.$$\n\n当 $n\\to\\infty$ 时，右端 $\\frac{\\sigma^2}{n\\varepsilon^2}\\to 0$，因此\n$$\\lim_{n\\to\\infty}P\\left(|\\bar{X}-\\mu|\\geq\\varepsilon\\right)=0.$$\n\n依概率收敛的定义正是：对任意 $\\varepsilon>0$，$\\lim_{n\\to\\infty}P(|Y_n-Y|\\geq\\varepsilon)=0$。由此可知 $\\bar{X}\\xrightarrow{P}\\mu$。\n\n证毕。",
+    "answer": "命题：设 $X_1,\\ldots,X_n$ 为独立同分布随机变量，$E(X_i)=\\mu$，$Var(X_i)=\\sigma^2<\\infty$，则样本均值 $\\bar{X}=\\frac{1}{n}\\sum_{i=1}^n X_i$ 依概率收敛于 $\\mu$，即 $\\bar{X}\\xrightarrow{P}\\mu$。\n证明：首先计算 $\\bar{X}$ 的期望与方差。\n\n由期望的线性性，\n$$E(\\bar{X})=E\\left(\\frac{1}{n}\\sum_{i=1}^n X_i\\right)=\\frac{1}{n}\\sum_{i=1}^n E(X_i)=\\frac{1}{n}\\cdot n\\mu=\\mu.$$\n\n由于 $X_1,\\ldots,X_n$ 相互独立，方差具有可加性，故\n$$Var(\\bar{X})=Var\\left(\\frac{1}{n}\\sum_{i=1}^n X_i\\right)=\\frac{1}{n^2}\\sum_{i=1}^n Var(X_i)=\\frac{1}{n^2}\\cdot n\\sigma^2=\\frac{\\sigma^2}{n}.$$\n\n接下来应用切比雪夫不等式。对任意给定的 $\\varepsilon>0$，切比雪夫不等式给出\n$$P\\left(|\\bar{X}-E(\\bar{X})|\\geq\\varepsilon\\right)\\leq\\frac{Var(\\bar{X})}{\\varepsilon^2}.$$\n\n将 $E(\\bar{X})=\\mu$ 与 $Var(\\bar{X})=\\sigma^2/n$ 代入，得\n$$P\\left(|\\bar{X}-\\mu|\\geq\\varepsilon\\right)\\leq\\frac{\\sigma^2}{n\\varepsilon^2}.$$\n\n当 $n\\to\\infty$ 时，右端 $\\frac{\\sigma^2}{n\\varepsilon^2}\\to 0$，因此\n$$\\lim_{n\\to\\infty}P\\left(|\\bar{X}-\\mu|\\geq\\varepsilon\\right)=0.$$\n\n依概率收敛的定义正是：对任意 $\\varepsilon>0$，$\\lim_{n\\to\\infty}P(|Y_n-Y|\\geq\\varepsilon)=0$。由此可知 $\\bar{X}\\xrightarrow{P}\\mu$。\n\n证毕。",
+    "source": "verified_proof",
+    "conclusions_count": 1,
+    "compiler_artifact": {
+      "answer": "命题：设 $X_1,\\ldots,X_n$ 为独立同分布随机变量，$E(X_i)=\\mu$，$Var(X_i)=\\sigma^2<\\infty$，则样本均值 $\\bar{X}=\\frac{1}{n}\\sum_{i=1}^n X_i$ 依概率收敛于 $\\mu$，即 $\\bar{X}\\xrightarrow{P}\\mu$。\n证明：首先计算 $\\bar{X}$ 的期望与方差。\n\n由期望的线性性，\n$$E(\\bar{X})=E\\left(\\frac{1}{n}\\sum_{i=1}^n X_i\\right)=\\frac{1}{n}\\sum_{i=1}^n E(X_i)=\\frac{1}{n}\\cdot n\\mu=\\mu.$$\n\n由于 $X_1,\\ldots,X_n$ 相互独立，方差具有可加性，故\n$$Var(\\bar{X})=Var\\left(\\frac{1}{n}\\sum_{i=1}^n X_i\\right)=\\frac{1}{n^2}\\sum_{i=1}^n Var(X_i)=\\frac{1}{n^2}\\cdot n\\sigma^2=\\frac{\\sigma^2}{n}.$$\n\n接下来应用切比雪夫不等式。对任意给定的 $\\varepsilon>0$，切比雪夫不等式给出\n$$P\\left(|\\bar{X}-E(\\bar{X})|\\geq\\varepsilon\\right)\\leq\\frac{Var(\\bar{X})}{\\varepsilon^2}.$$\n\n将 $E(\\bar{X})=\\mu$ 与 $Var(\\bar{X})=\\sigma^2/n$ 代入，得\n$$P\\left(|\\bar{X}-\\mu|\\geq\\varepsilon\\right)\\leq\\frac{\\sigma^2}{n\\varepsilon^2}.$$\n\n当 $n\\to\\infty$ 时，右端 $\\frac{\\sigma^2}{n\\varepsilon^2}\\to 0$，因此\n$$\\lim_{n\\to\\infty}P\\left(|\\bar{X}-\\mu|\\geq\\varepsilon\\right)=0.$$\n\n依概率收敛的定义正是：对任意 $\\varepsilon>0$，$\\lim_{n\\to\\infty}P(|Y_n-Y|\\geq\\varepsilon)=0$。由此可知 $\\bar{X}\\xrightarrow{P}\\mu$。\n\n证毕。",
+      "parts": [
+        {
+          "part_id": 1,
+          "statement": "设 $X_1,\\ldots,X_n$ 为独立同分布随机变量，$E(X_i)=\\mu$，$Var(X_i)=\\sigma^2<\\infty$，则样本均值 $\\bar{X}=\\frac{1}{n}\\sum_{i=1}^n X_i$ 依概率收敛于 $\\mu$，即 $\\bar{X}\\xrightarrow{P}\\mu$。",
+          "proof": "首先计算 $\\bar{X}$ 的期望与方差。\n\n由期望的线性性，\n$$E(\\bar{X})=E\\left(\\frac{1}{n}\\sum_{i=1}^n X_i\\right)=\\frac{1}{n}\\sum_{i=1}^n E(X_i)=\\frac{1}{n}\\cdot n\\mu=\\mu.$$\n\n由于 $X_1,\\ldots,X_n$ 相互独立，方差具有可加性，故\n$$Var(\\bar{X})=Var\\left(\\frac{1}{n}\\sum_{i=1}^n X_i\\right)=\\frac{1}{n^2}\\sum_{i=1}^n Var(X_i)=\\frac{1}{n^2}\\cdot n\\sigma^2=\\frac{\\sigma^2}{n}.$$\n\n接下来应用切比雪夫不等式。对任意给定的 $\\varepsilon>0$，切比雪夫不等式给出\n$$P\\left(|\\bar{X}-E(\\bar{X})|\\geq\\varepsilon\\right)\\leq\\frac{Var(\\bar{X})}{\\varepsilon^2}.$$\n\n将 $E(\\bar{X})=\\mu$ 与 $Var(\\bar{X})=\\sigma^2/n$ 代入，得\n$$P\\left(|\\bar{X}-\\mu|\\geq\\varepsilon\\right)\\leq\\frac{\\sigma^2}{n\\varepsilon^2}.$$\n\n当 $n\\to\\infty$ 时，右端 $\\frac{\\sigma^2}{n\\varepsilon^2}\\to 0$，因此\n$$\\lim_{n\\to\\infty}P\\left(|\\bar{X}-\\mu|\\geq\\varepsilon\\right)=0.$$\n\n依概率收敛的定义正是：对任意 $\\varepsilon>0$，$\\lim_{n\\to\\infty}P(|Y_n-Y|\\geq\\varepsilon)=0$。由此可知 $\\bar{X}\\xrightarrow{P}\\mu$。\n\n证毕。",
+          "answer": "命题：设 $X_1,\\ldots,X_n$ 为独立同分布随机变量，$E(X_i)=\\mu$，$Var(X_i)=\\sigma^2<\\infty$，则样本均值 $\\bar{X}=\\frac{1}{n}\\sum_{i=1}^n X_i$ 依概率收敛于 $\\mu$，即 $\\bar{X}\\xrightarrow{P}\\mu$。\n证明：首先计算 $\\bar{X}$ 的期望与方差。\n\n由期望的线性性，\n$$E(\\bar{X})=E\\left(\\frac{1}{n}\\sum_{i=1}^n X_i\\right)=\\frac{1}{n}\\sum_{i=1}^n E(X_i)=\\frac{1}{n}\\cdot n\\mu=\\mu.$$\n\n由于 $X_1,\\ldots,X_n$ 相互独立，方差具有可加性，故\n$$Var(\\bar{X})=Var\\left(\\frac{1}{n}\\sum_{i=1}^n X_i\\right)=\\frac{1}{n^2}\\sum_{i=1}^n Var(X_i)=\\frac{1}{n^2}\\cdot n\\sigma^2=\\frac{\\sigma^2}{n}.$$\n\n接下来应用切比雪夫不等式。对任意给定的 $\\varepsilon>0$，切比雪夫不等式给出\n$$P\\left(|\\bar{X}-E(\\bar{X})|\\geq\\varepsilon\\right)\\leq\\frac{Var(\\bar{X})}{\\varepsilon^2}.$$\n\n将 $E(\\bar{X})=\\mu$ 与 $Var(\\bar{X})=\\sigma^2/n$ 代入，得\n$$P\\left(|\\bar{X}-\\mu|\\geq\\varepsilon\\right)\\leq\\frac{\\sigma^2}{n\\varepsilon^2}.$$\n\n当 $n\\to\\infty$ 时，右端 $\\frac{\\sigma^2}{n\\varepsilon^2}\\to 0$，因此\n$$\\lim_{n\\to\\infty}P\\left(|\\bar{X}-\\mu|\\geq\\varepsilon\\right)=0.$$\n\n依概率收敛的定义正是：对任意 $\\varepsilon>0$，$\\lim_{n\\to\\infty}P(|Y_n-Y|\\geq\\varepsilon)=0$。由此可知 $\\bar{X}\\xrightarrow{P}\\mu$。\n\n证毕。",
+          "status": "verified",
+          "evidence_ids": []
+        }
+      ],
+      "part_count": 1,
+      "missing_parts": [],
+      "answer_valid": true,
+      "needs_repair": false,
+      "source": "verified_proof"
+    },
+    "policy_status": "verified",
+    "policy_method": "proof_workflow",
+    "policy_confidence": 1.0,
+    "metadata": {
+      "selected_workflow": "proof",
+      "finalization_source": "verified_proof",
+      "conclusions_count": 1
+    }
+  },
+  "trace": [
+    {
+      "step": "entry",
+      "event_type": "algorithm_selected",
+      "content": {
+        "algorithm": "openai_math",
+        "version": "1.0",
+        "target": "math_agent.agent_algorithms.openai_math.solver:OpenAIMathSolver"
+      }
+    },
+    {
+      "step": "input",
+      "event_type": "problem_received",
+      "content": {
+        "idx": 58,
+        "problem": "设X1,...,Xn~iid，$E(Xi)=\\mu，Var(Xi)=\\sigma^{2}<\\infty$。证明X̄依概率收敛于$\\mu$。"
+      }
+    },
+    {
+      "step": "extract",
+      "event_type": "problem_understood",
+      "content": {
+        "problem_type": [
+          "证明题"
+        ],
+        "variables": [
+          "X1,...,Xn: 独立同分布的随机变量序列",
+          "μ: 随机变量Xi的期望值",
+          "σ²: 随机变量Xi的方差，且有限",
+          "X̄: 样本均值，即(X1+...+Xn)/n"
+        ],
+        "conditions": [
+          "X1,...,Xn独立同分布",
+          "E(Xi)=μ",
+          "Var(Xi)=σ²<∞"
+        ],
+        "target": "证明样本均值X̄依概率收敛于μ",
+        "domain": "概率论",
+        "difficulty": "medium",
+        "possible_methods": [
+          "切比雪夫不等式",
+          "大数定律",
+          "依概率收敛的定义"
+        ],
+        "parts": [
+          {
+            "id": 1,
+            "label": "1",
+            "target": "证明X̄依概率收敛于μ",
+            "answer_type": "proof"
+          }
+        ],
+        "part_count": 1,
+        "is_multi_part": false,
+        "answer_format": "proof",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 564,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 538,
+            "completion_tokens": 279,
+            "total_tokens": 817
+          }
+        },
+        "parse_ok": true,
+        "fallback_used": false,
+        "parse_error": ""
+      }
+    },
+    {
+      "step": "workflow_select",
+      "event_type": "workflow_selected",
+      "content": {
+        "workflow": "proof"
+      }
+    },
+    {
+      "step": "route",
+      "event_type": "route_selected",
+      "content": {
+        "subject": "probability_statistics",
+        "subfield": "probability_expectation",
+        "difficulty": "medium",
+        "answer_format": "proof",
+        "part_count": 1,
+        "active_tools": [
+          "rule_combinatorics_counting",
+          "expectation_discrete",
+          "conditional_probability",
+          "combination_count",
+          "trapezoidal_rule",
+          "total_probability",
+          "simpson_rule",
+          "probability_from_pdf"
+        ],
+        "required_evidence": [],
+        "verifier_profile": "probability_check",
+        "budgets": {
+          "tool_calls": 5,
+          "reasoning_rounds": 2,
+          "reroutes": 1
+        }
+      }
+    },
+    {
+      "step": "context",
+      "event_type": "context_assembled",
+      "content": {
+        "applicable_rules": [
+          "combinatorics_counting",
+          "probability_expectation"
+        ],
+        "forbidden_step_count": 3
+      }
+    },
+    {
+      "step": "proof_reason_0",
+      "event_type": "proof_action_proposed",
+      "content": {
+        "round": 0,
+        "action": "submit_answer",
+        "proof_part_count": 1,
+        "tool_call_count": 0,
+        "error_code": "",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 2357,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 1456,
+            "completion_tokens": 1692,
+            "total_tokens": 3148
+          }
+        }
+      }
+    },
+    {
+      "step": "proof_precheck",
+      "event_type": "proof_prechecked",
+      "content": {
+        "passed": true,
+        "issues": [],
+        "checked_parts": 1,
+        "expected_parts": 1
+      }
+    },
+    {
+      "step": "proof_verify",
+      "event_type": "proof_accepted",
+      "content": {
+        "passed": true,
+        "verification_policy": "proof_precheck_then_cold_verifier",
+        "verdict": "correct",
+        "verification_report": {
+          "summary": "证明完整且正确。依次计算了样本均值的期望与方差，正确应用了切比雪夫不等式，并通过极限论证了依概率收敛的定义。所有步骤都有据可查，无跳步或遗漏。",
+          "critical_errors": [],
+          "gaps": []
+        },
+        "repair_hints": "",
+        "part_count": 1,
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 212,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 1524,
+            "completion_tokens": 98,
+            "total_tokens": 1622
+          }
+        }
+      }
+    },
+    {
+      "step": "proof_finalize",
+      "event_type": "proof_finalized",
+      "content": {
+        "source": "verified_proof",
+        "conclusions_count": 1,
+        "answer_valid": true
+      }
+    }
+  ]
+}

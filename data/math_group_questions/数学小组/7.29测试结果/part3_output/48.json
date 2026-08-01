@@ -1,0 +1,291 @@
+{
+  "idx": 48,
+  "status": "success",
+  "final_response": "命题：设 {B_t} 为标准布朗运动，{F_t} 为其自然滤子，则对任意复数 θ，随机过程 M_t = exp(θ B_t - θ^2 t/2) 是 {F_t}-鞅。\n证明：记 {F_t} = σ(B_s : 0 ≤ s ≤ t) 为布朗运动的自然滤子。验证鞅的三条定义条件。\n\n1. 适应性：B_t 关于 F_t 可测，指数函数连续，故 M_t = exp(θ B_t - θ^2 t/2) 也是 F_t-可测的，{M_t} 适应于 {F_t}。\n\n2. 可积性：对任意 t ≥ 0，需证 E[|M_t|] < ∞。利用 |exp(z)| = exp(Re(z))，有\n   |M_t| = exp(Re(θ B_t - θ^2 t/2)) = exp(Re(θ) B_t - Re(θ^2) t/2)。\n   因 B_t ~ N(0, t)，对实数 a 有 E[exp(a B_t)] = exp(a^2 t/2)。取 a = Re(θ) ∈ ℝ，得\n   E[|M_t|] = exp(-Re(θ^2) t/2) · E[exp(Re(θ) B_t)]\n            = exp(-Re(θ^2) t/2) · exp(Re(θ)^2 t/2)\n            = exp((Re(θ)^2 - Re(θ^2)) t/2) < ∞。\n   故 M_t 可积。特别地，当 θ 为实数时，Re(θ)=θ，Re(θ^2)=θ^2，于是 E[|M_t|]=E[M_t]=1。\n\n3. 鞅性质：取任意 0 ≤ s < t。由布朗运动的独立增量性，写 B_t = B_s + (B_t - B_s)，其中增量 B_t - B_s 与 F_s 独立且服从 N(0, t-s)。于是\n   E[M_t | F_s] = E[exp(θ B_t - θ^2 t/2) | F_s]\n               = exp(θ B_s - θ^2 t/2) · E[exp(θ (B_t - B_s)) | F_s]\n               = exp(θ B_s - θ^2 t/2) · E[exp(θ (B_t - B_s))]   （独立性）。\n   对 X ~ N(0, σ^2)，复参数矩母函数 E[exp(θ X)] = exp(θ^2 σ^2/2) 成立（由实参数矩母函数解析延拓或直接对复指数做高斯积分可得）。取 σ^2 = t-s，得\n   E[exp(θ (B_t - B_s))] = exp(θ^2 (t-s)/2)。\n   因此\n   E[M_t | F_s] = exp(θ B_s - θ^2 t/2) · exp(θ^2 (t-s)/2)\n               = exp(θ B_s - θ^2 s/2)\n               = M_s。\n\n综上，M_t 适应、可积且满足 E[M_t | F_s] = M_s，故 M_t 是 {F_t}-鞅。证毕。",
+  "structured_result": {
+    "final_answer": "命题：设 {B_t} 为标准布朗运动，{F_t} 为其自然滤子，则对任意复数 θ，随机过程 M_t = exp(θ B_t - θ^2 t/2) 是 {F_t}-鞅。\n证明：记 {F_t} = σ(B_s : 0 ≤ s ≤ t) 为布朗运动的自然滤子。验证鞅的三条定义条件。\n\n1. 适应性：B_t 关于 F_t 可测，指数函数连续，故 M_t = exp(θ B_t - θ^2 t/2) 也是 F_t-可测的，{M_t} 适应于 {F_t}。\n\n2. 可积性：对任意 t ≥ 0，需证 E[|M_t|] < ∞。利用 |exp(z)| = exp(Re(z))，有\n   |M_t| = exp(Re(θ B_t - θ^2 t/2)) = exp(Re(θ) B_t - Re(θ^2) t/2)。\n   因 B_t ~ N(0, t)，对实数 a 有 E[exp(a B_t)] = exp(a^2 t/2)。取 a = Re(θ) ∈ ℝ，得\n   E[|M_t|] = exp(-Re(θ^2) t/2) · E[exp(Re(θ) B_t)]\n            = exp(-Re(θ^2) t/2) · exp(Re(θ)^2 t/2)\n            = exp((Re(θ)^2 - Re(θ^2)) t/2) < ∞。\n   故 M_t 可积。特别地，当 θ 为实数时，Re(θ)=θ，Re(θ^2)=θ^2，于是 E[|M_t|]=E[M_t]=1。\n\n3. 鞅性质：取任意 0 ≤ s < t。由布朗运动的独立增量性，写 B_t = B_s + (B_t - B_s)，其中增量 B_t - B_s 与 F_s 独立且服从 N(0, t-s)。于是\n   E[M_t | F_s] = E[exp(θ B_t - θ^2 t/2) | F_s]\n               = exp(θ B_s - θ^2 t/2) · E[exp(θ (B_t - B_s)) | F_s]\n               = exp(θ B_s - θ^2 t/2) · E[exp(θ (B_t - B_s))]   （独立性）。\n   对 X ~ N(0, σ^2)，复参数矩母函数 E[exp(θ X)] = exp(θ^2 σ^2/2) 成立（由实参数矩母函数解析延拓或直接对复指数做高斯积分可得）。取 σ^2 = t-s，得\n   E[exp(θ (B_t - B_s))] = exp(θ^2 (t-s)/2)。\n   因此\n   E[M_t | F_s] = exp(θ B_s - θ^2 t/2) · exp(θ^2 (t-s)/2)\n               = exp(θ B_s - θ^2 s/2)\n               = M_s。\n\n综上，M_t 适应、可积且满足 E[M_t | F_s] = M_s，故 M_t 是 {F_t}-鞅。证毕。",
+    "answer": "命题：设 {B_t} 为标准布朗运动，{F_t} 为其自然滤子，则对任意复数 θ，随机过程 M_t = exp(θ B_t - θ^2 t/2) 是 {F_t}-鞅。\n证明：记 {F_t} = σ(B_s : 0 ≤ s ≤ t) 为布朗运动的自然滤子。验证鞅的三条定义条件。\n\n1. 适应性：B_t 关于 F_t 可测，指数函数连续，故 M_t = exp(θ B_t - θ^2 t/2) 也是 F_t-可测的，{M_t} 适应于 {F_t}。\n\n2. 可积性：对任意 t ≥ 0，需证 E[|M_t|] < ∞。利用 |exp(z)| = exp(Re(z))，有\n   |M_t| = exp(Re(θ B_t - θ^2 t/2)) = exp(Re(θ) B_t - Re(θ^2) t/2)。\n   因 B_t ~ N(0, t)，对实数 a 有 E[exp(a B_t)] = exp(a^2 t/2)。取 a = Re(θ) ∈ ℝ，得\n   E[|M_t|] = exp(-Re(θ^2) t/2) · E[exp(Re(θ) B_t)]\n            = exp(-Re(θ^2) t/2) · exp(Re(θ)^2 t/2)\n            = exp((Re(θ)^2 - Re(θ^2)) t/2) < ∞。\n   故 M_t 可积。特别地，当 θ 为实数时，Re(θ)=θ，Re(θ^2)=θ^2，于是 E[|M_t|]=E[M_t]=1。\n\n3. 鞅性质：取任意 0 ≤ s < t。由布朗运动的独立增量性，写 B_t = B_s + (B_t - B_s)，其中增量 B_t - B_s 与 F_s 独立且服从 N(0, t-s)。于是\n   E[M_t | F_s] = E[exp(θ B_t - θ^2 t/2) | F_s]\n               = exp(θ B_s - θ^2 t/2) · E[exp(θ (B_t - B_s)) | F_s]\n               = exp(θ B_s - θ^2 t/2) · E[exp(θ (B_t - B_s))]   （独立性）。\n   对 X ~ N(0, σ^2)，复参数矩母函数 E[exp(θ X)] = exp(θ^2 σ^2/2) 成立（由实参数矩母函数解析延拓或直接对复指数做高斯积分可得）。取 σ^2 = t-s，得\n   E[exp(θ (B_t - B_s))] = exp(θ^2 (t-s)/2)。\n   因此\n   E[M_t | F_s] = exp(θ B_s - θ^2 t/2) · exp(θ^2 (t-s)/2)\n               = exp(θ B_s - θ^2 s/2)\n               = M_s。\n\n综上，M_t 适应、可积且满足 E[M_t | F_s] = M_s，故 M_t 是 {F_t}-鞅。证毕。",
+    "source": "verified_proof",
+    "conclusions_count": 1,
+    "compiler_artifact": {
+      "answer": "命题：设 {B_t} 为标准布朗运动，{F_t} 为其自然滤子，则对任意复数 θ，随机过程 M_t = exp(θ B_t - θ^2 t/2) 是 {F_t}-鞅。\n证明：记 {F_t} = σ(B_s : 0 ≤ s ≤ t) 为布朗运动的自然滤子。验证鞅的三条定义条件。\n\n1. 适应性：B_t 关于 F_t 可测，指数函数连续，故 M_t = exp(θ B_t - θ^2 t/2) 也是 F_t-可测的，{M_t} 适应于 {F_t}。\n\n2. 可积性：对任意 t ≥ 0，需证 E[|M_t|] < ∞。利用 |exp(z)| = exp(Re(z))，有\n   |M_t| = exp(Re(θ B_t - θ^2 t/2)) = exp(Re(θ) B_t - Re(θ^2) t/2)。\n   因 B_t ~ N(0, t)，对实数 a 有 E[exp(a B_t)] = exp(a^2 t/2)。取 a = Re(θ) ∈ ℝ，得\n   E[|M_t|] = exp(-Re(θ^2) t/2) · E[exp(Re(θ) B_t)]\n            = exp(-Re(θ^2) t/2) · exp(Re(θ)^2 t/2)\n            = exp((Re(θ)^2 - Re(θ^2)) t/2) < ∞。\n   故 M_t 可积。特别地，当 θ 为实数时，Re(θ)=θ，Re(θ^2)=θ^2，于是 E[|M_t|]=E[M_t]=1。\n\n3. 鞅性质：取任意 0 ≤ s < t。由布朗运动的独立增量性，写 B_t = B_s + (B_t - B_s)，其中增量 B_t - B_s 与 F_s 独立且服从 N(0, t-s)。于是\n   E[M_t | F_s] = E[exp(θ B_t - θ^2 t/2) | F_s]\n               = exp(θ B_s - θ^2 t/2) · E[exp(θ (B_t - B_s)) | F_s]\n               = exp(θ B_s - θ^2 t/2) · E[exp(θ (B_t - B_s))]   （独立性）。\n   对 X ~ N(0, σ^2)，复参数矩母函数 E[exp(θ X)] = exp(θ^2 σ^2/2) 成立（由实参数矩母函数解析延拓或直接对复指数做高斯积分可得）。取 σ^2 = t-s，得\n   E[exp(θ (B_t - B_s))] = exp(θ^2 (t-s)/2)。\n   因此\n   E[M_t | F_s] = exp(θ B_s - θ^2 t/2) · exp(θ^2 (t-s)/2)\n               = exp(θ B_s - θ^2 s/2)\n               = M_s。\n\n综上，M_t 适应、可积且满足 E[M_t | F_s] = M_s，故 M_t 是 {F_t}-鞅。证毕。",
+      "parts": [
+        {
+          "part_id": 1,
+          "statement": "设 {B_t} 为标准布朗运动，{F_t} 为其自然滤子，则对任意复数 θ，随机过程 M_t = exp(θ B_t - θ^2 t/2) 是 {F_t}-鞅。",
+          "proof": "记 {F_t} = σ(B_s : 0 ≤ s ≤ t) 为布朗运动的自然滤子。验证鞅的三条定义条件。\n\n1. 适应性：B_t 关于 F_t 可测，指数函数连续，故 M_t = exp(θ B_t - θ^2 t/2) 也是 F_t-可测的，{M_t} 适应于 {F_t}。\n\n2. 可积性：对任意 t ≥ 0，需证 E[|M_t|] < ∞。利用 |exp(z)| = exp(Re(z))，有\n   |M_t| = exp(Re(θ B_t - θ^2 t/2)) = exp(Re(θ) B_t - Re(θ^2) t/2)。\n   因 B_t ~ N(0, t)，对实数 a 有 E[exp(a B_t)] = exp(a^2 t/2)。取 a = Re(θ) ∈ ℝ，得\n   E[|M_t|] = exp(-Re(θ^2) t/2) · E[exp(Re(θ) B_t)]\n            = exp(-Re(θ^2) t/2) · exp(Re(θ)^2 t/2)\n            = exp((Re(θ)^2 - Re(θ^2)) t/2) < ∞。\n   故 M_t 可积。特别地，当 θ 为实数时，Re(θ)=θ，Re(θ^2)=θ^2，于是 E[|M_t|]=E[M_t]=1。\n\n3. 鞅性质：取任意 0 ≤ s < t。由布朗运动的独立增量性，写 B_t = B_s + (B_t - B_s)，其中增量 B_t - B_s 与 F_s 独立且服从 N(0, t-s)。于是\n   E[M_t | F_s] = E[exp(θ B_t - θ^2 t/2) | F_s]\n               = exp(θ B_s - θ^2 t/2) · E[exp(θ (B_t - B_s)) | F_s]\n               = exp(θ B_s - θ^2 t/2) · E[exp(θ (B_t - B_s))]   （独立性）。\n   对 X ~ N(0, σ^2)，复参数矩母函数 E[exp(θ X)] = exp(θ^2 σ^2/2) 成立（由实参数矩母函数解析延拓或直接对复指数做高斯积分可得）。取 σ^2 = t-s，得\n   E[exp(θ (B_t - B_s))] = exp(θ^2 (t-s)/2)。\n   因此\n   E[M_t | F_s] = exp(θ B_s - θ^2 t/2) · exp(θ^2 (t-s)/2)\n               = exp(θ B_s - θ^2 s/2)\n               = M_s。\n\n综上，M_t 适应、可积且满足 E[M_t | F_s] = M_s，故 M_t 是 {F_t}-鞅。证毕。",
+          "answer": "命题：设 {B_t} 为标准布朗运动，{F_t} 为其自然滤子，则对任意复数 θ，随机过程 M_t = exp(θ B_t - θ^2 t/2) 是 {F_t}-鞅。\n证明：记 {F_t} = σ(B_s : 0 ≤ s ≤ t) 为布朗运动的自然滤子。验证鞅的三条定义条件。\n\n1. 适应性：B_t 关于 F_t 可测，指数函数连续，故 M_t = exp(θ B_t - θ^2 t/2) 也是 F_t-可测的，{M_t} 适应于 {F_t}。\n\n2. 可积性：对任意 t ≥ 0，需证 E[|M_t|] < ∞。利用 |exp(z)| = exp(Re(z))，有\n   |M_t| = exp(Re(θ B_t - θ^2 t/2)) = exp(Re(θ) B_t - Re(θ^2) t/2)。\n   因 B_t ~ N(0, t)，对实数 a 有 E[exp(a B_t)] = exp(a^2 t/2)。取 a = Re(θ) ∈ ℝ，得\n   E[|M_t|] = exp(-Re(θ^2) t/2) · E[exp(Re(θ) B_t)]\n            = exp(-Re(θ^2) t/2) · exp(Re(θ)^2 t/2)\n            = exp((Re(θ)^2 - Re(θ^2)) t/2) < ∞。\n   故 M_t 可积。特别地，当 θ 为实数时，Re(θ)=θ，Re(θ^2)=θ^2，于是 E[|M_t|]=E[M_t]=1。\n\n3. 鞅性质：取任意 0 ≤ s < t。由布朗运动的独立增量性，写 B_t = B_s + (B_t - B_s)，其中增量 B_t - B_s 与 F_s 独立且服从 N(0, t-s)。于是\n   E[M_t | F_s] = E[exp(θ B_t - θ^2 t/2) | F_s]\n               = exp(θ B_s - θ^2 t/2) · E[exp(θ (B_t - B_s)) | F_s]\n               = exp(θ B_s - θ^2 t/2) · E[exp(θ (B_t - B_s))]   （独立性）。\n   对 X ~ N(0, σ^2)，复参数矩母函数 E[exp(θ X)] = exp(θ^2 σ^2/2) 成立（由实参数矩母函数解析延拓或直接对复指数做高斯积分可得）。取 σ^2 = t-s，得\n   E[exp(θ (B_t - B_s))] = exp(θ^2 (t-s)/2)。\n   因此\n   E[M_t | F_s] = exp(θ B_s - θ^2 t/2) · exp(θ^2 (t-s)/2)\n               = exp(θ B_s - θ^2 s/2)\n               = M_s。\n\n综上，M_t 适应、可积且满足 E[M_t | F_s] = M_s，故 M_t 是 {F_t}-鞅。证毕。",
+          "status": "verified",
+          "evidence_ids": []
+        }
+      ],
+      "part_count": 1,
+      "missing_parts": [],
+      "answer_valid": true,
+      "needs_repair": false,
+      "source": "verified_proof"
+    },
+    "policy_status": "verified",
+    "policy_method": "proof_workflow",
+    "policy_confidence": 1.0,
+    "metadata": {
+      "selected_workflow": "proof",
+      "finalization_source": "verified_proof",
+      "conclusions_count": 1
+    }
+  },
+  "trace": [
+    {
+      "step": "entry",
+      "event_type": "algorithm_selected",
+      "content": {
+        "algorithm": "openai_math",
+        "version": "1.0",
+        "target": "math_agent.agent_algorithms.openai_math.solver:OpenAIMathSolver"
+      }
+    },
+    {
+      "step": "input",
+      "event_type": "problem_received",
+      "content": {
+        "idx": 48,
+        "problem": "设{B_t}为标准布朗运动，证明$M_t=exp(\\theta B_t-\\theta^{2}t/2)$是鞅。"
+      }
+    },
+    {
+      "step": "extract",
+      "event_type": "problem_understood",
+      "content": {
+        "problem_type": [
+          "鞅证明"
+        ],
+        "variables": [
+          "{'name': 'B_t', '含义': '标准布朗运动'}",
+          "{'name': 'θ', '含义': '实数参数'}",
+          "{'name': 'M_t', '含义': '待验证的随机过程，定义为exp(θB_t - θ²t/2)'}"
+        ],
+        "conditions": [
+          "{B_t} 为标准布朗运动",
+          "M_t = exp(θB_t - θ²t/2)"
+        ],
+        "target": "证明随机过程 M_t 是鞅",
+        "domain": "随机过程",
+        "difficulty": "medium",
+        "possible_methods": [
+          "Itô公式",
+          "鞅的定义验证",
+          "条件期望计算"
+        ],
+        "parts": [
+          {
+            "id": 1,
+            "label": "1",
+            "target": "证明 M_t 是鞅",
+            "answer_type": "proof"
+          }
+        ],
+        "part_count": 1,
+        "is_multi_part": false,
+        "answer_format": "proof",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 578,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 526,
+            "completion_tokens": 263,
+            "total_tokens": 789
+          }
+        },
+        "parse_ok": true,
+        "fallback_used": false,
+        "parse_error": ""
+      }
+    },
+    {
+      "step": "workflow_select",
+      "event_type": "workflow_selected",
+      "content": {
+        "workflow": "proof"
+      }
+    },
+    {
+      "step": "route",
+      "event_type": "route_selected",
+      "content": {
+        "subject": "general",
+        "subfield": "general",
+        "difficulty": "medium",
+        "answer_format": "proof",
+        "part_count": 1,
+        "active_tools": [
+          "simplify_expression",
+          "factor_expression",
+          "solve_equation_expr",
+          "limit_expr",
+          "derivative",
+          "definite_integral",
+          "determinant",
+          "matrix_rank"
+        ],
+        "required_evidence": [],
+        "verifier_profile": "llm_judge",
+        "budgets": {
+          "tool_calls": 5,
+          "reasoning_rounds": 2,
+          "reroutes": 1
+        }
+      }
+    },
+    {
+      "step": "context",
+      "event_type": "context_assembled",
+      "content": {
+        "applicable_rules": [],
+        "forbidden_step_count": 3
+      }
+    },
+    {
+      "step": "proof_reason_0",
+      "event_type": "proof_action_proposed",
+      "content": {
+        "round": 0,
+        "action": "submit_answer",
+        "proof_part_count": 1,
+        "tool_call_count": 0,
+        "error_code": "",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 2237,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 1364,
+            "completion_tokens": 2540,
+            "total_tokens": 3904
+          }
+        }
+      }
+    },
+    {
+      "step": "proof_precheck",
+      "event_type": "proof_prechecked",
+      "content": {
+        "passed": true,
+        "issues": [],
+        "checked_parts": 1,
+        "expected_parts": 1
+      }
+    },
+    {
+      "step": "proof_verify",
+      "event_type": "proof_rejected",
+      "content": {
+        "passed": false,
+        "verification_policy": "proof_precheck_then_cold_verifier",
+        "verdict": "wrong",
+        "verification_report": {
+          "summary": "该证明验证了适应性和鞅性质均正确；但在可积性部分未处理θ为复数的情况。对于复数θ，矩母函数公式及M_t的可积性需要不同的推导（涉及绝对值和多余的因子），原证明直接套用实数矩母函数属于未证明跳步。",
+          "critical_errors": [],
+          "gaps": [
+            {
+              "location": "2. 可积性",
+              "issue": "证明直接使用了 E[exp(θ B_t)] = exp(θ^2 t/2)。该公式仅在 θ 为实数（或复数且统一定义）时成立。对于一般的复数 θ，该期望不等于 exp(θ^2 t/2)（例如 θ=i 时，左边=e^{-t/2}，右边=e^{-t/2} 但绝对值推导不同），且 M_t 的可积性需通过 E[|M_t|]=exp((|θ|^2-Re(θ^2))t/2) 来验证，原证明未覆盖此一般情况。"
+            }
+          ]
+        },
+        "repair_hints": "如果题目隐含 θ 为实数，证明是正确的；若 θ 可为复数，需修正可积性证明：利用 |exp(z)| = exp(Re(z)) 计算 E[|M_t|] = E[exp(Re(θ) B_t - Re(θ^2) t/2)] = exp((Re(θ)^2 - Re(θ^2)) t/2) < ∞，并指出仅当 θ 为实数时 E[M_t] = 1。",
+        "part_count": 1,
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 673,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 1497,
+            "completion_tokens": 386,
+            "total_tokens": 1883
+          }
+        }
+      }
+    },
+    {
+      "step": "proof_recover",
+      "event_type": "proof_recovery_selected",
+      "content": {
+        "decision": "proof_reason",
+        "repair_hint": "如果题目隐含 θ 为实数，证明是正确的；若 θ 可为复数，需修正可积性证明：利用 |exp(z)| = exp(Re(z)) 计算 E[|M_t|] = E[exp(Re(θ) B_t - Re(θ^2) t/2)] = exp((Re(θ)^2 - Re(θ^2)) t/2) < ∞，并指出仅当 θ 为实数时 E[M_t] = 1。",
+        "remaining_reasoning_rounds": 1
+      }
+    },
+    {
+      "step": "proof_reason_1",
+      "event_type": "proof_action_proposed",
+      "content": {
+        "round": 1,
+        "action": "submit_answer",
+        "proof_part_count": 1,
+        "tool_call_count": 0,
+        "error_code": "",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 2769,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 2744,
+            "completion_tokens": 2952,
+            "total_tokens": 5696
+          }
+        }
+      }
+    },
+    {
+      "step": "proof_precheck",
+      "event_type": "proof_prechecked",
+      "content": {
+        "passed": true,
+        "issues": [],
+        "checked_parts": 1,
+        "expected_parts": 1
+      }
+    },
+    {
+      "step": "proof_verify",
+      "event_type": "proof_accepted",
+      "content": {
+        "passed": true,
+        "verification_policy": "proof_precheck_then_cold_verifier",
+        "verdict": "correct",
+        "verification_report": {
+          "summary": "该证明对复数θ的情形给出了完整的验证。适应性、可积性和鞅性质三条均得到检验。可积性中对复数情形的处理正确（利用模的实部指数性质），并指出实数θ时期望为1。鞅性质的推导利用了布朗运动的独立增量性和高斯积分（或解析延拓）得到复指数矩母函数，计算步骤正确且无跳步。结论与原题一致。",
+          "critical_errors": [],
+          "gaps": []
+        },
+        "repair_hints": "",
+        "part_count": 1,
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 278,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 1843,
+            "completion_tokens": 142,
+            "total_tokens": 1985
+          }
+        }
+      }
+    },
+    {
+      "step": "proof_finalize",
+      "event_type": "proof_finalized",
+      "content": {
+        "source": "verified_proof",
+        "conclusions_count": 1,
+        "answer_valid": true
+      }
+    }
+  ]
+}

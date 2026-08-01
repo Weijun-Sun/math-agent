@@ -1,0 +1,410 @@
+{
+  "idx": 2,
+  "status": "success",
+  "final_response": "1. $\\displaystyle \\binom{1000}{3}(0.002)^3(0.998)^{997}\\approx0.1806$\n2. $\\displaystyle e^{-2}\\frac{2^3}{3!}=\\frac{4}{3}e^{-2}\\approx0.1804$",
+  "structured_result": {
+    "final_answer": "1. $\\displaystyle \\binom{1000}{3}(0.002)^3(0.998)^{997}\\approx0.1806$\n2. $\\displaystyle e^{-2}\\frac{2^3}{3!}=\\frac{4}{3}e^{-2}\\approx0.1804$",
+    "answer": "1. $\\displaystyle \\binom{1000}{3}(0.002)^3(0.998)^{997}\\approx0.1806$\n2. $\\displaystyle e^{-2}\\frac{2^3}{3!}=\\frac{4}{3}e^{-2}\\approx0.1804$",
+    "source": "budget_exhausted_fallback",
+    "conclusions_count": 0,
+    "compiler_artifact": {
+      "answer": "1. $\\displaystyle \\binom{1000}{3}(0.002)^3(0.998)^{997}\\approx0.1806$\n2. $\\displaystyle e^{-2}\\frac{2^3}{3!}=\\frac{4}{3}e^{-2}\\approx0.1804$",
+      "parts": [
+        {
+          "part_id": 1,
+          "answer": "$\\displaystyle \\binom{1000}{3}(0.002)^3(0.998)^{997}\\approx0.1806$",
+          "status": "unknown",
+          "conclusion_type": "logical",
+          "evidence_ids": []
+        },
+        {
+          "part_id": 2,
+          "answer": "$\\displaystyle e^{-2}\\frac{2^3}{3!}=\\frac{4}{3}e^{-2}\\approx0.1804$",
+          "status": "unknown",
+          "conclusion_type": "logical",
+          "evidence_ids": []
+        }
+      ],
+      "part_count": 2,
+      "missing_parts": [],
+      "answer_valid": true,
+      "needs_repair": false,
+      "ignored_conclusions": [],
+      "duplicate_parts": [],
+      "source": "policy_conclusions"
+    },
+    "policy_status": "blocked",
+    "policy_method": "fallback_reasoning",
+    "policy_confidence": 0.0,
+    "metadata": {
+      "finalization_source": "budget_exhausted_fallback",
+      "conclusions_count": 0,
+      "answer_formatter_used": true
+    }
+  },
+  "trace": [
+    {
+      "step": "entry",
+      "event_type": "algorithm_selected",
+      "content": {
+        "algorithm": "openai_math",
+        "version": "1.0",
+        "target": "math_agent.agent_algorithms.openai_math.solver:OpenAIMathSolver"
+      }
+    },
+    {
+      "step": "input",
+      "event_type": "problem_received",
+      "content": {
+        "idx": 2,
+        "problem": "某工厂生产的产品次品率为0.002。从一批产品中随机抽取1000件，求其中恰有3件次品的概率（分别用二项分布精确计算和泊松近似计算）。"
+      }
+    },
+    {
+      "step": "extract",
+      "event_type": "problem_understood",
+      "content": {
+        "problem_type": [
+          "概率计算"
+        ],
+        "variables": [
+          "{'name': 'n', 'description': '抽取的产品数量，n=1000'}",
+          "{'name': 'p', 'description': '单件产品为次品的概率，p=0.002'}",
+          "{'name': 'k', 'description': '次品数量，k=3'}"
+        ],
+        "conditions": [
+          "产品次品率为0.002",
+          "随机抽取1000件产品",
+          "要求计算恰有3件次品的概率",
+          "需分别使用二项分布精确计算和泊松近似计算"
+        ],
+        "target": "计算抽取的1000件产品中恰有3件次品的概率，分别用二项分布精确值和泊松分布近似值表示",
+        "domain": "概率论",
+        "difficulty": "medium",
+        "possible_methods": [
+          "二项分布公式",
+          "泊松近似",
+          "n独立重复试验概率计算"
+        ],
+        "parts": [
+          {
+            "id": 1,
+            "label": "1",
+            "target": "用二项分布精确计算恰有3件次品的概率",
+            "answer_type": "number"
+          },
+          {
+            "id": 2,
+            "label": "2",
+            "target": "用泊松分布近似计算恰有3件次品的概率",
+            "answer_type": "number"
+          }
+        ],
+        "part_count": 2,
+        "is_multi_part": true,
+        "answer_format": "multi_part",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 799,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 541,
+            "completion_tokens": 375,
+            "total_tokens": 916
+          }
+        },
+        "parse_ok": true,
+        "fallback_used": false,
+        "parse_error": ""
+      }
+    },
+    {
+      "step": "workflow_select",
+      "event_type": "workflow_selected",
+      "content": {
+        "workflow": "general"
+      }
+    },
+    {
+      "step": "route",
+      "event_type": "route_selected",
+      "content": {
+        "subject": "probability_statistics",
+        "subfield": "probability_expectation",
+        "difficulty": "medium",
+        "answer_format": "multi_part",
+        "part_count": 2,
+        "active_tools": [
+          "rule_combinatorics_counting",
+          "expectation_discrete",
+          "conditional_probability",
+          "combination_count",
+          "trapezoidal_rule",
+          "total_probability",
+          "simpson_rule",
+          "probability_from_pdf"
+        ],
+        "required_evidence": [],
+        "verifier_profile": "probability_check",
+        "budgets": {
+          "tool_calls": 5,
+          "reasoning_rounds": 2,
+          "reroutes": 1
+        }
+      }
+    },
+    {
+      "step": "context",
+      "event_type": "context_assembled",
+      "content": {
+        "applicable_rules": [
+          "combinatorics_counting",
+          "probability_expectation"
+        ],
+        "forbidden_step_count": 3
+      }
+    },
+    {
+      "step": "reason_0",
+      "event_type": "action_proposed",
+      "content": {
+        "round": 0,
+        "action": "call_tools",
+        "tool_call_count": 1,
+        "conclusion_count": 0,
+        "error_code": "",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 234,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 1708,
+            "completion_tokens": 393,
+            "total_tokens": 2101
+          }
+        },
+        "context": {
+          "has_current_method": false,
+          "verified_fact_count": 0,
+          "recent_tool_evidence_count": 0,
+          "has_latest_failure": false
+        }
+      }
+    },
+    {
+      "step": "execute",
+      "event_type": "tools_executed",
+      "content": {
+        "round": 0,
+        "active_tools": [
+          "rule_combinatorics_counting",
+          "expectation_discrete",
+          "conditional_probability",
+          "combination_count",
+          "trapezoidal_rule",
+          "total_probability",
+          "simpson_rule",
+          "probability_from_pdf"
+        ],
+        "requests": [
+          {
+            "id": "t1",
+            "tool_name": "combination_count",
+            "arguments": {
+              "n": 1000,
+              "k": 3
+            }
+          }
+        ],
+        "results": [
+          {
+            "request_id": "t1",
+            "tool_name": "combination_count",
+            "status": "success",
+            "result": 166167000,
+            "error": "",
+            "result_type": "integer",
+            "evidence": "executed:combination_count",
+            "retryable": false,
+            "error_type": "",
+            "message": "",
+            "cached": false,
+            "cache_key": "{\"arguments\":{\"k\":3,\"n\":1000},\"tool_name\":\"combination_count\"}"
+          }
+        ],
+        "skipped_duplicate_count": 0,
+        "context": {
+          "message_count": 2,
+          "character_count": 1463
+        }
+      }
+    },
+    {
+      "step": "reason_1",
+      "event_type": "action_proposed",
+      "content": {
+        "round": 1,
+        "action": "call_tools",
+        "tool_call_count": 1,
+        "conclusion_count": 0,
+        "error_code": "",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 334,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 2207,
+            "completion_tokens": 1198,
+            "total_tokens": 3405
+          }
+        },
+        "context": {
+          "has_current_method": true,
+          "verified_fact_count": 0,
+          "recent_tool_evidence_count": 1,
+          "has_latest_failure": false
+        }
+      }
+    },
+    {
+      "step": "fallback_reason_1",
+      "event_type": "fallback_generated",
+      "content": {
+        "accepted": false,
+        "conclusion_count": 0,
+        "parse_error": "no_valid_fallback_json",
+        "model": {
+          "finish_reason": "length",
+          "content_length": 8031,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 2177,
+            "completion_tokens": 4096,
+            "total_tokens": 6273
+          }
+        }
+      }
+    },
+    {
+      "step": "fallback_reason_1",
+      "content": {
+        "answer": "1. UNKNOWN\n2. UNKNOWN",
+        "part_count": 2,
+        "missing_parts": [
+          1,
+          2
+        ],
+        "ignored_conclusion_count": 0,
+        "duplicate_parts": [],
+        "source": "policy_conclusions"
+      },
+      "event_type": "answer_compiled"
+    },
+    {
+      "step": "format_answer",
+      "event_type": "answer_formatted",
+      "content": {
+        "round": 1,
+        "candidate_id": 901,
+        "source": "fallback_reason",
+        "success": true,
+        "part_count": 2,
+        "answer": "1. $\\displaystyle \\binom{1000}{3}(0.002)^3(0.998)^{997}\\approx0.1806$\n2. $\\displaystyle e^{-2}\\frac{2^3}{3!}=\\frac{4}{3}e^{-2}\\approx0.1804$",
+        "parse_error": "",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 188,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 3677,
+            "completion_tokens": 101,
+            "total_tokens": 3778
+          }
+        }
+      }
+    },
+    {
+      "step": "verify",
+      "event_type": "deterministic_verifier",
+      "content": {
+        "valid": true,
+        "issues": [],
+        "repair_hint": ""
+      }
+    },
+    {
+      "step": "verify",
+      "event_type": "llm_verifier",
+      "content": {
+        "valid": false,
+        "verdict": "B",
+        "issues": [
+          {
+            "type": "verifier_protocol_error",
+            "message": "Verifier returned no valid JSON."
+          }
+        ],
+        "repair_hint": "Retry verification with a valid JSON response.",
+        "model": {
+          "finish_reason": "length",
+          "content_length": 3778,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 707,
+            "completion_tokens": 2048,
+            "total_tokens": 2755
+          }
+        }
+      }
+    },
+    {
+      "step": "verify",
+      "event_type": "verification_failed",
+      "content": {
+        "round": 1,
+        "type": "verification_failed",
+        "message": "Candidate did not pass verification.",
+        "repair_hint": "Retry verification with a valid JSON response.",
+        "deterministic_issues": [],
+        "llm_issues": [
+          {
+            "type": "verifier_protocol_error",
+            "message": "Verifier returned no valid JSON."
+          }
+        ]
+      }
+    },
+    {
+      "step": "recover",
+      "event_type": "recovery_selected",
+      "content": {
+        "action": "stop",
+        "round": 1,
+        "repair_hint": "Retry verification with a valid JSON response.",
+        "pending_tool_count": 0,
+        "verification_passed": false,
+        "budgets": {
+          "tool_calls": 4,
+          "reasoning_rounds": 0,
+          "reroutes": 1
+        }
+      }
+    },
+    {
+      "step": "finalize",
+      "event_type": "answer_finalized",
+      "content": {
+        "source": "budget_exhausted_fallback",
+        "conclusions_count": 0,
+        "verification_status": "failed",
+        "answer_valid": true
+      }
+    }
+  ]
+}

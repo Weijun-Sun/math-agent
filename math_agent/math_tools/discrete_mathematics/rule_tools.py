@@ -10,14 +10,14 @@ def rule_combinatorics_counting(
     subject: str = "combinatorics",
 ) -> dict[str, Any] | None:
     """Description:
-    Solve one directly parseable finite counting, simple probability, or expectation problem.
+    Use only when one short problem is directly parseable by the registered combinatorics counting rules. It may cover finite counting, simple probability, or expectation. Do not pass a multi-part problem, proof request, ambiguous wording, or a problem requiring an unsupported theorem.
 
     Args:
-        problem: The complete discrete problem text containing an explicit finite counting model.
-        subject: The routed subject label attached to a successful structured result.
+        problem: One short, self-contained discrete problem with one explicit finite counting, simple probability, or expectation target. Do not pass multi-part or unsupported problems.
+        subject: Optional routing label copied into the structured result; it does not change the calculation. Defaults to combinatorics.
 
     Returns:
-        A structured counting result as a JSON object, or None when the rule cannot parse the problem.
+        A structured rule-solver result object, or None when no supported pattern is recognized.
     """
 
     from math_agent.rule_tools.rule_solvers import solve_problem_by_rule

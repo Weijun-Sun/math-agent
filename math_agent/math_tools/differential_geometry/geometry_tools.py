@@ -1,4 +1,4 @@
-"""Differential Geometry tools (????)."""
+"""Deterministic symbolic tools for elementary Differential Geometry operations."""
 
 from __future__ import annotations
 
@@ -12,15 +12,15 @@ from ..mathematical_analysis.calculus_tools import definite_integral
 
 def curvature_parametric(x_expr: Any, y_expr: Any, parameter: str = "t") -> str | None:
     """Description:
-    Compute the curvature of a regular plane curve given by x(t) and y(t).
+    Use this tool when the scalar curvature of the plane curve r(t)=(x(t), y(t)) is required. The tool evaluates kappa=abs(x'(t)*y''(t)-y'(t)*x''(t))/(x'(t)**2+y'(t)**2)**(3/2) symbolically. Do not manually differentiate or simplify the curvature before calling this tool. The function does not independently prove regularity or check that the speed is nonzero on a domain.
 
     Args:
-        x_expr: The x-coordinate expression of the parameterized curve.
-        y_expr: The y-coordinate expression of the parameterized curve.
-        parameter: The parameter variable name used by the expression or parameterization.
+        x_expr: The x(t) coordinate formula in SymPy-compatible syntax; it must use the symbol named by parameter.
+        y_expr: The y(t) coordinate formula in SymPy-compatible syntax; it must use the symbol named by parameter.
+        parameter: The single parameter symbol used in both coordinate formulas; defaults to "t".
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        The symbolic curvature as a normalized string, or None when an expression cannot be parsed. Conditions: x_expr and y_expr must be parseable in the same parameter, and the intended curve segment must have nonzero speed.
     """
 
     t = sympy.Symbol(parameter)
@@ -35,17 +35,17 @@ def curvature_parametric(x_expr: Any, y_expr: Any, parameter: str = "t") -> str 
 
 def line_integral_scalar(field: Any, parameterization: Sequence[Any], parameter: str, lower: Any, upper: Any) -> str | None:
     """Description:
-    Integrate using line integral scalar.
+    Use this tool when the scalar line integral integral_a^b field(r(t))*||r'(t)|| dt is required for an explicit planar or spatial parameterized curve. The first, second, and third coordinates are substituted for x, y, and z in field, respectively. Do not manually substitute the curve or compute its speed before calling this tool.
 
     Args:
-        field: The scalar-field expression evaluated along the parameterized curve.
-        parameterization: A JSON array of coordinate expressions defining the curve in the declared parameter.
-        parameter: The parameter variable name used by the expression or parameterization.
-        lower: The lower endpoint of the interval or integration range.
-        upper: The upper endpoint of the interval or integration range.
+        field: A scalar-field formula in SymPy-compatible syntax using x, y, and optionally z.
+        parameterization: An ordered JSON array [x(t), y(t)] or [x(t), y(t), z(t)] of coordinate formulas in the declared parameter.
+        parameter: The single parameter symbol used in field substitutions and all coordinate formulas.
+        lower: The lower integration endpoint as a number or SymPy-compatible expression.
+        upper: The upper integration endpoint as a number or SymPy-compatible expression.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        The exact scalar line integral as a normalized string, or None when the field, curve, or bounds cannot be parsed. Conditions: field and every coordinate must be parseable, parameterization must be ordered by coordinate, and lower and upper must define the intended parameter interval.
     """
 
     t = sympy.Symbol(parameter)
@@ -72,17 +72,17 @@ def space_curve_curvature_torsion(
     eval_point: Any = None,
 ) -> dict[str, str] | None:
     """Description:
-    Compute curvature and torsion of a parameterized three-dimensional curve, optionally at one parameter value.
+    Use this tool when curvature and torsion of the space curve r(t)=(x(t), y(t), z(t)) are required. It returns kappa=||r'(t) cross r''(t)||/||r'(t)||**3 and tau=((r'(t) cross r''(t)) dot r'''(t))/||r'(t) cross r''(t)||**2. Do not manually differentiate, take cross products, or simplify these quantities before calling this tool.
 
     Args:
-        x_expr: The x-coordinate expression of the parameterized curve.
-        y_expr: The y-coordinate expression of the parameterized curve.
-        z_expr: The z-coordinate expression of the parameterized curve.
-        parameter: The parameter variable name used by the expression or parameterization.
-        eval_point: An optional parameter value at which to evaluate the symbolic curve result.
+        x_expr: The x(t) coordinate formula in SymPy-compatible syntax using parameter.
+        y_expr: The y(t) coordinate formula in SymPy-compatible syntax using parameter.
+        z_expr: The z(t) coordinate formula in SymPy-compatible syntax using parameter.
+        parameter: The single parameter symbol used in all three coordinate formulas; defaults to "t".
+        eval_point: Optional number or SymPy-compatible parameter value at which both results are substituted; omit for symbolic results.
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        An object with string fields kappa and torsion, or None when an input cannot be parsed. Conditions: the curve must have nonzero speed and nonzero ||r' cross r''|| wherever curvature and torsion are interpreted.
     """
 
     t = sympy.Symbol(parameter)
@@ -114,17 +114,17 @@ def space_curve_frenet_frame(
     eval_point: Any = None,
 ) -> dict[str, str] | None:
     """Description:
-    Compute the tangent, normal, and binormal vectors of a regular parameterized space curve.
+    Use this tool when the Frenet frame of the space curve r(t)=(x(t), y(t), z(t)) is required. It returns T=r'/||r'||, B=(r' cross r'')/||r' cross r''||, and N=B cross T. Do not manually normalize derivatives or cross products before calling this tool.
 
     Args:
-        x_expr: The x-coordinate expression of the parameterized curve.
-        y_expr: The y-coordinate expression of the parameterized curve.
-        z_expr: The z-coordinate expression of the parameterized curve.
-        parameter: The parameter variable name used by the expression or parameterization.
-        eval_point: An optional parameter value at which to evaluate the symbolic curve result.
+        x_expr: The x(t) coordinate formula in SymPy-compatible syntax using parameter.
+        y_expr: The y(t) coordinate formula in SymPy-compatible syntax using parameter.
+        z_expr: The z(t) coordinate formula in SymPy-compatible syntax using parameter.
+        parameter: The single parameter symbol used in all three coordinate formulas; defaults to "t".
+        eval_point: Optional number or SymPy-compatible parameter value at which T, N, and B are substituted; omit for symbolic vectors.
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        An object with string fields T, N, and B containing column-matrix vectors, or None when an input cannot be parsed or the curve is non-regular. Conditions: ||r'|| and ||r' cross r''|| must be nonzero on the intended evaluation set.
     """
 
     t = sympy.Symbol(parameter)
@@ -164,18 +164,18 @@ def space_curve_arc_length(
     upper: Any = 1,
 ) -> str | None:
     """Description:
-    Compute the arc length of a parameterized three-dimensional curve over a parameter interval.
+    Use this tool when the arc length integral integral_a^b ||r'(t)|| dt of a space curve r(t)=(x(t), y(t), z(t)) is required. Do not manually differentiate the coordinates or integrate the speed before calling this tool.
 
     Args:
-        x_expr: The x-coordinate expression of the parameterized curve.
-        y_expr: The y-coordinate expression of the parameterized curve.
-        z_expr: The z-coordinate expression of the parameterized curve.
-        parameter: The parameter variable name used by the expression or parameterization.
-        lower: The lower endpoint of the interval or integration range.
-        upper: The upper endpoint of the interval or integration range.
+        x_expr: The x(t) coordinate formula in SymPy-compatible syntax using parameter.
+        y_expr: The y(t) coordinate formula in SymPy-compatible syntax using parameter.
+        z_expr: The z(t) coordinate formula in SymPy-compatible syntax using parameter.
+        parameter: The single parameter symbol used in all three coordinate formulas; defaults to "t".
+        lower: The lower integration endpoint; defaults to 0.
+        upper: The upper integration endpoint; defaults to 1.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        The exact arc length as a normalized symbolic string, or None when a coordinate or endpoint cannot be parsed. Conditions: all coordinates and endpoints must be parseable and the intended curve must have a defined speed on the interval.
     """
 
     t = sympy.Symbol(parameter)
@@ -221,17 +221,17 @@ def surface_first_fundamental_form(
     v_var: str = "v",
 ) -> dict[str, str] | None:
     """Description:
-    Compute the E, F, and G coefficients of the first fundamental form of a parameterized surface.
+    Use this tool when the first fundamental form coefficients of r(u,v)=(x(u,v), y(u,v), z(u,v)) are required. It computes E=r_u dot r_u, F=r_u dot r_v, and G=r_v dot r_v. Do not manually differentiate the surface or form these dot products before calling this tool.
 
     Args:
-        x_uv: The x-coordinate expression of the parameterized surface r(u, v).
-        y_uv: The y-coordinate expression of the parameterized surface r(u, v).
-        z_uv: The z-coordinate expression of the parameterized surface r(u, v).
-        u_var: The name of the first surface parameter variable.
-        v_var: The name of the second surface parameter variable.
+        x_uv: The x(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var.
+        y_uv: The y(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var.
+        z_uv: The z(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var.
+        u_var: The first surface parameter symbol; defaults to "u".
+        v_var: The second surface parameter symbol; defaults to "v".
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        An object with string fields E, F, and G, or None when an expression cannot be parsed. Conditions: all three coordinate formulas must use the declared parameter symbols consistently.
     """
 
     try:
@@ -274,17 +274,17 @@ def surface_second_fundamental_form(
     v_var: str = "v",
 ) -> dict[str, str] | None:
     """Description:
-    Compute the L, M, and N coefficients of the second fundamental form of a regular parameterized surface.
+    Use this tool when the second fundamental form coefficients of r(u,v)=(x(u,v), y(u,v), z(u,v)) are required. It uses the oriented unit normal n=(r_u cross r_v)/||r_u cross r_v|| and computes L=r_uu dot n, M=r_uv dot n, and N=r_vv dot n. Do not manually differentiate the surface or choose a different normal orientation before calling this tool.
 
     Args:
-        x_uv: The x-coordinate expression of the parameterized surface r(u, v).
-        y_uv: The y-coordinate expression of the parameterized surface r(u, v).
-        z_uv: The z-coordinate expression of the parameterized surface r(u, v).
-        u_var: The name of the first surface parameter variable.
-        v_var: The name of the second surface parameter variable.
+        x_uv: The x(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var.
+        y_uv: The y(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var.
+        z_uv: The z(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var.
+        u_var: The first surface parameter symbol; defaults to "u".
+        v_var: The second surface parameter symbol; defaults to "v".
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        An object with string fields L, M, and N, or None when an expression cannot be parsed or r_u cross r_v is identically zero. Conditions: the surface must be regular on the intended domain, and the returned signs use the normal r_u cross r_v.
     """
 
     try:
@@ -308,17 +308,17 @@ def surface_gauss_mean_curvature(
     v_var: str = "v",
 ) -> dict[str, str] | None:
     """Description:
-    Compute Gaussian curvature K and mean curvature H of a regular parameterized surface.
+    Use this tool when Gaussian curvature K and mean curvature H of r(u,v)=(x(u,v), y(u,v), z(u,v)) are required. It computes K=(L*N-M**2)/(E*G-F**2) and H=(E*N+G*L-2*F*M)/(2*(E*G-F**2)) using the normal r_u cross r_v. Do not manually form the fundamental forms or curvature formulas before calling this tool.
 
     Args:
-        x_uv: The x-coordinate expression of the parameterized surface r(u, v).
-        y_uv: The y-coordinate expression of the parameterized surface r(u, v).
-        z_uv: The z-coordinate expression of the parameterized surface r(u, v).
-        u_var: The name of the first surface parameter variable.
-        v_var: The name of the second surface parameter variable.
+        x_uv: The x(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var.
+        y_uv: The y(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var.
+        z_uv: The z(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var.
+        u_var: The first surface parameter symbol; defaults to "u".
+        v_var: The second surface parameter symbol; defaults to "v".
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        An object with string fields K and H, or None when an expression cannot be parsed or the surface metric is degenerate. Conditions: r_u cross r_v and E*G-F**2 must be nonzero on the intended domain; H follows the normal r_u cross r_v.
     """
 
     try:
@@ -346,17 +346,17 @@ def surface_christoffel_symbols(
     v_var: str = "v",
 ) -> dict[str, str] | None:
     """Description:
-    Compute the nonzero Christoffel symbols of the second kind for a regular parameterized surface.
+    Use this tool when the nonzero Christoffel symbols of the second kind for the induced metric of r(u,v)=(x(u,v), y(u,v), z(u,v)) are required. It computes Gamma^k_ij from the metric g_ij=r_i dot r_j and returns only symbolically nonzero entries. Do not manually differentiate the metric or invert it before calling this tool.
 
     Args:
-        x_uv: The x-coordinate expression of the parameterized surface r(u, v).
-        y_uv: The y-coordinate expression of the parameterized surface r(u, v).
-        z_uv: The z-coordinate expression of the parameterized surface r(u, v).
-        u_var: The name of the first surface parameter variable.
-        v_var: The name of the second surface parameter variable.
+        x_uv: The x(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var.
+        y_uv: The y(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var.
+        z_uv: The z(u,v) coordinate formula in SymPy-compatible syntax using u_var and v_var.
+        u_var: The first surface parameter symbol; defaults to "u".
+        v_var: The second surface parameter symbol; defaults to "v".
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        An object mapping keys such as Gamma^1_11 to normalized symbolic strings; only nonzero entries are included. Returns None when an expression cannot be parsed or the metric is not invertible. Conditions: the coordinate formulas must define a nondegenerate induced metric on the intended domain.
     """
 
     u = sympy.Symbol(u_var)

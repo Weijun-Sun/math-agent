@@ -19,10 +19,10 @@ def limit_expr(expression: Any, variable: str = "x", point: Any = 0, direction: 
         expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
         variable: The variable name with respect to which the operation is performed.
         point: The evaluation or expansion point, written as a number or a SymPy-compatible symbolic value.
-        direction: The requested direction. For one-sided limits use + or -; use +- only when the tool supports a two-sided limit.
+        direction: A nonzero direction vector with one component for each variable in variables. The tool normalizes it before taking the gradient dot product; its length must match variables.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        The exact result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     symbol = sympy.Symbol(variable)
@@ -94,7 +94,7 @@ def continuous_limit_by_substitution(expression: Any, substitutions: dict[str, A
 
     Args:
         expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        substitutions: A JSON object mapping variable names to numeric or SymPy-compatible replacement values.
+        substitutions: A mapping from variable names to numeric or SymPy-compatible replacement values.
 
     Returns:
         The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
@@ -488,7 +488,7 @@ def polar_coordinate_transform(r_value: Any, theta_value: Any) -> dict[str, str]
         theta_value: The numeric or symbolic polar angle theta in radians.
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        A structured result containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -553,7 +553,7 @@ def gradient(expression: Any, variables: Sequence[str]) -> str | None:
 
     Args:
         expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        variables: A JSON array of variable names in the exact order expected by the operation.
+        variables: An array of variable names in the exact order expected by the operation.
 
     Returns:
         The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
@@ -572,7 +572,7 @@ def directional_derivative(expression: Any, variables: Sequence[str], direction:
 
     Args:
         expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        variables: A JSON array of variable names in the exact order expected by the operation.
+        variables: An array of variable names in the exact order expected by the operation.
         direction: The requested direction. For one-sided limits use + or -; use +- only when the tool supports a two-sided limit.
 
     Returns:
@@ -596,7 +596,7 @@ def hessian_matrix(expression: Any, variables: Sequence[str]) -> str | None:
 
     Args:
         expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        variables: A JSON array of variable names in the exact order expected by the operation.
+        variables: An array of variable names in the exact order expected by the operation.
 
     Returns:
         The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
@@ -616,7 +616,7 @@ def hessian_determinant(expression: Any, variables: Sequence[str] = ("x", "y")) 
 
     Args:
         expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        variables: A JSON array of variable names in the exact order expected by the operation.
+        variables: An array of variable names in the exact order expected by the operation.
 
     Returns:
         The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
@@ -636,7 +636,7 @@ def laplacian(expression: Any, variables: Sequence[str]) -> str | None:
 
     Args:
         expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        variables: A JSON array of variable names in the exact order expected by the operation.
+        variables: An array of variable names in the exact order expected by the operation.
 
     Returns:
         The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
@@ -656,7 +656,7 @@ def critical_points(expression: Any, variables: Sequence[str]) -> str | None:
 
     Args:
         expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        variables: A JSON array of variable names in the exact order expected by the operation.
+        variables: An array of variable names in the exact order expected by the operation.
 
     Returns:
         The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
@@ -869,11 +869,11 @@ def axis_path_probe_2d(
 
     Args:
         expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        point: A JSON object mapping the two variable names to the coordinates of the point, for example {"x": 0, "y": 0}.
-        variables: A JSON array of variable names in the exact order expected by the operation.
+        point: A mapping from the two variable names to the coordinates of the point, for example {"x": 0, "y": 0}.
+        variables: An array of variable names in the exact order expected by the operation.
 
     Returns:
-        A JSON object containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
+        A structured result containing the computed fields described above, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -902,8 +902,8 @@ def classify_critical_point_2d(expression: Any, point: dict[str, Any], variables
 
     Args:
         expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        point: A JSON object mapping the two variable names to the coordinates of the critical point.
-        variables: A JSON array of variable names in the exact order expected by the operation.
+        point: A mapping from the two variable names to the coordinates of the critical point.
+        variables: An array of variable names in the exact order expected by the operation.
 
     Returns:
         The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
@@ -1130,7 +1130,7 @@ def multiple_integral(expression: Any, bounds: Sequence[tuple[str, Any, Any]]) -
 
     Args:
         expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        bounds: A JSON array of integration bounds; each bound is [variable, lower, upper] in integration order.
+        bounds: An array of integration bounds; each bound is [variable, lower, upper] in integration order.
 
     Returns:
         The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
@@ -1156,8 +1156,8 @@ def rectangle_double_integral(
 
     Args:
         expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        x_bounds: A two-element JSON array [lower, upper] for the x variable.
-        y_bounds: A two-element JSON array [lower, upper] for the y variable.
+        x_bounds: A two-element array [lower, upper] for the x variable.
+        y_bounds: A two-element array [lower, upper] for the y variable.
         x_var: The variable name representing the x coordinate.
         y_var: The variable name representing the y coordinate.
 
@@ -1189,8 +1189,8 @@ def iterated_integral(
 
     Args:
         expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        inner_bound: A three-element JSON array [variable, lower, upper] for the inner integral.
-        outer_bound: A three-element JSON array [variable, lower, upper] for the outer integral.
+        inner_bound: A three-element array [variable, lower, upper] for the inner integral.
+        outer_bound: A three-element array [variable, lower, upper] for the outer integral.
 
     Returns:
         The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
@@ -1596,7 +1596,7 @@ def fourier_series(expression: Any, variable: str = "x", interval: tuple[Any, An
     Args:
         expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
         variable: The variable name with respect to which the operation is performed.
-        interval: A two-element JSON array [lower, upper].
+        interval: A two-element array [lower, upper].
 
     Returns:
         The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.

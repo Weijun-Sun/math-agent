@@ -640,6 +640,7 @@ class MathToolDispatcher:
             ToolSpec("poisson_pmf", probability_tools.poisson_pmf, "Compute Poisson probability mass.", ("probability", "distribution")),
             ToolSpec("sample_mean", statistics_tools.sample_mean, "Compute sample mean.", ("statistics", "regression")),
             ToolSpec("z_test_statistic", statistics_tools.z_test_statistic, "Compute one-sample z statistic.", ("statistics", "test")),
+            ToolSpec("fisher_information", statistics_tools.fisher_information, "Compute observed Fisher information.", ("statistics", "information", "likelihood")),
             ToolSpec("ols_coefficients", regression_tools.ols_coefficients, "Compute OLS coefficients.", ("statistics", "regression", "linear_algebra")),
             ToolSpec("residue_at", complex_tools.residue_at, "Compute a complex residue.", ("complex", "residue", "sympy_residue")),
         ]

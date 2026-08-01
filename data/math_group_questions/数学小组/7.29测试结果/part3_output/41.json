@@ -1,0 +1,374 @@
+{
+  "idx": 41,
+  "status": "success",
+  "final_response": "P(\\max_{0\\le s\\le t} B_s \\ge a) = 2 P(B_t \\ge a) = 2 \\int_a^{\\infty} \\frac{1}{\\sqrt{2\\pi t}} e^{-x^2/(2t)}\\,dx = \\operatorname{erfc}\\left(\\frac{a}{\\sqrt{2t}}\\right)",
+  "structured_result": {
+    "final_answer": "P(\\max_{0\\le s\\le t} B_s \\ge a) = 2 P(B_t \\ge a) = 2 \\int_a^{\\infty} \\frac{1}{\\sqrt{2\\pi t}} e^{-x^2/(2t)}\\,dx = \\operatorname{erfc}\\left(\\frac{a}{\\sqrt{2t}}\\right)",
+    "answer": "P(\\max_{0\\le s\\le t} B_s \\ge a) = 2 P(B_t \\ge a) = 2 \\int_a^{\\infty} \\frac{1}{\\sqrt{2\\pi t}} e^{-x^2/(2t)}\\,dx = \\operatorname{erfc}\\left(\\frac{a}{\\sqrt{2t}}\\right)",
+    "source": "budget_exhausted_fallback",
+    "conclusions_count": 0,
+    "compiler_artifact": {
+      "answer": "P(\\max_{0\\le s\\le t} B_s \\ge a) = 2 P(B_t \\ge a) = 2 \\int_a^{\\infty} \\frac{1}{\\sqrt{2\\pi t}} e^{-x^2/(2t)}\\,dx = \\operatorname{erfc}\\left(\\frac{a}{\\sqrt{2t}}\\right)",
+      "parts": [
+        {
+          "part_id": 1,
+          "answer": "P(\\max_{0\\le s\\le t} B_s \\ge a) = 2 P(B_t \\ge a) = 2 \\int_a^{\\infty} \\frac{1}{\\sqrt{2\\pi t}} e^{-x^2/(2t)}\\,dx = \\operatorname{erfc}\\left(\\frac{a}{\\sqrt{2t}}\\right)",
+          "status": "proposed",
+          "conclusion_type": "symbolic",
+          "evidence_ids": [
+            "evidence_001"
+          ]
+        }
+      ],
+      "part_count": 1,
+      "missing_parts": [],
+      "answer_valid": true,
+      "needs_repair": false,
+      "ignored_conclusions": [],
+      "duplicate_parts": [],
+      "source": "policy_conclusions"
+    },
+    "policy_status": "best_effort",
+    "policy_method": "fallback_reasoning",
+    "policy_confidence": 0.35,
+    "metadata": {
+      "finalization_source": "budget_exhausted_fallback",
+      "conclusions_count": 0,
+      "answer_formatter_used": true
+    }
+  },
+  "trace": [
+    {
+      "step": "entry",
+      "event_type": "algorithm_selected",
+      "content": {
+        "algorithm": "openai_math",
+        "version": "1.0",
+        "target": "math_agent.agent_algorithms.openai_math.solver:OpenAIMathSolver"
+      }
+    },
+    {
+      "step": "input",
+      "event_type": "problem_received",
+      "content": {
+        "idx": 41,
+        "problem": "设{B_t}为标准布朗运动，求$P(max_{0\\le s\\le t} B_s \\ge a)$（a>0）。"
+      }
+    },
+    {
+      "step": "extract",
+      "event_type": "problem_understood",
+      "content": {
+        "problem_type": [
+          "概率论计算题"
+        ],
+        "variables": [
+          "{'name': 'B_t', 'description': '标准布朗运动（维纳过程）'}",
+          "{'name': 't', 'description': '时间参数，非负实数'}",
+          "{'name': 'a', 'description': '正实数阈值，a>0'}"
+        ],
+        "conditions": [
+          "{B_t}为标准布朗运动",
+          "a>0"
+        ],
+        "target": "计算标准布朗运动在区间[0,t]上的最大值超过阈值a的概率",
+        "domain": "概率论与随机过程",
+        "difficulty": "medium",
+        "possible_methods": [
+          "反射原理",
+          "布朗运动最大值的分布",
+          "停时理论"
+        ],
+        "parts": [
+          {
+            "id": 1,
+            "label": "1",
+            "target": "计算$P(\\max_{0\\le s\\le t} B_s \\ge a)$",
+            "answer_type": "expression"
+          }
+        ],
+        "part_count": 1,
+        "is_multi_part": false,
+        "answer_format": "single",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 701,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 527,
+            "completion_tokens": 307,
+            "total_tokens": 834
+          }
+        },
+        "parse_ok": true,
+        "fallback_used": false,
+        "parse_error": ""
+      }
+    },
+    {
+      "step": "workflow_select",
+      "event_type": "workflow_selected",
+      "content": {
+        "workflow": "general"
+      }
+    },
+    {
+      "step": "route",
+      "event_type": "route_selected",
+      "content": {
+        "subject": "probability_statistics",
+        "subfield": "general",
+        "difficulty": "medium",
+        "answer_format": "auto",
+        "part_count": 1,
+        "active_tools": [
+          "rule_combinatorics_counting",
+          "total_probability",
+          "probability_from_pdf",
+          "conditional_probability",
+          "bayes_probability",
+          "rule_elementary_calculus",
+          "combination_count",
+          "variance_discrete"
+        ],
+        "required_evidence": [],
+        "verifier_profile": "llm_judge",
+        "budgets": {
+          "tool_calls": 5,
+          "reasoning_rounds": 2,
+          "reroutes": 1
+        }
+      }
+    },
+    {
+      "step": "context",
+      "event_type": "context_assembled",
+      "content": {
+        "applicable_rules": [
+          "combinatorics_counting",
+          "elementary_calculus"
+        ],
+        "forbidden_step_count": 3
+      }
+    },
+    {
+      "step": "reason_0",
+      "event_type": "action_proposed",
+      "content": {
+        "round": 0,
+        "action": "call_tools",
+        "tool_call_count": 1,
+        "conclusion_count": 0,
+        "error_code": "",
+        "model": {
+          "finish_reason": "tool_calls",
+          "content_length": 2,
+          "tool_call_count": 1,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 1621,
+            "completion_tokens": 868,
+            "total_tokens": 2489
+          }
+        },
+        "context": {
+          "has_current_method": false,
+          "verified_fact_count": 0,
+          "recent_tool_evidence_count": 0,
+          "has_latest_failure": false
+        }
+      }
+    },
+    {
+      "step": "execute",
+      "event_type": "tools_executed",
+      "content": {
+        "round": 0,
+        "active_tools": [
+          "rule_combinatorics_counting",
+          "total_probability",
+          "probability_from_pdf",
+          "conditional_probability",
+          "bayes_probability",
+          "rule_elementary_calculus",
+          "combination_count",
+          "variance_discrete"
+        ],
+        "requests": [
+          {
+            "id": "chatcmpl-tool-UE2VviNLwHScbMQgXtFewL",
+            "tool_name": "probability_from_pdf",
+            "arguments": {
+              "lower": "a",
+              "pdf": "1/sqrt(2*pi*t)*exp(-x^2/(2*t))",
+              "upper": "oo",
+              "variable": "x"
+            }
+          }
+        ],
+        "results": [
+          {
+            "request_id": "chatcmpl-tool-UE2VviNLwHScbMQgXtFewL",
+            "tool_name": "probability_from_pdf",
+            "status": "success",
+            "result": "sqrt(2)*Integral(exp(-x**2/(2*t)), (x, a, oo))/(2*sqrt(pi)*sqrt(t))",
+            "error": "",
+            "result_type": "symbolic_expression",
+            "evidence": "executed:probability_from_pdf",
+            "retryable": false,
+            "error_type": "",
+            "message": "",
+            "cached": false,
+            "cache_key": "{\"arguments\":{\"lower\":\"a\",\"pdf\":\"1/sqrt(2*pi*t)*exp(-x^2/(2*t))\",\"upper\":\"oo\",\"variable\":\"x\"},\"tool_name\":\"probability_from_pdf\"}"
+          }
+        ],
+        "skipped_duplicate_count": 0,
+        "context": {
+          "message_count": 3,
+          "character_count": 1585
+        }
+      }
+    },
+    {
+      "step": "reason_1",
+      "event_type": "action_rejected",
+      "content": {
+        "round": 1,
+        "action": "call_tools",
+        "tool_call_count": 1,
+        "conclusion_count": 0,
+        "error_code": "TOOL_NOT_FOUND",
+        "model": {
+          "finish_reason": "tool_calls",
+          "content_length": 2,
+          "tool_call_count": 1,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 2125,
+            "completion_tokens": 320,
+            "total_tokens": 2445
+          }
+        },
+        "context": {
+          "has_current_method": true,
+          "verified_fact_count": 0,
+          "recent_tool_evidence_count": 1,
+          "has_latest_failure": false
+        }
+      }
+    },
+    {
+      "step": "fallback_reason_1",
+      "event_type": "fallback_generated",
+      "content": {
+        "accepted": true,
+        "conclusion_count": 1,
+        "parse_error": "",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 1023,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 2047,
+            "completion_tokens": 1589,
+            "total_tokens": 3636
+          }
+        }
+      }
+    },
+    {
+      "step": "fallback_reason_1",
+      "content": {
+        "answer": "P(\\max_{0\\le s\\le t} B_s \\ge a) = 2 P(B_t \\ge a) = 2 \\int_a^{\\infty} \\frac{1}{\\sqrt{2\\pi t}} e^{-x^2/(2t)}\\,dx = \\operatorname{erfc}\\left(\\frac{a}{\\sqrt{2t}}\\right)",
+        "part_count": 1,
+        "missing_parts": [],
+        "ignored_conclusion_count": 0,
+        "duplicate_parts": [],
+        "source": "policy_conclusions"
+      },
+      "event_type": "answer_compiled"
+    },
+    {
+      "step": "format_answer",
+      "event_type": "answer_formatted",
+      "content": {
+        "round": 1,
+        "candidate_id": 901,
+        "source": "fallback_reason",
+        "success": true,
+        "part_count": 1,
+        "answer": "P(\\max_{0\\le s\\le t} B_s \\ge a) = 2 P(B_t \\ge a) = 2 \\int_a^{\\infty} \\frac{1}{\\sqrt{2\\pi t}} e^{-x^2/(2t)}\\,dx = \\operatorname{erfc}\\left(\\frac{a}{\\sqrt{2t}}\\right)",
+        "parse_error": "",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 207,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 1172,
+            "completion_tokens": 105,
+            "total_tokens": 1277
+          }
+        }
+      }
+    },
+    {
+      "step": "verify",
+      "event_type": "deterministic_verifier",
+      "content": {
+        "valid": true,
+        "issues": [],
+        "repair_hint": ""
+      }
+    },
+    {
+      "step": "verify",
+      "event_type": "llm_verifier",
+      "content": {
+        "valid": true,
+        "verdict": "A",
+        "issues": [],
+        "repair_hint": "",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 59,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 808,
+            "completion_tokens": 1225,
+            "total_tokens": 2033
+          }
+        }
+      }
+    },
+    {
+      "step": "recover",
+      "event_type": "recovery_selected",
+      "content": {
+        "action": "submit_answer",
+        "round": 1,
+        "repair_hint": "",
+        "pending_tool_count": 0,
+        "verification_passed": true,
+        "budgets": {
+          "tool_calls": 4,
+          "reasoning_rounds": 0,
+          "reroutes": 1
+        }
+      }
+    },
+    {
+      "step": "finalize",
+      "event_type": "answer_finalized",
+      "content": {
+        "source": "budget_exhausted_fallback",
+        "conclusions_count": 0,
+        "verification_status": "passed",
+        "answer_valid": true
+      }
+    }
+  ]
+}

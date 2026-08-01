@@ -10,7 +10,7 @@
       "type": "function",
       "function": {
         "name": "functional_inner_product",
-        "description": "Compute inner product. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: functional analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: values_a, values_b.",
+        "description": "Use when the standard conjugate inner product of two explicit finite coordinate vectors is required. The result is <a,b> = sum(conjugate(a_i)*b_i). Do not use this tool for an Lp norm, a bilinear product without conjugation, or vectors of different dimensions. Returns: A normalized symbolic string for the exact inner product, or null when the vectors have different lengths, an entry cannot be parsed, or the operation is not applicable. Domain: functional analysis. Conditions: values_a and values_b are finite arrays of scalar numeric or SymPy-compatible entries with equal lengths.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -26,7 +26,7 @@
                   }
                 ]
               },
-              "description": "The JSON array representing the first vector."
+              "description": "An array of scalar numeric values or SymPy-compatible scalar expressions representing the first vector."
             },
             "values_b": {
               "type": "array",
@@ -40,7 +40,7 @@
                   }
                 ]
               },
-              "description": "The JSON array representing the second vector, aligned with values_a."
+              "description": "An array of scalar numeric values or SymPy-compatible scalar expressions representing the second vector; it must have the same length as values_a."
             }
           },
           "required": [
@@ -55,7 +55,7 @@
       "type": "function",
       "function": {
         "name": "lp_norm",
-        "description": "Compute the finite-dimensional Lp norm of a vector for a supplied positive p. Returns: The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Domain: functional analysis. Use only for this local operation; pass symbolic expressions as SymPy-compatible strings. Conditions: All supplied arguments must satisfy the declared JSON Schema and parameter descriptions. Required arguments: values.",
+        "description": "Use when the finite-dimensional Lp norm of one explicit coordinate vector is required. The norm is ||x||_p = (sum(abs(x_i)**p))**(1/p). Do not use this tool for an inner product, an operator norm, an infinite-series norm, or a p value below 1. Returns: A normalized symbolic string for the exact norm, or null when p is not real and at least 1, a coordinate cannot be parsed, or the operation is not applicable. Domain: functional analysis. Conditions: values is a finite array of scalar numeric or SymPy-compatible entries, and p is a real numeric value or expression satisfying p >= 1.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -71,7 +71,7 @@
                   }
                 ]
               },
-              "description": "A JSON array of numeric or SymPy-compatible symbolic values."
+              "description": "An array of scalar numeric values or SymPy-compatible scalar expressions representing the vector coordinates."
             },
             "p": {
               "anyOf": [
@@ -82,7 +82,7 @@
                   "type": "string"
                 }
               ],
-              "description": "A probability value in [0, 1], or a SymPy-compatible probability expression.",
+              "description": "A real numeric value or SymPy-compatible real expression satisfying p >= 1; this is the norm exponent, not a probability.",
               "default": 2
             }
           },
@@ -102,12 +102,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: values_a, values_b."
+        "values_a and values_b are finite arrays of scalar numeric or SymPy-compatible entries with equal lengths."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic string for the exact inner product, or None when the vectors have different lengths, an entry cannot be parsed, or the operation is not applicable."
       }
     },
     "lp_norm": {
@@ -117,12 +116,11 @@
       },
       "exposure": "reasoning",
       "conditions": [
-        "All supplied arguments must satisfy the declared JSON Schema and parameter descriptions.",
-        "Required arguments: values."
+        "values is a finite array of scalar numeric or SymPy-compatible entries, and p is a real numeric value or expression satisfying p >= 1."
       ],
       "returns": {
-        "type": "json_serializable",
-        "description": "The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
+        "type": "normalized_symbolic_string_or_none",
+        "description": "A normalized symbolic string for the exact norm, or None when p is not real and at least 1, a coordinate cannot be parsed, or the operation is not applicable."
       }
     }
   }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -301,7 +302,12 @@ def _compact_rules(value: Any) -> list[dict[str, Any] | str]:
 
 
 def _clip(value: Any, limit: int) -> str:
-    text = str(value or "").strip()
+    if value is None:
+        text = ""
+    elif isinstance(value, (dict, list, tuple, bool, int, float)):
+        text = json.dumps(value, ensure_ascii=False, default=str)
+    else:
+        text = str(value).strip()
     return text if len(text) <= limit else text[:limit] + "..."
 
 

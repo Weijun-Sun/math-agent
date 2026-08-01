@@ -1,0 +1,220 @@
+{
+  "idx": 46,
+  "status": "success",
+  "final_response": "命题：对任意 c>0，过程 X_t = c^{-1/2} B_{ct} 满足标准布朗运动的定义，因此也是标准布朗运动。\n证明：设 {B_t}_{t≥0} 为标准布朗运动，定义 X_t = c^{-1/2} B_{ct}，其中 c>0 为常数。我们逐条验证标准布朗运动的定义。\n\n1. 初值：X_0 = c^{-1/2} B_0 = 0 a.s.，因为 B_0 = 0 a.s.\n\n2. 独立增量性：对任意 0 ≤ t_1 < t_2 < ... < t_n，考虑增量 X_{t_{i+1}} - X_{t_i} = c^{-1/2} (B_{c t_{i+1}} - B_{c t_i})。由于 {B_t} 具有独立增量，且区间 [c t_i, c t_{i+1}] 两两不交，故随机变量 B_{c t_{i+1}} - B_{c t_i} 相互独立。乘以常数 c^{-1/2} 不影响独立性，因此 {X_t} 的增量也相互独立。\n\n3. 增量分布：对任意 0 ≤ s < t，有 X_t - X_s = c^{-1/2} (B_{ct} - B_{cs})。因为 B_{ct} - B_{cs} ~ N(0, c(t-s))，而正态分布的线性变换仍为正态分布，故 X_t - X_s ~ N(0, (c^{-1})^2 · c(t-s)) = N(0, t-s)。即增量为均值为 0、方差为 t-s 的正态分布。\n\n4. 轨道连续性：由于 {B_t} 的轨道几乎处处连续，而 t ↦ ct 是连续函数，复合后 t ↦ B_{ct} 仍几乎处处连续。再乘以常数 c^{-1/2} 不改变连续性，因此 {X_t} 的轨道也几乎处处连续。\n\n综上，{X_t} 满足标准布朗运动的全部定义条件，故对任意 c>0，{c^{-1/2} B_{ct}} 也是标准布朗运动。\n\n（另证：也可通过有限维分布验证。对任意 s,t ≥ 0，Cov(X_s, X_t) = c^{-1} Cov(B_{cs}, B_{ct}) = c^{-1} min(cs, ct) = min(s,t)，且均值为 0，故 {X_t} 是均值为 0、协方差为 min(s,t) 的高斯过程，结合轨道连续性即得标准布朗运动。）",
+  "structured_result": {
+    "final_answer": "命题：对任意 c>0，过程 X_t = c^{-1/2} B_{ct} 满足标准布朗运动的定义，因此也是标准布朗运动。\n证明：设 {B_t}_{t≥0} 为标准布朗运动，定义 X_t = c^{-1/2} B_{ct}，其中 c>0 为常数。我们逐条验证标准布朗运动的定义。\n\n1. 初值：X_0 = c^{-1/2} B_0 = 0 a.s.，因为 B_0 = 0 a.s.\n\n2. 独立增量性：对任意 0 ≤ t_1 < t_2 < ... < t_n，考虑增量 X_{t_{i+1}} - X_{t_i} = c^{-1/2} (B_{c t_{i+1}} - B_{c t_i})。由于 {B_t} 具有独立增量，且区间 [c t_i, c t_{i+1}] 两两不交，故随机变量 B_{c t_{i+1}} - B_{c t_i} 相互独立。乘以常数 c^{-1/2} 不影响独立性，因此 {X_t} 的增量也相互独立。\n\n3. 增量分布：对任意 0 ≤ s < t，有 X_t - X_s = c^{-1/2} (B_{ct} - B_{cs})。因为 B_{ct} - B_{cs} ~ N(0, c(t-s))，而正态分布的线性变换仍为正态分布，故 X_t - X_s ~ N(0, (c^{-1})^2 · c(t-s)) = N(0, t-s)。即增量为均值为 0、方差为 t-s 的正态分布。\n\n4. 轨道连续性：由于 {B_t} 的轨道几乎处处连续，而 t ↦ ct 是连续函数，复合后 t ↦ B_{ct} 仍几乎处处连续。再乘以常数 c^{-1/2} 不改变连续性，因此 {X_t} 的轨道也几乎处处连续。\n\n综上，{X_t} 满足标准布朗运动的全部定义条件，故对任意 c>0，{c^{-1/2} B_{ct}} 也是标准布朗运动。\n\n（另证：也可通过有限维分布验证。对任意 s,t ≥ 0，Cov(X_s, X_t) = c^{-1} Cov(B_{cs}, B_{ct}) = c^{-1} min(cs, ct) = min(s,t)，且均值为 0，故 {X_t} 是均值为 0、协方差为 min(s,t) 的高斯过程，结合轨道连续性即得标准布朗运动。）",
+    "answer": "命题：对任意 c>0，过程 X_t = c^{-1/2} B_{ct} 满足标准布朗运动的定义，因此也是标准布朗运动。\n证明：设 {B_t}_{t≥0} 为标准布朗运动，定义 X_t = c^{-1/2} B_{ct}，其中 c>0 为常数。我们逐条验证标准布朗运动的定义。\n\n1. 初值：X_0 = c^{-1/2} B_0 = 0 a.s.，因为 B_0 = 0 a.s.\n\n2. 独立增量性：对任意 0 ≤ t_1 < t_2 < ... < t_n，考虑增量 X_{t_{i+1}} - X_{t_i} = c^{-1/2} (B_{c t_{i+1}} - B_{c t_i})。由于 {B_t} 具有独立增量，且区间 [c t_i, c t_{i+1}] 两两不交，故随机变量 B_{c t_{i+1}} - B_{c t_i} 相互独立。乘以常数 c^{-1/2} 不影响独立性，因此 {X_t} 的增量也相互独立。\n\n3. 增量分布：对任意 0 ≤ s < t，有 X_t - X_s = c^{-1/2} (B_{ct} - B_{cs})。因为 B_{ct} - B_{cs} ~ N(0, c(t-s))，而正态分布的线性变换仍为正态分布，故 X_t - X_s ~ N(0, (c^{-1})^2 · c(t-s)) = N(0, t-s)。即增量为均值为 0、方差为 t-s 的正态分布。\n\n4. 轨道连续性：由于 {B_t} 的轨道几乎处处连续，而 t ↦ ct 是连续函数，复合后 t ↦ B_{ct} 仍几乎处处连续。再乘以常数 c^{-1/2} 不改变连续性，因此 {X_t} 的轨道也几乎处处连续。\n\n综上，{X_t} 满足标准布朗运动的全部定义条件，故对任意 c>0，{c^{-1/2} B_{ct}} 也是标准布朗运动。\n\n（另证：也可通过有限维分布验证。对任意 s,t ≥ 0，Cov(X_s, X_t) = c^{-1} Cov(B_{cs}, B_{ct}) = c^{-1} min(cs, ct) = min(s,t)，且均值为 0，故 {X_t} 是均值为 0、协方差为 min(s,t) 的高斯过程，结合轨道连续性即得标准布朗运动。）",
+    "source": "verified_proof",
+    "conclusions_count": 1,
+    "compiler_artifact": {
+      "answer": "命题：对任意 c>0，过程 X_t = c^{-1/2} B_{ct} 满足标准布朗运动的定义，因此也是标准布朗运动。\n证明：设 {B_t}_{t≥0} 为标准布朗运动，定义 X_t = c^{-1/2} B_{ct}，其中 c>0 为常数。我们逐条验证标准布朗运动的定义。\n\n1. 初值：X_0 = c^{-1/2} B_0 = 0 a.s.，因为 B_0 = 0 a.s.\n\n2. 独立增量性：对任意 0 ≤ t_1 < t_2 < ... < t_n，考虑增量 X_{t_{i+1}} - X_{t_i} = c^{-1/2} (B_{c t_{i+1}} - B_{c t_i})。由于 {B_t} 具有独立增量，且区间 [c t_i, c t_{i+1}] 两两不交，故随机变量 B_{c t_{i+1}} - B_{c t_i} 相互独立。乘以常数 c^{-1/2} 不影响独立性，因此 {X_t} 的增量也相互独立。\n\n3. 增量分布：对任意 0 ≤ s < t，有 X_t - X_s = c^{-1/2} (B_{ct} - B_{cs})。因为 B_{ct} - B_{cs} ~ N(0, c(t-s))，而正态分布的线性变换仍为正态分布，故 X_t - X_s ~ N(0, (c^{-1})^2 · c(t-s)) = N(0, t-s)。即增量为均值为 0、方差为 t-s 的正态分布。\n\n4. 轨道连续性：由于 {B_t} 的轨道几乎处处连续，而 t ↦ ct 是连续函数，复合后 t ↦ B_{ct} 仍几乎处处连续。再乘以常数 c^{-1/2} 不改变连续性，因此 {X_t} 的轨道也几乎处处连续。\n\n综上，{X_t} 满足标准布朗运动的全部定义条件，故对任意 c>0，{c^{-1/2} B_{ct}} 也是标准布朗运动。\n\n（另证：也可通过有限维分布验证。对任意 s,t ≥ 0，Cov(X_s, X_t) = c^{-1} Cov(B_{cs}, B_{ct}) = c^{-1} min(cs, ct) = min(s,t)，且均值为 0，故 {X_t} 是均值为 0、协方差为 min(s,t) 的高斯过程，结合轨道连续性即得标准布朗运动。）",
+      "parts": [
+        {
+          "part_id": 1,
+          "statement": "对任意 c>0，过程 X_t = c^{-1/2} B_{ct} 满足标准布朗运动的定义，因此也是标准布朗运动。",
+          "proof": "设 {B_t}_{t≥0} 为标准布朗运动，定义 X_t = c^{-1/2} B_{ct}，其中 c>0 为常数。我们逐条验证标准布朗运动的定义。\n\n1. 初值：X_0 = c^{-1/2} B_0 = 0 a.s.，因为 B_0 = 0 a.s.\n\n2. 独立增量性：对任意 0 ≤ t_1 < t_2 < ... < t_n，考虑增量 X_{t_{i+1}} - X_{t_i} = c^{-1/2} (B_{c t_{i+1}} - B_{c t_i})。由于 {B_t} 具有独立增量，且区间 [c t_i, c t_{i+1}] 两两不交，故随机变量 B_{c t_{i+1}} - B_{c t_i} 相互独立。乘以常数 c^{-1/2} 不影响独立性，因此 {X_t} 的增量也相互独立。\n\n3. 增量分布：对任意 0 ≤ s < t，有 X_t - X_s = c^{-1/2} (B_{ct} - B_{cs})。因为 B_{ct} - B_{cs} ~ N(0, c(t-s))，而正态分布的线性变换仍为正态分布，故 X_t - X_s ~ N(0, (c^{-1})^2 · c(t-s)) = N(0, t-s)。即增量为均值为 0、方差为 t-s 的正态分布。\n\n4. 轨道连续性：由于 {B_t} 的轨道几乎处处连续，而 t ↦ ct 是连续函数，复合后 t ↦ B_{ct} 仍几乎处处连续。再乘以常数 c^{-1/2} 不改变连续性，因此 {X_t} 的轨道也几乎处处连续。\n\n综上，{X_t} 满足标准布朗运动的全部定义条件，故对任意 c>0，{c^{-1/2} B_{ct}} 也是标准布朗运动。\n\n（另证：也可通过有限维分布验证。对任意 s,t ≥ 0，Cov(X_s, X_t) = c^{-1} Cov(B_{cs}, B_{ct}) = c^{-1} min(cs, ct) = min(s,t)，且均值为 0，故 {X_t} 是均值为 0、协方差为 min(s,t) 的高斯过程，结合轨道连续性即得标准布朗运动。）",
+          "answer": "命题：对任意 c>0，过程 X_t = c^{-1/2} B_{ct} 满足标准布朗运动的定义，因此也是标准布朗运动。\n证明：设 {B_t}_{t≥0} 为标准布朗运动，定义 X_t = c^{-1/2} B_{ct}，其中 c>0 为常数。我们逐条验证标准布朗运动的定义。\n\n1. 初值：X_0 = c^{-1/2} B_0 = 0 a.s.，因为 B_0 = 0 a.s.\n\n2. 独立增量性：对任意 0 ≤ t_1 < t_2 < ... < t_n，考虑增量 X_{t_{i+1}} - X_{t_i} = c^{-1/2} (B_{c t_{i+1}} - B_{c t_i})。由于 {B_t} 具有独立增量，且区间 [c t_i, c t_{i+1}] 两两不交，故随机变量 B_{c t_{i+1}} - B_{c t_i} 相互独立。乘以常数 c^{-1/2} 不影响独立性，因此 {X_t} 的增量也相互独立。\n\n3. 增量分布：对任意 0 ≤ s < t，有 X_t - X_s = c^{-1/2} (B_{ct} - B_{cs})。因为 B_{ct} - B_{cs} ~ N(0, c(t-s))，而正态分布的线性变换仍为正态分布，故 X_t - X_s ~ N(0, (c^{-1})^2 · c(t-s)) = N(0, t-s)。即增量为均值为 0、方差为 t-s 的正态分布。\n\n4. 轨道连续性：由于 {B_t} 的轨道几乎处处连续，而 t ↦ ct 是连续函数，复合后 t ↦ B_{ct} 仍几乎处处连续。再乘以常数 c^{-1/2} 不改变连续性，因此 {X_t} 的轨道也几乎处处连续。\n\n综上，{X_t} 满足标准布朗运动的全部定义条件，故对任意 c>0，{c^{-1/2} B_{ct}} 也是标准布朗运动。\n\n（另证：也可通过有限维分布验证。对任意 s,t ≥ 0，Cov(X_s, X_t) = c^{-1} Cov(B_{cs}, B_{ct}) = c^{-1} min(cs, ct) = min(s,t)，且均值为 0，故 {X_t} 是均值为 0、协方差为 min(s,t) 的高斯过程，结合轨道连续性即得标准布朗运动。）",
+          "status": "verified",
+          "evidence_ids": []
+        }
+      ],
+      "part_count": 1,
+      "missing_parts": [],
+      "answer_valid": true,
+      "needs_repair": false,
+      "source": "verified_proof"
+    },
+    "policy_status": "verified",
+    "policy_method": "proof_workflow",
+    "policy_confidence": 1.0,
+    "metadata": {
+      "selected_workflow": "proof",
+      "finalization_source": "verified_proof",
+      "conclusions_count": 1
+    }
+  },
+  "trace": [
+    {
+      "step": "entry",
+      "event_type": "algorithm_selected",
+      "content": {
+        "algorithm": "openai_math",
+        "version": "1.0",
+        "target": "math_agent.agent_algorithms.openai_math.solver:OpenAIMathSolver"
+      }
+    },
+    {
+      "step": "input",
+      "event_type": "problem_received",
+      "content": {
+        "idx": 46,
+        "problem": "设{B_t}为标准布朗运动，证明对任意c>0，{c^{-1/2}B_{ct}}也是标准布朗运动。"
+      }
+    },
+    {
+      "step": "extract",
+      "event_type": "problem_understood",
+      "content": {
+        "problem_type": [
+          "证明题"
+        ],
+        "variables": [
+          "{'name': 'B_t', '含义': '标准布朗运动'}",
+          "{'name': 'c', '含义': '任意正常数（c>0）'}",
+          "{'name': 'X_t', '含义': '缩放过程 X_t = c^{-1/2}B_{ct}'}"
+        ],
+        "conditions": [
+          "B_t 是标准布朗运动",
+          "c>0"
+        ],
+        "target": "证明 {c^{-1/2}B_{ct}} 也是标准布朗运动",
+        "domain": "概率论",
+        "difficulty": "medium",
+        "possible_methods": [
+          "布朗运动定义验证",
+          "均值函数计算",
+          "协方差函数计算",
+          "连续轨道性质验证",
+          "正态分布性质"
+        ],
+        "parts": [
+          {
+            "id": 1,
+            "label": "1",
+            "target": "证明对任意 c>0，过程 {c^{-1/2}B_{ct}} 满足标准布朗运动的定义",
+            "answer_type": "proof"
+          }
+        ],
+        "part_count": 1,
+        "is_multi_part": false,
+        "answer_format": "proof",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 706,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 526,
+            "completion_tokens": 328,
+            "total_tokens": 854
+          }
+        },
+        "parse_ok": true,
+        "fallback_used": false,
+        "parse_error": ""
+      }
+    },
+    {
+      "step": "workflow_select",
+      "event_type": "workflow_selected",
+      "content": {
+        "workflow": "proof"
+      }
+    },
+    {
+      "step": "route",
+      "event_type": "route_selected",
+      "content": {
+        "subject": "general",
+        "subfield": "general",
+        "difficulty": "medium",
+        "answer_format": "proof",
+        "part_count": 1,
+        "active_tools": [
+          "simplify_expression",
+          "factor_expression",
+          "solve_equation_expr",
+          "limit_expr",
+          "derivative",
+          "definite_integral",
+          "determinant",
+          "matrix_rank"
+        ],
+        "required_evidence": [],
+        "verifier_profile": "llm_judge",
+        "budgets": {
+          "tool_calls": 5,
+          "reasoning_rounds": 2,
+          "reroutes": 1
+        }
+      }
+    },
+    {
+      "step": "context",
+      "event_type": "context_assembled",
+      "content": {
+        "applicable_rules": [],
+        "forbidden_step_count": 3
+      }
+    },
+    {
+      "step": "proof_reason_0",
+      "event_type": "proof_action_proposed",
+      "content": {
+        "round": 0,
+        "action": "submit_answer",
+        "proof_part_count": 1,
+        "tool_call_count": 0,
+        "error_code": "",
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 2143,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 1393,
+            "completion_tokens": 4290,
+            "total_tokens": 5683
+          }
+        }
+      }
+    },
+    {
+      "step": "proof_precheck",
+      "event_type": "proof_prechecked",
+      "content": {
+        "passed": true,
+        "issues": [],
+        "checked_parts": 1,
+        "expected_parts": 1
+      }
+    },
+    {
+      "step": "proof_verify",
+      "event_type": "proof_accepted",
+      "content": {
+        "passed": true,
+        "verification_policy": "proof_precheck_then_cold_verifier",
+        "verdict": "correct",
+        "verification_report": {
+          "summary": "证明逐条验证了标准布朗运动的四个定义条件：初值、独立增量性、增量分布和轨道连续性。所有推导逻辑正确，计算无误，另证部分协方差计算亦正确。未发现实质错误或未证明缺口。",
+          "critical_errors": [],
+          "gaps": []
+        },
+        "repair_hints": "",
+        "part_count": 1,
+        "model": {
+          "finish_reason": "stop",
+          "content_length": 223,
+          "tool_call_count": 0,
+          "argument_error_count": 0,
+          "usage": {
+            "prompt_tokens": 1487,
+            "completion_tokens": 100,
+            "total_tokens": 1587
+          }
+        }
+      }
+    },
+    {
+      "step": "proof_finalize",
+      "event_type": "proof_finalized",
+      "content": {
+        "source": "verified_proof",
+        "conclusions_count": 1,
+        "answer_valid": true
+      }
+    }
+  ]
+}

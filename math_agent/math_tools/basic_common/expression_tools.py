@@ -31,13 +31,13 @@ def parse_expression(problem: str) -> sympy.Expr | None:
 
 def compute_arithmetic(expression: str) -> str | None:
     """Description:
-    Exact arithmetic and power calculation.
+    Compute exact arithmetic, powers, and other fully specified numeric or symbolic expressions. Use for a closed calculation; do not pass a word problem or an equation that requires solving.
 
     Args:
-        expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
+        expression: One numeric or symbolic expression in SymPy-compatible syntax, using explicit operators such as ** for powers.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     expr = parse_expression(expression)
@@ -48,13 +48,13 @@ def compute_arithmetic(expression: str) -> str | None:
 
 def simplify_expression(problem: str) -> str | None:
     """Description:
-    Simplify one symbolic expression.
+    Simplify one complete symbolic expression without changing its mathematical value. Use for algebraic simplification, not expansion, factoring, numerical approximation, or equation solving.
 
     Args:
-        problem: A mathematical expression or short problem statement containing only the information needed by this tool.
+        problem: One parseable expression in SymPy or supported LaTeX syntax. Do not include a full word problem, an equation to solve, or prose outside the expression.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     expr = parse_expression(problem)
@@ -65,13 +65,13 @@ def simplify_expression(problem: str) -> str | None:
 
 def simplify_fraction(problem: str) -> str | None:
     """Description:
-    Simplify fraction.
+    Combine and cancel a rational expression while preserving its symbolic form. Use when the input is a quotient or contains rational subexpressions; do not use for decimal approximation.
 
     Args:
-        problem: A mathematical expression or short problem statement containing only the information needed by this tool.
+        problem: One rational expression in SymPy or supported LaTeX syntax. Denominators must be nonzero on the intended domain.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     expr = parse_expression(problem)
@@ -82,13 +82,13 @@ def simplify_fraction(problem: str) -> str | None:
 
 def cancel_fraction(expression: Any) -> str | None:
     """Description:
-    Cancel common factors in a rational expression.
+    Cancel common symbolic factors in one rational expression while preserving its mathematical value on the original domain.
 
     Args:
-        expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
+        expression: One rational expression in SymPy-compatible syntax. Any denominator must be nonzero on the intended domain.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     expr = parse_expression(str(expression))
@@ -106,7 +106,7 @@ def cancel_numerator_denominator(numerator: Any, denominator: Any) -> str | None
         denominator: The denominator expression in SymPy-compatible text syntax; it must be nonzero when division is required.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -121,13 +121,13 @@ def cancel_numerator_denominator(numerator: Any, denominator: Any) -> str | None
 
 def simplify_radical(problem: str) -> str | None:
     """Description:
-    Simplify radical.
+    Simplify radicals and rationalize suitable denominators in one symbolic expression. Use for radical algebra, not numerical approximation.
 
     Args:
-        problem: A mathematical expression or short problem statement containing only the information needed by this tool.
+        problem: One expression containing radicals, written in SymPy or supported LaTeX syntax.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     expr = parse_expression(problem)
@@ -138,14 +138,14 @@ def simplify_radical(problem: str) -> str | None:
 
 def root_to_fractional_power(radicand: Any, degree: int | str = 2) -> str | None:
     """Description:
-    Rewrite root to fractional power.
+    Rewrite the degree-th root of a radicand as a fractional power radicand**(1/degree).
 
     Args:
         radicand: The numeric or symbolic expression inside the root.
-        degree: The positive integer root degree; use 2 for a square root.
+        degree: A nonzero positive root degree; use 2 for a square root.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -160,14 +160,14 @@ def root_to_fractional_power(radicand: Any, degree: int | str = 2) -> str | None
 
 def reciprocal_root_to_fractional_power(radicand: Any, degree: int | str = 2) -> str | None:
     """Description:
-    Rewrite reciprocal root to fractional power.
+    Rewrite the reciprocal of the degree-th root as radicand**(-1/degree).
 
     Args:
         radicand: The numeric or symbolic expression inside the root.
-        degree: The positive integer root degree; use 2 for a reciprocal square root.
+        degree: A nonzero positive root degree; use 2 for a reciprocal square root.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -182,13 +182,13 @@ def reciprocal_root_to_fractional_power(radicand: Any, degree: int | str = 2) ->
 
 def expand_expression(problem: str) -> str | None:
     """Description:
-    Expand products and powers.
+    Expand products, powers, and polynomial expressions without factoring or solving them.
 
     Args:
-        problem: A mathematical expression or short problem statement containing only the information needed by this tool.
+        problem: One numeric or symbolic expression in SymPy or supported LaTeX syntax; do not include a full word problem.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     expr = parse_expression(problem)
@@ -202,10 +202,10 @@ def distribute_expand(expression: Any) -> str | None:
     Expand products and integer powers in a symbolic expression.
 
     Args:
-        expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
+        expression: One product or power expression in SymPy-compatible syntax, using ** for powers and explicit multiplication.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     expr = parse_expression(str(expression))
@@ -216,13 +216,13 @@ def distribute_expand(expression: Any) -> str | None:
 
 def factor_expression(problem: str) -> str | None:
     """Description:
-    Factor a symbolic expression.
+    Factor a polynomial or algebraic expression into multiplicative factors. Use for factorization, not for root solving or numerical evaluation.
 
     Args:
-        problem: A mathematical expression or short problem statement containing only the information needed by this tool.
+        problem: One polynomial or symbolic expression in SymPy or supported LaTeX syntax.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     expr = parse_expression(problem)
@@ -233,13 +233,13 @@ def factor_expression(problem: str) -> str | None:
 
 def factor_common(expression: Any) -> str | None:
     """Description:
-    Factor common.
+    Factor a symbolic expression and expose common multiplicative factors. Use for polynomial or algebraic factorization, not for merely collecting terms or solving for roots.
 
     Args:
-        expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
+        expression: One polynomial or symbolic expression in SymPy-compatible syntax, using ** for powers and explicit multiplication where needed.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     expr = parse_expression(str(expression))
@@ -253,11 +253,11 @@ def collect_factor(expression: Any, factor: Any) -> str | None:
     Collect terms of a symbolic expression with respect to a supplied factor.
 
     Args:
-        expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        factor: The symbolic factor with respect to which terms are collected.
+        expression: One symbolic expression in SymPy-compatible syntax.
+        factor: The exact symbolic expression whose powers should be collected.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -270,14 +270,14 @@ def collect_factor(expression: Any, factor: Any) -> str | None:
 
 def substitute_and_evaluate(problem: str, substitutions: dict[str, Any]) -> str | None:
     """Description:
-    Evaluate substitute and evaluate.
+    Substitute named values into a symbolic expression and simplify the resulting expression. Use when the requested operation is evaluation after replacement, not symbolic substitution alone.
 
     Args:
-        problem: A mathematical expression or short problem statement containing only the information needed by this tool.
-        substitutions: A JSON object mapping variable names to numeric or SymPy-compatible replacement values.
+        problem: One expression containing the variables to replace, written in SymPy or supported LaTeX syntax.
+        substitutions: A mapping from variable names to numeric values or SymPy-compatible replacement expressions. Keys must match symbols in problem.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     expr = parse_expression(problem)
@@ -292,11 +292,11 @@ def direct_substitution(expression: Any, substitutions: dict[str, Any]) -> str |
     Substitute values into an expression.
 
     Args:
-        expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        substitutions: A JSON object mapping variable names to numeric or SymPy-compatible replacement values.
+        expression: One expression to transform, written in SymPy-compatible syntax with explicit operators such as ** for powers.
+        substitutions: A mapping from variable names to numeric values or SymPy-compatible replacement expressions. This tool does not require every symbol to be replaced.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     expr = parse_expression(str(expression))
@@ -311,15 +311,15 @@ def direct_substitution(expression: Any, substitutions: dict[str, Any]) -> str |
 
 def numeric_evaluate(problem: str, substitutions: dict[str, Any] | None = None, digits: int = 15) -> str | None:
     """Description:
-    Evaluate an expression numerically.
+    Evaluate a parseable expression to a decimal approximation. Use when a numerical value is requested rather than an exact symbolic form.
 
     Args:
-        problem: A mathematical expression or short problem statement containing only the information needed by this tool.
-        substitutions: An optional JSON object mapping variable names to numeric or SymPy-compatible replacement values before evaluation.
-        digits: The positive integer number of decimal or significant digits to return.
+        problem: One expression in SymPy or supported LaTeX syntax; it must become numerically evaluable after substitutions.
+        substitutions: An optional mapping from variable names to numeric or SymPy-compatible replacement values applied before evaluation.
+        digits: A positive integer precision passed to SymPy numerical evaluation.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     expr = parse_expression(problem)
@@ -343,7 +343,7 @@ def rational_number(numerator: Any, denominator: Any = 1) -> str | None:
         denominator: The denominator expression in SymPy-compatible text syntax; it must be nonzero when division is required.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -367,11 +367,11 @@ def rational_add(left: Any, right: Any) -> str | None:
     Add two rational or symbolic expressions and simplify the result.
 
     Args:
-        left: The first rational or symbolic expression to add.
-        right: The second rational or symbolic expression to add.
+        left: The first numeric, rational, or symbolic addend in SymPy-compatible syntax.
+        right: The second numeric, rational, or symbolic addend in SymPy-compatible syntax.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -389,7 +389,7 @@ def rational_divide(numerator: Any, denominator: Any) -> str | None:
         denominator: The denominator expression in SymPy-compatible text syntax; it must be nonzero when division is required.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -406,11 +406,11 @@ def decimal_approximation(expression: Any, digits: int = 15) -> str | None:
     Evaluate a symbolic expression to the requested number of decimal digits.
 
     Args:
-        expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers.
-        digits: The positive integer number of decimal or significant digits to return.
+        expression: One numeric or symbolic expression in SymPy-compatible syntax.
+        digits: A positive integer precision passed to SymPy numerical evaluation; defaults to 15.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     try:
@@ -422,13 +422,13 @@ def decimal_approximation(expression: Any, digits: int = 15) -> str | None:
 
 def absolute_value(problem: str) -> str | None:
     """Description:
-    Evaluate absolute value.
+    Evaluate the absolute value of one real or symbolic expression. Use for an explicit absolute-value request, not for solving an absolute-value equation or inequality.
 
     Args:
-        problem: A mathematical expression or short problem statement containing only the information needed by this tool.
+        problem: One expression inside the absolute value, written in SymPy or supported LaTeX syntax.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     expr = parse_expression(problem)
@@ -439,15 +439,15 @@ def absolute_value(problem: str) -> str | None:
 
 def sign_at_value(problem: str, variable: str, value: Any) -> str | None:
     """Description:
-    Evaluate sign at value.
+    Determine whether a one-variable expression is positive, negative, or zero after substituting one value.
 
     Args:
-        problem: A mathematical expression or short problem statement containing only the information needed by this tool.
-        variable: The variable name with respect to which the operation is performed.
-        value: The numeric or symbolic value used by this operation.
+        problem: One expression containing variable, written in SymPy or supported LaTeX syntax.
+        variable: The exact symbol name to replace in problem.
+        value: The numeric or symbolic value substituted for variable; it must make the expression evaluable.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     expr = parse_expression(problem)
@@ -472,11 +472,11 @@ def sign_intervals(problem: str, variable: str = "x") -> str | None:
     Determine the intervals on which a one-variable expression is positive, negative, or zero.
 
     Args:
-        problem: A mathematical expression or short problem statement containing only the information needed by this tool.
-        variable: The variable name with respect to which the operation is performed.
+        problem: One real-valued expression in the declared variable, written in SymPy or supported LaTeX syntax.
+        variable: The exact real symbol whose positive, negative, and zero sets are requested.
 
     Returns:
-        The computed mathematical result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable.
+        A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable.
     """
 
     expr = parse_expression(problem)

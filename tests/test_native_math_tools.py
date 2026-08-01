@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import inspect
+from types import SimpleNamespace
 
+from math_agent.agent_algorithms.openai_math.nodes.route import select_active_tools
 from math_agent.mathmcp.helper_llm import LocalGoalLLM
 from math_agent.mathmcp.tool_dispatcher import MathToolDispatcher
 from math_agent.agent_algorithms.openai_math.reasoning.control_tools import control_tool_schemas
+from math_agent.schemas import RouteDecision
 from math_agent.math_tools.tool_catalog import function_tool_contract
 from math_agent.math_tools.tool_manifests import SUBJECT_PACKAGES, load_tool_manifests
 
@@ -224,6 +227,25 @@ def test_local_helper_native_schema_describes_all_required_inputs() -> None:
         assert parameter["type"] == "string"
         assert len(parameter["description"]) >= 80
         assert parameter["description"].isascii()
+
+
+def test_helper_only_route_disables_all_deterministic_math_tools() -> None:
+    class _Client:
+        def chat(self, **kwargs):  # pragma: no cover - catalog-only fake
+            raise AssertionError("the helper must not be called by this test")
+
+    dispatcher = MathToolDispatcher(helper_llm=LocalGoalLLM(_Client()))
+    agent = SimpleNamespace(
+        config=SimpleNamespace(helper_only=True),
+        tool_dispatcher=dispatcher,
+    )
+    route = RouteDecision(
+        subject="linear_algebra",
+        subfield="eigen_diagonalization",
+        tools=["determinant", "matrix_eigenvalues"],
+    )
+
+    assert select_active_tools(agent, route) == ["solve_local_goal"]
 
 
 def test_dispatcher_rejects_arguments_that_violate_native_schema() -> None:
