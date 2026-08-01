@@ -160,6 +160,13 @@ def build_message_context(
         "methods": list(getattr(route, "methods", []) or []),
         "fallback_methods": list(getattr(route, "fallback_methods", []) or []),
         "rules": list(getattr(route, "rules", []) or []),
+        "task_type": str(getattr(route, "task_type", "") or ""),
+        "skill_name": str(getattr(route, "skill_name", "") or ""),
+        "reference_files": list(getattr(route, "reference_files", []) or []),
+        "verifier_profile": str(getattr(route, "verifier_profile", "") or ""),
+        "skill_confidence": float(getattr(route, "skill_confidence", 0.0) or 0.0),
+        "secondary_domains": list(getattr(route, "secondary_domains", []) or []),
+        "skill_review_required": bool(getattr(route, "skill_review_required", False)),
     }
     skill_payload = {
         **route_payload,
@@ -168,6 +175,7 @@ def build_message_context(
             "applicable_rules": _compact_rules(getattr(rule_context, "applicable_rules", [])),
             "forbidden_steps": [str(item) for item in getattr(rule_context, "forbidden_steps", []) or []],
         },
+        "reference_text": str(getattr(rule_context, "reference_text", "") or ""),
     }
 
     raw_progress = solve_state.get("solve_progress", []) or []

@@ -152,7 +152,21 @@ def _compact_trace_content(event_type: str, content: Dict[str, Any]) -> Dict[str
             "parse_error",
         ),
         "workflow_selected": ("workflow",),
-        "route_selected": ("subject", "subfield", "methods", "fallback_methods", "rules", "tools"),
+        "route_selected": (
+            "subject",
+            "subfield",
+            "methods",
+            "fallback_methods",
+            "rules",
+            "tools",
+            "task_type",
+            "skill_name",
+            "reference_files",
+            "verifier_profile",
+            "skill_confidence",
+            "secondary_domains",
+            "skill_review_required",
+        ),
         "context_assembled": ("applicable_rules", "forbidden_step_count"),
         "action_proposed": ("round", "action", "tool_call_count", "conclusion_count", "error_code"),
         "action_rejected": ("round", "action", "tool_call_count", "error_code"),
@@ -399,6 +413,13 @@ def route_from_dict(data: Dict[str, Any]) -> RouteDecision:
         fallback_methods=string_list(data.get("fallback_methods")),
         rules=string_list(data.get("rules")),
         tools=string_list(data.get("tools")),
+        task_type=str(data.get("task_type", "compute")),
+        skill_name=str(data.get("skill_name", "")),
+        reference_files=string_list(data.get("reference_files")),
+        verifier_profile=str(data.get("verifier_profile", "llm_judge")),
+        skill_confidence=float(data.get("skill_confidence", 0.0) or 0.0),
+        secondary_domains=string_list(data.get("secondary_domains")),
+        skill_review_required=bool(data.get("skill_review_required", False)),
     )
 
 
@@ -433,6 +454,8 @@ def rule_context_from_graph_state(state: OpenAIMathGraphState) -> RuleContext:
     return RuleContext(
         applicable_rules=list(data.get("applicable_rules", [])),
         forbidden_steps=list(data.get("forbidden_steps", [])),
+        reference_files=string_list(data.get("reference_files")),
+        reference_text=str(data.get("reference_text", "")),
     )
 
 
