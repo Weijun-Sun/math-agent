@@ -1,0 +1,4 @@
+interface:
+  display_name: "Discrete Mathematics Solver"
+  short_description: "Classify and solve discrete math problems"
+  default_prompt: "Use $solve-discrete-mathematics to solve this discrete mathematics problem with a structured proof or computation."

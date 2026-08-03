@@ -14,6 +14,8 @@ class MethodRoute:
 class RuleContext:
     applicable_rules: List[Dict[str, str]] = field(default_factory=list)
     forbidden_steps: List[str] = field(default_factory=list)
+    reference_files: List[str] = field(default_factory=list)
+    reference_text: str = ""
 
 
 @dataclass
@@ -24,4 +26,11 @@ class RouteDecision:
     fallback_methods: List[str] = field(default_factory=list)
     rules: List[str] = field(default_factory=list)
     tools: List[str] = field(default_factory=list)
+    task_type: str = "compute"
+    skill_name: str = ""
+    reference_files: List[str] = field(default_factory=list)
+    verifier_profile: str = "llm_judge"
+    skill_confidence: float = 0.0
+    secondary_domains: List[str] = field(default_factory=list)
+    skill_review_required: bool = False
 

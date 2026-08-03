@@ -41,13 +41,31 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     solve_state = refresh_remaining_budget(solve_state)
 
     reasoning_context = progress_context.build({**state, "solve_state": solve_state})
-    llm_context = progress_context.build_message_context(
-        {**state, "solve_state": solve_state},
-        parsed=parsed,
-        route=route,
-        rule_context=rule_context,
-        active_tools=active_tools,
+    planning_enabled = bool(state_value(state, "planning_enabled", False))
+    current_step_id = str(state_value(state, "current_step_id", "") or "").strip()
+    staged_reasoning = planning_enabled and bool(current_step_id)
+    integrating = planning_enabled and not current_step_id and (
+        str(state_value(state, "planning_decision", "") or "").strip().lower()
+        == "integrate"
     )
+    if staged_reasoning:
+        llm_context = progress_context.build_executor_context(
+            {**state, "solve_state": solve_state},
+            step_id=current_step_id,
+            active_tools=active_tools,
+        )
+    elif integrating:
+        llm_context = progress_context.build_integrator_context(
+            {**state, "solve_state": solve_state},
+        )
+    else:
+        llm_context = progress_context.build_message_context(
+            {**state, "solve_state": solve_state},
+            parsed=parsed,
+            route=route,
+            rule_context=rule_context,
+            active_tools=active_tools,
+        )
     prompt = _build_reason_prompt(
         state={**state, "solve_state": solve_state},
         parsed=parsed,
@@ -55,6 +73,8 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         rule_context=rule_context,
         active_tools=active_tools,
         llm_context=llm_context,
+        staged_reasoning=staged_reasoning,
+        integrating=integrating,
     )
     response: ModelResponse | None = None
     request_error = ""
@@ -79,7 +99,12 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         if not tools:
             assistant_prefix = "{\n"
             request_kwargs["assistant_prefix"] = assistant_prefix
-        response = agent.openai_reason_llm(prompt, **request_kwargs)
+        reason_llm = (
+            getattr(agent, "openai_step_reason_llm", None)
+            if staged_reasoning
+            else None
+        ) or agent.openai_reason_llm
+        response = reason_llm(prompt, **request_kwargs)
         if assistant_prefix and not response.tool_calls:
             response.content = complete_prefilled_json(response.content)
         artifact = _parse_model_action(response, route)
@@ -231,6 +256,8 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
         pending = state_value(state, "pending_tool_requests", [])
         return "execute" if isinstance(pending, list) and pending else "recover"
     if action == "submit_answer":
+        if active_plan_step_exists(state):
+            return "commit_step"
         return _answer_destination(agent)
     if action == "request_reroute":
         request = state_value(state, "policy_reroute_request", {}) or {}
@@ -272,6 +299,8 @@ def _build_reason_prompt(
     rule_context: Any,
     active_tools: list[str],
     llm_context: Dict[str, Any] | None = None,
+    staged_reasoning: bool = False,
+    integrating: bool = False,
 ) -> str:
     payload = llm_context or progress_context.build_message_context(
         state,
@@ -280,8 +309,15 @@ def _build_reason_prompt(
         rule_context=rule_context,
         active_tools=active_tools,
     )
+    if staged_reasoning:
+        instruction = "完成当前 plan step 的局部目标，只提交当前步骤可复用的结论。"
+    elif integrating:
+        instruction = "整合所有已完成步骤和它们的产物，形成并提交原题的完整最终答案。"
+    else:
+        instruction = "根据下面的当前求解状态推进当前最关键的未完成目标。"
     return (
-        "根据下面的当前求解状态推进当前最关键的未完成目标。优先调用本轮直接匹配的确定性工具；"
+        instruction
+        + "优先调用本轮直接匹配的确定性工具；"
         "没有直接匹配的确定性工具，或此前工具失败且无法有效重试时，调用solve_local_goal处理自包含的局部问题。"
         "读取M_compact.failed_results中的error_type和recommended_action：参数错误时修正参数；工具未激活或不存在时请求重路由；"
         "tool_failed_or_timed_out时不要原样重复调用，必须把该计算改写成自包含local_goal并调用solve_local_goal。"
@@ -291,6 +327,22 @@ def _build_reason_prompt(
         "本轮可以调用一个工具，也可以并列调用多个互不依赖的必要工具。\n"
         f"{json.dumps(payload, ensure_ascii=False, default=str)}"
     )
+
+
+def active_plan_step_exists(state: Dict[str, Any]) -> bool:
+    """Return whether submit_answer must be interpreted as a step result."""
+
+    solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
+    if not isinstance(solve_state, dict):
+        solve_state = {}
+    if not bool(solve_state.get("planning_enabled", False)):
+        return False
+    step_id = str(state_value(state, "current_step_id", "") or "").strip()
+    if not step_id:
+        return False
+    plan = solve_state.get("plan_state", {})
+    steps = plan.get("steps", {}) if isinstance(plan, dict) else {}
+    return isinstance(steps, dict) and step_id in steps
 
 
 def _ensure_helper_tool(agent: Any, active_tools: list[str]) -> list[str]:
@@ -534,4 +586,4 @@ def model_response_trace(response: ModelResponse | None) -> Dict[str, Any]:
     }
 
 
-__all__ = ["after_reason", "model_response_trace", "reason_node"]
+__all__ = ["active_plan_step_exists", "after_reason", "model_response_trace", "reason_node"]
