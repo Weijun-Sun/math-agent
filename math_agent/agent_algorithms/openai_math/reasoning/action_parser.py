@@ -15,6 +15,7 @@ def parse_action_request(
     active_tools: Iterable[str],
     available_tools: Iterable[str] | None = None,
     remaining_tool_calls: int | None,
+    allowed_actions: Iterable[str] | None = None,
 ):
     request = mathmcp_protocol.build_action_request(
         artifact,
@@ -39,6 +40,7 @@ def parse_action_request(
         active_tools=active_tools,
         available_tools=available_tools,
         remaining_tool_calls=remaining_tool_calls,
+        allowed_actions=allowed_actions,
     )
     return request, error
 

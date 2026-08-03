@@ -6,6 +6,11 @@ from typing import Any, Dict, Iterable
 
 from math_agent.knowledge.taxonomy import route_subject_for_category
 from math_agent.knowledge.taxonomy import subjects as taxonomy
+from math_agent.knowledge.skills.discrete_math import (
+    SKILL_NAME,
+    classify as classify_discrete,
+    is_discrete_subject,
+)
 from math_agent.schemas import ParsedProblem, RouteDecision
 
 from ..state import (
@@ -59,18 +64,46 @@ def build_route_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 def build_route(agent: Any, problem: str, parsed: ParsedProblem | None = None) -> RouteDecision:
     routing_text = _routing_text(problem, parsed)
     subject = taxonomy.classify_subject(routing_text)
+    discrete = classify_discrete(
+        routing_text,
+        answer_type=parsed.answer_type if parsed else "",
+    )
     if parsed and parsed.problem_type:
         category_subject = route_subject_for_category(parsed.problem_type)
         if category_subject != "general":
             subject = category_subject
+    if discrete.subtype != "general" and (
+        subject == "general" or is_discrete_subject(subject)
+    ):
+        subject = (
+            "number_theory"
+            if discrete.subtype == "discrete_number_theory"
+            else "combinatorics"
+            if discrete.subtype == "combinatorial_counting"
+            else "probability_statistics"
+            if discrete.subtype == "discrete_probability"
+            else "abstract_algebra"
+            if discrete.subtype == "algebraic_structures"
+            else "discrete_math"
+        )
     subfield = _subfield_from_candidates(parsed, subject)
     if subfield == "general":
-        subfield = taxonomy.classify_subfield(routing_text, subject)
-    methods = (taxonomy.methods_for_subfield(subfield) or taxonomy.methods_for_subject(subject))[:4]
-    rules = taxonomy.rule_priority_for_subfield(subfield) or taxonomy.rule_priority_for_subject(subject)
-    base_tools = taxonomy.tools_for_subfield(subfield) or taxonomy.tools_for_subject(subject)
+        subfield = discrete.subtype if discrete.subtype != "general" else taxonomy.classify_subfield(routing_text, subject)
+    methods = (
+        list(discrete.methods)
+        if discrete.subtype == subfield
+        else (taxonomy.methods_for_subfield(subfield) or taxonomy.methods_for_subject(subject))
+    )[:4]
+    rules = list(discrete.rule_priority) if discrete.subtype == subfield else (
+        taxonomy.rule_priority_for_subfield(subfield) or taxonomy.rule_priority_for_subject(subject)
+    )
+    base_tools = list(discrete.tools) if discrete.subtype == subfield else (
+        taxonomy.tools_for_subfield(subfield) or taxonomy.tools_for_subject(subject)
+    )
     tool_hints = _unique([*base_tools, *_rule_tool_names(rules)])
-    fallback_methods = taxonomy.fallback_methods_for_subfield(subfield) or taxonomy.fallback_methods(subject)
+    fallback_methods = list(discrete.fallback_methods) if discrete.subtype == subfield else (
+        taxonomy.fallback_methods_for_subfield(subfield) or taxonomy.fallback_methods(subject)
+    )
     route = RouteDecision(
         subject=subject,
         subfield=subfield,
@@ -78,6 +111,13 @@ def build_route(agent: Any, problem: str, parsed: ParsedProblem | None = None) -
         fallback_methods=fallback_methods,
         rules=rules,
         tools=tool_hints,
+        task_type=discrete.task_type if discrete.subtype != "general" else _task_type_from_answer(parsed),
+        skill_name=SKILL_NAME if discrete.subtype != "general" else "",
+        reference_files=list(discrete.reference_files) if discrete.subtype != "general" else [],
+        verifier_profile=discrete.verifier_profile if discrete.subtype != "general" else "llm_judge",
+        skill_confidence=discrete.confidence,
+        secondary_domains=list(discrete.secondary_domains),
+        skill_review_required=bool(discrete.ambiguous),
     )
     route.tools = select_active_tools(agent, route, parsed)
     return route
@@ -86,8 +126,36 @@ def build_route(agent: Any, problem: str, parsed: ParsedProblem | None = None) -
 def select_active_tools(agent: Any, route: RouteDecision, parsed: ParsedProblem | None = None) -> list[str]:
     """Expose only the tools relevant to this route through the dispatcher catalog."""
 
+    if not bool(getattr(agent.config, "enable_math_tools", True)):
+        return [
+            name
+            for name in ("solve_code_agent", "solve_local_goal")
+            if agent.tool_dispatcher.has_available_tool(name)
+        ]
+
+    if bool(getattr(agent.config, "code_helper_only", False)):
+        return [
+            name
+            for name in ("solve_code_agent", "solve_local_goal")
+            if agent.tool_dispatcher.has_available_tool(name)
+        ]
+
     if bool(getattr(agent.config, "helper_only", False)):
         return ["solve_local_goal"] if agent.tool_dispatcher.has_available_tool("solve_local_goal") else []
+
+    if route.skill_name == SKILL_NAME:
+        # Discrete skill specs already contain concrete dispatcher names.
+        # Avoid broad keyword matching here: a proof about matchings should
+        # not expose unrelated counting or calculus tools merely because the
+        # route methods contain words such as "counting" or "path".
+        selected = [
+            name
+            for name in _unique(route.tools)
+            if agent.tool_dispatcher.has_available_tool(name)
+        ]
+        if agent.tool_dispatcher.has_available_tool("solve_local_goal"):
+            selected.append("solve_local_goal")
+        return list(dict.fromkeys(selected))[:8]
 
     hints: list[str] = [route.subject, route.subfield]
     hints.extend(route.tools)
@@ -102,7 +170,10 @@ def select_active_tools(agent: Any, route: RouteDecision, parsed: ParsedProblem 
             parsed.domain,
             parsed.answer_type,
         ])
-    selected = agent.tool_dispatcher.active_tool_names(hints, limit=7)
+    # Planning is a graph node, not a normal solving capability.  The planner
+    # runs between context assembly and step selection, so it must never remain
+    # in the executor's native-tool whitelist.
+    selected = agent.tool_dispatcher.active_tool_names(hints, limit=6)
     if agent.tool_dispatcher.has_available_tool("solve_local_goal"):
         selected.append("solve_local_goal")
     return list(dict.fromkeys(selected))[:8]
@@ -156,6 +227,13 @@ def route_to_dict(route: RouteDecision) -> Dict[str, Any]:
         "fallback_methods": route.fallback_methods,
         "rules": route.rules,
         "tools": route.tools,
+        "task_type": route.task_type,
+        "skill_name": route.skill_name,
+        "reference_files": route.reference_files,
+        "verifier_profile": route.verifier_profile,
+        "skill_confidence": route.skill_confidence,
+        "secondary_domains": route.secondary_domains,
+        "skill_review_required": route.skill_review_required,
     }
 
 
@@ -175,3 +253,14 @@ def _rule_tool_names(rule_priority: Iterable[str]) -> list[str]:
 
 def _unique(values: Iterable[str]) -> list[str]:
     return list(dict.fromkeys(str(value).strip() for value in values if str(value).strip()))
+
+
+def _task_type_from_answer(parsed: ParsedProblem | None) -> str:
+    if parsed is None:
+        return "compute"
+    answer_type = str(parsed.answer_type or "").strip().lower()
+    return {
+        "proof": "prove",
+        "construction": "construct",
+        "counterexample": "disprove",
+    }.get(answer_type, "compute")

@@ -10,12 +10,19 @@ from math_agent.agent_algorithms.openai_math.prompts import (
     EXTRACT_PROMPT,
     FINAL_ANSWER_FORMATTER_PROMPT,
     REASON_SYSTEM_PROMPT,
+    STAGED_REASON_SYSTEM_PROMPT,
+    STEP_VERIFIER_PROMPT,
     PROOF_REASON_PROMPT,
     PROOF_VERIFIER_PROMPT,
     VERIFIER_PROMPT,
 )
+from math_agent.agent_algorithms.openai_math.planning.step_planner import (
+    STEP_PLANNER_SYSTEM_PROMPT,
+)
 from math_agent.mathmcp.tool_executor import MathToolDispatcher
 from math_agent.mathmcp.helper_llm import LocalGoalLLM
+from math_agent.mathmcp.code_agent import CodeAgentLLM
+from math_agent.request_contract import request_summary
 from math_agent.schemas.model_response_adapter import ModelResponse, normalize_model_response
 
 
@@ -26,6 +33,8 @@ class OpenAIModelAgent:
         self.client = client
         self.system_prompt = system_prompt
         self.name = name
+        self.last_request_summary: dict[str, Any] = {}
+        self.request_history: list[dict[str, Any]] = []
 
     def __call__(
         self,
@@ -60,19 +69,45 @@ class OpenAIModelAgent:
             "temperature": kwargs.get("temperature", 0.2),
             "max_tokens": kwargs.get("max_tokens", 12288),
         }
-        for name in ("model", "n", "tools", "tool_choice", "top_p", "stream"):
+        for name in (
+            "model",
+            "n",
+            "tools",
+            "top_p",
+            "stream",
+            "thinking_mode",
+        ):
             if name in supported and name in kwargs:
                 request[name] = kwargs[name]
+        self.last_request_summary = request_summary(request)
+        self.request_history.append(dict(self.last_request_summary))
         raw_response = self.client.chat(**request)
         return normalize_model_response(raw_response)
 
     def _explicit_chat_parameters(self) -> set[str]:
-        """Return only explicitly declared parameters, never inferred **kwargs."""
+        """Return parameters accepted by the client, including ``**kwargs``."""
 
+        canonical = {
+            "messages",
+            "model",
+            "n",
+            "tools",
+            "temperature",
+            "top_p",
+            "max_tokens",
+            "stream",
+            "thinking_mode",
+        }
         try:
-            return set(inspect.signature(self.client.chat).parameters)
+            parameters = inspect.signature(self.client.chat).parameters
         except (TypeError, ValueError):
-            return {"messages", "temperature", "max_tokens"}
+            return canonical
+        if any(
+            parameter.kind is inspect.Parameter.VAR_KEYWORD
+            for parameter in parameters.values()
+        ):
+            return canonical
+        return set(parameters)
 
     @staticmethod
     def _compact_tool_catalog(tools: Any) -> list[Dict[str, Any]]:
@@ -98,19 +133,51 @@ class OpenAIMathEnvironment:
 
     def __init__(self, client: Any, config: AgentConfig | None = None) -> None:
         self.config = config or AgentConfig()
+        # Keep the main model's code-agent context separate from the helper's
+        # private code-agent context.
+        self.code_agent_llm = CodeAgentLLM(
+            client,
+            max_tokens=int(self.config.code_agent_max_tokens),
+            temperature=0.0,
+            code_timeout=float(self.config.code_agent_timeout),
+            thinking_mode=False,
+        )
+        self.helper_code_agent_llm = CodeAgentLLM(
+            client,
+            max_tokens=int(self.config.code_agent_max_tokens),
+            temperature=0.0,
+            code_timeout=float(self.config.code_agent_timeout),
+            thinking_mode=False,
+        )
         self.helper_llm = LocalGoalLLM(
             client,
             max_tokens=int(self.config.helper_max_tokens),
             temperature=float(self.config.policy_temperature),
+            code_agent_llm=self.helper_code_agent_llm,
         )
         self.openai_reason_llm = OpenAIModelAgent(client, REASON_SYSTEM_PROMPT, "openai_reason_llm")
+        self.openai_step_reason_llm = OpenAIModelAgent(
+            client,
+            STAGED_REASON_SYSTEM_PROMPT,
+            "openai_step_reason_llm",
+        )
         self.openai_extract_llm = OpenAIModelAgent(client, EXTRACT_PROMPT, "openai_extract_llm")
+        self.openai_planner_llm = OpenAIModelAgent(
+            client,
+            STEP_PLANNER_SYSTEM_PROMPT,
+            "openai_planner_llm",
+        )
         self.openai_answer_formatter_llm = OpenAIModelAgent(
             client,
             FINAL_ANSWER_FORMATTER_PROMPT,
             "openai_answer_formatter_llm",
         )
         self.openai_verifier_agent = OpenAIModelAgent(client, VERIFIER_PROMPT, "openai_verifier_agent")
+        self.openai_step_verifier_agent = OpenAIModelAgent(
+            client,
+            STEP_VERIFIER_PROMPT,
+            "openai_step_verifier_agent",
+        )
         self.openai_proof_reason_llm = OpenAIModelAgent(client, PROOF_REASON_PROMPT, "openai_proof_reason_llm")
         self.openai_proof_verifier_agent = OpenAIModelAgent(
             client,
@@ -121,6 +188,8 @@ class OpenAIMathEnvironment:
             timeout=120.0,
             helper_llm=self.helper_llm,
             helper_timeout=120.0,
+            code_agent_llm=self.code_agent_llm,
+            code_agent_timeout=float(self.config.code_agent_timeout),
         )
 
 

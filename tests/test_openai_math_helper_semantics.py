@@ -40,27 +40,69 @@ def _message_context_for_helper_result(result_status: str):
 def test_successful_helper_result_is_usable_without_verification():
     context = _message_context_for_helper_result("success")
 
-    assert context["M_compact"]["usable_results"] == [
+    assert context["P_solving_steps"] == [
         {
-            "tool_id": "tool_001",
-            "source": "solve_local_goal",
-            "status": "llm_returned",
-            "result_status": "success",
-            "usable": True,
-            "subproblem": "solve the local claim",
-            "content": "local conclusion",
+            "step_id": 1,
+            "goal": "solve the local claim",
+            "input": "solve the local claim",
+            "result": "local conclusion",
         }
     ]
-    assert context["M_compact"]["unverified_results"] == []
+    assert "R_recent" in context
 
 
 def test_uncertain_helper_result_remains_unusable():
     context = _message_context_for_helper_result("uncertain")
 
-    assert context["M_compact"]["usable_results"] == []
-    assert context["M_compact"]["unverified_results"][0]["result_status"] == "uncertain"
-    assert context["M_compact"]["unverified_results"][0]["usable"] is False
-    assert context["M_compact"]["unverified_results"][0]["subproblem"] == "solve the local claim"
+    assert context["P_solving_steps"] == []
+    assert context["R_recent"]["rounds"][0]["steps"][0]["status"] == "llm_returned"
+    assert context["R_recent"]["rounds"][0]["steps"][0]["result"] == "local conclusion"
+
+
+def test_recent_context_keeps_only_two_rounds():
+    solve_state = initial_solve_state({})
+    solve_state["solve_progress"] = [
+        {
+            "step": 1,
+            "round_id": 1,
+            "goal": "first",
+            "input": "a",
+            "result": "r1",
+            "status": "success",
+            "usable": True,
+        },
+        {
+            "step": 2,
+            "round_id": 2,
+            "goal": "second",
+            "input": "b",
+            "result": "r2",
+            "status": "failed",
+            "error": "timeout",
+        },
+        {
+            "step": 3,
+            "round_id": 3,
+            "goal": "third",
+            "input": "c",
+            "result": "r3",
+            "status": "success",
+            "usable": True,
+        },
+    ]
+    context = build_message_context(
+        {"problem": "test problem", "solve_state": solve_state},
+        parsed=SimpleNamespace(problem_type="test", subfield_candidates=[], variables=[], conditions=[], target="", domain="", answer_type=""),
+        route=SimpleNamespace(subject="test", subfield="", methods=[], fallback_methods=[], rules=[]),
+        rule_context=SimpleNamespace(applicable_rules=[], forbidden_steps=[]),
+        active_tools=[],
+    )
+
+    assert [item["round_id"] for item in context["R_recent"]["rounds"]] == [2, 3]
+    assert context["P_solving_steps"] == [
+        {"step_id": 1, "goal": "first", "input": "a", "result": "r1"},
+        {"step_id": 3, "goal": "third", "input": "c", "result": "r3"},
+    ]
 
 
 def test_recent_progress_exposes_helper_result_semantics():

@@ -45,15 +45,12 @@ def write_json(path: Path, record: Dict) -> None:
     tmp_path.replace(path)
 
 
-##输出顺序固定为答案、题目 idx、实际工具调用和精简 Trace。
+##输出顺序固定为答案、题目 idx、实际工具调用和完整事件 Trace。
 def build_output_record(item: Dict, agent_result: Dict) -> Dict:
-    full_trace = os.environ.get("OPENAI_MATH_FULL_TRACE", "").strip().lower() in {
-        "1",
-        "true",
-        "yes",
-        "on",
-    }
-    trace = agent_result.get("event_log" if full_trace else "trace", [])
+    # Keep the complete event stream in the public trace so every model/tool
+    # interaction remains available for debugging. Older solver results can
+    # still fall back to their compact trace.
+    trace = agent_result.get("event_log") or agent_result.get("trace", [])
     final_answer = str(agent_result.get("final_response") or "").strip() or "UNKNOWN"
     events = trace if isinstance(trace, list) else [trace]
     tools = []
@@ -100,11 +97,31 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--input_file", required=True, help="Path to input JSONL.")
     parser.add_argument("--output_dir", required=True, help="Directory for per-problem JSON outputs.")
     parser.add_argument("--disable_rules", action="store_true", help="Disable deterministic rule/tool solvers.")
+    parser.add_argument(
+        "--disable_math_tools",
+        action="store_true",
+        help="Hide all deterministic mathematical tools; keep only helper, code, and control tools.",
+    )
+    parser.add_argument(
+        "--enable_math_tools",
+        action="store_true",
+        help="Explicitly expose deterministic mathematical tools for comparison runs.",
+    )
+    parser.add_argument(
+        "--disable_planning",
+        action="store_true",
+        help="Skip the staged planning node for an ablation run.",
+    )
     parser.add_argument("--enable_verifier", action="store_true", help="Enable the experimental answer verifier.")
     parser.add_argument(
         "--helper_only",
         action="store_true",
         help="Expose only solve_local_goal; disable all deterministic math tools for ablation tests.",
+    )
+    parser.add_argument(
+        "--code_helper_only",
+        action="store_true",
+        help="Expose only solve_code_agent, solve_local_goal, and host control tools.",
     )
     parser.add_argument("--policy_sample_times", type=int, default=3, help="Number of policy candidates for enhanced runs.")
     return parser.parse_args()
@@ -167,8 +184,11 @@ async def run(args: argparse.Namespace) -> None:##只负责执行
     config = AgentConfig(
         policy_sample_times=max(1, args.policy_sample_times),
         enable_rules=not args.disable_rules,
+        enable_math_tools=bool(args.enable_math_tools and not args.disable_math_tools),
+        enable_planning=not args.disable_planning,
         enable_verifier=args.enable_verifier,
         helper_only=args.helper_only,
+        code_helper_only=args.code_helper_only,
     )
     agent = ReasoningAgent(client=client, config=config)
     semaphore = asyncio.Semaphore(LOCAL_MAX_CONCURRENCY)

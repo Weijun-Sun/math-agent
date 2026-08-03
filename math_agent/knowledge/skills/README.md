@@ -7,6 +7,8 @@
 - `general/`：通用计算、微积分、方程、几何、矩阵、优化、概率、证明、验证和答案格式技能。
 - `subjects/`：比赛学科技能。每个学科独立目录，包含技能说明和可选验证示例。
 - `registry.py`：运行时技能注册表入口。
+- `solve-discrete-mathematics/`：离散数学 Skill 的标准资源目录。
+- `discrete_math.py`：离散数学 Skill 的项目路由适配层，负责分类、任务类型识别和参考文件加载。
 - `__init__.py`：包入口。
 
 ## 来源

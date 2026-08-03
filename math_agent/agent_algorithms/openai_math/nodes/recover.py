@@ -200,11 +200,25 @@ def reroute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     adjusted_route = adjust_route(route, repair_hint)
     parsed = parsed_problem_from_graph_state(state)
     active_tools = select_active_tools(agent, adjusted_route, parsed)
-    if requested_tool and agent.tool_dispatcher.has_available_tool(requested_tool):
+    allowed_without_math = {"solve_code_agent", "solve_local_goal"}
+    if (
+        requested_tool
+        and agent.tool_dispatcher.has_available_tool(requested_tool)
+        and (
+            bool(getattr(agent.config, "enable_math_tools", True))
+            or requested_tool in allowed_without_math
+        )
+    ):
         active_tools = [requested_tool, *(name for name in active_tools if name != requested_tool)][:8]
-    elif capability_hint:
+    elif capability_hint and bool(getattr(agent.config, "enable_math_tools", True)):
         hinted_tools = agent.tool_dispatcher.active_tool_names([capability_hint], limit=8)
         active_tools = list(dict.fromkeys([*hinted_tools, *active_tools]))[:8]
+    if (
+        bool(getattr(agent.config, "enable_math_tools", True))
+        and agent.tool_dispatcher.has_available_tool("plan_solution_steps")
+    ):
+        active_tools = [name for name in active_tools if name != "plan_solution_steps"]
+        active_tools = [*active_tools[:7], "plan_solution_steps"]
     adjusted_route.tools = active_tools
     payload = route_to_dict(adjusted_route)
     solve_state = merge_solve_state(
@@ -219,6 +233,9 @@ def reroute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     solve_state = merge_solve_state(
         solve_state,
         round_id=int(state_value(state, "round_id", 0) or 0) + 1,
+        plan_status="pending",
+        current_plan_step={},
+        current_plan_step_index=0,
     )
     solve_state = append_route_history(
         solve_state,

@@ -9,7 +9,7 @@ from math_agent.agent_algorithms.openai_math.reasoning import action_parser, con
 from math_agent.mathmcp import protocol as mathmcp_protocol
 from math_agent.schemas.model_response_adapter import ModelResponse
 
-from .reason import complete_prefilled_json, model_response_trace
+from .reason import complete_prefilled_json, final_submission_ready, model_response_trace
 from .route import select_active_tools
 from ..state import (
     NodeResult,
@@ -32,6 +32,13 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     round_id = safe_int(state_value(state, "round_id", 0), 0)
     active_tools = list(state_value(state, "active_tools", []) or []) or select_active_tools(agent, route, parsed)
     active_tools = _ensure_helper_tool(agent, active_tools)
+    planning_enabled = bool(state_value(state, "planning_enabled", False))
+    current_step_id = str(state_value(state, "current_step_id", "") or "").strip()
+    staged_reasoning = planning_enabled and bool(current_step_id)
+    integrating = _is_integrating_state(state)
+    final_submission = integrating and final_submission_ready(state)
+    if final_submission:
+        active_tools = []
     solve_state = merge_solve_state(
         state.get("solve_state", {}),
         current_phase="proof_reasoning",
@@ -40,18 +47,35 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     )
     solve_state["used_reasoning_rounds"] = safe_int(solve_state.get("used_reasoning_rounds"), 0) + 1
     solve_state = refresh_remaining_budget(solve_state)
-    llm_context = progress_context.build_message_context(
-        {**state, "solve_state": solve_state},
-        parsed=parsed,
-        route=route,
-        rule_context=rule_context,
-        active_tools=active_tools,
-    )
+    if staged_reasoning:
+        llm_context = progress_context.build_executor_context(
+            {**state, "solve_state": solve_state},
+            step_id=current_step_id,
+            active_tools=active_tools,
+        )
+    elif integrating:
+        llm_context = progress_context.build_integrator_context({**state, "solve_state": solve_state})
+    else:
+        llm_context = progress_context.build_message_context(
+            {**state, "solve_state": solve_state},
+            parsed=parsed,
+            route=route,
+            rule_context=rule_context,
+            active_tools=active_tools,
+        )
     llm_context["M_compact"]["proof_feedback"] = str(
         state_value(state, "proof_repair_hint", "") or ""
     ).strip()
     prompt = _build_prompt(
-        state, solve_state, parsed, route, rule_context, active_tools, llm_context=llm_context
+        state,
+        solve_state,
+        parsed,
+        route,
+        rule_context,
+        active_tools,
+        llm_context=llm_context,
+        staged_reasoning=staged_reasoning,
+        integrating=integrating,
     )
 
     response: ModelResponse | None = None
@@ -67,13 +91,16 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             math_tools = agent.tool_dispatcher.openai_tools_for_names(active_tools)
         # Fallback is controller-owned and is intentionally hidden from the
         # normal proof-reasoning turn.
-        tools = [
-            *math_tools,
-            *control_tools.control_tool_schemas(["submit_answer", "request_reroute"]),
-        ]
+        control_names = (
+            ["submit_step_result", "request_reroute"]
+            if staged_reasoning
+            else ["submit_answer"]
+            if final_submission
+            else ["request_reroute"]
+        )
+        tools = [*math_tools, *control_tools.control_tool_schemas(control_names)]
         if tools:
             kwargs["tools"] = tools
-            kwargs["tool_choice"] = "required"
         if not tools:
             assistant_prefix = "{\n"
             kwargs["assistant_prefix"] = assistant_prefix
@@ -91,6 +118,10 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         active_tools=active_tools,
         available_tools=agent.tool_dispatcher.available_tool_names(),
         remaining_tool_calls=None,
+        allowed_actions=(
+            ({"call_tools"} if math_tools else set())
+            | set(control_names)
+        ),
     )
     action_data = action_request.to_dict()
     protocol_error = action_error.to_dict() if action_error is not None else {}
@@ -120,7 +151,16 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         }
         for call in action_request.tool_calls
     ] if not protocol_error else []
-    proof_parts = proof_parts_from_conclusions(action_request.conclusions)
+    accepted_final_submission = bool(
+        not protocol_error
+        and policy_action == "submit_answer"
+        and final_submission
+    )
+    proof_parts = (
+        proof_parts_from_conclusions(action_request.conclusions)
+        if accepted_final_submission
+        else []
+    )
     proof_candidate = {
         "round": round_id,
         "source": "proof_reason",
@@ -184,6 +224,12 @@ def after_proof_reason(agent: Any, state: Dict[str, Any]) -> str:
         return "proof_finalize"
 
     if isinstance(action_error, dict) and action_error:
+        if (
+            safe_int(state_value(state, "action_failure_streak", 0), 0) >= 2
+            and bool(state_value(state, "planning_enabled", False))
+            and bool(str(state_value(state, "current_step_id", "") or "").strip())
+        ):
+            return "plan"
         if action_error.get("error_code") == "TOOL_NOT_ACTIVE" and remaining_reroutes > 0:
             return "reroute"
         if action_error.get("error_code") == "TOOL_NOT_FOUND":
@@ -193,8 +239,12 @@ def after_proof_reason(agent: Any, state: Dict[str, Any]) -> str:
     if action == "call_tools":
         pending = list(state_value(state, "pending_tool_requests", []) or [])
         return "execute" if pending else "proof_recover"
+    if action == "submit_step_result":
+        return "commit_step" if str(state_value(state, "current_step_id", "") or "").strip() else "proof_recover"
     if action == "submit_answer":
-        return "proof_precheck" if agent.config.enable_verifier else "proof_finalize"
+        if final_submission_ready(state):
+            return "proof_finalize"
+        return "proof_recover"
     if action == "request_reroute":
         request = state_value(state, "policy_reroute_request", {}) or {}
         if isinstance(request, dict) and not _reroute_has_global_tool(agent, request):
@@ -235,6 +285,8 @@ def _build_prompt(
     rule_context: Any,
     active_tools: list[str],
     llm_context: Dict[str, Any] | None = None,
+    staged_reasoning: bool = False,
+    integrating: bool = False,
 ) -> str:
     payload = llm_context or progress_context.build_message_context(
         {**state, "solve_state": solve_state},
@@ -246,8 +298,14 @@ def _build_prompt(
     payload.setdefault("M_compact", {})["proof_feedback"] = str(
         state_value(state, "proof_repair_hint", "") or ""
     ).strip()
+    if staged_reasoning:
+        instruction = "完成当前 plan step 的局部证明目标，只提交当前步骤可复用的证明结论。"
+    elif integrating:
+        instruction = "整合所有已完成步骤与已验证产物，提交完整证明。"
+    else:
+        instruction = "根据当前证明状态推进最关键的未完成目标，并保留已经验证的工具结果和有效推导。"
     return (
-        "根据当前证明状态推进最关键的未完成目标，并保留已经验证的工具结果和有效推导。"
+        f"{instruction}\n"
         "证明中的可执行计算优先调用本轮匹配工具；没有直接匹配的确定性工具，或此前工具失败且无法有效重试时，"
         "调用solve_local_goal处理自包含的局部引理或证明缺口。只有当前能力域明显错误时才请求重路由；"
         "证明完整时再提交statement与proof。本轮允许调用一个或多个互不依赖的必要工具。\n"
@@ -277,6 +335,14 @@ def _active_hypothesis(parsed: Any, route: Any, action_data: Dict[str, Any]) -> 
     if target:
         return target[:240]
     return f"{route.subject}:{route.subfield}"
+
+
+def _is_integrating_state(state: Dict[str, Any]) -> bool:
+    planning_enabled = bool(state_value(state, "planning_enabled", False))
+    current_step_id = str(state_value(state, "current_step_id", "") or "").strip()
+    if not planning_enabled or current_step_id:
+        return False
+    return str(state_value(state, "planning_decision", "") or "").strip().lower() == "integrate"
 
 
 def _response_artifact(response: ModelResponse) -> Dict[str, Any]:

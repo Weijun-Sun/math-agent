@@ -4,7 +4,9 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List
 
+from math_agent.agent_algorithms.openai_math.planning.step_planner import validate_plan_step
 from .route import select_active_tools
+from ..reasoning import conversation
 from ..state import (
     NodeResult,
     commit_tool_evidence,
@@ -38,14 +40,27 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         fresh_requests.append(request)
         executed_ids.add(request_id)
 
-    results = agent.tool_dispatcher.execute_many(
+    prepared_requests = _prepare_tool_requests(
         fresh_requests,
+        state,
+        parsed,
+    )
+    results = agent.tool_dispatcher.execute_many(
+        prepared_requests,
         active_tools=active_tools,
     )
+    model_visible_results = [_model_visible_result(result) for result in results]
     previous_feedback = list(state_value(state, "tool_feedback", []) or [])
-    tool_feedback = previous_feedback + results
+    tool_feedback = previous_feedback + model_visible_results
     solve_progress = list(state_value(state, "solve_progress", []) or [])
-    solve_progress.extend(_progress_steps_from_results(fresh_requests, results, len(solve_progress)))
+    solve_progress.extend(
+        _progress_steps_from_results(
+            prepared_requests,
+            model_visible_results,
+            len(solve_progress),
+            round_id=int(state_value(state, "round_id", 0) or 0) + 1,
+        )
+    )
 
     solve_state = merge_solve_state(
         state.get("solve_state", {}),
@@ -56,19 +71,30 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         executed_tool_request_ids=sorted(executed_ids),
         round_id=int(state_value(state, "round_id", 0) or 0) + 1,
         tool_round_id=int(state_value(state, "tool_round_id", 0) or 0) + 1,
-        # The next model turn receives only this compact state summary. Raw
-        # user/assistant/tool messages are intentionally not carried forward.
+        # Keep the native assistant tool call and pair its result by request_id.
+        conversation_messages=conversation.append_tool_results(
+            list(state_value(state, "conversation_messages", []) or []),
+            model_visible_results,
+            max_messages=6,
+            max_chars=256 * 1024,
+        ),
         solve_progress=solve_progress,
-        conversation_messages=[],
     )
+
+    planner_events: list[dict[str, Any]] = []
+    for result in results:
+        if str(result.get("tool_name") or "").strip() != "plan_solution_steps":
+            continue
+        solve_state, planner_event = _commit_planner_result(solve_state, result)
+        planner_events.append(planner_event)
 
     tool_evidence: List[Dict[str, Any]] = []
     request_by_id = {
         str(request.get("id") or request.get("request_id") or ""): request
-        for request in fresh_requests
+        for request in prepared_requests
         if isinstance(request, dict)
     }
-    for index, result in enumerate(results, start=1):
+    for index, result in enumerate(model_visible_results, start=1):
         status = str(result.get("status") or "failed").strip().lower()
         request = request_by_id.get(str(result.get("request_id") or ""), {})
         arguments = request.get("arguments", {}) if isinstance(request, dict) else {}
@@ -115,8 +141,10 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 "content": {
                     "round": int(state_value(state, "round_id", 0) or 0),
                     "active_tools": active_tools,
-                    "requests": fresh_requests,
+                    "requests": prepared_requests,
                     "results": results,
+                    "model_visible_results": model_visible_results,
+                    "planner_events": planner_events,
                     "skipped_duplicate_count": max(0, len(pending_requests) - len(fresh_requests)),
                     "context": {"solve_progress_count": len(solve_progress)},
                 },
@@ -125,10 +153,158 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     }
 
 
+def _prepare_tool_requests(
+    requests: List[Dict[str, Any]],
+    state: Dict[str, Any],
+    parsed: Any,
+) -> List[Dict[str, Any]]:
+    """Let MCP supply stable planner context instead of relying on model copying."""
+
+    solve_state = state.get("solve_state", {}) or {}
+    if not isinstance(solve_state, dict):
+        solve_state = {}
+    prepared: List[Dict[str, Any]] = []
+    for request in requests:
+        item = dict(request)
+        tool_name = str(item.get("tool_name") or "").strip()
+        arguments = dict(item.get("arguments") or {}) if isinstance(item.get("arguments"), dict) else {}
+        if tool_name == "plan_solution_steps":
+            # These fields are host-owned context. Do not let a model-supplied
+            # placeholder replace the original problem or durable progress.
+            arguments["problem"] = str(state.get("problem") or solve_state.get("problem") or "")
+            arguments["problem_spec"] = json.dumps(
+                solve_state.get("parsed", {}) or {}, ensure_ascii=False, default=str
+            )
+            arguments["completed_steps"] = json.dumps(
+                solve_state.get("P_solving_steps", []) or [], ensure_ascii=False, default=str
+            )
+            arguments["failed_steps"] = json.dumps(
+                solve_state.get("failed_plan_steps", []) or [], ensure_ascii=False, default=str
+            )
+            arguments["replan_reason"] = str(solve_state.get("repair_hint") or "").strip()
+            arguments["session_id"] = str(
+                solve_state.get("session_id") or state.get("session_id") or ""
+            ).strip()
+        item["arguments"] = arguments
+        prepared.append(item)
+    return prepared
+
+
+def _model_visible_result(result: Dict[str, Any]) -> Dict[str, Any]:
+    """Hide the rest of a plan from the main model until it reaches each step."""
+
+    if str(result.get("tool_name") or "").strip() != "plan_solution_steps":
+        return result
+    payload = result.get("result") if isinstance(result.get("result"), dict) else {}
+    steps = payload.get("steps") if isinstance(payload.get("steps"), list) else []
+    current = steps[0] if steps and isinstance(steps[0], dict) else {}
+    public = dict(result)
+    public["result"] = {
+        "status": str(payload.get("status") or "failed"),
+        "mode": str(payload.get("mode") or ""),
+        "step_count": len(steps),
+        "current_step": {
+            key: current.get(key, "")
+            for key in ("step_id", "goal", "input", "expected_output")
+            if current.get(key) not in (None, "")
+        },
+        "error": str(payload.get("error") or ""),
+    }
+    return public
+
+
+def _commit_planner_result(
+    solve_state: Dict[str, Any],
+    result: Dict[str, Any],
+) -> tuple[Dict[str, Any], Dict[str, Any]]:
+    """Commit only the planning artifact returned by the native planner tool."""
+
+    payload = result.get("result")
+    payload = payload if isinstance(payload, dict) else {}
+    inner_status = str(payload.get("status") or "").strip().lower()
+    steps = payload.get("steps") if isinstance(payload.get("steps"), list) else []
+    normalized_steps: list[dict[str, Any]] = []
+    validation_error = ""
+    for index, item in enumerate(steps, start=1):
+        if not isinstance(item, dict):
+            validation_error = f"invalid_step:not_an_object:step_{index}"
+            break
+        normalized = {
+            "step_id": str(item.get("step_id") or f"step_{index}"),
+            "goal": str(item.get("goal") or "").strip(),
+            "input": str(item.get("input") or "").strip(),
+            "expected_output": str(item.get("expected_output") or "").strip(),
+            "dependencies": list(item.get("dependencies") or []),
+            "status": "pending",
+        }
+        validation_error = validate_plan_step(normalized)
+        if validation_error:
+            break
+        normalized_steps.append(normalized)
+    success = inner_status == "success" and bool(normalized_steps) and not validation_error
+    attempts = int(solve_state.get("planning_attempts", 0) or 0) + 1
+    is_replan = (
+        str(payload.get("mode") or "").strip().lower() == "replan"
+        or str(solve_state.get("plan_status") or "").strip().lower() == "replan_required"
+        or bool(solve_state.get("failed_plan_steps"))
+    )
+    path_id = f"path_{attempts}" if is_replan and success else ""
+    if path_id:
+        normalized_steps = _namespace_plan_steps(normalized_steps, path_id)
+    updated = merge_solve_state(
+        solve_state,
+        current_phase="plan" if success else "reasoning",
+        planned_steps=normalized_steps if success else list(solve_state.get("planned_steps", []) or []),
+        current_plan_step=normalized_steps[0] if success else {},
+        current_plan_step_index=0,
+        plan_status="success" if success else "failed",
+        plan_parse_error="" if success else (
+            validation_error
+            or str(payload.get("error") or result.get("message") or "planner_failed")
+        ),
+        planning_attempts=attempts,
+        plan_revision=attempts,
+        plan_path_id=path_id or str(solve_state.get("plan_path_id") or ""),
+    )
+    return updated, {
+        "status": "success" if success else "failed",
+        "step_count": len(normalized_steps),
+        "error": "" if success else (
+            validation_error
+            or str(payload.get("error") or result.get("message") or "planner_failed")
+        ),
+        "mode": str(payload.get("mode") or ""),
+        "path_id": path_id,
+    }
+
+
+def _namespace_plan_steps(steps: List[Dict[str, Any]], path_id: str) -> List[Dict[str, Any]]:
+    """Give a replacement plan a distinct identity from the prior plan."""
+
+    ids = {
+        str(item.get("step_id") or ""): f"{path_id}.{item.get('step_id') or ''}"
+        for item in steps
+        if str(item.get("step_id") or "").strip()
+    }
+    namespaced: List[Dict[str, Any]] = []
+    for item in steps:
+        step = dict(item)
+        old_id = str(step.get("step_id") or "")
+        step["step_id"] = ids.get(old_id, f"{path_id}.{old_id}")
+        dependencies = []
+        for dependency in list(step.get("dependencies") or []):
+            dependency_text = str(dependency)
+            dependencies.append(ids.get(dependency_text, dependency_text))
+        step["dependencies"] = dependencies
+        namespaced.append(step)
+    return namespaced
+
+
 def _progress_steps_from_results(
     requests: List[Dict[str, Any]],
     results: List[Dict[str, Any]],
     previous_count: int = 0,
+    round_id: int = 0,
 ) -> List[Dict[str, Any]]:
     """Append concise completed steps without retaining raw model messages."""
 
@@ -143,12 +319,23 @@ def _progress_steps_from_results(
         arguments = request.get("arguments", {}) if isinstance(request, dict) else {}
         if not isinstance(arguments, dict):
             arguments = {}
-        subproblem = (
+        tool_name = str(result.get("tool_name") or "").strip()
+        if tool_name == "plan_solution_steps":
+            # Planning is a state transition, not a solved mathematical step.
+            continue
+        goal = (
             arguments.get("local_goal")
-            or arguments.get("expression")
+            or arguments.get("goal")
             or arguments.get("problem")
-            or result.get("tool_name")
+            or f"Execute the requested operation: {tool_name}"
         )
+        input_value = arguments.get("context") or {
+            key: value
+            for key, value in arguments.items()
+            if key not in {"local_goal", "goal", "problem"}
+        }
+        if not input_value:
+            input_value = arguments.get("expression") or arguments
         raw_result = result.get("result")
         result_status = ""
         if isinstance(raw_result, dict):
@@ -159,9 +346,12 @@ def _progress_steps_from_results(
         progress.append(
             {
                 "step": offset,
+                "round_id": round_id,
                 "request_id": str(result.get("request_id") or "").strip(),
-                "subproblem": str(subproblem or "").strip(),
-                "tool_name": str(result.get("tool_name") or "").strip(),
+                "goal": str(goal or "").strip(),
+                "input": _result_text(input_value),
+                "subproblem": str(goal or "").strip(),
+                "tool_name": tool_name,
                 "result": _result_text(raw_result, result.get("message")),
                 "status": outer_status,
                 "result_status": result_status,

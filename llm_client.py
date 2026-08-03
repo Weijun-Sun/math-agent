@@ -14,6 +14,8 @@ from typing import Any
 from openai import OpenAI
 from openai.types.chat import ChatCompletion
 
+from math_agent.request_contract import build_chat_request, request_summary, validate_chat_request
+
 
 DEFAULT_BASE_URL = "https://chat.intern-ai.org.cn/api/v1/"
 DEFAULT_MODEL = "intern-latest"
@@ -76,6 +78,8 @@ class InternChatClient:
             timeout=timeout,
             max_retries=max_retries,
         )
+        self.last_request_summary: dict[str, Any] = {}
+        self.request_history: list[dict[str, Any]] = []
 
     def chat(
         self,
@@ -84,37 +88,46 @@ class InternChatClient:
         model: str | None = None,
         n: int | None = None,
         tools: list[dict[str, Any]] | None = None,
-        tool_choice: str | dict[str, Any] | None = None,
         temperature: float | None = None,
         top_p: float | None = None,
         max_tokens: int | None = None,
         stream: bool = False,
+        thinking_mode: bool | None = None,
     ) -> ChatCompletion:
-        """Send one Intern-compatible chat request and return the SDK response."""
+        """Send one Intern-compatible request with documented top-level fields.
 
-        if tools and stream:
-            raise ValueError("Intern does not support stream=True when tools are used.")
+        Native tools are sent as a top-level field. The Intern-specific
+        thinking_mode field is also sent at the top level.
+        """
 
-        request: dict[str, Any] = {
-            "model": model or self.model,
-            "messages": messages,
-            "stream": False,
-        }
+        if stream:
+            raise ValueError(
+                "InternChatClient uses non-streaming ChatCompletion responses; "
+                "stream=True is not supported by this solver path."
+            )
+        request = build_chat_request(
+            messages,
+            model=model or self.model,
+            n=n,
+            tools=tools,
+            temperature=temperature,
+            top_p=top_p,
+            max_tokens=max_tokens,
+            stream=False,
+            thinking_mode=thinking_mode,
+        )
+        validate_chat_request(request)
 
-        if tools is not None:
-            request["tools"] = tools
-        if tool_choice is not None:
-            request["tool_choice"] = tool_choice
-        if n is not None:
-            request["n"] = n
-        if temperature is not None:
-            request["temperature"] = temperature
-        if top_p is not None:
-            request["top_p"] = top_p
-        if max_tokens is not None:
-            request["max_tokens"] = max_tokens
-
-        return self.client.chat.completions.create(**request)
+        # ``thinking_mode`` is an Intern-specific top-level request field.
+        # Use the SDK's low-level POST method so it is sent directly in the
+        # JSON body instead of being nested under ``extra_body``.
+        self.last_request_summary = request_summary(request)
+        self.request_history.append(dict(self.last_request_summary))
+        return self.client.post(
+            "/chat/completions",
+            cast_to=ChatCompletion,
+            body=request,
+        )
 
 
 __all__ = ["InternChatClient"]

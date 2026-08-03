@@ -7,6 +7,7 @@ from typing import Annotated, Any, Dict, Iterable, TypedDict
 from math_agent.agent_algorithms.openai_math.constants import CONCLUSION_TYPES_REQUIRING_EVIDENCE
 from math_agent.mathmcp import protocol as mathmcp_protocol
 from math_agent.schemas import MathState, ParsedProblem, RouteDecision, RuleContext
+from math_agent.agent_algorithms.openai_math.planning.models import empty_plan_state
 
 
 class OpenAIMathGraphState(TypedDict, total=False):
@@ -42,6 +43,11 @@ def string_list(value: Any) -> list[str]:
 def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[str, Any]:
     max_reroutes = safe_int(metadata.get("max_reroutes"), 0)
     max_reasoning_rounds = safe_int(metadata.get("max_reasoning_rounds"), 10)
+    max_total_reasoning_rounds = safe_int(
+        metadata.get("max_total_reasoning_rounds"),
+        max(100, max_reasoning_rounds * 10),
+    )
+    max_replans = safe_int(metadata.get("max_replans"), 3)
     return {
         "protocol_version": mathmcp_protocol.PROTOCOL_VERSION,
         "session_id": session_id or str(metadata.get("session_id") or ""),
@@ -53,6 +59,24 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "active_tools": [],
         "loaded_tools": [],
         "loaded_skills": [],
+        "planning_requested": bool(metadata.get("planning_requested", False)),
+        "planning_enabled": False,
+        "plan_state": empty_plan_state(),
+        "plan_version": 0,
+        "plan_status": "pending",
+        "P_solving_steps": [],
+        "current_step_id": "",
+        "verification_pending_step_id": "",
+        "verification_pending_artifact_ids": [],
+        "step_verification_status": "pending",
+        "final_verification_status": "pending",
+        "final_submission_ready": False,
+        "final_verification_failures": 0,
+        "replan_requested": False,
+        "working_memory": {},
+        "failure_ledger": [],
+        "step_verification_failures": {},
+        "context_version": 0,
         "tool_evidence": {},
         "conclusions": {},
         "verified_conclusions": {},
@@ -67,9 +91,18 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "unresolved_obligations": [],
         "used_tool_calls": 0,
         "used_reasoning_rounds": 0,
+        "model_request_failures": 0,
         "max_reasoning_rounds": max_reasoning_rounds,
+        "max_model_request_failures": safe_int(
+            metadata.get("max_model_request_failures"), 2
+        ),
+        "step_reasoning_rounds": {},
+        "step_verifier_protocol_failures": {},
+        "max_total_reasoning_rounds": max_total_reasoning_rounds,
+        "max_replans": max_replans,
         "max_reroutes": max_reroutes,
         "used_reroutes": 0,
+        "used_replans": 0,
         "verification_status": "pending",
         "solve_progress": [],
         "_tool_seq": 0,
@@ -77,6 +110,8 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "remaining_budget": {
             "reroutes": max_reroutes,
             "reasoning_rounds": max_reasoning_rounds,
+            "total_reasoning_rounds": max_total_reasoning_rounds,
+            "replans": max_replans,
         },
         "conversation_messages": [],
     }
@@ -152,7 +187,21 @@ def _compact_trace_content(event_type: str, content: Dict[str, Any]) -> Dict[str
             "parse_error",
         ),
         "workflow_selected": ("workflow",),
-        "route_selected": ("subject", "subfield", "methods", "fallback_methods", "rules", "tools"),
+        "route_selected": (
+            "subject",
+            "subfield",
+            "methods",
+            "fallback_methods",
+            "rules",
+            "tools",
+            "task_type",
+            "skill_name",
+            "reference_files",
+            "verifier_profile",
+            "skill_confidence",
+            "secondary_domains",
+            "skill_review_required",
+        ),
         "context_assembled": ("applicable_rules", "forbidden_step_count"),
         "action_proposed": ("round", "action", "tool_call_count", "conclusion_count", "error_code"),
         "action_rejected": ("round", "action", "tool_call_count", "error_code"),
@@ -283,10 +332,22 @@ def refresh_remaining_budget(solve_state: Dict[str, Any]) -> Dict[str, Any]:
     remaining = dict(refreshed.get("remaining_budget", {}) or {})
     for key, max_key, used_key in (
         ("reroutes", "max_reroutes", "used_reroutes"),
-        ("reasoning_rounds", "max_reasoning_rounds", "used_reasoning_rounds"),
+        ("replans", "max_replans", "used_replans"),
     ):
         if max_key in refreshed:
             remaining[key] = max(0, safe_int(refreshed.get(max_key), 0) - safe_int(refreshed.get(used_key), 0))
+    current_step_id = str(refreshed.get("current_step_id") or "").strip()
+    step_rounds = refreshed.get("step_reasoning_rounds", {}) or {}
+    step_used = safe_int(step_rounds.get(current_step_id), 0) if isinstance(step_rounds, dict) and current_step_id else 0
+    remaining["reasoning_rounds"] = max(
+        0,
+        safe_int(refreshed.get("max_reasoning_rounds"), 0) - step_used,
+    )
+    remaining["total_reasoning_rounds"] = max(
+        0,
+        safe_int(refreshed.get("max_total_reasoning_rounds"), 0)
+        - safe_int(refreshed.get("used_reasoning_rounds"), 0),
+    )
     refreshed["remaining_budget"] = remaining
     return refreshed
 
@@ -399,6 +460,13 @@ def route_from_dict(data: Dict[str, Any]) -> RouteDecision:
         fallback_methods=string_list(data.get("fallback_methods")),
         rules=string_list(data.get("rules")),
         tools=string_list(data.get("tools")),
+        task_type=str(data.get("task_type", "compute")),
+        skill_name=str(data.get("skill_name", "")),
+        reference_files=string_list(data.get("reference_files")),
+        verifier_profile=str(data.get("verifier_profile", "llm_judge")),
+        skill_confidence=float(data.get("skill_confidence", 0.0) or 0.0),
+        secondary_domains=string_list(data.get("secondary_domains")),
+        skill_review_required=bool(data.get("skill_review_required", False)),
     )
 
 
@@ -433,6 +501,8 @@ def rule_context_from_graph_state(state: OpenAIMathGraphState) -> RuleContext:
     return RuleContext(
         applicable_rules=list(data.get("applicable_rules", [])),
         forbidden_steps=list(data.get("forbidden_steps", [])),
+        reference_files=string_list(data.get("reference_files")),
+        reference_text=str(data.get("reference_text", "")),
     )
 
 

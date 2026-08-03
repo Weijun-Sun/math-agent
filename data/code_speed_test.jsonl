@@ -1,0 +1,5 @@
+{"idx": 0, "difficulty": "easy", "problem": "For the complete graph K_8, compute the number of spanning trees.", "expected_answer": "262144"}
+{"idx": 1, "difficulty": "easy_medium", "problem": "Let a(n) be the number of binary strings of length n with no two consecutive 1s. Compute a(25) exactly.", "expected_answer": "196418"}
+{"idx": 2, "difficulty": "medium", "problem": "The graph G is obtained from K_6 by deleting the six edges of the cycle (1,2),(2,3),(3,4),(4,5),(5,6),(6,1). Compute the number of spanning trees of G.", "expected_answer": "75"}
+{"idx": 3, "difficulty": "hard", "problem": "Let f:{1,2,...,8}->{1,2,...,5} be a surjection such that f(i) is not equal to i for every i in {1,2,3,4,5}. Compute the exact number of such functions.", "expected_answer": "43120"}
+{"idx": 4, "difficulty": "hard_plus", "problem": "Color the 12 vertices of a regular dodecagon with three distinguishable colors, each used exactly four times, with adjacent vertices including the first and last having different colors. Count colorings up to rotations and reflections of the dodecagon, without permuting color names.", "expected_answer": "41"}

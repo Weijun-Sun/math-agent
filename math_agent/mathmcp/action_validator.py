@@ -8,6 +8,7 @@ from .protocol import MathMCPActionRequest, PROTOCOL_VERSION
 
 ALLOWED_ACTIONS: Set[str] = {
     "call_tools",
+    "submit_step_result",
     "submit_answer",
     "request_reroute",
     "handoff_to_fallback",
@@ -34,6 +35,7 @@ def validate_action_request(
     active_tools: Iterable[str] | None = None,
     available_tools: Iterable[str] | None = None,
     remaining_tool_calls: int | None = None,
+    allowed_actions: Iterable[str] | None = None,
 ):
     if request.protocol_version != PROTOCOL_VERSION:
         return build_error(
@@ -50,7 +52,7 @@ def validate_action_request(
             suggested_action="repair_action_request",
         )
 
-    action_error = validate_action(request.action)
+    action_error = validate_action(request.action, allowed_actions)
     if action_error is not None:
         return action_error
 
@@ -118,6 +120,19 @@ def validate_action_request(
             return build_error(
                 "INVALID_ARGUMENTS",
                 "submit_answer requires at least one non-empty conclusion",
+                recoverable=True,
+                suggested_action="repair_action_request",
+            )
+
+    if request.action == "submit_step_result":
+        step_result = request.step_result if isinstance(request.step_result, dict) else {}
+        step_id = str(step_result.get("step_id") or "").strip()
+        result = str(step_result.get("result") or "").strip()
+        status = str(step_result.get("status") or "").strip().lower()
+        if not step_id or not result or status not in {"success", "blocked"}:
+            return build_error(
+                "INVALID_ARGUMENTS",
+                "submit_step_result requires step_id, result, and status=success|blocked",
                 recoverable=True,
                 suggested_action="repair_action_request",
             )

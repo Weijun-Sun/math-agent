@@ -13,7 +13,13 @@ def assistant_message(response: ModelResponse) -> dict[str, Any]:
         "role": "assistant",
         "content": _clip_text(response.content, content_limit),
     }
-    if response.tool_calls:
+    # Never persist malformed native arguments. Providers commonly reject a
+    # later request if an invalid assistant tool call is replayed verbatim.
+    # The protocol error is recorded in SolveState/event_log; history keeps a
+    # safe assistant observation instead.
+    if response.tool_calls and not any(
+        call.argument_parse_error is not None for call in response.tool_calls
+    ):
         message["tool_calls"] = [
             {
                 "id": call.call_id,
@@ -98,6 +104,40 @@ def trim(
     return messages
 
 
+def recent_native_messages(
+    history: list[dict[str, Any]],
+    *,
+    max_rounds: int = 2,
+    max_chars: int = 16 * 1024,
+) -> list[dict[str, Any]]:
+    """Return a compact, JSON-safe view of the latest native message rounds."""
+
+    messages = trim(history, max_messages=max(2, max_rounds * 3), max_chars=max_chars)
+    compact: list[dict[str, Any]] = []
+    for message in messages:
+        role = str(message.get("role") or "")
+        item: dict[str, Any] = {"role": role}
+        if role == "assistant" and message.get("tool_calls"):
+            item["tool_calls"] = [
+                {
+                    "id": str(call.get("id") or ""),
+                    "name": str((call.get("function") or {}).get("name") or ""),
+                    "arguments": _clip_text(
+                        (call.get("function") or {}).get("arguments"), 1600
+                    ),
+                }
+                for call in message.get("tool_calls", [])
+                if isinstance(call, dict)
+            ]
+        else:
+            item["content"] = _clip_text(message.get("content"), 2400)
+        if role == "tool":
+            item["tool_call_id"] = str(message.get("tool_call_id") or "")
+            item["name"] = str(message.get("name") or "")
+        compact.append(item)
+    return compact
+
+
 def diagnostics(history: list[dict[str, Any]]) -> dict[str, int]:
     return {
         "message_count": len(history),
@@ -114,4 +154,11 @@ def _clip_text(value: Any, limit: int) -> str:
     return text if len(text) <= limit else text[:limit] + "..."
 
 
-__all__ = ["append_tool_results", "append_turn", "assistant_message", "diagnostics", "trim"]
+__all__ = [
+    "append_tool_results",
+    "append_turn",
+    "assistant_message",
+    "diagnostics",
+    "recent_native_messages",
+    "trim",
+]

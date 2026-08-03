@@ -60,6 +60,7 @@ def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 prompt,
                 temperature=0.0,
                 max_tokens=int(agent.config.answer_formatter_max_tokens),
+                thinking_mode=bool(getattr(agent.config, "answer_formatter_thinking_mode", False)),
             )
             raw_response = str(response.content or "")
             if response.was_truncated:

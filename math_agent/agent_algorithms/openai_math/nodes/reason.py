@@ -30,7 +30,6 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     rule_context = rule_context_from_graph_state(state)
     round_id = safe_int(state_value(state, "round_id", 0), 0)
     active_tools = list(state_value(state, "active_tools", []) or []) or select_active_tools(agent, route, parsed)
-    active_tools = _ensure_helper_tool(agent, active_tools)
     solve_state = merge_solve_state(
         state.get("solve_state", {}),
         current_phase="reasoning",
@@ -38,16 +37,46 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         loaded_tools=active_tools,
     )
     solve_state["used_reasoning_rounds"] = safe_int(solve_state.get("used_reasoning_rounds"), 0) + 1
+    step_rounds = dict(solve_state.get("step_reasoning_rounds", {}) or {})
+    current_step_for_budget = str(state_value(state, "current_step_id", "") or "").strip()
+    if current_step_for_budget:
+        step_rounds[current_step_for_budget] = safe_int(step_rounds.get(current_step_for_budget), 0) + 1
+    solve_state["step_reasoning_rounds"] = step_rounds
     solve_state = refresh_remaining_budget(solve_state)
 
     reasoning_context = progress_context.build({**state, "solve_state": solve_state})
-    llm_context = progress_context.build_message_context(
-        {**state, "solve_state": solve_state},
-        parsed=parsed,
-        route=route,
-        rule_context=rule_context,
-        active_tools=active_tools,
+    planning_enabled = bool(state_value(state, "planning_enabled", False))
+    current_step_id = str(state_value(state, "current_step_id", "") or "").strip()
+    staged_reasoning = planning_enabled and bool(current_step_id)
+    integrating = planning_enabled and not current_step_id and (
+        str(state_value(state, "planning_decision", "") or "").strip().lower()
+        == "integrate"
     )
+    final_submission = integrating and final_submission_ready(state)
+    active_tools = [] if final_submission else _ensure_helper_tool(agent, active_tools)
+    solve_state = merge_solve_state(
+        solve_state,
+        active_tools=active_tools,
+        loaded_tools=active_tools,
+    )
+    if staged_reasoning:
+        llm_context = progress_context.build_executor_context(
+            {**state, "solve_state": solve_state},
+            step_id=current_step_id,
+            active_tools=active_tools,
+        )
+    elif integrating:
+        llm_context = progress_context.build_integrator_context(
+            {**state, "solve_state": solve_state},
+        )
+    else:
+        llm_context = progress_context.build_message_context(
+            {**state, "solve_state": solve_state},
+            parsed=parsed,
+            route=route,
+            rule_context=rule_context,
+            active_tools=active_tools,
+        )
     prompt = _build_reason_prompt(
         state={**state, "solve_state": solve_state},
         parsed=parsed,
@@ -55,6 +84,8 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         rule_context=rule_context,
         active_tools=active_tools,
         llm_context=llm_context,
+        staged_reasoning=staged_reasoning,
+        integrating=integrating,
     )
     response: ModelResponse | None = None
     request_error = ""
@@ -69,23 +100,53 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             math_tools = agent.tool_dispatcher.openai_tools_for_names(active_tools)
         # Fallback is controller-owned and is intentionally hidden from the
         # normal reasoning turn. The main loop must use math tools or helper.
+        if staged_reasoning:
+            control_names = ["submit_step_result", "request_reroute"]
+        elif final_submission:
+            control_names = ["submit_answer"]
+        else:
+            control_names = ["request_reroute"]
         tools = [
             *math_tools,
-            *control_tools.control_tool_schemas(["submit_answer", "request_reroute"]),
+            *control_tools.control_tool_schemas(control_names),
         ]
         if tools:
             request_kwargs["tools"] = tools
-            request_kwargs["tool_choice"] = "required"
         if not tools:
             assistant_prefix = "{\n"
             request_kwargs["assistant_prefix"] = assistant_prefix
-        response = agent.openai_reason_llm(prompt, **request_kwargs)
+        reason_llm = (
+            getattr(agent, "openai_step_reason_llm", None)
+            if staged_reasoning
+            else None
+        ) or agent.openai_reason_llm
+        response = reason_llm(prompt, **request_kwargs)
         if assistant_prefix and not response.tool_calls:
             response.content = complete_prefilled_json(response.content)
         artifact = _parse_model_action(response, route)
     except Exception as exc:  # A model transport failure is recoverable by the controller.
         request_error = f"{type(exc).__name__}: {exc}"
         artifact = _empty_artifact(route, parse_error="model_request_failed", raw_response="")
+
+    if request_error:
+        # A transport failure produced no mathematical action. Put the turn
+        # back so transient API latency cannot exhaust the solving budget.
+        solve_state["used_reasoning_rounds"] = max(
+            0, safe_int(solve_state.get("used_reasoning_rounds"), 0) - 1
+        )
+        if current_step_for_budget:
+            current_step_rounds = safe_int(
+                step_rounds.get(current_step_for_budget), 0
+            )
+            if current_step_rounds <= 1:
+                step_rounds.pop(current_step_for_budget, None)
+            else:
+                step_rounds[current_step_for_budget] = current_step_rounds - 1
+        model_request_failures = safe_int(
+            solve_state.get("model_request_failures"), 0
+        ) + 1
+    else:
+        model_request_failures = 0
 
     artifact["active_tools"] = active_tools
     artifact["tool_feedback"] = list(state_value(state, "tool_feedback", []) or [])
@@ -96,6 +157,10 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         active_tools=active_tools,
         available_tools=agent.tool_dispatcher.available_tool_names(),
         remaining_tool_calls=None,
+        allowed_actions=(
+            ({"call_tools"} if math_tools else set())
+            | set(control_names)
+        ),
     )
     action_data = action_request.to_dict()
     protocol_error = action_error.to_dict() if action_error is not None else {}
@@ -136,12 +201,19 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         route_subject=route.subject,
         route_subfield=route.subfield,
     )
-    candidates = [candidate] if artifact.get("conclusions") else []
+    accepted_final_submission = bool(
+        not protocol_error
+        and policy_action == "submit_answer"
+        and final_submission
+        and artifact.get("conclusions")
+    )
+    candidates = [candidate] if accepted_final_submission else []
 
     solve_state = merge_solve_state(
         solve_state,
         policy_action=policy_action,
         model_request_error=request_error,
+        model_request_failures=model_request_failures,
         pending_tool_requests=pending_requests,
         action_request=action_data,
         action_request_error=protocol_error,
@@ -150,7 +222,11 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         policy_plan=[],
         policy_current_step=0,
         policy_decision_summary="",
-        policy_candidate_answer=compiler_artifact.get("answer", ""),
+        policy_candidate_answer=(
+            compiler_artifact.get("answer", "")
+            if accepted_final_submission
+            else ""
+        ),
         policy_reroute_request=reroute_request,
         current_strategy=_current_strategy(route, action_data, protocol_error),
         active_hypothesis=_active_hypothesis(parsed, route, action_data),
@@ -203,12 +279,55 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
     remaining = dict(state_value(state, "remaining_budget", {}) or {})
     remaining_reroutes = safe_int(remaining.get("reroutes"), 0)
     action = str(state_value(state, "policy_action", "") or "").strip().lower()
+    request_error = str(
+        state_value(state, "model_request_error", "")
+        or state_value(state, "request_error", "")
+        or ""
+    ).strip()
+    request_failures = safe_int(
+        state_value(state, "model_request_failures", 0), 0
+    )
+    max_request_failures = safe_int(
+        state_value(
+            state,
+            "max_model_request_failures",
+            getattr(agent.config, "max_model_request_failures", 2),
+        ),
+        getattr(agent.config, "max_model_request_failures", 2),
+    )
+    if request_error and request_failures < max(1, max_request_failures):
+        # Retry the same staged step directly. Recover/reroute is for a bad
+        # route or protocol, not a transient model transport failure.
+        return "reason"
+    if request_error and request_failures >= max(1, max_request_failures):
+        if (
+            bool(agent.config.enable_fallback_reason)
+            and safe_int(state_value(state, "fallback_calls_used", 0), 0)
+            < safe_int(getattr(agent.config, "max_fallback_calls", 1), 1)
+        ):
+            return "fallback_reason"
+        return "finalize"
     max_rounds = safe_int(
         state_value(state, "max_reasoning_rounds", getattr(agent.config, "max_reasoning_rounds", 10)),
         getattr(agent.config, "max_reasoning_rounds", 10),
     )
-    used_rounds = safe_int(state_value(state, "used_reasoning_rounds", 0), 0)
-    if max_rounds > 0 and used_rounds >= max_rounds and action != "submit_answer":
+    current_step_id = str(state_value(state, "current_step_id", "") or "").strip()
+    staged_reasoning = bool(state_value(state, "planning_enabled", False)) and bool(current_step_id)
+    step_rounds = state_value(state, "step_reasoning_rounds", {}) or {}
+    used_rounds = safe_int(
+        step_rounds.get(current_step_id), 0
+    ) if staged_reasoning and isinstance(step_rounds, dict) else safe_int(
+        state_value(state, "used_reasoning_rounds", 0), 0
+    )
+    total_limit = safe_int(state_value(state, "max_total_reasoning_rounds", max(100, max_rounds * 10)), 0)
+    total_used = safe_int(state_value(state, "used_reasoning_rounds", 0), 0)
+    # The turn that reaches the budget may already contain the only valid
+    # progress action. Execute/commit it before applying the stop policy.
+    progress_action = action in {"call_tools", "submit_step_result", "submit_answer"}
+    if (
+        (max_rounds > 0 and used_rounds >= max_rounds)
+        or (total_limit > 0 and total_used >= total_limit)
+    ) and not progress_action:
         if candidates:
             return _answer_destination(agent)
         if (
@@ -220,6 +339,12 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
         return "finalize"
 
     if action_error:
+        if (
+            safe_int(state_value(state, "action_failure_streak", 0), 0) >= 2
+            and bool(state_value(state, "planning_enabled", False))
+            and bool(str(state_value(state, "current_step_id", "") or "").strip())
+        ):
+            return "plan"
         error_code = str(action_error.get("error_code") or "")
         if error_code == "TOOL_NOT_ACTIVE" and remaining_reroutes > 0:
             return "reroute"
@@ -230,8 +355,12 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
     if action == "call_tools":
         pending = state_value(state, "pending_tool_requests", [])
         return "execute" if isinstance(pending, list) and pending else "recover"
+    if action == "submit_step_result":
+        if bool(str(state_value(state, "current_step_id", "") or "").strip()):
+            return "commit_step"
+        return "recover"
     if action == "submit_answer":
-        return _answer_destination(agent)
+        return _answer_destination(agent) if final_submission_ready(state) else "recover"
     if action == "request_reroute":
         request = state_value(state, "policy_reroute_request", {}) or {}
         if isinstance(request, dict) and not _reroute_has_global_tool(agent, request):
@@ -272,6 +401,8 @@ def _build_reason_prompt(
     rule_context: Any,
     active_tools: list[str],
     llm_context: Dict[str, Any] | None = None,
+    staged_reasoning: bool = False,
+    integrating: bool = False,
 ) -> str:
     payload = llm_context or progress_context.build_message_context(
         state,
@@ -280,8 +411,15 @@ def _build_reason_prompt(
         rule_context=rule_context,
         active_tools=active_tools,
     )
+    if staged_reasoning:
+        instruction = "完成当前 plan step 的局部目标，只提交当前步骤可复用的结论。"
+    elif integrating:
+        instruction = "整合所有已完成步骤和它们的产物，形成并提交原题的完整最终答案。"
+    else:
+        instruction = "根据下面的当前求解状态推进当前最关键的未完成目标。"
     return (
-        "根据下面的当前求解状态推进当前最关键的未完成目标。优先调用本轮直接匹配的确定性工具；"
+        instruction
+        + "优先调用本轮直接匹配的确定性工具；"
         "没有直接匹配的确定性工具，或此前工具失败且无法有效重试时，调用solve_local_goal处理自包含的局部问题。"
         "读取M_compact.failed_results中的error_type和recommended_action：参数错误时修正参数；工具未激活或不存在时请求重路由；"
         "tool_failed_or_timed_out时不要原样重复调用，必须把该计算改写成自包含local_goal并调用solve_local_goal。"
@@ -290,6 +428,18 @@ def _build_reason_prompt(
         "只有当前能力域或工具集合明显错误时才请求重路由；已有充分结论并完成全部要求时才提交答案。"
         "本轮可以调用一个工具，也可以并列调用多个互不依赖的必要工具。\n"
         f"{json.dumps(payload, ensure_ascii=False, default=str)}"
+    )
+
+
+def final_submission_ready(state: Dict[str, Any]) -> bool:
+    """Return true only after the complete-plan verifier has passed."""
+
+    solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
+    return bool(
+        isinstance(solve_state, dict)
+        and solve_state.get("final_submission_ready") is True
+        and str(solve_state.get("final_verification_status") or "").lower() == "passed"
+        and not str(state_value(state, "current_step_id", "") or "").strip()
     )
 
 
@@ -405,6 +555,7 @@ def _artifact_from_data(data: Dict[str, Any], route: Any, *, raw_response: str) 
         "action": request.action,
         "action_explicit": bool(str(data.get("action") or "").strip()),
         "conclusions": conclusions,
+        "step_result": dict(request.step_result) if isinstance(request.step_result, dict) else None,
         "tool_requests": tool_requests,
         "reroute_request": request.reroute,
         "parse_ok": True,
@@ -534,4 +685,4 @@ def model_response_trace(response: ModelResponse | None) -> Dict[str, Any]:
     }
 
 
-__all__ = ["after_reason", "model_response_trace", "reason_node"]
+__all__ = ["after_reason", "final_submission_ready", "model_response_trace", "reason_node"]

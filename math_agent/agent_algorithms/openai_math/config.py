@@ -15,21 +15,43 @@ class AgentConfig:
     verifier_voting_times: int = 2
     policy_temperature: float = 0.6
     verifier_temperature: float = 0.0
+    planner_temperature: float = 0.2
     max_tokens: int = 12288
     max_reasoning_rounds: int = 10
+    # Transport retries are separate from mathematical reasoning rounds.
+    # A timeout must not consume the budget needed to use returned evidence.
+    max_model_request_failures: int = 2
+    max_replans: int = 3
     reason_max_tokens: int = REASON_MAX_TOKENS_SINGLE
+    planner_max_tokens: int = 4096
+    planner_thinking_mode: bool = False
+    enable_planning: bool = True
     helper_max_tokens: int = 16000
+    code_agent_max_tokens: int = 16000
+    code_agent_timeout: float = 30.0
     extractor_max_tokens: int = EXTRACTOR_MAX_TOKENS
     extractor_max_attempts: int = 2
     enable_rules: bool = True
     enable_dynamic_tools: bool = True
+    # Keep deterministic mathematical tools disabled for the current ablation
+    # stage. Re-enable explicitly when comparing tool-augmented runs.
+    enable_math_tools: bool = False
     helper_only: bool = False
+    code_helper_only: bool = False
     enable_verifier: bool = False
+    enable_step_verifier: bool = True
+    enable_final_verifier: bool = True
+    step_verifier_temperature: float = 0.0
+    step_verifier_max_tokens: int = 2048
+    step_verifier_thinking_mode: bool = False
+    final_verifier_max_tokens: int = 2048
+    final_verifier_thinking_mode: bool = False
     enable_fallback_reason: bool = True
     enable_answer_formatter: bool = True
     enable_recover: bool = False
     fallback_max_tokens: int = 12288
     answer_formatter_max_tokens: int = 2048
+    answer_formatter_thinking_mode: bool = False
     max_conversation_chars: int = 256 * 1024
     max_fallback_calls: int = 1
     verifier_accept_threshold: float = 0.5

@@ -130,7 +130,7 @@ def validate_registry_bindings(registry: Mapping[str, Any]) -> None:
         name
         for name, spec in registry.items()
         if getattr(spec, "exposure", "") == "reasoning"
-        and name != "solve_local_goal"
+        and name not in {"solve_local_goal", "solve_code_agent", "plan_solution_steps"}
         and name not in manifests
     )
     if missing:

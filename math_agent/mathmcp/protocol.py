@@ -11,6 +11,7 @@ PROTOCOL_VERSION = "mathmcp/0.1"
 MODEL_ACTIONS = {
     "call_tools",
     "submit_answer",
+    "submit_step_result",
     "request_reroute",
     "handoff_to_fallback",
     "stop",
@@ -19,7 +20,7 @@ MODEL_ACTIONS = {
 SYSTEM_ACTIONS = {"finalize", "accept_answer"}
 
 MODEL_ACTION_SCHEMA: Dict[str, Any] = {
-    "action": "call_tools | submit_answer | request_reroute | handoff_to_fallback | stop",
+    "action": "call_tools | submit_step_result | submit_answer | request_reroute | handoff_to_fallback | stop",
     "tool_calls": [
         {
             "request_id": "t1",
@@ -88,6 +89,7 @@ class MathMCPActionRequest(MathMCPMessage):
     tool_calls: List[Dict[str, Any]] = field(default_factory=list)
     conclusions: List[Dict[str, Any]] = field(default_factory=list)
     reroute: Dict[str, Any] | None = None
+    step_result: Dict[str, Any] | None = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -99,6 +101,7 @@ class MathMCPActionRequest(MathMCPMessage):
             "tool_calls": list(self.tool_calls),
             "conclusions": list(self.conclusions),
             "reroute": dict(self.reroute) if isinstance(self.reroute, dict) else None,
+            "step_result": dict(self.step_result) if isinstance(self.step_result, dict) else None,
         }
 
 
@@ -201,7 +204,7 @@ def extract_json_object(text: str) -> Any:
 
 def normalize_policy_action(data: Dict[str, Any], tool_requests: List[Dict[str, Any]]) -> str:
     action = canonical_action(str(data.get("action") or ""))
-    if action in {"call_tools", "submit_answer", "request_reroute", "handoff_to_fallback", "stop"}:
+    if action in {"call_tools", "submit_step_result", "submit_answer", "request_reroute", "handoff_to_fallback", "stop"}:
         return action
     if data.get("reroute_request"):
         return "request_reroute"
@@ -275,6 +278,9 @@ def build_action_request(
     reroute = data.get("reroute")
     if not isinstance(reroute, dict):
         reroute = data.get("reroute_request")
+    step_result = data.get("step_result")
+    if not isinstance(step_result, dict):
+        step_result = None
     return MathMCPActionRequest(
         session_id=str(session_id or ""),
         message_id=str(message_id or new_protocol_id("action")),
@@ -282,6 +288,7 @@ def build_action_request(
         tool_calls=tool_calls,
         conclusions=conclusions,
         reroute=dict(reroute) if isinstance(reroute, dict) else None,
+        step_result=dict(step_result) if isinstance(step_result, dict) else None,
     )
 
 

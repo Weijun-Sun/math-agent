@@ -229,6 +229,36 @@ def test_local_helper_native_schema_describes_all_required_inputs() -> None:
         assert parameter["description"].isascii()
 
 
+def test_model_assisted_tool_uses_its_own_timeout_contract() -> None:
+    class _Helper:
+        def solve_local_goal(self, local_goal, context, expected_output):
+            return {
+                "status": "success",
+                "result": f"{local_goal}|{context}|{expected_output}",
+            }
+
+    dispatcher = MathToolDispatcher(
+        timeout=0.000001,
+        helper_llm=_Helper(),
+        helper_timeout=30.0,
+    )
+    result = dispatcher.execute(
+        {
+            "request_id": "helper_timeout_contract",
+            "tool_name": "solve_local_goal",
+            "arguments": {
+                "local_goal": "compute one value",
+                "context": "given data",
+                "expected_output": "exact integer",
+            },
+        },
+        active_tools=["solve_local_goal"],
+    )
+
+    assert result.status == "llm_returned"
+    assert result.result["status"] == "success"
+
+
 def test_helper_only_route_disables_all_deterministic_math_tools() -> None:
     class _Client:
         def chat(self, **kwargs):  # pragma: no cover - catalog-only fake
@@ -246,6 +276,19 @@ def test_helper_only_route_disables_all_deterministic_math_tools() -> None:
     )
 
     assert select_active_tools(agent, route) == ["solve_local_goal"]
+
+
+def test_math_tools_disabled_route_keeps_only_model_assisted_tools() -> None:
+    helper = SimpleNamespace(solve_local_goal=lambda **kwargs: kwargs)
+    code_agent = SimpleNamespace(solve_code_agent=lambda **kwargs: kwargs)
+    dispatcher = MathToolDispatcher(helper_llm=helper, code_agent_llm=code_agent)
+    agent = SimpleNamespace(
+        config=SimpleNamespace(enable_math_tools=False, code_helper_only=False, helper_only=False),
+        tool_dispatcher=dispatcher,
+    )
+    route = RouteDecision(subject="discrete_math", subfield="combinatorics", tools=["combination_count"])
+
+    assert select_active_tools(agent, route) == ["solve_code_agent", "solve_local_goal"]
 
 
 def test_dispatcher_rejects_arguments_that_violate_native_schema() -> None:
@@ -280,6 +323,7 @@ def test_control_tools_have_complete_english_native_schemas() -> None:
     tools = control_tool_schemas()
     assert {tool["function"]["name"] for tool in tools} == {
         "submit_answer",
+        "submit_step_result",
         "request_reroute",
         "handoff_to_fallback",
     }
