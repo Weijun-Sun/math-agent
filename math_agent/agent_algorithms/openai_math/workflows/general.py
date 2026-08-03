@@ -11,13 +11,13 @@ from ..nodes import execute as node_execute
 from ..nodes import fallback_reason as node_fallback_reason
 from ..nodes import finalize as node_finalize
 from ..nodes import format_answer as node_format_answer
-from ..nodes import integrate as node_integrate
 from ..nodes import plan as node_plan
 from ..nodes import reason as node_reason
 from ..nodes import select_step as node_select_step
 from ..nodes import recover as node_recover
 from ..nodes import route as node_route
 from ..nodes import verify as node_verify
+from ..nodes import verify_complete as node_verify_complete
 from ..nodes import verify_step as node_verify_step
 from ..state import OpenAIMathGraphState
 from ..state import normalize_node_result
@@ -42,7 +42,7 @@ def build_general_workflow(agent: Any):
     graph.add_node("execute", _logged_node(agent, "execute", node_execute.execute_node))
     graph.add_node("commit_step", _logged_node(agent, "commit_step", node_commit_step.commit_step_node))
     graph.add_node("verify_step", _logged_node(agent, "verify_step", node_verify_step.verify_step_node))
-    graph.add_node("integrator", _logged_node(agent, "integrator", node_integrate.integrate_node))
+    graph.add_node("verify_complete", _logged_node(agent, "verify_complete", node_verify_complete.verify_complete_node))
     graph.add_node("verify", _logged_node(agent, "verify", node_verify.verify_node))
     graph.add_node("recover", _logged_node(agent, "recover", node_recover.recover_node))
     graph.add_node("fallback_reason", _logged_node(agent, "fallback_reason", node_fallback_reason.fallback_reason_node))
@@ -52,6 +52,7 @@ def build_general_workflow(agent: Any):
     recover_destination = "recover" if agent.config.enable_recover else "reason"
 
     graph.add_edge(START, "route")
+    # Planning is an explicit graph stage before selecting the first step.
     graph.add_edge("route", "context")
     graph.add_edge("context", "plan")
     graph.add_conditional_edges(
@@ -67,7 +68,7 @@ def build_general_workflow(agent: Any):
         _after_select_step,
         {
             "reason": "reason",
-            "integrator": "integrator",
+            "verify_complete": "verify_complete",
             "plan": "plan",
         },
     )
@@ -75,6 +76,7 @@ def build_general_workflow(agent: Any):
         "reason",
         lambda state: node_reason.after_reason(agent, state),
         {
+            "reason": "reason",
             "execute": "execute",
             "commit_step": "commit_step",
             "format_answer": "format_answer",
@@ -83,6 +85,7 @@ def build_general_workflow(agent: Any):
             "reroute": "reroute",
             "fallback_reason": "fallback_reason",
             "recover": recover_destination,
+            "plan": "plan",
         },
     )
     graph.add_edge("execute", "reason")
@@ -92,18 +95,21 @@ def build_general_workflow(agent: Any):
         lambda state: node_verify_step.after_step_verification(agent, state),
         {
             "select_step": "select_step",
+            "reason": "reason",
+            "verify_complete": "verify_complete",
             "plan": "plan",
+            "verify_step": "verify_step",
             "fallback_reason": "fallback_reason",
             "finalize": "finalize",
         },
     )
     graph.add_conditional_edges(
-        "integrator",
-        _after_integrator(agent),
+        "verify_complete",
+        lambda state: node_verify_complete.after_verify_complete(agent, state),
         {
-            "format_answer": "format_answer",
-            "verify": "verify",
-            "finalize": "finalize",
+            "reason": "reason",
+            "verify_complete": "verify_complete",
+            "plan": "plan",
         },
     )
     if agent.config.enable_verifier:
@@ -126,7 +132,7 @@ def build_general_workflow(agent: Any):
         graph.add_edge("fallback_reason", "verify")
     else:
         graph.add_edge("fallback_reason", "finalize")
-    graph.add_edge("reroute", "reason")
+    graph.add_edge("reroute", "context")
     graph.add_edge("finalize", END)
     return graph.compile()
 
@@ -145,22 +151,11 @@ def _after_select_step(state: OpenAIMathGraphState) -> str:
     if not isinstance(solve_state, dict):
         return "reason"
     decision = str(solve_state.get("planning_decision", "") or "").strip().lower()
-    if decision == "integrate":
-        return "integrator"
+    if decision == "verify_complete":
+        return "verify_complete"
     if decision == "replan":
         return "plan"
     return "reason"
-
-
-def _after_integrator(agent: Any):
-    def route(state: OpenAIMathGraphState) -> str:
-        if bool(agent.config.enable_answer_formatter):
-            return "format_answer"
-        if bool(agent.config.enable_verifier):
-            return "verify"
-        return "finalize"
-
-    return route
 
 
 __all__ = ["build_general_workflow"]

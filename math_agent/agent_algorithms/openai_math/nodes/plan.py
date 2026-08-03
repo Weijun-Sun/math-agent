@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from math_agent.mathmcp import protocol as mathmcp_protocol
 from math_agent.agent_algorithms.openai_math.planning.models import (
     PlanState,
     StepState,
@@ -12,12 +11,15 @@ from math_agent.agent_algorithms.openai_math.planning.models import (
     plan_state_from_dict,
     plan_state_to_dict,
 )
+from math_agent.agent_algorithms.openai_math.planning.step_planner import parse_step_plan
 
 from ..reasoning import progress_context
 from ..state import NodeResult, merge_solve_state
 
 
-MAX_PLAN_STEPS = 8
+# Planning is not capped by a fixed number of steps.  The graph-level safety
+# ceiling remains the responsibility of the workflow/runtime budget.
+MAX_PLAN_STEPS: int | None = None
 
 
 def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
@@ -45,10 +47,18 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
     fallback_used = False
     try:
         prompt = progress_context.build_planner_context(state)
-        response = agent.openai_planner_llm(
+        planner_llm = getattr(agent, "openai_planner_llm", None)
+        # Keep the older injected attribute as a narrow compatibility alias;
+        # both names use the same marked, non-JSON planner contract.
+        if planner_llm is None:
+            planner_llm = getattr(agent, "openai_step_planner_llm", None)
+        if planner_llm is None:
+            raise AttributeError("planner LLM is not configured")
+        response = planner_llm(
             _planner_prompt(prompt),
             temperature=float(agent.config.planner_temperature),
             max_tokens=int(agent.config.planner_max_tokens),
+            thinking_mode=bool(getattr(agent.config, "planner_thinking_mode", False)),
         )
         raw_response = str(response.content or "")
         payload = _parse_plan_payload(raw_response)
@@ -77,9 +87,17 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         verification_pending_step_id="",
         verification_pending_artifact_ids=[],
         step_verification_status="pending",
+        final_verification_status="pending",
+        final_submission_ready=False,
+        final_verification_failures=0,
+        step_verification_failures={},
+        step_verifier_protocol_failures={},
+        step_reasoning_rounds={},
         plan_state=plan_state_to_dict(plan),
         plan_version=plan.version,
+        plan_status="fallback" if fallback_used else "success",
         current_step_id="",
+        action_failure_streak=0,
         planning_diagnostics={
             "parse_ok": not bool(parse_error),
             "fallback_used": fallback_used,
@@ -122,6 +140,7 @@ def should_plan(state: dict[str, Any]) -> bool:
     return any(
         (
             bool(solve_state.get("planning_enabled")),
+            bool(solve_state.get("planning_requested")),
             bool(solve_state.get("replan_requested")),
             bool(plan_state_from_dict(solve_state.get("plan_state")).steps),
             answer_type in {"proof", "construction", "counterexample"},
@@ -147,9 +166,6 @@ def build_plan_state(
     raw_steps = payload.get("steps")
     if not isinstance(raw_steps, list) or not raw_steps:
         raise ValueError("planner must return at least one step")
-    if len(raw_steps) > MAX_PLAN_STEPS:
-        raise ValueError(f"planner returned more than {MAX_PLAN_STEPS} steps")
-
     steps: dict[str, StepState] = {}
     for index, raw_step in enumerate(raw_steps, start=1):
         if not isinstance(raw_step, dict):
@@ -215,10 +231,24 @@ def build_plan_state(
 
 
 def _parse_plan_payload(raw: str) -> dict[str, Any]:
-    payload = mathmcp_protocol.extract_json_object(raw)
-    if not isinstance(payload, dict):
-        raise ValueError("planner returned no valid JSON object")
-    return payload
+    # The planner is intentionally a text protocol. Do not ask the model for
+    # JSON or silently accept a JSON-shaped answer as a second contract.
+    parsed = parse_step_plan(raw)
+    if not parsed.parse_ok or not parsed.steps:
+        raise ValueError(f"planner returned an invalid marked step plan: {parsed.parse_error}")
+    return {
+        "global_goal": "",
+        "strategy": {"name": "strict_step_plan", "confidence": 0.0},
+        "steps": [
+            {
+                "id": step.step_id,
+                "goal": step.goal,
+                "dependencies": list(step.dependencies),
+                "success_criteria": [step.expected_output],
+            }
+            for step in parsed.steps
+        ],
+    }
 
 
 def _fallback_plan_payload(state: dict[str, Any]) -> dict[str, Any]:
@@ -247,9 +277,10 @@ def _fallback_plan_payload(state: dict[str, Any]) -> dict[str, Any]:
 
 def _planner_prompt(context: dict[str, Any]) -> str:
     return (
-        "Create a staged plan for the problem using the required JSON schema. "
+        "Create a staged plan for the problem using the marked Step N text protocol. "
         "Use only the supplied problem and verified artifacts. "
-        "Keep the plan short and do not solve any step.\n"
+        "Do not output JSON, solve any step, or add explanations. "
+        "Every line must contain GOAL, INPUT, EXPECTED_OUTPUT, and DEPENDENCIES.\n"
         f"{context}"
     )
 
@@ -286,6 +317,12 @@ def _solve_state(state: dict[str, Any]) -> dict[str, Any]:
 
 
 def _string_list(value: Any) -> list[str]:
+    # Models sometimes emit one dependency/criterion as a scalar even though
+    # the schema describes an array. Treat a scalar as a one-item list so a
+    # valid multi-step plan is not discarded wholesale.
+    if isinstance(value, str):
+        item = value.strip()
+        return [item] if item else []
     if not isinstance(value, list):
         return []
     return list(dict.fromkeys(str(item).strip() for item in value if str(item).strip()))

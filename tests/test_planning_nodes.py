@@ -70,35 +70,15 @@ def _state() -> dict:
 
 def test_plan_node_commits_valid_plan() -> None:
     response = """
-    {
-      "global_goal": "prove the claim",
-      "strategy": {
-        "name": "direct_proof",
-        "confidence": 0.8,
-        "fallback_hints": ["contradiction"],
-        "failure_conditions": ["a required premise is false"]
-      },
-      "steps": [
-        {
-          "id": "s1",
-          "goal": "establish the premises",
-          "dependencies": [],
-          "success_criteria": ["all premises are explicit"]
-        },
-        {
-          "id": "s2",
-          "goal": "derive the conclusion",
-          "dependencies": ["s1"],
-          "success_criteria": ["the target statement follows"]
-        }
-      ]
-    }
+    Step 1: GOAL: Establish the premises | INPUT: the explicit premises of the claim | EXPECTED_OUTPUT: all premises written as conditions | DEPENDENCIES: none
+    Step 2: GOAL: Derive the conclusion | INPUT: the premises recorded in step_1 | EXPECTED_OUTPUT: the target statement follows | DEPENDENCIES: step_1
+    .......
     """
     result = plan_node(_PlannerAgent(response), _state())
     plan = result["solve_state"]["plan_state"]
 
     assert plan["version"] == 1
-    assert plan["strategy"]["name"] == "direct_proof"
+    assert plan["strategy"]["name"] == "strict_step_plan"
     assert list(plan["steps"]) == ["s1", "s2"]
     assert result["trace"][0]["event_type"] == "plan_created"
 
@@ -155,6 +135,61 @@ def test_plan_node_falls_back_to_one_step_on_invalid_model_output() -> None:
     assert result["trace"][0]["content"]["fallback_used"] is True
     assert list(plan["steps"]) == ["s1"]
     assert plan["strategy"]["status"] == "fallback"
+
+
+def test_plan_accepts_scalar_success_criteria_from_model() -> None:
+    payload = {
+        "global_goal": "compute the answer",
+        "steps": [
+            {
+                "id": "s1",
+                "goal": "derive the invariant",
+                "dependencies": [],
+                "success_criteria": "the invariant is explicit",
+            },
+            {
+                "id": "s2",
+                "goal": "use the invariant",
+                "dependencies": "s1",
+                "success_criteria": "the target follows",
+            },
+        ],
+    }
+
+    plan = build_plan_state(payload, state=_state())
+
+    assert list(plan.steps) == ["s1", "s2"]
+    assert plan.steps["s1"].success_criteria == ["the invariant is explicit"]
+    assert plan.steps["s2"].dependencies == ["s1"]
+
+
+def test_transient_model_timeout_retries_without_using_math_round() -> None:
+    agent = SimpleNamespace(
+        config=SimpleNamespace(
+            max_model_request_failures=2,
+            enable_fallback_reason=False,
+            max_fallback_calls=0,
+        )
+    )
+    state = {
+        "solve_state": {
+            "policy_action": "stop",
+            "action_request_error": {"error_code": "PROTOCOL_PARSE_ERROR"},
+            "model_request_error": "APITimeoutError: Request timed out.",
+            "model_request_failures": 1,
+            "max_model_request_failures": 2,
+            "max_reasoning_rounds": 4,
+            "used_reasoning_rounds": 0,
+            "current_step_id": "s1",
+            "planning_enabled": True,
+            "remaining_budget": {},
+        }
+    }
+
+    assert after_reason(agent, state) == "reason"
+
+    state["solve_state"]["model_request_failures"] = 2
+    assert after_reason(agent, state) == "finalize"
 
 
 def _staged_state() -> dict:
@@ -236,15 +271,41 @@ def test_step_verification_failure_records_ledger_and_requests_replan() -> None:
         )
     )
 
-    result = verify_step_node(agent, committed)
-    solve_state = result["solve_state"]
+    first_result = verify_step_node(agent, committed)
+    first_state = first_result["solve_state"]
+
+    assert first_state["step_verification_status"] == "failed"
+    assert first_state["replan_requested"] is False
+    assert first_state["step_verification_failures"]["s1"] == 1
+    assert after_step_verification(agent, first_result) == "select_step"
+
+    retry_selected = select_step_node(None, first_result)
+    retry_committed = commit_step_node(None, retry_selected)
+    second_result = verify_step_node(agent, retry_committed)
+    solve_state = second_result["solve_state"]
 
     assert solve_state["step_verification_status"] == "failed"
     assert solve_state["replan_requested"] is True
+    assert solve_state["step_verification_failures"]["s1"] == 2
     assert solve_state["failure_ledger"][0]["step_id"] == "s1"
     assert solve_state["plan_state"]["steps"]["s1"]["status"] == "pending"
     assert solve_state["plan_state"]["artifacts"]["s1_artifact_1"]["status"] == "rejected"
-    assert after_step_verification(agent, result) == "plan"
+    assert after_step_verification(agent, second_result) == "plan"
+
+
+def test_final_verified_plan_routes_to_final_submission_reasoning() -> None:
+    state = _staged_state()
+    plan = state["solve_state"]["plan_state"]
+    for step in plan["steps"].values():
+        step["status"] = "completed"
+    state["solve_state"].update(
+        {
+            "step_verification_status": "passed",
+        }
+    )
+    agent = SimpleNamespace(config=SimpleNamespace(enable_fallback_reason=False))
+
+    assert after_step_verification(agent, state) == "verify_complete"
 
 
 def test_integrator_collects_verified_artifacts_into_final_candidates() -> None:
@@ -298,35 +359,15 @@ def test_failed_step_replans_with_new_version_and_failure_context() -> None:
         committed,
     )
     response = """
-    {
-      "global_goal": "prove the claim",
-      "strategy": {
-        "name": "repair_with_explicit_premise",
-        "confidence": 0.6,
-        "fallback_hints": ["contradiction"],
-        "failure_conditions": ["premise remains unsupported"]
-      },
-      "steps": [
-        {
-          "id": "s1",
-          "goal": "re-establish the premise with valid evidence",
-          "dependencies": [],
-          "success_criteria": ["the premise is supported"]
-        },
-        {
-          "id": "s2",
-          "goal": "derive the conclusion",
-          "dependencies": ["s1"],
-          "success_criteria": ["the target follows"]
-        }
-      ]
-    }
+    Step 1: GOAL: Re-establish the premise with valid evidence | INPUT: the unsupported premise and the original claim | EXPECTED_OUTPUT: the premise is supported | DEPENDENCIES: none
+    Step 2: GOAL: Derive the conclusion | INPUT: the supported premise from step_1 | EXPECTED_OUTPUT: the target follows | DEPENDENCIES: step_1
+    .......
     """
     replanned = plan_node(_PlannerAgent(response), failed)
     solve_state = replanned["solve_state"]
 
     assert solve_state["plan_state"]["version"] == 2
-    assert solve_state["plan_state"]["strategy"]["name"] == "repair_with_explicit_premise"
+    assert solve_state["plan_state"]["strategy"]["name"] == "strict_step_plan"
     assert solve_state["failure_ledger"]
     assert "s1_artifact_1" not in solve_state["plan_state"]["artifacts"]
     assert solve_state["replan_requested"] is False
@@ -348,6 +389,23 @@ class _RejectingStepVerifier:
         )
 
 
+class _NonJsonStepVerifier:
+    class _Config:
+        enable_step_verifier = True
+        step_verifier_temperature = 0.0
+        step_verifier_max_tokens = 512
+
+    config = _Config()
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def openai_step_verifier_agent(self, prompt, **kwargs):
+        del prompt, kwargs
+        self.calls += 1
+        return ModelResponse(content="The current step is complete.", finish_reason="stop")
+
+
 def test_step_verifier_model_rejection_triggers_replan() -> None:
     committed = commit_step_node(None, _staged_state())
     result = verify_step_node(_RejectingStepVerifier(), committed)
@@ -357,7 +415,69 @@ def test_step_verifier_model_rejection_triggers_replan() -> None:
     assert result["trace"][0]["event_type"] == "step_verification_failed"
 
 
-def test_submit_answer_routes_to_step_commit_while_step_is_active() -> None:
+def test_blocked_step_counts_as_first_failure_before_replanning() -> None:
+    state = _staged_state()
+    state["solve_state"]["policy_artifact"] = {"conclusions": []}
+    state["solve_state"]["action_request"] = {
+        "action": "submit_step_result",
+        "step_result": {"step_id": "s1", "result": "insufficient information", "status": "blocked"},
+    }
+    agent = SimpleNamespace(config=SimpleNamespace(enable_step_verifier=False))
+
+    first = verify_step_node(agent, commit_step_node(None, state))
+    assert first["solve_state"]["step_verification_failures"]["s1"] == 1
+    assert first["solve_state"]["replan_requested"] is False
+    assert after_step_verification(agent, first) == "select_step"
+
+    retry = select_step_node(None, first)
+    second = verify_step_node(agent, commit_step_node(None, retry))
+    assert second["solve_state"]["step_verification_failures"]["s1"] == 2
+    assert second["solve_state"]["replan_requested"] is True
+    assert after_step_verification(agent, second) == "plan"
+
+
+def test_verifier_transport_failure_does_not_consume_math_failure_budget() -> None:
+    verifier = _NonJsonStepVerifier()
+    committed = commit_step_node(None, _staged_state())
+
+    first = verify_step_node(verifier, committed)
+    assert first["solve_state"]["step_verification_status"] == "verifier_retry"
+    assert first["solve_state"]["step_verification_failures"] == {}
+    assert first["solve_state"]["step_verifier_protocol_failures"]["s1"] == 1
+    assert after_step_verification(verifier, first) == "verify_step"
+
+    second = verify_step_node(verifier, first)
+    assert second["solve_state"]["step_verification_status"] == "passed"
+    assert second["solve_state"]["step_verification_failures"] == {}
+    assert second["solve_state"]["plan_state"]["artifacts"]["s1_artifact_1"]["status"] == "verified"
+
+
+def test_reasoning_budget_is_counted_per_active_step() -> None:
+    state = _staged_state()
+    state["solve_state"].update(
+        {
+            "max_reasoning_rounds": 1,
+            "max_total_reasoning_rounds": 10,
+            "used_reasoning_rounds": 1,
+            "step_reasoning_rounds": {"s1": 1, "s2": 0},
+            "policy_action": "",
+            "compiled_candidates": [],
+        }
+    )
+    agent = SimpleNamespace(
+        config=SimpleNamespace(
+            max_reasoning_rounds=1,
+            enable_fallback_reason=False,
+            max_fallback_calls=0,
+        )
+    )
+    assert after_reason(agent, state) == "finalize"
+
+    state["solve_state"]["current_step_id"] = "s2"
+    assert after_reason(agent, state) == "recover"
+
+
+def test_submit_answer_is_rejected_while_step_is_active() -> None:
     state = _staged_state()
     agent = SimpleNamespace(
         config=SimpleNamespace(
@@ -366,16 +486,16 @@ def test_submit_answer_routes_to_step_commit_while_step_is_active() -> None:
             max_fallback_calls=0,
         )
     )
-    assert after_reason(agent, state) == "commit_step"
+    assert after_reason(agent, state) == "recover"
 
 
-def test_staged_workflow_selectors_route_to_integrator() -> None:
+def test_staged_workflow_selectors_route_to_final_verifier() -> None:
     state = _staged_state()
     state["solve_state"]["planning_enabled"] = True
-    state["solve_state"]["planning_decision"] = "integrate"
+    state["solve_state"]["planning_decision"] = "verify_complete"
 
-    assert general_after_select_step(state) == "integrator"
-    assert proof_after_select_step(state) == "integrator"
+    assert general_after_select_step(state) == "verify_complete"
+    assert proof_after_select_step(state) == "verify_complete"
 
 
 def test_proof_reason_finalize_path_follows_integrating_state() -> None:
@@ -393,6 +513,8 @@ def test_proof_reason_finalize_path_follows_integrating_state() -> None:
             "planning_decision": "integrate",
             "current_step_id": "",
             "policy_action": "submit_answer",
+            "final_verification_status": "passed",
+            "final_submission_ready": True,
         }
     )
 
@@ -431,8 +553,12 @@ class _ReasonAgent:
             tool_calls=[
                 ModelToolCall(
                     call_id="submit_1",
-                    name="submit_answer",
-                    parsed_arguments={"final_answer": "The premise holds."},
+                    name="submit_step_result",
+                    parsed_arguments={
+                        "step_id": "s1",
+                        "result": "The premise holds.",
+                        "status": "success",
+                    },
                 )
             ]
         )
@@ -448,5 +574,5 @@ def test_staged_reasoning_uses_executor_context_and_step_model() -> None:
 
     assert agent.step_calls == 1
     assert '"context_type": "executor"' in agent.step_prompt
-    assert result["solve_state"]["policy_action"] == "submit_answer"
+    assert result["solve_state"]["policy_action"] == "submit_step_result"
     assert after_reason(agent, result) == "commit_step"

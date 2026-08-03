@@ -35,7 +35,7 @@ def select_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         }
     elif plan.steps and all(step.status == "completed" for step in plan.steps.values()):
         plan.current_step_id = ""
-        decision = "integrate"
+        decision = "verify_complete"
         content = {
             "step_id": "",
             "goal": "",

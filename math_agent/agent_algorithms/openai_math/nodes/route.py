@@ -126,6 +126,20 @@ def build_route(agent: Any, problem: str, parsed: ParsedProblem | None = None) -
 def select_active_tools(agent: Any, route: RouteDecision, parsed: ParsedProblem | None = None) -> list[str]:
     """Expose only the tools relevant to this route through the dispatcher catalog."""
 
+    if not bool(getattr(agent.config, "enable_math_tools", True)):
+        return [
+            name
+            for name in ("solve_code_agent", "solve_local_goal")
+            if agent.tool_dispatcher.has_available_tool(name)
+        ]
+
+    if bool(getattr(agent.config, "code_helper_only", False)):
+        return [
+            name
+            for name in ("solve_code_agent", "solve_local_goal")
+            if agent.tool_dispatcher.has_available_tool(name)
+        ]
+
     if bool(getattr(agent.config, "helper_only", False)):
         return ["solve_local_goal"] if agent.tool_dispatcher.has_available_tool("solve_local_goal") else []
 
@@ -156,7 +170,10 @@ def select_active_tools(agent: Any, route: RouteDecision, parsed: ParsedProblem 
             parsed.domain,
             parsed.answer_type,
         ])
-    selected = agent.tool_dispatcher.active_tool_names(hints, limit=7)
+    # Planning is a graph node, not a normal solving capability.  The planner
+    # runs between context assembly and step selection, so it must never remain
+    # in the executor's native-tool whitelist.
+    selected = agent.tool_dispatcher.active_tool_names(hints, limit=6)
     if agent.tool_dispatcher.has_available_tool("solve_local_goal"):
         selected.append("solve_local_goal")
     return list(dict.fromkeys(selected))[:8]

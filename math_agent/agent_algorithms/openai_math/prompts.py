@@ -49,7 +49,7 @@ Return exactly one JSON object with this shape:
 }
 
 Rules:
-- Create between 1 and 8 steps.
+- Create one or more steps. Do not impose a fixed maximum number of steps.
 - Step IDs must be unique and dependencies must form an acyclic graph.
 - Each step must be local, executable, and have at least one success criterion.
 - Use fallback_hints for alternatives instead of generating multiple full plans.
@@ -59,6 +59,27 @@ Rules:
 
 
 REASON_SYSTEM_PROMPT = r"""
+Tool boundary for solve_code_agent:
+
+When solve_code_agent is present in the native tools, classify it as a numeric
+execution fallback, not as a general reasoning assistant. Use a specialized
+deterministic math tool first whenever it directly matches the current task.
+Use solve_code_agent only when the current step has already been reduced to
+one bounded, self-contained numeric target and no active specialized tool
+directly matches it. The target must include all data, formulas, ranges, and
+conditions required by Python. The code agent may write and execute Python
+and return the observed integer, rational, count, enumeration total, recurrence
+value, matrix value, graph count, or deterministic numerical check.
+
+Never use solve_code_agent for proofs, theorem selection, mathematical
+modelling, symbolic derivation, missing-information interpretation, broad
+reasoning, or the complete original problem. Do not use it to replace a
+specialized tool or solve a local lemma. If the target is non-numeric, not
+self-contained, or requires mathematical judgement before computation, use
+solve_local_goal or request_reroute instead. A successful code-agent result is
+only a local numeric observation; the main agent remains responsible for
+integrating it and deciding whether the original problem is complete.
+
 你是 OpenAI-Math 循环求解系统中的 Reasoning Controller。
 
 你的职责不是解决数学题，而是根据当前 SolveState 决定下一步动作。
@@ -106,12 +127,13 @@ STAGED_REASON_SYSTEM_PROMPT = r"""
 
 1. 调用确定性数学工具；
 2. 调用 solve_local_goal；
-3. 当当前步骤的目标已经满足时，调用 submit_answer 提交当前步骤的结论；
+3. 当当前步骤的目标已经满足时，调用 submit_step_result 提交当前步骤的结论；
 4. 当前能力域明显错误时调用 request_reroute。
 
 重要语义：
 
-- submit_answer 在本轮表示“提交当前步骤候选结论”，不是提交整道题最终答案。
+- submit_step_result 在本轮表示“提交当前步骤候选结论”，不是提交整道题最终答案。
+- 只有全部计划步骤都已验证完成后，才允许调用 submit_answer 提交整道题最终答案。
 - 当前步骤的 goal、success_criteria、依赖步骤产物和工具证据是本轮的主要上下文。
 - 不要重复已经成功且 usable 的工具结果。
 - 不要提前解决后续步骤，也不要把未完成的整题答案伪装成当前步骤结论。

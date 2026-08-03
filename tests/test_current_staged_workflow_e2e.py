@@ -1,0 +1,132 @@
+from __future__ import annotations
+
+import json
+
+from math_agent.agent_algorithms.openai_math.config import AgentConfig
+from math_agent.agent_algorithms.openai_math.solver import OpenAIMathSolver
+
+
+class _CurrentStagedClient:
+    """Offline client matching the current graph-node planner contract."""
+
+    def __init__(self) -> None:
+        self.step_calls = 0
+        self.tool_sets: list[list[str]] = []
+
+    def chat(self, messages, tools=None, **kwargs):
+        del kwargs
+        tools = tools or []
+        names = [item.get("function", {}).get("name") for item in tools]
+        if names:
+            self.tool_sets.append(names)
+        last = messages[-1]
+
+        if last.get("role") == "assistant":
+            return self._response(
+                "[[TYPE_BEGIN]]\ndiscrete mathematics\n[[TYPE_END]]\n"
+                "[[SUBFIELD_CANDIDATES_BEGIN]]\ncombinatorics\n[[SUBFIELD_CANDIDATES_END]]\n"
+                "[[VARIABLES_BEGIN]]\nn\n[[VARIABLES_END]]\n"
+                "[[CONDITIONS_BEGIN]]\nn is positive\n[[CONDITIONS_END]]\n"
+                "[[HARD_CONSTRAINTS_BEGIN]]\nall stated conditions\n[[HARD_CONSTRAINTS_END]]\n"
+                "[[TARGET_BEGIN]]\ncompute the answer\n[[TARGET_END]]\n"
+                "[[DOMAIN_BEGIN]]\ninteger\n[[DOMAIN_END]]\n"
+                "[[ANSWER_TYPE_BEGIN]]\nnumber\n[[ANSWER_TYPE_END]]"
+            )
+
+        if not tools and "Create a staged plan" in str(last.get("content") or ""):
+            return self._response(
+                "Step 1: GOAL: Derive the first fact | "
+                "INPUT: the bounded counting problem | "
+                "EXPECTED_OUTPUT: the first fact is explicit | DEPENDENCIES: none\n"
+                "Step 2: GOAL: Derive the final value | "
+                "INPUT: the first fact from step_1 | "
+                "EXPECTED_OUTPUT: the integer 42 | DEPENDENCIES: step_1\n......."
+            )
+
+        if not tools and '"context_type": "verifier"' in str(last.get("content") or ""):
+            return self._response('{"valid": true, "issues": [], "repair_hint": ""}')
+
+        if not tools and '"context_type": "final_verifier"' in str(last.get("content") or ""):
+            return self._response('{"valid": true, "issues": [], "repair_hint": ""}')
+
+        if not tools and "[[ANSWER_BEGIN]]" in str(last.get("content") or ""):
+            return self._response("[[ANSWER_BEGIN]]\n42\n[[ANSWER_END]]")
+
+        if "submit_step_result" in names:
+            self.step_calls += 1
+            step_id = f"s{self.step_calls}"
+            result = "first verified fact" if step_id == "s1" else "42"
+            return self._tool_response(
+                "submit_step_result",
+                {"step_id": step_id, "result": result, "status": "success"},
+            )
+
+        if names == ["submit_answer"]:
+            return self._tool_response("submit_answer", {"final_answer": "42"})
+
+        raise AssertionError(f"unexpected request tool set: {names}")
+
+    @staticmethod
+    def _response(content: str):
+        return {"choices": [{"message": {"content": content, "tool_calls": []}, "finish_reason": "stop"}]}
+
+    @staticmethod
+    def _tool_response(name: str, arguments: dict):
+        return {
+            "choices": [{
+                "message": {
+                    "content": None,
+                    "tool_calls": [{
+                        "id": f"call_{name}",
+                        "type": "function",
+                        "function": {"name": name, "arguments": json.dumps(arguments)},
+                    }],
+                },
+                "finish_reason": "tool_calls",
+            }]
+        }
+
+
+def test_current_graph_runs_planner_steps_verify_and_integrate() -> None:
+    client = _CurrentStagedClient()
+    solver = OpenAIMathSolver(
+        client,
+        AgentConfig(
+            enable_answer_formatter=False,
+            enable_verifier=False,
+            enable_fallback_reason=False,
+            enable_recover=False,
+            max_reasoning_rounds=3,
+        ),
+    )
+    problem = "A bounded counting problem. " + ("Keep the statement explicit. " * 60)
+    result = solver.solve(problem, {"idx": 0, "session_id": "current-staged-e2e"})
+
+    assert result["final_response"] == "42"
+    events = [item["event_type"] for item in result["event_log"]]
+    assert "plan_created" in events
+    assert events.count("plan_step_committed") == 2
+    assert events.count("step_verification_passed") == 2
+    assert "final_verification_passed" in events
+    assert all("submit_answer" not in names for names in client.tool_sets[:-1])
+    assert client.tool_sets[-1] == ["submit_answer"]
+    assert result["solve_state"]["plan_state"]["steps"]["s1"]["status"] == "completed"
+    assert result["solve_state"]["plan_state"]["steps"]["s2"]["status"] == "completed"
+
+
+def test_current_graph_reaches_answer_formatter_after_integration() -> None:
+    solver = OpenAIMathSolver(
+        _CurrentStagedClient(),
+        AgentConfig(
+            enable_answer_formatter=True,
+            enable_verifier=False,
+            enable_fallback_reason=False,
+            enable_recover=False,
+            max_reasoning_rounds=3,
+        ),
+    )
+    problem = "A bounded counting problem. " + ("Keep the statement explicit. " * 60)
+    result = solver.solve(problem, {"idx": 0, "session_id": "current-staged-formatter"})
+
+    assert result["final_response"] == "42"
+    assert any(item["event_type"] == "answer_formatted" for item in result["event_log"])

@@ -28,6 +28,9 @@ def commit_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
     policy_artifact = state_value(state, "policy_artifact", {}) or {}
     if not isinstance(policy_artifact, dict):
         policy_artifact = {}
+    action_request = state_value(state, "action_request", {}) or {}
+    if not isinstance(action_request, dict):
+        action_request = {}
 
     if step is None:
         return {
@@ -50,6 +53,54 @@ def commit_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         for item in list(policy_artifact.get("conclusions", []) or [])
         if isinstance(item, dict) and str(item.get("content") or "").strip()
     ]
+    # The native submit_step_result contract is the preferred interface in
+    # the merged controller. Convert its single local result into the same
+    # candidate-artifact shape used by the staged workflow.
+    step_result = action_request.get("step_result", {})
+    blocked_submission = False
+    if not conclusions and isinstance(step_result, dict):
+        result_text = str(step_result.get("result") or "").strip()
+        submitted_id = str(step_result.get("step_id") or "").strip()
+        status = str(step_result.get("status") or "").strip().lower()
+        if submitted_id and submitted_id != step_id:
+            return {
+                "solve_state": merge_solve_state(
+                    solve_state,
+                    current_phase="step_commit_failed",
+                    planning_decision="replan",
+                    repair_hint=(
+                        f"submitted step_id {submitted_id!r} does not match "
+                        f"the active step {step_id!r}"
+                    ),
+                ),
+                "trace": [
+                    {
+                        "step": "commit_step",
+                        "event_type": "step_commit_failed",
+                        "content": {
+                            "step_id": step_id,
+                            "submitted_step_id": submitted_id,
+                            "reason": "step_id_mismatch",
+                        },
+                    }
+                ],
+            }
+        if status == "blocked":
+            # A blocked submission is one failed attempt at the current step.
+            # Let verify_step apply the same two-failure policy as any other
+            # candidate instead of jumping directly to replanning.
+            blocked_submission = True
+        if result_text:
+            conclusions = [
+                {
+                    "part_id": 1,
+                    "role": "logical",
+                    "conclusion_type": "logical",
+                    "content": result_text,
+                    "proof": result_text,
+                    "tool_ids": [],
+                }
+            ]
     if not conclusions:
         fallback_content = str(
             state_value(state, "policy_candidate_answer", "")
@@ -81,6 +132,7 @@ def commit_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
             plan_version=plan.version,
             verification={
                 "status": "pending",
+                "submission_status": "blocked" if blocked_submission else "success",
                 "conclusion_id": str(conclusion.get("conclusion_id") or ""),
                 "part_id": conclusion.get("part_id", index),
                 "role": str(conclusion.get("role") or ""),
@@ -132,6 +184,7 @@ def commit_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
                     "artifact_ids": artifact_ids,
                     "artifact_count": len(artifact_ids),
                     "next": "verify_step",
+                    "blocked_submission": blocked_submission,
                 },
             }
         ],

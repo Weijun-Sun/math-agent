@@ -9,7 +9,7 @@ from math_agent.agent_algorithms.openai_math.reasoning import action_parser, con
 from math_agent.mathmcp import protocol as mathmcp_protocol
 from math_agent.schemas.model_response_adapter import ModelResponse
 
-from .reason import active_plan_step_exists, complete_prefilled_json, model_response_trace
+from .reason import complete_prefilled_json, final_submission_ready, model_response_trace
 from .route import select_active_tools
 from ..state import (
     NodeResult,
@@ -36,6 +36,9 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     current_step_id = str(state_value(state, "current_step_id", "") or "").strip()
     staged_reasoning = planning_enabled and bool(current_step_id)
     integrating = _is_integrating_state(state)
+    final_submission = integrating and final_submission_ready(state)
+    if final_submission:
+        active_tools = []
     solve_state = merge_solve_state(
         state.get("solve_state", {}),
         current_phase="proof_reasoning",
@@ -88,13 +91,16 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             math_tools = agent.tool_dispatcher.openai_tools_for_names(active_tools)
         # Fallback is controller-owned and is intentionally hidden from the
         # normal proof-reasoning turn.
-        tools = [
-            *math_tools,
-            *control_tools.control_tool_schemas(["submit_answer", "request_reroute"]),
-        ]
+        control_names = (
+            ["submit_step_result", "request_reroute"]
+            if staged_reasoning
+            else ["submit_answer"]
+            if final_submission
+            else ["request_reroute"]
+        )
+        tools = [*math_tools, *control_tools.control_tool_schemas(control_names)]
         if tools:
             kwargs["tools"] = tools
-            kwargs["tool_choice"] = "required"
         if not tools:
             assistant_prefix = "{\n"
             kwargs["assistant_prefix"] = assistant_prefix
@@ -112,6 +118,10 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         active_tools=active_tools,
         available_tools=agent.tool_dispatcher.available_tool_names(),
         remaining_tool_calls=None,
+        allowed_actions=(
+            ({"call_tools"} if math_tools else set())
+            | set(control_names)
+        ),
     )
     action_data = action_request.to_dict()
     protocol_error = action_error.to_dict() if action_error is not None else {}
@@ -141,7 +151,16 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         }
         for call in action_request.tool_calls
     ] if not protocol_error else []
-    proof_parts = proof_parts_from_conclusions(action_request.conclusions)
+    accepted_final_submission = bool(
+        not protocol_error
+        and policy_action == "submit_answer"
+        and final_submission
+    )
+    proof_parts = (
+        proof_parts_from_conclusions(action_request.conclusions)
+        if accepted_final_submission
+        else []
+    )
     proof_candidate = {
         "round": round_id,
         "source": "proof_reason",
@@ -205,6 +224,12 @@ def after_proof_reason(agent: Any, state: Dict[str, Any]) -> str:
         return "proof_finalize"
 
     if isinstance(action_error, dict) and action_error:
+        if (
+            safe_int(state_value(state, "action_failure_streak", 0), 0) >= 2
+            and bool(state_value(state, "planning_enabled", False))
+            and bool(str(state_value(state, "current_step_id", "") or "").strip())
+        ):
+            return "plan"
         if action_error.get("error_code") == "TOOL_NOT_ACTIVE" and remaining_reroutes > 0:
             return "reroute"
         if action_error.get("error_code") == "TOOL_NOT_FOUND":
@@ -214,12 +239,12 @@ def after_proof_reason(agent: Any, state: Dict[str, Any]) -> str:
     if action == "call_tools":
         pending = list(state_value(state, "pending_tool_requests", []) or [])
         return "execute" if pending else "proof_recover"
+    if action == "submit_step_result":
+        return "commit_step" if str(state_value(state, "current_step_id", "") or "").strip() else "proof_recover"
     if action == "submit_answer":
-        if active_plan_step_exists(state):
-            return "commit_step"
-        if _is_integrating_state(state):
+        if final_submission_ready(state):
             return "proof_finalize"
-        return "proof_precheck" if agent.config.enable_verifier else "proof_finalize"
+        return "proof_recover"
     if action == "request_reroute":
         request = state_value(state, "policy_reroute_request", {}) or {}
         if isinstance(request, dict) and not _reroute_has_global_tool(agent, request):

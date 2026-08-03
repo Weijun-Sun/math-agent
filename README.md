@@ -182,7 +182,7 @@ python main.py `
   --max_rounds 5
 ```
 
-本地默认并发数为 2，可通过环境变量覆盖：
+本地默认并发数为 2，可通过环境变量覆盖。输出 JSON 的 `trace` 默认保存完整事件日志，包含模型请求、工具调用、工具结果和诊断信息：
 
 ```powershell
 $env:LOCAL_MAX_CONCURRENCY = "1"

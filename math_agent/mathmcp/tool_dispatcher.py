@@ -24,6 +24,7 @@ from math_agent.math_tools.tool_catalog import (
 )
 from math_agent.math_tools.tool_manifests import native_tool_for, validate_registry_bindings
 from math_agent.math_tools.basic_common.runtime import run_with_timeout
+from math_agent.mathmcp.code_agent import CodeAgentLLM
 from math_agent.mathmcp.helper_llm import LocalGoalLLM
 
 
@@ -91,12 +92,19 @@ class MathToolDispatcher:
         *,
         helper_llm: LocalGoalLLM | None = None,
         helper_timeout: float = 30.0,
+        code_agent_llm: CodeAgentLLM | None = None,
+        code_agent_timeout: float = 30.0,
+        planner_tool: Any | None = None,
     ) -> None:
         self.timeout = timeout
         self.helper_llm = helper_llm
+        self.code_agent_llm = code_agent_llm
         self.registry = self._build_registry(
             helper_llm=helper_llm,
             helper_timeout=helper_timeout,
+            code_agent_llm=code_agent_llm,
+            code_agent_timeout=code_agent_timeout,
+            planner_tool=planner_tool,
         )
         validate_registry_bindings(self.registry)
         self._result_cache: dict[str, ToolExecutionResult] = {}
@@ -156,7 +164,28 @@ class MathToolDispatcher:
                 cache_key=cache_key,
             )
 
-        result = run_with_timeout(spec.func, kwargs=arguments, timeout=min(self.timeout, spec.timeout_seconds))
+        if spec.reliability == "model_assisted":
+            # Model-assisted tools already own transport timeouts, iteration
+            # budgets, and (for CodeAgent) sandbox execution timeouts. The
+            # SymPy signal/thread timeout wrapper is intended for deterministic
+            # CPU work and can interrupt or hide nested model-call exceptions.
+            try:
+                result = spec.func(**arguments)
+            except Exception as exc:
+                return self._failure(
+                    request_id,
+                    tool_name,
+                    "tool_failed_or_timed_out",
+                    f"model-assisted tool failed: {type(exc).__name__}: {exc}",
+                    retryable=True,
+                    cache_key=cache_key,
+                )
+        else:
+            result = run_with_timeout(
+                spec.func,
+                kwargs=arguments,
+                timeout=min(self.timeout, spec.timeout_seconds),
+            )
         if result is None:
             return self._failure(
                 request_id,
@@ -183,7 +212,16 @@ class MathToolDispatcher:
             cached=False,
             cache_key=cache_key,
         )
-        self._result_cache[cache_key] = deepcopy(execution_result)
+        # Do not cache failed model-assisted calls. A planner/helper/code
+        # agent must be able to make a fresh request after a timeout or an
+        # unparsable response; caching that failure would make retry useless.
+        inner_status = (
+            str(normalized_result.get("status") or "").strip().lower()
+            if isinstance(normalized_result, dict)
+            else ""
+        )
+        if spec.reliability != "model_assisted" or inner_status not in {"failed", "uncertain", "blocked"}:
+            self._result_cache[cache_key] = deepcopy(execution_result)
         return execution_result
 
     def manual_for(self, tool_hints: list[str] | None = None, limit: int = 8) -> list[JsonDict]:
@@ -428,6 +466,17 @@ class MathToolDispatcher:
         manifest_tool = native_tool_for(spec.name)
         if manifest_tool is not None:
             return manifest_tool
+        if spec.name == "plan_solution_steps":
+            # This tool has a deliberately narrow natural-language contract;
+            # do not append the generic SymPy/calculation hint to it.
+            return {
+                "type": "function",
+                "function": {
+                    "name": spec.name,
+                    "description": spec.description,
+                    "parameters": cls._openai_parameters(spec),
+                },
+            }
         description = native_tool_description(
             spec.name,
             spec.description,
@@ -591,6 +640,9 @@ class MathToolDispatcher:
         *,
         helper_llm: LocalGoalLLM | None = None,
         helper_timeout: float = 30.0,
+        code_agent_llm: CodeAgentLLM | None = None,
+        code_agent_timeout: float = 30.0,
+        planner_tool: Any | None = None,
     ) -> dict[str, ToolSpec]:
         specs = [
             ToolSpec("compute_arithmetic", expression_tools.compute_arithmetic, "Exact arithmetic and power calculation.", ("expression", "arithmetic", "sympy_calculus")),
@@ -645,15 +697,101 @@ class MathToolDispatcher:
             ToolSpec("residue_at", complex_tools.residue_at, "Compute a complex residue.", ("complex", "residue", "sympy_residue")),
         ]
         registry = {spec.name: spec for spec in specs}
+        if planner_tool is not None:
+            registry["plan_solution_steps"] = ToolSpec(
+                name="plan_solution_steps",
+                func=planner_tool.plan_solution_steps,
+                description=(
+                    "Planning only. Generate a candidate sequence of unresolved mathematical "
+                    "subtasks for the supplied original problem. Use this tool at the start of "
+                    "solving or when the current route is blocked and a new complete path is "
+                    "needed. Each returned step must be one bounded subtask. This tool does not "
+                    "solve any step, calculate values, prove claims, verify results, choose or "
+                    "call mathematical tools, or submit a final answer. Every step must include "
+                    "a concrete GOAL naming one operation, an INPUT containing the exact "
+                    "expressions/variables/conditions, an EXPECTED_OUTPUT naming one checkable "
+                    "local result, and DEPENDENCIES containing only earlier step IDs. Vague "
+                    "tasks such as analyze the problem, study properties, build a model, or "
+                    "verify the result are rejected. Do not ask it to execute the problem or "
+                    "return the answer; only request a candidate step plan."
+                ),
+                tags=("planning", "step_planning", "route_planning"),
+                domains=("mathematics",),
+                operations=("plan_steps",),
+                input_schema={
+                    "problem": {
+                        "annotation": "str",
+                        "required": True,
+                        "description": (
+                            "The complete original mathematics problem to plan. Preserve all "
+                            "conditions, definitions, domains, constraints, and requested output. "
+                            "Do not replace it with a vague topic label."
+                        ),
+                    },
+                    "problem_spec": {
+                        "annotation": "str",
+                        "required": False,
+                        "default": "",
+                        "description": (
+                            "Optional structured problem interpretation as text or a JSON string. "
+                            "Use only extracted facts; do not add a solution or conclusion."
+                        ),
+                    },
+                    "completed_steps": {
+                        "annotation": "str",
+                        "required": False,
+                        "default": "",
+                        "description": (
+                            "Optional JSON string listing reusable completed local steps. Include "
+                            "only accepted step_id, goal, input, and result records."
+                        ),
+                    },
+                    "failed_steps": {
+                        "annotation": "str",
+                        "required": False,
+                        "default": "",
+                        "description": (
+                            "Optional JSON string listing blocked or failed steps and the reason "
+                            "they failed. Use this only when requesting a replacement path."
+                        ),
+                    },
+                    "replan_reason": {
+                        "annotation": "str",
+                        "required": False,
+                        "default": "",
+                        "description": (
+                            "Optional concise reason the previous path is unusable. Leave empty "
+                            "for the first plan. Request a new complete path, not a patch to one "
+                            "future step."
+                        ),
+                    },
+                    "session_id": {
+                        "annotation": "str",
+                        "required": False,
+                        "default": "",
+                        "description": (
+                            "Optional solving-session identifier. Reuse the same value for a "
+                            "replan so the planner can continue its own isolated conversation."
+                        ),
+                    },
+                },
+                output_type="candidate_step_plan",
+                reliability="model_assisted",
+                timeout_seconds=120.0,
+                cost_level="high",
+            )
         if helper_llm is not None:
             registry["solve_local_goal"] = ToolSpec(
                 name="solve_local_goal",
                 func=helper_llm.solve_local_goal,
                 description=(
                     "Use an independent math helper to solve one bounded, self-contained "
-                    "local subproblem. Provide only the single goal needed at the current "
-                    "stage. Do not pass the full original problem or ask the helper to "
-                    "solve or submit the entire problem."
+                    "local subproblem. The helper has exactly two internal tools: it may "
+                    "call solve_code_agent for all numerical work, then call "
+                    "submit_local_result; or it may submit a genuinely non-numeric local "
+                    "conclusion directly. Provide only the single goal needed at the "
+                    "current stage. Do not pass the full original problem or ask the "
+                    "helper to solve or submit the entire problem."
                 ),
                 tags=("helper_llm", "local_reasoning", "subproblem", "fallback"),
                 domains=("mathematics",),
@@ -665,8 +803,10 @@ class MathToolDispatcher:
                         "description": (
                             "The one and only local mathematical goal for the helper. It must be "
                             "self-contained and state all required expressions, variables, domains, "
-                            "conditions, and the specific task. Do not copy the full original problem "
-                            "or combine multiple consecutive subproblems."
+                            "conditions, and the specific task. If any numerical work is needed, "
+                            "the helper must delegate that work to its solve_code_agent tool. Do "
+                            "not copy the full original problem or combine multiple consecutive "
+                            "subproblems."
                         ),
                     },
                     "context": {
@@ -685,13 +825,84 @@ class MathToolDispatcher:
                             "The exact form and required contents of the local conclusion. For example: "
                             "\"return the bound and its conditions\", \"return the minimum integer with key "
                             "justification\", or \"return a lemma that can be used in the next step\". "
-                            "Do not request the final answer to the entire problem."
+                            "For numeric goals, request the numeric value produced by the code tool. Do "
+                            "not request the final answer to the entire problem."
                         ),
                     },
                 },
                 output_type="local_mathematical_result",
                 reliability="model_assisted",
                 timeout_seconds=max(1.0, float(helper_timeout)),
+                cost_level="high",
+            )
+        if code_agent_llm is not None:
+            registry["solve_code_agent"] = ToolSpec(
+                name="solve_code_agent",
+                func=code_agent_llm.solve_code_agent,
+                description=(
+                    "Use solve_code_agent only as a narrow numeric execution fallback. "
+                    "The main agent must first reduce the current work to one bounded, "
+                    "self-contained numeric target with all data, formulas, ranges, and "
+                    "conditions supplied. A direct specialized deterministic math tool "
+                    "always has priority; do not use this tool when such a tool matches. "
+                    "Use this tool only for an integer or rational value, finite count or "
+                    "enumeration, dynamic-programming or recurrence value, matrix numeric "
+                    "value, graph count, or deterministic numerical check that Python can "
+                    "actually compute. It writes and executes Python and returns the "
+                    "observed local numeric result. It does not choose a model or method, "
+                    "perform proofs, select theorems, derive symbolic formulas, interpret "
+                    "underspecified goals, reason broadly, or solve the complete original "
+                    "problem."
+                ),
+                tags=("code_agent", "python", "numeric_computation", "fallback"),
+                domains=("mathematics",),
+                operations=("numeric_computation", "finite_enumeration", "exact_count"),
+                input_schema={
+                    "local_goal": {
+                        "annotation": "str",
+                        "required": True,
+                        "description": (
+                            "The one local numeric computation to perform. It must be "
+                            "self-contained and include all variables, ranges, formulas, "
+                            "finite sets, matrices, graph definitions, recurrence data, "
+                            "and boundary conditions needed by Python code. State one "
+                            "numeric target only. Do not pass a proof task, a modelling "
+                            "task, an underspecified request, or the full original problem."
+                        ),
+                    },
+                    "context": {
+                        "annotation": "str",
+                        "required": True,
+                        "description": (
+                            "Minimum local background for the numeric computation. Include "
+                            "only definitions and already accepted facts required to run "
+                            "the computation. Do not ask the code agent to infer missing "
+                            "mathematics. If no extra context is needed, write \"none\"."
+                        ),
+                    },
+                    "expected_output": {
+                        "annotation": "str",
+                        "required": True,
+                        "description": (
+                            "The exact numeric result format required, such as an integer "
+                            "count, rational expectation, determinant, number of spanning "
+                            "trees, or finite enumeration total. It must describe one "
+                            "local result, not the final answer to the original problem."
+                        ),
+                    },
+                    "constraints": {
+                        "annotation": "str",
+                        "required": False,
+                        "description": (
+                            "Optional computational constraints: exact arithmetic, maximum "
+                            "enumeration size, allowed libraries, timeout expectation, or "
+                            "whether approximate numeric output is acceptable."
+                        ),
+                    },
+                },
+                output_type="local_numeric_code_result",
+                reliability="model_assisted",
+                timeout_seconds=max(1.0, float(code_agent_timeout)),
                 cost_level="high",
             )
         for name, formula_spec in build_formula_catalog().items():

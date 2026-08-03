@@ -8,6 +8,7 @@ from typing import Any, Callable
 CONTROL_TOOL_NAMES = frozenset(
     {
         "submit_answer",
+        "submit_step_result",
         "request_reroute",
         "handoff_to_fallback",
     }
@@ -35,6 +36,31 @@ def submit_answer(final_answer: str, tool_ids: list[str] | None = None) -> dict[
                 "depends_on": [],
             }
         ],
+        "reroute": None,
+    }
+
+
+def submit_step_result(step_id: str, result: str, status: str) -> dict[str, Any]:
+    """Commit the result of exactly the currently exposed planned step."""
+
+    current_step_id = str(step_id or "").strip()
+    local_result = str(result or "").strip()
+    local_status = str(status or "").strip().lower()
+    if not current_step_id:
+        raise ValueError("step_id must identify the currently exposed planned step")
+    if not local_result:
+        raise ValueError("result must be a non-empty local conclusion")
+    if local_status not in {"success", "blocked"}:
+        raise ValueError("status must be success or blocked")
+    return {
+        "action": "submit_step_result",
+        "tool_calls": [],
+        "conclusions": [],
+        "step_result": {
+            "step_id": current_step_id,
+            "result": local_result,
+            "status": local_status,
+        },
         "reroute": None,
     }
 
@@ -83,6 +109,40 @@ def handoff_to_fallback(reason: str, current_progress: str = "") -> dict[str, An
 
 
 _CONTROL_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (
+    {
+        "type": "function",
+        "function": {
+            "name": "submit_step_result",
+            "description": (
+                "Trigger this only after the currently exposed current_step is solved. Commit "
+                "exactly that step by copying its exact step_id. Use success only when the "
+                "step has a reusable local conclusion; use blocked only when the current path "
+                "or prerequisites cannot complete it and a new complete plan is needed. "
+                "Forbidden: a future or completed step, a final answer, multiple steps, or "
+                "the full solution path."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "step_id": {
+                        "type": "string",
+                        "description": "The exact step_id shown in current_step. Never use a future, completed, or guessed step ID.",
+                    },
+                    "result": {
+                        "type": "string",
+                        "description": "The reusable local conclusion for only the current step, including necessary formulas or conditions.",
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": ["success", "blocked"],
+                        "description": "success means the current step is complete; blocked requests a new complete plan.",
+                    },
+                },
+                "required": ["step_id", "result", "status"],
+                "additionalProperties": False,
+            },
+        },
+    },
     {
         "type": "function",
         "function": {
@@ -197,6 +257,7 @@ def _clean_string_list(values: list[str] | None) -> list[str]:
 
 _CONTROL_TOOL_HANDLERS: dict[str, Callable[..., dict[str, Any]]] = {
     "submit_answer": submit_answer,
+    "submit_step_result": submit_step_result,
     "request_reroute": request_reroute,
     "handoff_to_fallback": handoff_to_fallback,
 }
@@ -210,4 +271,5 @@ __all__ = [
     "is_control_tool",
     "request_reroute",
     "submit_answer",
+    "submit_step_result",
 ]

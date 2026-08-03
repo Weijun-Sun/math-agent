@@ -8,7 +8,6 @@ from langgraph.graph import END, START, StateGraph
 from ..nodes import context as node_context
 from ..nodes import commit_step as node_commit_step
 from ..nodes import execute as node_execute
-from ..nodes import integrate as node_integrate
 from ..nodes import plan as node_plan
 from ..nodes import proof_fallback as node_proof_fallback
 from ..nodes import proof_finalize as node_proof_finalize
@@ -17,6 +16,7 @@ from ..nodes import proof_reason as node_proof_reason
 from ..nodes import proof_recover as node_proof_recover
 from ..nodes import proof_verify as node_proof_verify
 from ..nodes import select_step as node_select_step
+from ..nodes import verify_complete as node_verify_complete
 from ..nodes import verify_step as node_verify_step
 from ..nodes import route as node_route
 from ..state import OpenAIMathGraphState
@@ -42,7 +42,7 @@ def build_proof_workflow(agent: Any):
     graph.add_node("execute", _logged_node(agent, "execute", node_execute.execute_node))
     graph.add_node("commit_step", _logged_node(agent, "commit_step", node_commit_step.commit_step_node))
     graph.add_node("verify_step", _logged_node(agent, "verify_step", node_verify_step.verify_step_node))
-    graph.add_node("integrator", _logged_node(agent, "integrator", node_integrate.integrate_node))
+    graph.add_node("verify_complete", _logged_node(agent, "verify_complete", node_verify_complete.verify_complete_node))
     graph.add_node("proof_reroute", _logged_node(agent, "proof_reroute", node_proof_recover.proof_reroute_node))
     graph.add_node("proof_precheck", _logged_node(agent, "proof_precheck", node_proof_precheck.proof_precheck_node))
     graph.add_node("proof_verify", _logged_node(agent, "proof_verify", node_proof_verify.proof_verify_node))
@@ -67,7 +67,7 @@ def build_proof_workflow(agent: Any):
         _after_select_step,
         {
             "proof_reason": "proof_reason",
-            "integrator": "integrator",
+            "verify_complete": "verify_complete",
             "plan": "plan",
         },
     )
@@ -82,6 +82,7 @@ def build_proof_workflow(agent: Any):
             "proof_recover": recover_destination,
             "proof_fallback": "proof_fallback",
             "proof_finalize": "proof_finalize",
+            "plan": "plan",
         },
     )
     graph.add_edge("execute", "proof_reason")
@@ -91,15 +92,20 @@ def build_proof_workflow(agent: Any):
         lambda state: node_verify_step.after_step_verification(agent, state),
         {
             "select_step": "select_step",
+            "verify_complete": "verify_complete",
             "plan": "plan",
             "fallback_reason": "proof_fallback",
             "finalize": "proof_finalize",
         },
     )
     graph.add_conditional_edges(
-        "integrator",
-        lambda state: "proof_finalize",
-        {"proof_finalize": "proof_finalize"},
+        "verify_complete",
+        lambda state: node_verify_complete.after_verify_complete(agent, state),
+        {
+            "reason": "proof_reason",
+            "verify_complete": "verify_complete",
+            "plan": "plan",
+        },
     )
     graph.add_edge("proof_reroute", "proof_reason")
     graph.add_conditional_edges(
@@ -141,8 +147,8 @@ def _after_plan(state: OpenAIMathGraphState) -> str:
 def _after_select_step(state: OpenAIMathGraphState) -> str:
     solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
     decision = str(solve_state.get("planning_decision", "") or "").strip().lower()
-    if decision == "integrate":
-        return "integrator"
+    if decision == "verify_complete":
+        return "verify_complete"
     if decision == "replan":
         return "plan"
     return "proof_reason"

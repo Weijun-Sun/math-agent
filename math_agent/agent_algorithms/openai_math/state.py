@@ -43,6 +43,10 @@ def string_list(value: Any) -> list[str]:
 def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[str, Any]:
     max_reroutes = safe_int(metadata.get("max_reroutes"), 0)
     max_reasoning_rounds = safe_int(metadata.get("max_reasoning_rounds"), 10)
+    max_total_reasoning_rounds = safe_int(
+        metadata.get("max_total_reasoning_rounds"),
+        max(100, max_reasoning_rounds * 10),
+    )
     max_replans = safe_int(metadata.get("max_replans"), 3)
     return {
         "protocol_version": mathmcp_protocol.PROTOCOL_VERSION,
@@ -55,15 +59,23 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "active_tools": [],
         "loaded_tools": [],
         "loaded_skills": [],
+        "planning_requested": bool(metadata.get("planning_requested", False)),
+        "planning_enabled": False,
         "plan_state": empty_plan_state(),
         "plan_version": 0,
+        "plan_status": "pending",
+        "P_solving_steps": [],
         "current_step_id": "",
         "verification_pending_step_id": "",
         "verification_pending_artifact_ids": [],
         "step_verification_status": "pending",
+        "final_verification_status": "pending",
+        "final_submission_ready": False,
+        "final_verification_failures": 0,
         "replan_requested": False,
         "working_memory": {},
         "failure_ledger": [],
+        "step_verification_failures": {},
         "context_version": 0,
         "tool_evidence": {},
         "conclusions": {},
@@ -79,7 +91,14 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "unresolved_obligations": [],
         "used_tool_calls": 0,
         "used_reasoning_rounds": 0,
+        "model_request_failures": 0,
         "max_reasoning_rounds": max_reasoning_rounds,
+        "max_model_request_failures": safe_int(
+            metadata.get("max_model_request_failures"), 2
+        ),
+        "step_reasoning_rounds": {},
+        "step_verifier_protocol_failures": {},
+        "max_total_reasoning_rounds": max_total_reasoning_rounds,
         "max_replans": max_replans,
         "max_reroutes": max_reroutes,
         "used_reroutes": 0,
@@ -91,6 +110,7 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "remaining_budget": {
             "reroutes": max_reroutes,
             "reasoning_rounds": max_reasoning_rounds,
+            "total_reasoning_rounds": max_total_reasoning_rounds,
             "replans": max_replans,
         },
         "conversation_messages": [],
@@ -312,11 +332,22 @@ def refresh_remaining_budget(solve_state: Dict[str, Any]) -> Dict[str, Any]:
     remaining = dict(refreshed.get("remaining_budget", {}) or {})
     for key, max_key, used_key in (
         ("reroutes", "max_reroutes", "used_reroutes"),
-        ("reasoning_rounds", "max_reasoning_rounds", "used_reasoning_rounds"),
         ("replans", "max_replans", "used_replans"),
     ):
         if max_key in refreshed:
             remaining[key] = max(0, safe_int(refreshed.get(max_key), 0) - safe_int(refreshed.get(used_key), 0))
+    current_step_id = str(refreshed.get("current_step_id") or "").strip()
+    step_rounds = refreshed.get("step_reasoning_rounds", {}) or {}
+    step_used = safe_int(step_rounds.get(current_step_id), 0) if isinstance(step_rounds, dict) and current_step_id else 0
+    remaining["reasoning_rounds"] = max(
+        0,
+        safe_int(refreshed.get("max_reasoning_rounds"), 0) - step_used,
+    )
+    remaining["total_reasoning_rounds"] = max(
+        0,
+        safe_int(refreshed.get("max_total_reasoning_rounds"), 0)
+        - safe_int(refreshed.get("used_reasoning_rounds"), 0),
+    )
     refreshed["remaining_budget"] = remaining
     return refreshed
 

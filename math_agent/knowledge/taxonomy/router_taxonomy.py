@@ -620,7 +620,8 @@ def normalize_subfield(value: str, subject: str | None = None) -> str:
     for spec in candidates:
         if spec.subfield.lower() in text:
             return spec.subfield
-        if any(label.lower() in text for label in spec.labels):
+        labels = getattr(spec, "labels", ())
+        if any(str(label).lower() in text for label in labels):
             return spec.subfield
         if any(re.search(pattern, text, flags=re.IGNORECASE) for pattern in _subfield_patterns(spec)):
             return spec.subfield

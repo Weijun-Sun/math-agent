@@ -3,12 +3,27 @@
 from __future__ import annotations
 
 from copy import deepcopy
+import json
 from typing import Any
 
+from math_agent.request_contract import build_chat_request, request_summary
+from math_agent.mathmcp.code_agent import CodeAgentLLM, solve_code_agent_tool_schema
 from math_agent.schemas.model_response_adapter import normalize_model_response
 
 
 LOCAL_HELPER_PROMPT = r"""
+Tool boundary:
+
+You are a local mathematical reasoner. You may use submit_local_result to
+return one local conclusion. If the local goal requires any numerical work,
+including arithmetic, counting, enumeration, probability values, recurrence
+evaluation, matrix computation, or numerical comparison, you must first call
+solve_code_agent. Numerical work must not be performed mentally or written in
+the response. After a successful code-agent result, use that result without
+recomputing it and call submit_local_result. For a genuinely non-numeric local
+lemma or classification, submit the local conclusion directly. Neither tool
+may be used to solve the complete original problem.
+
 你是 OpenAI-Math 系统中的局部数学推理助手（Local Reasoner）。
 
 你的唯一任务：
@@ -116,7 +131,7 @@ def _parse_local_result(response: Any) -> dict[str, str]:
 
 
 class LocalGoalLLM:
-    """Wrap the injected chat client as a non-recursive local-goal solver."""
+    """Wrap the helper client and its private code-computation subagent."""
 
     def __init__(
         self,
@@ -124,12 +139,20 @@ class LocalGoalLLM:
         *,
         max_tokens: int = 2048,
         temperature: float = 0.2,
+        code_agent_llm: CodeAgentLLM | None = None,
+        max_iterations: int = 4,
+        thinking_mode: bool = False,
     ) -> None:
         if not callable(getattr(client, "chat", None)):
             raise TypeError("LocalGoalLLM requires a client with a callable chat() method.")
         self.client = client
         self.max_tokens = max(1, int(max_tokens))
         self.temperature = float(temperature)
+        self.code_agent_llm = code_agent_llm
+        self.max_iterations = max(1, int(max_iterations))
+        self.thinking_mode = bool(thinking_mode)
+        self.request_history: list[dict[str, Any]] = []
+        self.last_request_summary: dict[str, Any] = {}
 
     def solve_local_goal(
         self,
@@ -148,17 +171,133 @@ class LocalGoalLLM:
             f"Necessary local context:\n{str(context or '').strip() or 'none'}\n\n"
             f"Expected result form:\n{str(expected_output or '').strip() or 'local mathematical conclusion'}"
         )
-        response = self.client.chat(
-            messages=[
-                {"role": "system", "content": LOCAL_HELPER_PROMPT.strip()},
-                {"role": "user", "content": prompt},
-            ],
-            tools=[local_result_tool_schema()],
-            tool_choice="required",
-            temperature=self.temperature,
-            max_tokens=self.max_tokens,
-        )
-        return _parse_local_result(response)
+        messages: list[dict[str, Any]] = [
+            {"role": "system", "content": LOCAL_HELPER_PROMPT.strip()},
+            {"role": "user", "content": prompt},
+        ]
+        code_was_successful = False
+
+        for _ in range(self.max_iterations):
+            tools = [local_result_tool_schema()]
+            if self.code_agent_llm is not None and not code_was_successful:
+                tools = [solve_code_agent_tool_schema(), local_result_tool_schema()]
+
+            request = build_chat_request(
+                messages,
+                tools=tools,
+                temperature=self.temperature,
+                max_tokens=self.max_tokens,
+                thinking_mode=self.thinking_mode,
+            )
+            request_meta = request_summary(request)
+            self.last_request_summary = request_meta
+            self.request_history.append(dict(request_meta))
+            response = self.client.chat(**request)
+            normalized = normalize_model_response(response)
+            if len(normalized.tool_calls) != 1:
+                messages.append(_assistant_message(normalized))
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            "Return exactly one native tool call. Use solve_code_agent for "
+                            "numeric work, otherwise use submit_local_result."
+                        ),
+                    }
+                )
+                continue
+
+            call = normalized.tool_calls[0]
+            messages.append(_assistant_message(normalized))
+            if call.argument_parse_error is not None:
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": "Fix the tool arguments and call exactly one available tool.",
+                    }
+                )
+                continue
+
+            if call.name == "solve_code_agent":
+                if self.code_agent_llm is None:
+                    messages.append(
+                        {
+                            "role": "user",
+                            "content": "The code tool is unavailable. Submit uncertain.",
+                        }
+                    )
+                    continue
+                arguments = call.parsed_arguments
+                try:
+                    code_result = self.code_agent_llm.solve_code_agent(
+                        local_goal=str(arguments.get("local_goal") or ""),
+                        context=str(arguments.get("context") or ""),
+                        expected_output=str(
+                            arguments.get("expected_output") or "computed local result"
+                        ),
+                        constraints=str(arguments.get("constraints") or ""),
+                    )
+                except Exception as exc:
+                    code_result = {
+                        "status": "failed",
+                        "result": f"code agent error: {type(exc).__name__}: {exc}",
+                    }
+                code_was_successful = (
+                    str(code_result.get("status") or "").lower() == "success"
+                )
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": call.call_id,
+                        "name": "solve_code_agent",
+                        "content": json.dumps(code_result, ensure_ascii=False, default=str),
+                    }
+                )
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            "Use the code-agent output as the only source for numeric values. "
+                            "Do not recompute. Now call submit_local_result with the local "
+                            "conclusion, or submit uncertain if the computation failed."
+                        ),
+                    }
+                )
+                continue
+
+            if call.name == "submit_local_result":
+                return _parse_local_result(normalized)
+
+            messages.append(
+                {
+                    "role": "user",
+                    "content": "Use only solve_code_agent or submit_local_result.",
+                }
+            )
+
+        raise RuntimeError("local helper did not submit a result within its iteration budget")
+
+
+def _assistant_message(response: Any) -> dict[str, Any]:
+    normalized = normalize_model_response(response)
+    message: dict[str, Any] = {
+        "role": "assistant",
+        "content": str(normalized.content or "")[:1200],
+    }
+    if normalized.tool_calls:
+        message["tool_calls"] = [
+            {
+                "id": call.call_id,
+                "type": call.tool_type or "function",
+                "function": {
+                    "name": call.name,
+                    "arguments": call.raw_arguments
+                    or json.dumps(call.parsed_arguments, ensure_ascii=False),
+                },
+            }
+            for call in normalized.tool_calls
+        ]
+    return message
 
 
 __all__ = [

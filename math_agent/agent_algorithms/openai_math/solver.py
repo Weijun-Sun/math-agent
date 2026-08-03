@@ -93,7 +93,12 @@ class OpenAIMathSolver:
         runtime_limits = dict(metadata)
         runtime_limits.setdefault("max_reroutes", 1)
         runtime_limits.setdefault("max_reasoning_rounds", self.config.max_reasoning_rounds)
+        runtime_limits.setdefault(
+            "max_model_request_failures",
+            self.config.max_model_request_failures,
+        )
         runtime_limits.setdefault("max_replans", self.config.max_replans)
+        runtime_limits.setdefault("planning_requested", self.config.enable_planning)
         return {
             "problem": problem,
             "metadata": dict(metadata),

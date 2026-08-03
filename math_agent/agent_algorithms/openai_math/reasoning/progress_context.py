@@ -187,6 +187,8 @@ def build_message_context(
 
     raw_progress = solve_state.get("solve_progress", []) or []
     progress_items = [item for item in raw_progress if isinstance(item, dict)] if isinstance(raw_progress, list) else []
+    if not progress_items:
+        progress_items = _progress_from_tool_evidence(solve_state.get("tool_evidence", {}))
     recent_items = progress_items[-max(0, int(recent_limit)):]
     route_history = _compact_route_history(solve_state.get("route_history", []) or [])
 
@@ -255,6 +257,8 @@ def build_message_context(
         }
         for index, item in enumerate(recent_items, start=max(1, len(progress_items) - len(recent_items) + 1))
     ]
+    solving_steps = _compact_solving_steps(solve_state, progress_items)
+    recent_rounds = _recent_rounds(progress_items, limit=2)
     return {
         "Q_original": {
             "problem": str(raw_problem),
@@ -262,8 +266,94 @@ def build_message_context(
         },
         "S_skill": skill_payload,
         "M_compact": compact_state,
-        "R_recent": recent,
+        "P_solving_steps": solving_steps,
+        "R_recent": {"rounds": recent_rounds},
     }
+
+
+def _compact_solving_steps(
+    solve_state: dict[str, Any],
+    progress_items: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Expose only durable successful conclusions in the four-field form."""
+
+    explicit = solve_state.get("P_solving_steps", [])
+    if isinstance(explicit, list) and explicit:
+        return [
+            {
+                "step_id": item.get("step_id", ""),
+                "goal": str(item.get("goal") or ""),
+                "input": str(item.get("input") or ""),
+                "result": str(item.get("result") or ""),
+            }
+            for item in explicit
+            if isinstance(item, dict) and str(item.get("result") or "").strip()
+        ]
+    return [
+        {
+            "step_id": item.get("step", ""),
+            "goal": str(item.get("goal") or item.get("subproblem") or ""),
+            "input": str(item.get("input") or ""),
+            "result": str(item.get("result") or ""),
+        }
+        for item in progress_items
+        if isinstance(item, dict)
+        and bool(item.get("usable"))
+        and str(item.get("result") or "").strip()
+    ]
+
+
+def _progress_from_tool_evidence(value: Any) -> list[dict[str, Any]]:
+    """Project legacy tool evidence into the compact recent-step shape."""
+
+    records = value if isinstance(value, dict) else {}
+    items: list[dict[str, Any]] = []
+    for index, record in enumerate(records.values(), start=1):
+        if not isinstance(record, dict):
+            continue
+        source = record.get("source", {})
+        tool_name = str(source.get("name") or "") if isinstance(source, dict) else ""
+        raw_result = record.get("result")
+        result_status = str(record.get("result_status") or "").strip().lower()
+        result_text = raw_result
+        if isinstance(raw_result, dict) and "result" in raw_result:
+            result_status = result_status or str(raw_result.get("status") or "").strip().lower()
+            result_text = raw_result.get("result")
+        items.append(
+            {
+                "step": index,
+                "round_id": index,
+                "goal": str(record.get("subproblem") or tool_name),
+                "input": str(record.get("subproblem") or ""),
+                "result": str(result_text or ""),
+                "status": str(record.get("status") or ""),
+                "result_status": result_status,
+                "usable": bool(record.get("usable")),
+                "error": str(record.get("error") or ""),
+            }
+        )
+    return items
+
+
+def _recent_rounds(progress_items: list[dict[str, Any]], limit: int = 2) -> list[dict[str, Any]]:
+    grouped: dict[int, list[dict[str, Any]]] = {}
+    for item in progress_items:
+        if not isinstance(item, dict):
+            continue
+        round_id = _safe_int(item.get("round_id"), _safe_int(item.get("step"), 0))
+        grouped.setdefault(round_id, []).append(
+            {
+                "status": item.get("status", ""),
+                "result_status": item.get("result_status", ""),
+                "usable": bool(item.get("usable", False)),
+                "result": item.get("result", ""),
+                "error": item.get("error", ""),
+            }
+        )
+    return [
+        {"round_id": round_id, "steps": grouped[round_id]}
+        for round_id in sorted(grouped)[-max(0, int(limit)):]
+    ]
 
 
 def build_planner_context(
@@ -349,6 +439,7 @@ def build_executor_context(
         },
         "S_route": _compact_route_dict(solve_state.get("route", {})),
         "P_current_step": _compact_step(step),
+        "P_solving_steps": _compact_verified_steps(plan, limit=24),
         "K_dependency_artifacts": [
             _compact_artifact(artifact)
             for artifact in dependency_artifacts[:8]
@@ -470,6 +561,43 @@ def build_integrator_context(
     }
 
 
+def build_final_verifier_context(state: dict[str, Any]) -> dict[str, Any]:
+    """Build the narrow context used to decide whether final submission may open."""
+
+    solve_state = _solve_state(state)
+    plan = plan_state_from_dict(solve_state.get("plan_state"))
+    return {
+        "context_type": "final_verifier",
+        "Q_problem": {
+            "problem": _clip(state.get("problem") or solve_state.get("problem"), 10000),
+            "parsed": _compact_parsed_dict(solve_state.get("parsed", {})),
+            "hard_constraints": [
+                _clip(item, 800)
+                for item in list(solve_state.get("hard_constraints", []) or [])
+            ],
+        },
+        "P_plan_steps": [
+            _compact_step(step)
+            for step in plan.steps.values()
+        ],
+        "P_solving_steps": [
+            {
+                "step_id": item.get("step_id", ""),
+                "goal": _clip(item.get("goal"), 1200),
+                "input": _clip(item.get("input"), 1200),
+                "result": _clip(item.get("result"), 3000),
+            }
+            for item in list(solve_state.get("P_solving_steps", []) or [])
+            if isinstance(item, dict)
+        ],
+        "K_verified_artifacts": _compact_plan_artifacts(
+            plan,
+            statuses={"verified"},
+            limit=32,
+        ),
+    }
+
+
 def _solve_state(state: dict[str, Any]) -> dict[str, Any]:
     value = state.get("solve_state", {}) if isinstance(state, dict) else {}
     return value if isinstance(value, dict) else {}
@@ -583,6 +711,36 @@ def _compact_plan_artifacts(
         if artifact.status in statuses
     ]
     return artifacts[-max(0, int(limit)):]
+
+
+def _compact_verified_steps(plan: PlanState, *, limit: int) -> list[dict[str, Any]]:
+    """Expose durable results from completed steps to the next executor turn."""
+
+    completed: list[dict[str, Any]] = []
+    for step in plan.steps.values():
+        if step.status != "completed":
+            continue
+        artifacts = [
+            artifact
+            for artifact in plan.artifacts.values()
+            if artifact.status == "verified" and artifact.source_step == step.step_id
+        ]
+        if not artifacts:
+            continue
+        payload = _compact_step(step)
+        payload.update(
+            {
+                "status": "verified",
+                "result": "\n".join(
+                    _clip(artifact.content, 1800) for artifact in artifacts if artifact.content
+                ),
+                "artifact_ids": [
+                    _clip(artifact.artifact_id, 100) for artifact in artifacts
+                ],
+            }
+        )
+        completed.append(payload)
+    return completed[-max(0, int(limit)):]
 
 
 def _compact_plan_state(
@@ -829,6 +987,7 @@ __all__ = [
     "build_message_context",
     "build_executor_context",
     "build_integrator_context",
+    "build_final_verifier_context",
     "build_planner_context",
     "build_verifier_context",
     "diagnostics",
