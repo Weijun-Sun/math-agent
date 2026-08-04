@@ -16,6 +16,9 @@ if str(ROOT) not in sys.path:
 from llm_client import InternChatClient
 from math_agent.agent_algorithms.openai_math.bootstrap import build_environment
 from math_agent.agent_algorithms.openai_math.config import AgentConfig
+from math_agent.agent_algorithms.openai_math.planning.step_planner import (
+    build_step_planner_prompt,
+)
 from math_agent.agent_algorithms.openai_math.reasoning import control_tools
 
 
@@ -84,9 +87,7 @@ def main() -> int:
         code_agent_max_tokens=16000,
         answer_formatter_max_tokens=2048,
         answer_formatter_thinking_mode=False,
-        planner_enable_thinking=False,
-        helper_thinking_mode=False,
-        code_agent_thinking_mode=False,
+        planner_thinking_mode=False,
     )
     env = build_environment(client, config)
     problem = "Compute the number of integers in {1, 2, 3, 4} that are even."
@@ -102,18 +103,24 @@ def main() -> int:
         ),
         (
             "planner",
-            lambda: env.step_planner_tool.plan_solution_steps(
-                problem=problem,
-                session_id="request-contract-planner-probe",
+            lambda: env.openai_planner_llm(
+                build_step_planner_prompt(
+                    problem=problem,
+                    problem_spec={},
+                    mode="initial",
+                ),
+                temperature=config.planner_temperature,
+                max_tokens=config.planner_max_tokens,
+                thinking_mode=config.planner_thinking_mode,
             ),
-            env.openai_step_planner_llm,
+            env.openai_planner_llm,
         ),
         (
             "reasoner",
             lambda: env.openai_reason_llm(
                 "Submit the final answer 2 using the available native tool.",
                 tools=control_tools.control_tool_schemas(["submit_answer"]),
-                tool_choice={"type": "function", "function": {"name": "submit_answer"}},
+                tool_choice="required",
                 temperature=config.policy_temperature,
                 max_tokens=config.reason_max_tokens,
             ),
@@ -170,7 +177,7 @@ def main() -> int:
             lambda: env.openai_proof_reason_llm(
                 "Submit the short proof conclusion that 2 is even using the available native tool.",
                 tools=control_tools.control_tool_schemas(["submit_answer"]),
-                tool_choice={"type": "function", "function": {"name": "submit_answer"}},
+                tool_choice="required",
                 temperature=0.0,
                 max_tokens=config.reason_max_tokens,
             ),

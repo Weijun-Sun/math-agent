@@ -70,16 +70,29 @@ def _state() -> dict:
 
 def test_plan_node_commits_valid_plan() -> None:
     response = """
-    Step 1: GOAL: Establish the premises | INPUT: the explicit premises of the claim | EXPECTED_OUTPUT: all premises written as conditions | DEPENDENCIES: none
-    Step 2: GOAL: Derive the conclusion | INPUT: the premises recorded in step_1 | EXPECTED_OUTPUT: the target statement follows | DEPENDENCIES: step_1
-    .......
+    [[PLAN_BEGIN]]
+    [[STEP_BEGIN]]
+    [[STEP_ID_BEGIN]]step_1[[STEP_ID_END]]
+    [[GOAL_BEGIN]]Establish the premises[[GOAL_END]]
+    [[INPUT_BEGIN]]the explicit premises of the claim[[INPUT_END]]
+    [[EXPECTED_OUTPUT_BEGIN]]all premises written as conditions[[EXPECTED_OUTPUT_END]]
+    [[DEPENDENCIES_BEGIN]]none[[DEPENDENCIES_END]]
+    [[STEP_END]]
+    [[STEP_BEGIN]]
+    [[STEP_ID_BEGIN]]step_2[[STEP_ID_END]]
+    [[GOAL_BEGIN]]Derive the conclusion[[GOAL_END]]
+    [[INPUT_BEGIN]]the premises recorded in step_1[[INPUT_END]]
+    [[EXPECTED_OUTPUT_BEGIN]]the target statement follows[[EXPECTED_OUTPUT_END]]
+    [[DEPENDENCIES_BEGIN]]step_1[[DEPENDENCIES_END]]
+    [[STEP_END]]
+    [[PLAN_END]]
     """
     result = plan_node(_PlannerAgent(response), _state())
     plan = result["solve_state"]["plan_state"]
 
     assert plan["version"] == 1
     assert plan["strategy"]["name"] == "strict_step_plan"
-    assert list(plan["steps"]) == ["s1", "s2"]
+    assert list(plan["steps"]) == ["step_1", "step_2"]
     assert result["trace"][0]["event_type"] == "plan_created"
 
 
@@ -87,8 +100,8 @@ def test_invalid_dependency_cycle_is_rejected() -> None:
     payload = {
         "global_goal": "prove",
         "steps": [
-            {"id": "s1", "goal": "a", "dependencies": ["s2"], "success_criteria": ["a"]},
-            {"id": "s2", "goal": "b", "dependencies": ["s1"], "success_criteria": ["b"]},
+            {"id": "step_1", "goal": "a", "input": "x", "dependencies": ["step_2"], "success_criteria": ["a"]},
+            {"id": "step_2", "goal": "b", "input": "a", "dependencies": ["step_1"], "success_criteria": ["b"]},
         ],
     }
 
@@ -133,7 +146,7 @@ def test_plan_node_falls_back_to_one_step_on_invalid_model_output() -> None:
     plan = result["solve_state"]["plan_state"]
 
     assert result["trace"][0]["content"]["fallback_used"] is True
-    assert list(plan["steps"]) == ["s1"]
+    assert list(plan["steps"]) == ["step_1"]
     assert plan["strategy"]["status"] == "fallback"
 
 
@@ -142,15 +155,17 @@ def test_plan_accepts_scalar_success_criteria_from_model() -> None:
         "global_goal": "compute the answer",
         "steps": [
             {
-                "id": "s1",
+                "id": "step_1",
                 "goal": "derive the invariant",
+                "input": "the stated conditions",
                 "dependencies": [],
                 "success_criteria": "the invariant is explicit",
             },
             {
-                "id": "s2",
+                "id": "step_2",
                 "goal": "use the invariant",
-                "dependencies": "s1",
+                "input": "the invariant from step_1",
+                "dependencies": "step_1",
                 "success_criteria": "the target follows",
             },
         ],
@@ -158,9 +173,9 @@ def test_plan_accepts_scalar_success_criteria_from_model() -> None:
 
     plan = build_plan_state(payload, state=_state())
 
-    assert list(plan.steps) == ["s1", "s2"]
-    assert plan.steps["s1"].success_criteria == ["the invariant is explicit"]
-    assert plan.steps["s2"].dependencies == ["s1"]
+    assert list(plan.steps) == ["step_1", "step_2"]
+    assert plan.steps["step_1"].success_criteria == ["the invariant is explicit"]
+    assert plan.steps["step_2"].dependencies == ["step_1"]
 
 
 def test_transient_model_timeout_retries_without_using_math_round() -> None:
@@ -274,7 +289,7 @@ def test_step_verification_failure_records_ledger_and_requests_replan() -> None:
     first_result = verify_step_node(agent, committed)
     first_state = first_result["solve_state"]
 
-    assert first_state["step_verification_status"] == "failed"
+    assert first_state["step_verification_status"] == "rejected"
     assert first_state["replan_requested"] is False
     assert first_state["step_verification_failures"]["s1"] == 1
     assert after_step_verification(agent, first_result) == "select_step"
@@ -284,11 +299,11 @@ def test_step_verification_failure_records_ledger_and_requests_replan() -> None:
     second_result = verify_step_node(agent, retry_committed)
     solve_state = second_result["solve_state"]
 
-    assert solve_state["step_verification_status"] == "failed"
+    assert solve_state["step_verification_status"] == "blocked"
     assert solve_state["replan_requested"] is True
     assert solve_state["step_verification_failures"]["s1"] == 2
     assert solve_state["failure_ledger"][0]["step_id"] == "s1"
-    assert solve_state["plan_state"]["steps"]["s1"]["status"] == "pending"
+    assert solve_state["plan_state"]["steps"]["s1"]["status"] == "blocked"
     assert solve_state["plan_state"]["artifacts"]["s1_artifact_1"]["status"] == "rejected"
     assert after_step_verification(agent, second_result) == "plan"
 
@@ -359,9 +374,22 @@ def test_failed_step_replans_with_new_version_and_failure_context() -> None:
         committed,
     )
     response = """
-    Step 1: GOAL: Re-establish the premise with valid evidence | INPUT: the unsupported premise and the original claim | EXPECTED_OUTPUT: the premise is supported | DEPENDENCIES: none
-    Step 2: GOAL: Derive the conclusion | INPUT: the supported premise from step_1 | EXPECTED_OUTPUT: the target follows | DEPENDENCIES: step_1
-    .......
+    [[PLAN_BEGIN]]
+    [[STEP_BEGIN]]
+    [[STEP_ID_BEGIN]]step_1[[STEP_ID_END]]
+    [[GOAL_BEGIN]]Re-establish the premise with valid evidence[[GOAL_END]]
+    [[INPUT_BEGIN]]the unsupported premise and the original claim[[INPUT_END]]
+    [[EXPECTED_OUTPUT_BEGIN]]the premise is supported[[EXPECTED_OUTPUT_END]]
+    [[DEPENDENCIES_BEGIN]]none[[DEPENDENCIES_END]]
+    [[STEP_END]]
+    [[STEP_BEGIN]]
+    [[STEP_ID_BEGIN]]step_2[[STEP_ID_END]]
+    [[GOAL_BEGIN]]Derive the conclusion[[GOAL_END]]
+    [[INPUT_BEGIN]]the supported premise from step_1[[INPUT_END]]
+    [[EXPECTED_OUTPUT_BEGIN]]the target follows[[EXPECTED_OUTPUT_END]]
+    [[DEPENDENCIES_BEGIN]]step_1[[DEPENDENCIES_END]]
+    [[STEP_END]]
+    [[PLAN_END]]
     """
     replanned = plan_node(_PlannerAgent(response), failed)
     solve_state = replanned["solve_state"]
@@ -384,7 +412,11 @@ class _RejectingStepVerifier:
     def openai_step_verifier_agent(self, prompt, **kwargs):
         assert '"context_type": "verifier"' in prompt
         return ModelResponse(
-            content='{"valid": false, "issues": [{"type": "incomplete", "message": "missing criterion"}], "repair_hint": "add the missing derivation"}',
+            content=(
+                "[[REVIEW_STATUS_BEGIN]]\nrejected\n[[REVIEW_STATUS_END]]\n"
+                "[[REVIEW_ISSUES_BEGIN]]\nmissing criterion\n[[REVIEW_ISSUES_END]]\n"
+                "[[REVIEW_HINT_BEGIN]]\nadd the missing derivation\n[[REVIEW_HINT_END]]"
+            ),
             finish_reason="stop",
         )
 
@@ -410,9 +442,9 @@ def test_step_verifier_model_rejection_triggers_replan() -> None:
     committed = commit_step_node(None, _staged_state())
     result = verify_step_node(_RejectingStepVerifier(), committed)
 
-    assert result["solve_state"]["step_verification_status"] == "failed"
+    assert result["solve_state"]["step_verification_status"] == "rejected"
     assert result["solve_state"]["repair_hint"] == "add the missing derivation"
-    assert result["trace"][0]["event_type"] == "step_verification_failed"
+    assert result["trace"][0]["event_type"] == "step_verification_rejected"
 
 
 def test_blocked_step_counts_as_first_failure_before_replanning() -> None:
@@ -441,15 +473,19 @@ def test_verifier_transport_failure_does_not_consume_math_failure_budget() -> No
     committed = commit_step_node(None, _staged_state())
 
     first = verify_step_node(verifier, committed)
-    assert first["solve_state"]["step_verification_status"] == "verifier_retry"
+    assert first["solve_state"]["step_verification_status"] == "uncertain"
+    assert first["solve_state"]["verification_transport_status"] == "retry"
     assert first["solve_state"]["step_verification_failures"] == {}
     assert first["solve_state"]["step_verifier_protocol_failures"]["s1"] == 1
     assert after_step_verification(verifier, first) == "verify_step"
 
     second = verify_step_node(verifier, first)
-    assert second["solve_state"]["step_verification_status"] == "passed"
+    # An unavailable review panel must remain uncertain and cannot commit a
+    # candidate into the verified fact layer after a transport retry.
+    assert second["solve_state"]["step_verification_status"] == "uncertain"
+    assert second["solve_state"]["verification_transport_status"] == "unavailable"
     assert second["solve_state"]["step_verification_failures"] == {}
-    assert second["solve_state"]["plan_state"]["artifacts"]["s1_artifact_1"]["status"] == "verified"
+    assert second["solve_state"]["plan_state"]["artifacts"]["s1_artifact_1"]["status"] == "candidate"
 
 
 def test_reasoning_budget_is_counted_per_active_step() -> None:
@@ -575,4 +611,4 @@ def test_staged_reasoning_uses_executor_context_and_step_model() -> None:
     assert agent.step_calls == 1
     assert '"context_type": "executor"' in agent.step_prompt
     assert result["solve_state"]["policy_action"] == "submit_step_result"
-    assert after_reason(agent, result) == "commit_step"
+    assert after_reason(agent, result) == "format_step"

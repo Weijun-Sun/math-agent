@@ -36,6 +36,7 @@ class _ExplicitClient:
         top_p=None,
         max_tokens=None,
         stream=False,
+        tool_choice=None,
         thinking_mode=None,
     ):
         self.requests.append(
@@ -48,6 +49,7 @@ class _ExplicitClient:
                 "top_p": top_p,
                 "max_tokens": max_tokens,
                 "stream": stream,
+                "tool_choice": tool_choice,
                 "thinking_mode": thinking_mode,
             }
         )
@@ -64,6 +66,7 @@ def test_request_contract_documents_all_sent_fields():
         "max_tokens",
         "n",
         "stream",
+        "tool_choice",
         "thinking_mode",
     } == set(REQUEST_FIELD_DESCRIPTIONS)
     assert "top-level" in REQUEST_FIELD_DESCRIPTIONS["thinking_mode"]
@@ -84,7 +87,7 @@ def test_var_kwargs_client_receives_native_tool_fields():
 
     request = client.requests[0]
     assert request["tools"]
-    assert "tool_choice" not in request
+    assert request["tool_choice"] == "required"
     assert request["thinking_mode"] is False
     assert agent.last_request_summary["tool_names"] == ["f"]
     assert "messages" not in agent.last_request_summary["fields"]
@@ -104,6 +107,7 @@ def test_canonical_client_receives_the_same_native_fields():
 
     request = client.requests[0]
     assert request["tools"]
+    assert request["tool_choice"] == "required"
     assert request["thinking_mode"] is True
     assert request["stream"] is False
 
@@ -132,15 +136,23 @@ def test_build_chat_request_uses_one_normalized_shape():
     )
 
     assert request["stream"] is False
-    assert "tool_choice" not in request
+    assert request["tool_choice"] == "required"
     assert request["thinking_mode"] is False
     assert request["max_tokens"] == 256
     assert "model" not in request
     assert "top_p" not in request
 
 
-def test_validate_chat_request_rejects_unknown_fields_and_unsupported_tool_choice():
+def test_validate_chat_request_rejects_unknown_fields_and_requires_tools_for_choice():
     with pytest.raises(ValueError, match="unsupported chat request fields"):
         validate_chat_request({"messages": [{"role": "user", "content": "x"}], "legacy": True, "stream": False})
-    with pytest.raises(ValueError, match="unsupported chat request fields"):
+    with pytest.raises(ValueError, match="tool_choice requires"):
         validate_chat_request({"messages": [{"role": "user", "content": "x"}], "tool_choice": "required", "stream": False})
+    validate_chat_request(
+        {
+            "messages": [{"role": "user", "content": "x"}],
+            "tools": [{"type": "function", "function": {"name": "f"}}],
+            "tool_choice": "required",
+            "stream": False,
+        }
+    )

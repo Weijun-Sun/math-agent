@@ -35,27 +35,35 @@ class _CurrentStagedClient:
 
         if not tools and "Create a staged plan" in str(last.get("content") or ""):
             return self._response(
-                "Step 1: GOAL: Derive the first fact | "
-                "INPUT: the bounded counting problem | "
-                "EXPECTED_OUTPUT: the first fact is explicit | DEPENDENCIES: none\n"
-                "Step 2: GOAL: Derive the final value | "
-                "INPUT: the first fact from step_1 | "
-                "EXPECTED_OUTPUT: the integer 42 | DEPENDENCIES: step_1\n......."
+                "[[PLAN_BEGIN]]\n"
+                "[[STEP_BEGIN]]\n[[STEP_ID_BEGIN]]step_1[[STEP_ID_END]]\n"
+                "[[GOAL_BEGIN]]Derive the first fact[[GOAL_END]]\n"
+                "[[INPUT_BEGIN]]the bounded counting problem[[INPUT_END]]\n"
+                "[[EXPECTED_OUTPUT_BEGIN]]the first fact is explicit[[EXPECTED_OUTPUT_END]]\n"
+                "[[DEPENDENCIES_BEGIN]]none[[DEPENDENCIES_END]]\n[[STEP_END]]\n"
+                "[[STEP_BEGIN]]\n[[STEP_ID_BEGIN]]step_2[[STEP_ID_END]]\n"
+                "[[GOAL_BEGIN]]Derive the final value[[GOAL_END]]\n"
+                "[[INPUT_BEGIN]]the first fact from step_1[[INPUT_END]]\n"
+                "[[EXPECTED_OUTPUT_BEGIN]]the integer 42[[EXPECTED_OUTPUT_END]]\n"
+                "[[DEPENDENCIES_BEGIN]]step_1[[DEPENDENCIES_END]]\n[[STEP_END]]\n"
+                "[[PLAN_END]]"
             )
 
         if not tools and '"context_type": "verifier"' in str(last.get("content") or ""):
-            return self._response('{"valid": true, "issues": [], "repair_hint": ""}')
+            status = "no_flaw" if "adversarial error search" in str(last.get("content") or "").lower() else "passed"
+            return self._response(f'[[REVIEW_STATUS_BEGIN]]\n{status}\n[[REVIEW_STATUS_END]]\n[[REVIEW_ISSUES_BEGIN]]\n[[REVIEW_ISSUES_END]]\n[[REVIEW_HINT_BEGIN]]\n[[REVIEW_HINT_END]]')
 
         if not tools and '"context_type": "final_verifier"' in str(last.get("content") or ""):
-            return self._response('{"valid": true, "issues": [], "repair_hint": ""}')
+            status = "no_flaw" if "adversarial error search" in str(last.get("content") or "").lower() else "passed"
+            return self._response(f'[[REVIEW_STATUS_BEGIN]]\n{status}\n[[REVIEW_STATUS_END]]\n[[REVIEW_ISSUES_BEGIN]]\n[[REVIEW_ISSUES_END]]\n[[REVIEW_HINT_BEGIN]]\n[[REVIEW_HINT_END]]')
 
         if not tools and "[[ANSWER_BEGIN]]" in str(last.get("content") or ""):
             return self._response("[[ANSWER_BEGIN]]\n42\n[[ANSWER_END]]")
 
         if "submit_step_result" in names:
             self.step_calls += 1
-            step_id = f"s{self.step_calls}"
-            result = "first verified fact" if step_id == "s1" else "42"
+            step_id = f"step_{self.step_calls}"
+            result = "first verified fact" if step_id == "step_1" else "42"
             return self._tool_response(
                 "submit_step_result",
                 {"step_id": step_id, "result": result, "status": "success"},
@@ -110,8 +118,8 @@ def test_current_graph_runs_planner_steps_verify_and_integrate() -> None:
     assert "final_verification_passed" in events
     assert all("submit_answer" not in names for names in client.tool_sets[:-1])
     assert client.tool_sets[-1] == ["submit_answer"]
-    assert result["solve_state"]["plan_state"]["steps"]["s1"]["status"] == "completed"
-    assert result["solve_state"]["plan_state"]["steps"]["s2"]["status"] == "completed"
+    assert result["solve_state"]["plan_state"]["steps"]["step_1"]["status"] == "completed"
+    assert result["solve_state"]["plan_state"]["steps"]["step_2"]["status"] == "completed"
 
 
 def test_current_graph_reaches_answer_formatter_after_integration() -> None:

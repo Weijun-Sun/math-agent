@@ -6,6 +6,11 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, Iterable
 
 
+STEP_EXECUTION_STATUSES = {"pending", "ready", "active", "verifying", "completed", "blocked"}
+ARTIFACT_STATUSES = {"candidate", "verified", "rejected", "incomplete", "uncertain"}
+REVIEW_STATUSES = {"passed", "rejected", "incomplete", "uncertain"}
+
+
 @dataclass
 class StrategyState:
     """The current mathematical strategy and its controlled alternatives."""
@@ -19,10 +24,16 @@ class StrategyState:
 
 @dataclass
 class StepState:
-    """One executable step in a plan dependency graph."""
+    """One executable step in a plan dependency graph.
+
+    ``blocked`` is a step-level terminal state after repeated unsuccessful
+    review attempts. The four review statuses belong to an artifact review,
+    not to the step execution state.
+    """
 
     step_id: str = ""
     goal: str = ""
+    input: str = ""
     dependencies: list[str] = field(default_factory=list)
     success_criteria: list[str] = field(default_factory=list)
     status: str = "pending"
@@ -160,8 +171,11 @@ def _safe_int(value: Any, default: int) -> int:
 
 
 __all__ = [
+    "ARTIFACT_STATUSES",
     "Artifact",
     "PlanState",
+    "REVIEW_STATUSES",
+    "STEP_EXECUTION_STATUSES",
     "StepState",
     "StrategyState",
     "empty_plan_state",

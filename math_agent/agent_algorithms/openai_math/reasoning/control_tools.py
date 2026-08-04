@@ -10,7 +10,6 @@ CONTROL_TOOL_NAMES = frozenset(
         "submit_answer",
         "submit_step_result",
         "request_reroute",
-        "handoff_to_fallback",
     }
 )
 
@@ -87,23 +86,6 @@ def request_reroute(
             "capability": requested_capability,
             "reason": reroute_reason,
             "tool_name": requested_tool,
-        },
-    }
-
-
-def handoff_to_fallback(reason: str, current_progress: str = "") -> dict[str, Any]:
-    """Build a request to continue the problem with the fallback reasoning model."""
-
-    handoff_reason = str(reason or "").strip()
-    if not handoff_reason:
-        raise ValueError("reason must be a non-empty string")
-    return {
-        "action": "handoff_to_fallback",
-        "tool_calls": [],
-        "conclusions": [],
-        "reroute": {
-            "reason": handoff_reason,
-            "current_progress": str(current_progress or "").strip(),
         },
     }
 
@@ -192,28 +174,6 @@ _CONTROL_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (
             },
         },
     },
-    {
-        "type": "function",
-        "function": {
-            "name": "handoff_to_fallback",
-            "description": "Hand the problem to the fallback model when tools cannot advance the solution.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "reason": {
-                        "type": "string",
-                        "description": "Why fallback reasoning is needed.",
-                    },
-                    "current_progress": {
-                        "type": "string",
-                        "description": "A concise summary of valid progress that should be preserved.",
-                    },
-                },
-                "required": ["reason"],
-                "additionalProperties": False,
-            },
-        },
-    },
 )
 
 
@@ -259,7 +219,6 @@ _CONTROL_TOOL_HANDLERS: dict[str, Callable[..., dict[str, Any]]] = {
     "submit_answer": submit_answer,
     "submit_step_result": submit_step_result,
     "request_reroute": request_reroute,
-    "handoff_to_fallback": handoff_to_fallback,
 }
 
 
@@ -267,7 +226,6 @@ __all__ = [
     "CONTROL_TOOL_NAMES",
     "control_action_from_call",
     "control_tool_schemas",
-    "handoff_to_fallback",
     "is_control_tool",
     "request_reroute",
     "submit_answer",

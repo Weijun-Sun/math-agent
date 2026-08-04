@@ -135,9 +135,6 @@ def proof_reroute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     elif capability:
         hinted = agent.tool_dispatcher.active_tool_names([capability], limit=8)
         active_tools = list(dict.fromkeys([*hinted, *active_tools]))[:8]
-    if agent.tool_dispatcher.has_available_tool("plan_solution_steps"):
-        active_tools = [name for name in active_tools if name != "plan_solution_steps"]
-        active_tools = [*active_tools[:7], "plan_solution_steps"]
     adjusted.tools = active_tools
     route_payload = route_to_dict(adjusted)
 

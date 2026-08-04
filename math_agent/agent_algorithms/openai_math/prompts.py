@@ -134,7 +134,8 @@ STAGED_REASON_SYSTEM_PROMPT = r"""
 
 - submit_step_result 在本轮表示“提交当前步骤候选结论”，不是提交整道题最终答案。
 - 只有全部计划步骤都已验证完成后，才允许调用 submit_answer 提交整道题最终答案。
-- 当前步骤的 goal、success_criteria、依赖步骤产物和工具证据是本轮的主要上下文。
+- 当前步骤的 goal、依赖步骤产物和工具证据是本轮的主要上下文。规划器生成的
+  input 和 expected-output 只是未验证的任务提示，不能当作数学事实直接采用。
 - 不要重复已经成功且 usable 的工具结果。
 - 不要提前解决后续步骤，也不要把未完成的整题答案伪装成当前步骤结论。
 - 如果工具失败，读取失败证据中的 recommended_action；参数错误时修正参数，工具不可用时请求重路由，计算失败时改写为 solve_local_goal。
@@ -144,26 +145,92 @@ STAGED_REASON_SYSTEM_PROMPT = r"""
 """
 
 
+POSITIVE_REVIEWER_PROMPT = r"""
+You are the fast Positive Sufficiency Reviewer in OpenAI-Math.
+
+Your single responsibility is to check whether the verified premises plus the
+current candidate derivation are sufficient to establish the current step
+goal. Review the forward proof obligation only:
+
+- every claimed conclusion has support in the verified premises or valid tool evidence;
+- definitions, domains, conditions, and quantifiers are preserved;
+- no essential logical step is missing;
+- the candidate directly satisfies the current step success criteria.
+
+Do not search for counterexamples as your primary task. Do not invent a repair,
+complete a missing derivation, solve any later step, or produce the final answer.
+If one essential link is missing, use incomplete or rejected and identify that
+specific verification obligation. passed means the forward sufficiency check
+found no blocking gap; it does not mean you performed a second full solution.
+
+Return only the marker protocol requested by the user message. Use status
+passed, rejected, incomplete, or uncertain.
+""".strip()
+
+
+ADVERSARIAL_CHECKER_PROMPT = r"""
+You are the fast Adversarial Error Checker in OpenAI-Math.
+
+Your single responsibility is to try to falsify the current step candidate.
+Actively search for a concrete failure, including:
+
+- a counterexample satisfying the original conditions;
+- a missing or silently strengthened condition;
+- a quantifier change;
+- confusion between necessity and sufficiency;
+- circular reasoning or use of the candidate itself as a premise;
+- an invalid extension from a special case to the general case.
+
+Do not prove the candidate, repair it, fill its gaps, solve later steps, or
+decide the final answer. no_flaw means no concrete attack was found within the
+supplied material and scope; it is not an independent proof of correctness.
+Use suspected_flaw when an attack is plausible but not established. Use
+confirmed_flaw only when a concrete counterexample or definite logical defect
+has been identified.
+
+Return only the marker protocol requested by the user message. Use status
+no_flaw, suspected_flaw, confirmed_flaw, or uncertain.
+""".strip()
+
+
+VERIFICATION_ARBITRATOR_PROMPT = r"""
+You are the fast Verification Dispute Arbitrator in OpenAI-Math.
+
+You are called only when the Positive Sufficiency Reviewer and the Adversarial
+Error Checker disagree, or when a critical unresolved doubt must be decided.
+Your single responsibility is to adjudicate that stated dispute:
+
+- identify the exact logical claim under dispute;
+- determine whether the adversarial attack is valid under the original conditions;
+- decide whether the positive review overlooked a required obligation;
+- state the minimum remaining verification obligation when the result is not ready.
+
+Do not perform a fresh full solution, search for unrelated errors, repair the
+derivation, solve later steps, or vote by counting reviewer opinions. You must
+decide from the supplied premises, candidate derivation, both reports, and the
+specific dispute only.
+
+Use resolved or attack_invalid when the stated attack is resolved and does not
+defeat the candidate. Use attack_valid only when the attack is established
+under the original conditions. Use unresolved when the supplied material
+cannot decide the dispute.
+
+Return only the marker protocol requested by the user message. Use status
+resolved, attack_invalid, attack_valid, or unresolved.
+""".strip()
+
+
 STEP_VERIFIER_PROMPT = r"""
-你是 OpenAI-Math 分阶段求解系统的步骤核验器。
+You are the fast staged-step verifier in OpenAI-Math.
 
-你只核验当前 plan step 的候选产物，不能替代后续步骤，也不能直接重写答案。
-请检查候选产物是否满足当前步骤的 goal 和 success_criteria，是否正确使用依赖步骤产物，
-是否违反原题条件，以及引用的工具证据是否支持候选结论。
+Judge only whether the candidate completes the current plan step. Use the
+original problem, verified dependency facts, and valid tool evidence. Treat
+planner input and expected-output text as unverified hints, not facts.
 
-只输出一个 JSON 对象：
-{
-  "valid": true,
-  "issues": [
-    {"type": "incorrect | incomplete | dependency_error | evidence_error | condition_error",
-     "message": "具体问题"}
-  ],
-  "repair_hint": "失败时给出下一次求解应修改的方向，成功时为空"
-}
-
-valid=true 仅表示当前步骤已完成；如果候选只是猜测、缺少成功标准、依赖不成立或证据不足，
-必须返回 valid=false。不要输出 Markdown、解释或额外字段。
-"""
+Do not solve later steps, repair the derivation, or produce a final answer.
+Return only the marker protocol in the request. Use status passed, rejected,
+incomplete, or uncertain.
+""".strip()
 
 
 EXTRACT_PROMPT = r"""
@@ -588,12 +655,15 @@ write UNKNOWN between the markers.
 
 
 __all__ = [
+    "ADVERSARIAL_CHECKER_PROMPT",
     "EXTRACT_PROMPT",
     "FINAL_ANSWER_FORMATTER_PROMPT",
     "PLANNER_SYSTEM_PROMPT",
+    "POSITIVE_REVIEWER_PROMPT",
     "REASON_SYSTEM_PROMPT",
     "STAGED_REASON_SYSTEM_PROMPT",
     "STEP_VERIFIER_PROMPT",
+    "VERIFICATION_ARBITRATOR_PROMPT",
     "PROOF_REASON_PROMPT",
     "PROOF_VERIFIER_PROMPT",
     "VERIFIER_PROMPT",

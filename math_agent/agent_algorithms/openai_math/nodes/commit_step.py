@@ -9,6 +9,7 @@ from math_agent.agent_algorithms.openai_math.planning.models import (
     plan_state_from_dict,
     plan_state_to_dict,
 )
+from math_agent.agent_algorithms.openai_math.knowledge_state import record_artifact
 
 from ..state import NodeResult, merge_solve_state, state_value
 
@@ -16,7 +17,6 @@ from ..state import NodeResult, merge_solve_state, state_value
 def commit_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
     """Store the current step's candidate conclusions without ending the problem."""
 
-    del agent
     solve_state = _solve_state(state)
     plan = plan_state_from_dict(solve_state.get("plan_state"))
     step_id = str(
@@ -110,6 +110,7 @@ def commit_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
             conclusions = [{"part_id": 1, "content": fallback_content}]
 
     artifact_ids: list[str] = []
+    solution_graph = solve_state.get("solution_graph", {})
     for index, conclusion in enumerate(conclusions, start=1):
         artifact_id = _new_artifact_id(plan, step_id, index)
         evidence_ids = _string_list(conclusion.get("tool_ids"))
@@ -140,13 +141,25 @@ def commit_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         )
         plan.artifacts[artifact_id] = artifact
         artifact_ids.append(artifact_id)
+        solution_graph = record_artifact(
+            solution_graph,
+            artifact_id=artifact_id,
+            step_id=step_id,
+            plan_version=plan.version,
+            content=artifact.content,
+            evidence_ids=artifact.evidence_ids,
+            status="candidate",
+        )
 
     step.artifact_ids = list(dict.fromkeys([*step.artifact_ids, *artifact_ids]))
     step.status = "verifying"
     step.failure_reason = ""
     plan.current_step_id = ""
 
-    working_memory = dict(solve_state.get("working_memory", {}) or {})
+    # submit_step_result closes the current local problem.  Tool subagents
+    # must not carry its private dialogue into verification or the next step.
+    _reset_step_tool_contexts(agent)
+    working_memory = {}
     working_memory.update(
         {
             "last_completed_step_id": step_id,
@@ -172,6 +185,7 @@ def commit_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         compiled_candidates=[],
         policy_candidates=[],
         conversation_messages=[],
+        solution_graph=solution_graph,
     )
     return {
         "solve_state": updated,
@@ -189,6 +203,29 @@ def commit_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
             }
         ],
     }
+
+
+def _reset_step_tool_contexts(agent: Any) -> None:
+    """Reset helper/code-agent memory while supporting lightweight test agents."""
+
+    reset_all = getattr(agent, "reset_step_tool_contexts", None)
+    if callable(reset_all):
+        reset_all()
+        return
+
+    seen: set[int] = set()
+    candidates = [
+        getattr(agent, "helper_llm", None),
+        getattr(agent, "code_agent_llm", None),
+        getattr(agent, "helper_code_agent_llm", None),
+    ]
+    for helper in candidates:
+        if helper is None or id(helper) in seen:
+            continue
+        seen.add(id(helper))
+        reset = getattr(helper, "reset_context", None)
+        if callable(reset):
+            reset()
 
 
 def _solve_state(state: dict[str, Any]) -> dict[str, Any]:

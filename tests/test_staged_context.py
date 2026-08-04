@@ -107,13 +107,17 @@ def test_planner_context_keeps_verified_artifacts_and_plan_summary() -> None:
     assert [item["id"] for item in context["K_verified_artifacts"]] == ["a1"]
 
 
-def test_executor_context_only_exposes_dependency_artifacts() -> None:
+def test_executor_context_exposes_only_the_minimal_step_contract() -> None:
     context = build_executor_context(_state())
 
     assert context["context_type"] == "executor"
     assert context["P_current_step"]["id"] == "s2"
-    assert [item["id"] for item in context["K_dependency_artifacts"]] == ["a1"]
-    assert context["M_working_memory"]["next_obligation"] == "bound the degree"
+    assert context["K_known_conditions"]["items"][0]["condition_id"] == "K1"
+    assert context["K_known_conditions"]["items"][0]["statement"] == "The graph is bipartite."
+    assert context["K_known_conditions"]["items"][0]["scope"]["conditions"] == [
+        "must hold for every subset"
+    ]
+    assert context["W_working_memory"]["items"] == []
 
 
 def test_verifier_context_selects_artifact_evidence() -> None:

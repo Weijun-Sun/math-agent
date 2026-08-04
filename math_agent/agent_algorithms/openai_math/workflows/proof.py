@@ -8,6 +8,7 @@ from langgraph.graph import END, START, StateGraph
 from ..nodes import context as node_context
 from ..nodes import commit_step as node_commit_step
 from ..nodes import execute as node_execute
+from ..nodes import format_step as node_format_step
 from ..nodes import plan as node_plan
 from ..nodes import proof_fallback as node_proof_fallback
 from ..nodes import proof_finalize as node_proof_finalize
@@ -40,6 +41,7 @@ def build_proof_workflow(agent: Any):
     graph.add_node("select_step", _logged_node(agent, "select_step", node_select_step.select_step_node))
     graph.add_node("proof_reason", _logged_node(agent, "proof_reason", node_proof_reason.proof_reason_node))
     graph.add_node("execute", _logged_node(agent, "execute", node_execute.execute_node))
+    graph.add_node("format_step", _logged_node(agent, "format_step", node_format_step.format_step_node))
     graph.add_node("commit_step", _logged_node(agent, "commit_step", node_commit_step.commit_step_node))
     graph.add_node("verify_step", _logged_node(agent, "verify_step", node_verify_step.verify_step_node))
     graph.add_node("verify_complete", _logged_node(agent, "verify_complete", node_verify_complete.verify_complete_node))
@@ -77,6 +79,7 @@ def build_proof_workflow(agent: Any):
         {
             "execute": "execute",
             "commit_step": "commit_step",
+            "format_step": "format_step",
             "reroute": "proof_reroute",
             "proof_precheck": "proof_precheck",
             "proof_recover": recover_destination,
@@ -86,6 +89,14 @@ def build_proof_workflow(agent: Any):
         },
     )
     graph.add_edge("execute", "proof_reason")
+    graph.add_conditional_edges(
+        "format_step",
+        node_format_step.after_step_format,
+        {
+            "commit_step": "commit_step",
+            "reason": "proof_reason",
+        },
+    )
     graph.add_edge("commit_step", "verify_step")
     graph.add_conditional_edges(
         "verify_step",
@@ -105,6 +116,7 @@ def build_proof_workflow(agent: Any):
             "reason": "proof_reason",
             "verify_complete": "verify_complete",
             "plan": "plan",
+            "finalize": "proof_finalize",
         },
     )
     graph.add_edge("proof_reroute", "proof_reason")

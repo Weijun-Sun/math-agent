@@ -90,7 +90,6 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     response: ModelResponse | None = None
     request_error = ""
     try:
-        assistant_prefix = ""
         request_kwargs: Dict[str, Any] = {
             "temperature": agent.config.policy_temperature,
             "max_tokens": _max_tokens_for_route(agent, route),
@@ -101,11 +100,11 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         # Fallback is controller-owned and is intentionally hidden from the
         # normal reasoning turn. The main loop must use math tools or helper.
         if staged_reasoning:
-            control_names = ["submit_step_result", "request_reroute"]
+            control_names = ["submit_step_result"]
         elif final_submission:
             control_names = ["submit_answer"]
         else:
-            control_names = ["request_reroute"]
+            control_names = []
         tools = [
             *math_tools,
             *control_tools.control_tool_schemas(control_names),
@@ -113,16 +112,13 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         if tools:
             request_kwargs["tools"] = tools
         if not tools:
-            assistant_prefix = "{\n"
-            request_kwargs["assistant_prefix"] = assistant_prefix
+            raise RuntimeError("reasoning turns require at least one native tool")
         reason_llm = (
             getattr(agent, "openai_step_reason_llm", None)
             if staged_reasoning
             else None
         ) or agent.openai_reason_llm
         response = reason_llm(prompt, **request_kwargs)
-        if assistant_prefix and not response.tool_calls:
-            response.content = complete_prefilled_json(response.content)
         artifact = _parse_model_action(response, route)
     except Exception as exc:  # A model transport failure is recoverable by the controller.
         request_error = f"{type(exc).__name__}: {exc}"
@@ -308,8 +304,8 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
             return "fallback_reason"
         return "finalize"
     max_rounds = safe_int(
-        state_value(state, "max_reasoning_rounds", getattr(agent.config, "max_reasoning_rounds", 10)),
-        getattr(agent.config, "max_reasoning_rounds", 10),
+        state_value(state, "max_reasoning_rounds", getattr(agent.config, "max_reasoning_rounds", 15)),
+        getattr(agent.config, "max_reasoning_rounds", 15),
     )
     current_step_id = str(state_value(state, "current_step_id", "") or "").strip()
     staged_reasoning = bool(state_value(state, "planning_enabled", False)) and bool(current_step_id)
@@ -319,7 +315,7 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
     ) if staged_reasoning and isinstance(step_rounds, dict) else safe_int(
         state_value(state, "used_reasoning_rounds", 0), 0
     )
-    total_limit = safe_int(state_value(state, "max_total_reasoning_rounds", max(100, max_rounds * 10)), 0)
+    total_limit = safe_int(state_value(state, "max_total_reasoning_rounds", 200), 0)
     total_used = safe_int(state_value(state, "used_reasoning_rounds", 0), 0)
     # The turn that reaches the budget may already contain the only valid
     # progress action. Execute/commit it before applying the stop policy.
@@ -357,7 +353,7 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
         return "execute" if isinstance(pending, list) and pending else "recover"
     if action == "submit_step_result":
         if bool(str(state_value(state, "current_step_id", "") or "").strip()):
-            return "commit_step"
+            return "format_step"
         return "recover"
     if action == "submit_answer":
         return _answer_destination(agent) if final_submission_ready(state) else "recover"
@@ -366,10 +362,6 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
         if isinstance(request, dict) and not _reroute_has_global_tool(agent, request):
             return "recover"
         return "reroute" if remaining_reroutes > 0 else "recover"
-    if action == "handoff_to_fallback":
-        # Kept as a compatibility input, but no longer treated as a normal
-        # model-selected solving route.
-        return "recover"
     if candidates:
         return _answer_destination(agent)
     return "recover"
@@ -419,6 +411,14 @@ def _build_reason_prompt(
         instruction = "根据下面的当前求解状态推进当前最关键的未完成目标。"
     return (
         instruction
+        + (
+            "Context field contract: Q_problem is the original problem and parsed requirements; "
+            "K_known_conditions contains the problem conditions and verified conditions from completed steps; "
+            "use only its listed items as premises and do not treat unverified candidates as conditions; "
+            "P_current_step is the only subproblem allowed in this turn; "
+            "W_working_memory contains intermediate steps already obtained in the current step; reuse these contents in the next turn and do not repeat reasoning or calculations; "
+            "R_recent contains only the two most recent tool-progress summaries and identifies the latest update. "
+        )
         + "优先调用本轮直接匹配的确定性工具；"
         "没有直接匹配的确定性工具，或此前工具失败且无法有效重试时，调用solve_local_goal处理自包含的局部问题。"
         "读取M_compact.failed_results中的error_type和recommended_action：参数错误时修正参数；工具未激活或不存在时请求重路由；"
@@ -510,18 +510,11 @@ def _parse_model_action(response: ModelResponse, route: Any) -> Dict[str, Any]:
         artifact["model_response"] = response.to_dict()
         return artifact
 
-    raw = response.content or ""
-    data = mathmcp_protocol.extract_json_object(raw)
-    if not isinstance(data, dict):
-        return _empty_artifact(route, parse_error="no_valid_action_json", raw_response=raw)
-    artifact = _artifact_from_data(data, route, raw_response=raw)
-    artifact["model_response"] = response.to_dict()
-    return artifact
-
-
-def complete_prefilled_json(content: Any) -> str:
-    text = str(content or "").lstrip()
-    return text if text.startswith("{") else f"{{\n{text}"
+    return _empty_artifact(
+        route,
+        parse_error="native_tool_call_required",
+        raw_response=response.content or "",
+    )
 
 
 def _artifact_from_data(data: Dict[str, Any], route: Any, *, raw_response: str) -> Dict[str, Any]:
@@ -561,13 +554,7 @@ def _artifact_from_data(data: Dict[str, Any], route: Any, *, raw_response: str) 
         "parse_ok": True,
         "parse_error": "",
         "status": "complete" if request.action == "submit_answer" else "partial",
-        "method": (
-            "tool_call"
-            if request.action == "call_tools"
-            else "fallback_handoff"
-            if request.action == "handoff_to_fallback"
-            else "model_reasoning"
-        ),
+        "method": "tool_call" if request.action == "call_tools" else "model_reasoning",
         "route_subject": route.subject,
         "route_subfield": route.subfield,
         "part_count": 1,

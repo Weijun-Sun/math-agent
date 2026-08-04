@@ -5,6 +5,7 @@ import operator
 from typing import Annotated, Any, Dict, Iterable, TypedDict
 
 from math_agent.agent_algorithms.openai_math.constants import CONCLUSION_TYPES_REQUIRING_EVIDENCE
+from math_agent.agent_algorithms.openai_math.knowledge_state import empty_solution_graph
 from math_agent.mathmcp import protocol as mathmcp_protocol
 from math_agent.schemas import MathState, ParsedProblem, RouteDecision, RuleContext
 from math_agent.agent_algorithms.openai_math.planning.models import empty_plan_state
@@ -42,12 +43,12 @@ def string_list(value: Any) -> list[str]:
 
 def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[str, Any]:
     max_reroutes = safe_int(metadata.get("max_reroutes"), 0)
-    max_reasoning_rounds = safe_int(metadata.get("max_reasoning_rounds"), 10)
+    max_reasoning_rounds = safe_int(metadata.get("max_reasoning_rounds"), 15)
     max_total_reasoning_rounds = safe_int(
         metadata.get("max_total_reasoning_rounds"),
-        max(100, max_reasoning_rounds * 10),
+        200,
     )
-    max_replans = safe_int(metadata.get("max_replans"), 3)
+    max_replans = safe_int(metadata.get("max_replans"), 10)
     return {
         "protocol_version": mathmcp_protocol.PROTOCOL_VERSION,
         "session_id": session_id or str(metadata.get("session_id") or ""),
@@ -69,7 +70,9 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "verification_pending_step_id": "",
         "verification_pending_artifact_ids": [],
         "step_verification_status": "pending",
+        "verification_transport_status": "none",
         "final_verification_status": "pending",
+        "final_verifier_transport_status": "none",
         "final_submission_ready": False,
         "final_verification_failures": 0,
         "replan_requested": False,
@@ -78,6 +81,8 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "step_verification_failures": {},
         "context_version": 0,
         "tool_evidence": {},
+        "fact_ledger": {},
+        "solution_graph": empty_solution_graph(),
         "conclusions": {},
         "verified_conclusions": {},
         "failed_conclusions": {},
@@ -306,7 +311,14 @@ def state_value(state: OpenAIMathGraphState, key: str, default: Any = None) -> A
 
 def merge_solve_state(solve_state: Dict[str, Any] | None, **updates: Any) -> Dict[str, Any]:
     merged = dict(solve_state or {})
-    mapping_fields = {"tool_evidence", "conclusions", "verified_conclusions", "failed_conclusions", "unresolved_conclusions"}
+    mapping_fields = {
+        "tool_evidence",
+        "fact_ledger",
+        "conclusions",
+        "verified_conclusions",
+        "failed_conclusions",
+        "unresolved_conclusions",
+    }
     for key, value in updates.items():
         if value is None:
             continue
@@ -396,6 +408,99 @@ def commit_tool_evidence(
         updated["used_tool_calls"] = safe_int(updated.get("used_tool_calls"), 0) + 1
         updated = refresh_remaining_budget(updated)
     return updated, tool_record
+
+
+def commit_verified_fact(
+    solve_state: Dict[str, Any] | None,
+    *,
+    fact_id: str,
+    step_id: str,
+    goal: str,
+    input_text: str,
+    result: str,
+    depends_on_steps: Iterable[str] | None = None,
+    evidence_ids: Iterable[str] | None = None,
+    source_artifact_id: str = "",
+    plan_version: int = 0,
+    verification: Dict[str, Any] | None = None,
+) -> tuple[Dict[str, Any], Dict[str, Any]]:
+    """Commit one verified fact with its complete dependency and evidence scope."""
+
+    updated = merge_solve_state(solve_state)
+    normalized_id = str(fact_id or "").strip()
+    normalized_result = str(result or "").strip()
+    if not normalized_id:
+        raise ValueError("fact_id is required")
+    if not normalized_result:
+        raise ValueError("verified fact result is required")
+
+    dependency_steps = list(dict.fromkeys(
+        str(item).strip() for item in (depends_on_steps or []) if str(item).strip()
+    ))
+    evidence = list(dict.fromkeys(
+        str(item).strip() for item in (evidence_ids or []) if str(item).strip()
+    ))
+    facts = dict(updated.get("fact_ledger", {}) or {})
+    dependency_fact_ids = [
+        existing_id
+        for existing_id, existing in facts.items()
+        if isinstance(existing, dict)
+        and str(existing.get("status") or "").lower() == "verified"
+        and str(existing.get("step_id") or "") in dependency_steps
+    ]
+    fact = {
+        "fact_id": normalized_id,
+        "step_id": str(step_id or "").strip(),
+        "goal": str(goal or "").strip(),
+        "input": str(input_text or "").strip(),
+        "result": normalized_result,
+        "status": "verified",
+        "depends_on": dependency_fact_ids,
+        "depends_on_steps": dependency_steps,
+        "evidence_ids": evidence,
+        "source_artifact_id": str(source_artifact_id or normalized_id).strip(),
+        "plan_version": int(plan_version or 0),
+        "verification": dict(verification or {}),
+    }
+
+    fingerprint = _fact_fingerprint(fact)
+    duplicate_id = next(
+        (
+            existing_id
+            for existing_id, existing in facts.items()
+            if isinstance(existing, dict)
+            and str(existing.get("status") or "").lower() == "verified"
+            and _fact_fingerprint(existing) == fingerprint
+        ),
+        "",
+    )
+    if duplicate_id and duplicate_id != normalized_id:
+        existing = dict(facts[duplicate_id])
+        existing["evidence_ids"] = list(dict.fromkeys([
+            *list(existing.get("evidence_ids", []) or []),
+            *evidence,
+        ]))
+        existing["source_artifact_ids"] = list(dict.fromkeys([
+            *list(existing.get("source_artifact_ids", []) or []),
+            str(existing.get("source_artifact_id") or duplicate_id),
+            str(source_artifact_id or normalized_id),
+        ]))
+        facts[duplicate_id] = existing
+        updated["fact_ledger"] = facts
+        return updated, existing
+
+    fact["source_artifact_ids"] = [fact["source_artifact_id"]]
+    facts[normalized_id] = fact
+    updated["fact_ledger"] = facts
+    return updated, fact
+
+
+def _fact_fingerprint(fact: Dict[str, Any]) -> tuple[str, str, tuple[str, ...]]:
+    return (
+        " ".join(str(fact.get("result") or "").casefold().split()),
+        " ".join(str(fact.get("input") or "").casefold().split()),
+        tuple(sorted(str(item).strip() for item in fact.get("depends_on_steps", []) or [])),
+    )
 
 
 def normalize_conclusion_type(value: Any) -> str:
@@ -594,6 +699,7 @@ __all__ = [
     "NodeResult",
     "append_route_history",
     "commit_conclusion",
+    "commit_verified_fact",
     "commit_tool_evidence",
     "facts_from_parsed",
     "initial_solve_state",

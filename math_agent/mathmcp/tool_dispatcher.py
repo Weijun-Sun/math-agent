@@ -94,7 +94,6 @@ class MathToolDispatcher:
         helper_timeout: float = 30.0,
         code_agent_llm: CodeAgentLLM | None = None,
         code_agent_timeout: float = 30.0,
-        planner_tool: Any | None = None,
     ) -> None:
         self.timeout = timeout
         self.helper_llm = helper_llm
@@ -104,7 +103,6 @@ class MathToolDispatcher:
             helper_timeout=helper_timeout,
             code_agent_llm=code_agent_llm,
             code_agent_timeout=code_agent_timeout,
-            planner_tool=planner_tool,
         )
         validate_registry_bindings(self.registry)
         self._result_cache: dict[str, ToolExecutionResult] = {}
@@ -466,17 +464,6 @@ class MathToolDispatcher:
         manifest_tool = native_tool_for(spec.name)
         if manifest_tool is not None:
             return manifest_tool
-        if spec.name == "plan_solution_steps":
-            # This tool has a deliberately narrow natural-language contract;
-            # do not append the generic SymPy/calculation hint to it.
-            return {
-                "type": "function",
-                "function": {
-                    "name": spec.name,
-                    "description": spec.description,
-                    "parameters": cls._openai_parameters(spec),
-                },
-            }
         description = native_tool_description(
             spec.name,
             spec.description,
@@ -642,7 +629,6 @@ class MathToolDispatcher:
         helper_timeout: float = 30.0,
         code_agent_llm: CodeAgentLLM | None = None,
         code_agent_timeout: float = 30.0,
-        planner_tool: Any | None = None,
     ) -> dict[str, ToolSpec]:
         specs = [
             ToolSpec("compute_arithmetic", expression_tools.compute_arithmetic, "Exact arithmetic and power calculation.", ("expression", "arithmetic", "sympy_calculus")),
@@ -697,89 +683,6 @@ class MathToolDispatcher:
             ToolSpec("residue_at", complex_tools.residue_at, "Compute a complex residue.", ("complex", "residue", "sympy_residue")),
         ]
         registry = {spec.name: spec for spec in specs}
-        if planner_tool is not None:
-            registry["plan_solution_steps"] = ToolSpec(
-                name="plan_solution_steps",
-                func=planner_tool.plan_solution_steps,
-                description=(
-                    "Planning only. Generate a candidate sequence of unresolved mathematical "
-                    "subtasks for the supplied original problem. Use this tool at the start of "
-                    "solving or when the current route is blocked and a new complete path is "
-                    "needed. Each returned step must be one bounded subtask. This tool does not "
-                    "solve any step, calculate values, prove claims, verify results, choose or "
-                    "call mathematical tools, or submit a final answer. Every step must include "
-                    "a concrete GOAL naming one operation, an INPUT containing the exact "
-                    "expressions/variables/conditions, an EXPECTED_OUTPUT naming one checkable "
-                    "local result, and DEPENDENCIES containing only earlier step IDs. Vague "
-                    "tasks such as analyze the problem, study properties, build a model, or "
-                    "verify the result are rejected. Do not ask it to execute the problem or "
-                    "return the answer; only request a candidate step plan."
-                ),
-                tags=("planning", "step_planning", "route_planning"),
-                domains=("mathematics",),
-                operations=("plan_steps",),
-                input_schema={
-                    "problem": {
-                        "annotation": "str",
-                        "required": True,
-                        "description": (
-                            "The complete original mathematics problem to plan. Preserve all "
-                            "conditions, definitions, domains, constraints, and requested output. "
-                            "Do not replace it with a vague topic label."
-                        ),
-                    },
-                    "problem_spec": {
-                        "annotation": "str",
-                        "required": False,
-                        "default": "",
-                        "description": (
-                            "Optional structured problem interpretation as text or a JSON string. "
-                            "Use only extracted facts; do not add a solution or conclusion."
-                        ),
-                    },
-                    "completed_steps": {
-                        "annotation": "str",
-                        "required": False,
-                        "default": "",
-                        "description": (
-                            "Optional JSON string listing reusable completed local steps. Include "
-                            "only accepted step_id, goal, input, and result records."
-                        ),
-                    },
-                    "failed_steps": {
-                        "annotation": "str",
-                        "required": False,
-                        "default": "",
-                        "description": (
-                            "Optional JSON string listing blocked or failed steps and the reason "
-                            "they failed. Use this only when requesting a replacement path."
-                        ),
-                    },
-                    "replan_reason": {
-                        "annotation": "str",
-                        "required": False,
-                        "default": "",
-                        "description": (
-                            "Optional concise reason the previous path is unusable. Leave empty "
-                            "for the first plan. Request a new complete path, not a patch to one "
-                            "future step."
-                        ),
-                    },
-                    "session_id": {
-                        "annotation": "str",
-                        "required": False,
-                        "default": "",
-                        "description": (
-                            "Optional solving-session identifier. Reuse the same value for a "
-                            "replan so the planner can continue its own isolated conversation."
-                        ),
-                    },
-                },
-                output_type="candidate_step_plan",
-                reliability="model_assisted",
-                timeout_seconds=120.0,
-                cost_level="high",
-            )
         if helper_llm is not None:
             registry["solve_local_goal"] = ToolSpec(
                 name="solve_local_goal",

@@ -10,6 +10,7 @@ from math_agent.agent_algorithms.openai_math.planning.models import (
     plan_state_from_dict,
     plan_state_to_dict,
 )
+from math_agent.agent_algorithms.openai_math.knowledge_state import mark_step_status
 
 from ..state import NodeResult, merge_solve_state
 
@@ -74,6 +75,16 @@ def select_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         current_step_id=plan.current_step_id,
         working_memory=working_memory,
         planning_decision=decision,
+        solution_graph=(
+            mark_step_status(
+                solve_state.get("solution_graph"),
+                step_id=selected.step_id,
+                plan_version=plan.version,
+                status="active",
+            )
+            if selected is not None
+            else solve_state.get("solution_graph", {})
+        ),
     )
     return {
         "solve_state": updated,

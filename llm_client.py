@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import time
 from typing import Any
 
 from openai import OpenAI
@@ -19,6 +20,25 @@ from math_agent.request_contract import build_chat_request, request_summary, val
 
 DEFAULT_BASE_URL = "https://chat.intern-ai.org.cn/api/v1/"
 DEFAULT_MODEL = "intern-latest"
+
+
+def _is_transient_provider_error(exc: Exception) -> bool:
+    """Identify provider overload responses that are safe to retry."""
+
+    text = str(exc).lower()
+    return "-20014" in text or "过于火爆" in text or "too busy" in text
+
+
+def _is_transient_provider_error(exc: Exception) -> bool:
+    """Identify overload and rate-limit responses that are safe to retry."""
+
+    text = str(exc).lower()
+    return (
+        "-20014" in text
+        or "-20048" in text
+        or "too busy" in text
+        or "request too frequent" in text
+    )
 
 
 def _load_dotenv(path: Path | None = None) -> None:
@@ -47,7 +67,7 @@ class InternChatClient:
         base_url: str | None = None,
         model: str | None = None,
         timeout: float = 120.0,
-        max_retries: int = 2,
+        max_retries: int = 4,
     ) -> None:
         _load_dotenv()
 
@@ -61,6 +81,7 @@ class InternChatClient:
 
         self.model = (
             model
+            or os.environ.get("INTERN_MODEL")
             or os.environ.get("INTERN_OPENAI_MODEL")
             or os.environ.get("OPENAI_MODEL")
             or DEFAULT_MODEL
@@ -78,6 +99,7 @@ class InternChatClient:
             timeout=timeout,
             max_retries=max_retries,
         )
+        self.max_retries = max(0, int(max_retries))
         self.last_request_summary: dict[str, Any] = {}
         self.request_history: list[dict[str, Any]] = []
 
@@ -88,6 +110,7 @@ class InternChatClient:
         model: str | None = None,
         n: int | None = None,
         tools: list[dict[str, Any]] | None = None,
+        tool_choice: Any = None,
         temperature: float | None = None,
         top_p: float | None = None,
         max_tokens: int | None = None,
@@ -110,6 +133,7 @@ class InternChatClient:
             model=model or self.model,
             n=n,
             tools=tools,
+            tool_choice=tool_choice,
             temperature=temperature,
             top_p=top_p,
             max_tokens=max_tokens,
@@ -123,11 +147,19 @@ class InternChatClient:
         # JSON body instead of being nested under ``extra_body``.
         self.last_request_summary = request_summary(request)
         self.request_history.append(dict(self.last_request_summary))
-        return self.client.post(
-            "/chat/completions",
-            cast_to=ChatCompletion,
-            body=request,
-        )
+        for attempt in range(self.max_retries + 1):
+            try:
+                return self.client.post(
+                    "/chat/completions",
+                    cast_to=ChatCompletion,
+                    body=request,
+                )
+            except Exception as exc:
+                if attempt >= self.max_retries or not _is_transient_provider_error(exc):
+                    raise
+                time.sleep(min(2.0 ** attempt, 16.0))
+
+        raise RuntimeError("unreachable request retry state")
 
 
 __all__ = ["InternChatClient"]

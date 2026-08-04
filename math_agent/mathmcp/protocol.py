@@ -13,35 +13,10 @@ MODEL_ACTIONS = {
     "submit_answer",
     "submit_step_result",
     "request_reroute",
-    "handoff_to_fallback",
     "stop",
 }
 
 SYSTEM_ACTIONS = {"finalize", "accept_answer"}
-
-MODEL_ACTION_SCHEMA: Dict[str, Any] = {
-    "action": "call_tools | submit_step_result | submit_answer | request_reroute | handoff_to_fallback | stop",
-    "tool_calls": [
-        {
-            "request_id": "t1",
-            "tool_name": "registered_tool_name",
-            "arguments": {},
-        }
-    ],
-    "conclusions": [
-        {
-            "part_id": 1,
-            "role": "computed | inferred | logical",
-            "conclusion_type": "numeric | symbolic | equation_solution | matrix_computation | calculus_computation | logical",
-            "content": "mathematical conclusion",
-            "statement": "optional theorem statement for proof problems",
-            "proof": "optional complete proof for proof problems",
-            "tool_ids": [],
-            "depends_on": [],
-        }
-    ],
-    "reroute": {"reason": "why current capabilities are insufficient", "capability": "required capability"},
-}
 
 CONCLUSION_TYPES_REQUIRING_EVIDENCE = {
     "numeric",
@@ -190,35 +165,11 @@ def new_protocol_id(prefix: str) -> str:
 
 
 def canonical_action(action: str) -> str:
-    text = str(action or "").strip().lower()
-    aliases = {
-        "call_tool": "call_tools",
-        "submit_candidate": "submit_answer",
-    }
-    return aliases.get(text, text)
+    return str(action or "").strip().lower()
 
 
 def extract_json_object(text: str) -> Any:
     return answer_extractor.extract_json_object(text)
-
-
-def normalize_policy_action(data: Dict[str, Any], tool_requests: List[Dict[str, Any]]) -> str:
-    action = canonical_action(str(data.get("action") or ""))
-    if action in {"call_tools", "submit_step_result", "submit_answer", "request_reroute", "handoff_to_fallback", "stop"}:
-        return action
-    if data.get("reroute_request"):
-        return "request_reroute"
-    if tool_requests:
-        return "call_tools"
-    candidate_answer = data.get("candidate_answer")
-    if candidate_answer not in (None, "", [], {}):
-        return "submit_answer"
-    status = str(data.get("status") or "").strip().lower()
-    if status == "blocked":
-        return "stop"
-    if status == "complete":
-        return "submit_answer"
-    return "stop"
 
 
 def build_action_request(
@@ -715,7 +666,6 @@ def evidence_gate(
 __all__ = [
     "PROTOCOL_VERSION",
     "MODEL_ACTIONS",
-    "MODEL_ACTION_SCHEMA",
     "SYSTEM_ACTIONS",
     "CONCLUSION_TYPES_REQUIRING_EVIDENCE",
     "ROUTE_CONCLUSION_TYPE_HINTS",
@@ -728,7 +678,6 @@ __all__ = [
     "new_protocol_id",
     "canonical_action",
     "extract_json_object",
-    "normalize_policy_action",
     "build_action_request",
     "normalize_conclusion_type",
     "route_conclusion_type_hint",

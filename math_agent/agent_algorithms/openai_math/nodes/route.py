@@ -25,7 +25,12 @@ def build_route_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     """Build and commit the complete route resource for one problem."""
 
     parsed = parsed_problem_from_graph_state(state)
-    route = build_route(agent, state["problem"], parsed)
+    routing_enabled = bool(getattr(agent.config, "enable_routing", True))
+    route = (
+        build_route(agent, state["problem"], parsed)
+        if routing_enabled
+        else build_fixed_initial_route(agent)
+    )
     payload = route_to_dict(route)
     active_tools = route.tools
     reroute_budget = 1 if agent.config.enable_dynamic_tools or agent.config.enable_verifier else 0
@@ -54,11 +59,40 @@ def build_route_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "trace": [
             {
                 "step": "route",
-                "event_type": "route_selected",
-                "content": payload,
+                "event_type": "route_selected" if routing_enabled else "route_disabled",
+                "content": {
+                    **payload,
+                    "routing_enabled": routing_enabled,
+                },
             }
         ],
     }
+
+
+def build_fixed_initial_route(agent: Any) -> RouteDecision:
+    """Return the small fixed capability set used before routing is enabled."""
+
+    route = RouteDecision(
+        subject="general",
+        subfield="general",
+        methods=[],
+        fallback_methods=[],
+        rules=[],
+        tools=[],
+        task_type="general",
+        skill_name="",
+        reference_files=[],
+        verifier_profile="llm_judge",
+        skill_confidence=0.0,
+        secondary_domains=[],
+        skill_review_required=False,
+    )
+    route.tools = [
+        name
+        for name in ("solve_code_agent", "solve_local_goal")
+        if agent.tool_dispatcher.has_available_tool(name)
+    ]
+    return route
 
 
 def build_route(agent: Any, problem: str, parsed: ParsedProblem | None = None) -> RouteDecision:

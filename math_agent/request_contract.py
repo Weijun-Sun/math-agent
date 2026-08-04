@@ -9,6 +9,7 @@ REQUEST_FIELD_DESCRIPTIONS: dict[str, str] = {
     "model": "Model identifier; optional when the client has a configured default.",
     "messages": "Ordered conversation messages, including system, user, assistant, and tool messages.",
     "tools": "Native function schemas exposed to this request; omit when no native tool is available.",
+    "tool_choice": "Top-level native tool-selection policy; this solver uses required when tools are exposed.",
     "temperature": "Sampling randomness; use 0 for deterministic planning, code generation, and verification.",
     "top_p": "Nucleus-sampling threshold; use only when the provider-specific policy calls for it.",
     "max_tokens": "Maximum generated output tokens; this is not a conversation or reasoning-round limit.",
@@ -18,6 +19,7 @@ REQUEST_FIELD_DESCRIPTIONS: dict[str, str] = {
 }
 
 NATIVE_REQUEST_FIELDS = frozenset(REQUEST_FIELD_DESCRIPTIONS)
+DEFAULT_TOOL_CHOICE = "required"
 
 
 def build_chat_request(
@@ -26,6 +28,7 @@ def build_chat_request(
     model: str | None = None,
     n: int | None = None,
     tools: list[dict[str, Any]] | None = None,
+    tool_choice: Any = None,
     temperature: float | None = None,
     top_p: float | None = None,
     max_tokens: int | None = None,
@@ -38,10 +41,15 @@ def build_chat_request(
         "messages": messages,
         "stream": bool(stream),
     }
+    resolved_tool_choice = tool_choice
+    if tools and resolved_tool_choice is None:
+        resolved_tool_choice = DEFAULT_TOOL_CHOICE
+
     optional_values = {
         "model": model,
         "n": n,
         "tools": tools,
+        "tool_choice": resolved_tool_choice,
         "temperature": temperature,
         "top_p": top_p,
         "max_tokens": max_tokens,
@@ -63,6 +71,8 @@ def validate_chat_request(request: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("chat request requires a non-empty messages list")
     if request.get("stream") is not False:
         raise ValueError("the solver transport requires stream=false")
+    if "tool_choice" in request and not request.get("tools"):
+        raise ValueError("tool_choice requires a non-empty tools list")
     return request
 
 
@@ -89,6 +99,7 @@ def request_summary(request: dict[str, Any]) -> dict[str, Any]:
         "top_p": request.get("top_p"),
         "max_tokens": request.get("max_tokens"),
         "stream": request.get("stream"),
+        "tool_choice": request.get("tool_choice"),
         "thinking_mode": request.get("thinking_mode"),
     }
 
@@ -96,6 +107,7 @@ def request_summary(request: dict[str, Any]) -> dict[str, Any]:
 __all__ = [
     "NATIVE_REQUEST_FIELDS",
     "REQUEST_FIELD_DESCRIPTIONS",
+    "DEFAULT_TOOL_CHOICE",
     "build_chat_request",
     "validate_chat_request",
     "request_summary",
