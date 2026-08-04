@@ -63,9 +63,10 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             rule_context=rule_context,
             active_tools=active_tools,
         )
-    llm_context["M_compact"]["proof_feedback"] = str(
-        state_value(state, "proof_repair_hint", "") or ""
-    ).strip()
+    _attach_proof_feedback(
+        llm_context,
+        str(state_value(state, "proof_repair_hint", "") or "").strip(),
+    )
     prompt = _build_prompt(
         state,
         solve_state,
@@ -289,9 +290,10 @@ def _build_prompt(
         rule_context=rule_context,
         active_tools=active_tools,
     )
-    payload.setdefault("M_compact", {})["proof_feedback"] = str(
-        state_value(state, "proof_repair_hint", "") or ""
-    ).strip()
+    _attach_proof_feedback(
+        payload,
+        str(state_value(state, "proof_repair_hint", "") or "").strip(),
+    )
     if staged_reasoning:
         instruction = "完成当前 plan step 的局部证明目标，只提交当前步骤可复用的证明结论。"
     elif integrating:
@@ -305,6 +307,22 @@ def _build_prompt(
         "证明完整时再提交statement与proof。本轮允许调用一个或多个互不依赖的必要工具。\n"
         f"{json.dumps(payload, ensure_ascii=False, default=str)}"
     )
+
+
+def _attach_proof_feedback(payload: Dict[str, Any], feedback: str) -> None:
+    """Attach repair feedback without assuming a legacy context shape."""
+
+    if not feedback:
+        return
+    compact = payload.get("M_compact")
+    if isinstance(compact, dict):
+        compact["proof_feedback"] = feedback
+        return
+    working_memory = payload.get("W_working_memory")
+    if isinstance(working_memory, dict):
+        working_memory["proof_feedback"] = feedback
+        return
+    payload["proof_feedback"] = feedback
 
 
 def _current_strategy(route: Any, action_data: Dict[str, Any], protocol_error: Dict[str, Any]) -> str:

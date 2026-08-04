@@ -26,10 +26,10 @@ Produce one candidate solution path. The path may be wrong and will be
 checked later. Do not solve the problem, calculate, prove, verify, explain,
 or state any mathematical conclusion.
 
-Every step must be an executable local task that another model can complete
-without guessing. A step is invalid if it only says "analyze", "study",
-"discuss", "solve the problem", or "verify" without naming the exact object,
-formula, conditions, and requested local output.
+Every step should be an executable local task that another model can complete
+with the supplied INPUT and EXPECTED_OUTPUT. Prefer naming the exact object,
+formula, conditions, and requested local output, but do not rely on a fixed
+vocabulary of action words.
 
 The four fields are mandatory and have different jobs:
 - GOAL names exactly one operation on one mathematical object.
@@ -39,12 +39,10 @@ The four fields are mandatory and have different jobs:
   condition, or lemma that must be returned.
 - DEPENDENCIES lists only earlier step IDs, or "none".
 
-Do not use vague goals such as "analyze the problem", "study the properties",
-"establish a relationship", "build a model", "derive the pattern", or
-"verify the result". Replace them with the exact object and requested output.
-Do not use placeholders such as "the above information", "a result", or
-"the correct expression". If a field cannot be made concrete, omit the path
-by returning no steps rather than inventing a vague step.
+Make goals as specific as possible. Do not use placeholders such as "the above
+information", "a result", or "the correct expression" when a concrete object
+or expression is available. The parser accepts natural variations in goal
+wording and only rejects missing structural fields or unusable inputs/outputs.
 
 Every step must explicitly provide one bounded GOAL, the exact INPUT facts or
 expressions, the EXPECTED_OUTPUT, and DEPENDENCIES.
@@ -787,10 +785,9 @@ def validate_plan_step(step: PlanStep | dict[str, Any]) -> str:
         return f"invalid_step:bad_step_id:{step_id}"
     if not goal or not input_text or not expected:
         return f"invalid_step:missing_required_field:{step_id}"
-    if _matches_vague_only(goal):
-        return f"invalid_step:vague_goal:{step_id}"
-    if not _has_explicit_action(goal):
-        return f"invalid_step:goal_has_no_explicit_action:{step_id}"
+    # Keep the protocol boundary permissive.  Wording such as "hypothesize"
+    # can still describe a useful local task when INPUT and EXPECTED_OUTPUT
+    # make the task concrete.  Semantic quality is handled downstream.
     if input_text.casefold() in _GENERIC_INPUTS or input_text in _GENERIC_INPUTS:
         return f"invalid_step:generic_input:{step_id}"
     if expected.casefold() in _GENERIC_OUTPUTS or expected in _GENERIC_OUTPUTS:
@@ -799,8 +796,6 @@ def validate_plan_step(step: PlanStep | dict[str, Any]) -> str:
         return f"invalid_step:input_has_no_concrete_reference:{step_id}"
     if not _has_concrete_output_spec(expected):
         return f"invalid_step:expected_output_not_checkable:{step_id}"
-    if re.search(r"(?:and then|then|之后|然后|并且|同时).*(?:and then|then|之后|然后|并且|同时)", goal, re.IGNORECASE):
-        return f"invalid_step:multiple_operations:{step_id}"
     return ""
 
 

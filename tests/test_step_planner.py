@@ -241,6 +241,24 @@ def test_parser_requires_dependencies_to_reference_an_earlier_step() -> None:
     assert plan.parse_error == "invalid_dependency:step_2:step_1"
 
 
+def test_parser_accepts_broad_goal_wording() -> None:
+    response = (
+        "Step 1: GOAL: Hypothesize the general formula for A_n | "
+        "INPUT: A_1=1, A_2=3, A_3=6 | "
+        "EXPECTED_OUTPUT: A candidate expression for A_n | "
+        "DEPENDENCIES: none\n"
+        "Step 2: GOAL: Prove the candidate formula | "
+        "INPUT: candidate expression from step_1 and recurrence "
+        "A_n=A_{n-1}+n | EXPECTED_OUTPUT: A proof or a specific obstruction | "
+        "DEPENDENCIES: step_1"
+    )
+
+    plan = parse_step_plan(response)
+
+    assert plan.parse_ok is True
+    assert [step.step_id for step in plan.steps] == ["step_1", "step_2"]
+
+
 def test_planner_prompt_declares_marker_protocol_without_step_limit() -> None:
     assert "Step 1: GOAL:" in STEP_PLANNER_SYSTEM_PROMPT
     assert "EXPECTED_OUTPUT" in STEP_PLANNER_SYSTEM_PROMPT
