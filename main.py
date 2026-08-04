@@ -11,7 +11,7 @@ from user_agent import AgentConfig, ReasoningAgent
 
 # The provider rate-limits shared API keys aggressively. Keep batch solving
 # sequential by default; experiments may opt into concurrency explicitly.
-LOCAL_MAX_CONCURRENCY = int(os.environ.get("LOCAL_MAX_CONCURRENCY", "1"))
+LOCAL_MAX_CONCURRENCY = int(os.environ.get("LOCAL_MAX_CONCURRENCY", "3"))
 
 
 ##读取一个 jsonl 文件，把每一行转换成一个 Python 字典，最后返回一个列表。
