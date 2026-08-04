@@ -105,6 +105,15 @@ def _extract_problem(agent: Any, problem: str) -> tuple[ParsedProblem, Dict[str,
         response_text = _complete_marked_response(response.content or "")
         data, missing_fields = _extract_marked_fields(response_text)
         incomplete_fields = _incomplete_extraction_fields(data, missing_fields)
+        if (
+            incomplete_fields == ["hard_constraints"]
+            and str(data.get("conditions") or "").strip()
+        ):
+            # Hard constraints are a stricter projection of conditions. When
+            # that optional section alone is omitted, the parser already has
+            # a deterministic and lossless fallback; avoid another API call.
+            data["hard_constraints"] = data["conditions"]
+            incomplete_fields = []
         usable_data = _usable_extraction_data(data)
         if best_response is None:
             best_response = response

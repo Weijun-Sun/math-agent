@@ -17,15 +17,18 @@ class AgentConfig:
     verifier_temperature: float = 0.0
     planner_temperature: float = 0.2
     max_tokens: int = 12288
-    max_reasoning_rounds: int = 10
+    max_reasoning_rounds: int = 15
     # Transport retries are separate from mathematical reasoning rounds.
     # A timeout must not consume the budget needed to use returned evidence.
     max_model_request_failures: int = 2
-    max_replans: int = 3
+    max_replans: int = 10
     reason_max_tokens: int = REASON_MAX_TOKENS_SINGLE
     planner_max_tokens: int = 4096
     planner_thinking_mode: bool = False
     enable_planning: bool = True
+    # Early-stage ablation: use a fixed model-assisted capability set instead
+    # of spending a model-independent stage on domain/tool routing.
+    enable_routing: bool = False
     helper_max_tokens: int = 16000
     code_agent_max_tokens: int = 16000
     code_agent_timeout: float = 30.0
@@ -40,10 +43,17 @@ class AgentConfig:
     code_helper_only: bool = False
     enable_verifier: bool = False
     enable_step_verifier: bool = True
+    enable_adversarial_verifier: bool = True
+    enable_verification_arbitrator: bool = True
     enable_final_verifier: bool = True
     step_verifier_temperature: float = 0.0
     step_verifier_max_tokens: int = 2048
     step_verifier_thinking_mode: bool = False
+    # Reviewers use marker-only fast responses; 1024 tokens is ample and
+    # prevents a verifier from spending its budget on long-form reasoning.
+    positive_reviewer_max_tokens: int = 1024
+    adversarial_checker_max_tokens: int = 1024
+    verification_arbitrator_max_tokens: int = 1024
     final_verifier_max_tokens: int = 2048
     final_verifier_thinking_mode: bool = False
     enable_fallback_reason: bool = True

@@ -41,6 +41,13 @@ missing data, assumptions, formulas, or an algorithm. If the local goal is
 not sufficiently specified or is not purely numeric, the main agent must use
 another tool or request a new route instead of calling this agent.
 
+Each solve_code_agent call is a new computation boundary. The current
+local_goal, context, expected_output, and constraints override any earlier
+turns in the private context. Never reuse a prior problem model, guessed
+input, formula, or algorithm unless it is explicitly restated in the current
+call. If the current call is underspecified, submit status=uncertain instead
+of guessing.
+
 Execution contract:
 - Use Python only for the supplied local numeric target.
 - Put the complete input data and computation in the generated program.
@@ -243,6 +250,12 @@ class CodeAgentLLM:
         self.request_history: list[dict[str, Any]] = []
         self.last_request_summary: dict[str, Any] = {}
 
+    def reset_context(self) -> None:
+        """Drop private dialogue state at a completed-step boundary."""
+
+        self.conversation_messages = []
+        self.last_request_summary = {}
+
     def solve_code_agent(
         self,
         local_goal: str,
@@ -257,6 +270,9 @@ class CodeAgentLLM:
             raise ValueError("local_goal must be a non-empty string")
 
         user_prompt = (
+            "This is a new computation boundary. Ignore prior problem models "
+            "unless they are explicitly restated below. The current fields are "
+            "authoritative; do not guess missing data.\n\n"
             f"local_goal:\n{goal_text}\n\n"
             f"context:\n{str(context or '').strip() or 'none'}\n\n"
             f"expected_output:\n{str(expected_output or '').strip() or 'computed local result'}\n\n"

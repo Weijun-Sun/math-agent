@@ -4,6 +4,7 @@ import inspect
 from types import SimpleNamespace
 
 from math_agent.agent_algorithms.openai_math.nodes.route import select_active_tools
+from math_agent.agent_algorithms.openai_math.nodes.route import build_fixed_initial_route
 from math_agent.mathmcp.helper_llm import LocalGoalLLM
 from math_agent.mathmcp.tool_dispatcher import MathToolDispatcher
 from math_agent.agent_algorithms.openai_math.reasoning.control_tools import control_tool_schemas
@@ -291,6 +292,18 @@ def test_math_tools_disabled_route_keeps_only_model_assisted_tools() -> None:
     assert select_active_tools(agent, route) == ["solve_code_agent", "solve_local_goal"]
 
 
+def test_fixed_initial_route_skips_domain_routing() -> None:
+    agent = SimpleNamespace(
+        tool_dispatcher=SimpleNamespace(
+            has_available_tool=lambda name: name in {"solve_code_agent", "solve_local_goal"}
+        )
+    )
+    route = build_fixed_initial_route(agent)
+    assert route.subject == "general"
+    assert route.subfield == "general"
+    assert route.tools == ["solve_code_agent", "solve_local_goal"]
+
+
 def test_dispatcher_rejects_arguments_that_violate_native_schema() -> None:
     dispatcher = MathToolDispatcher()
 
@@ -325,7 +338,6 @@ def test_control_tools_have_complete_english_native_schemas() -> None:
         "submit_answer",
         "submit_step_result",
         "request_reroute",
-        "handoff_to_fallback",
     }
 
     for tool in tools:

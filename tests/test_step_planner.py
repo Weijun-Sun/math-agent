@@ -1,8 +1,6 @@
-from types import SimpleNamespace
-
 from math_agent.agent_algorithms.openai_math.planning import (
     STEP_PLANNER_SYSTEM_PROMPT,
-    StepPlanningLLM,
+    build_step_planner_prompt,
     parse_step_plan,
 )
 
@@ -10,18 +8,18 @@ from math_agent.agent_algorithms.openai_math.planning import (
 PLAN_RESPONSE = """
 [[PLAN_BEGIN]]
 [[STEP_BEGIN]]
-STEP_ID: step_1
-GOAL: Establish the counting model
-INPUT: Ten labeled students and a committee of three
-EXPECTED_OUTPUT: the explicit expression C(10,3)
-DEPENDENCIES: none
+[[STEP_ID_BEGIN]]step_1[[STEP_ID_END]]
+[[GOAL_BEGIN]]Compute the committee-count expression[[GOAL_END]]
+[[INPUT_BEGIN]]ten labeled students and committees of size three[[INPUT_END]]
+[[EXPECTED_OUTPUT_BEGIN]]the exact expression C(10,3)[[EXPECTED_OUTPUT_END]]
+[[DEPENDENCIES_BEGIN]]none[[DEPENDENCIES_END]]
 [[STEP_END]]
 [[STEP_BEGIN]]
-STEP_ID: step_2
-GOAL: Evaluate the counting expression
-INPUT: The expression obtained in step_1
-EXPECTED_OUTPUT: the integer 120
-DEPENDENCIES: step_1
+[[STEP_ID_BEGIN]]step_2[[STEP_ID_END]]
+[[GOAL_BEGIN]]Evaluate the exact expression C(10,3)[[GOAL_END]]
+[[INPUT_BEGIN]]C(10,3) from step_1[[INPUT_END]]
+[[EXPECTED_OUTPUT_BEGIN]]the integer 120[[EXPECTED_OUTPUT_END]]
+[[DEPENDENCIES_BEGIN]]step_1[[DEPENDENCIES_END]]
 [[STEP_END]]
 [[PLAN_END]]
 """
@@ -33,6 +31,167 @@ def test_parse_step_plan_marker_protocol() -> None:
     assert plan.parse_ok is True
     assert [step.step_id for step in plan.steps] == ["step_1", "step_2"]
     assert plan.steps[1].dependencies == ["step_1"]
+
+
+def test_parse_step_plan_line_protocol() -> None:
+    response = (
+        "Step 1: GOAL: Compute C(10,3) | INPUT: n=10 and k=3 | "
+        "EXPECTED_OUTPUT: the exact integer value of C(10,3) | DEPENDENCIES: none\n"
+        "Step 2: GOAL: State the final count | INPUT: C(10,3) from step_1 | "
+        "EXPECTED_OUTPUT: the exact integer count | DEPENDENCIES: step_1"
+    )
+    plan = parse_step_plan(response)
+
+    assert plan.parse_ok is True
+    assert plan.steps[0].step_id == "step_1"
+    assert plan.steps[0].goal == "Compute C(10,3)"
+    assert plan.steps[1].dependencies == ["step_1"]
+
+
+def test_line_protocol_slices_fields_by_keyword_boundaries() -> None:
+    response = (
+        "Step 1: GOAL: Compute an expression whose prose mentions INPUT: as text | "
+        "INPUT: Let s be the literal string 'INPUT: not a field' and n=3 | "
+        "EXPECTED_OUTPUT: the exact expression involving s and n | DEPENDENCIES: none\n"
+        "Step 2: GOAL: Simplify the expression from step_1 | INPUT: expression from Step 1 | "
+        "EXPECTED_OUTPUT: the simplified expression | DEPENDENCIES: Step 1"
+    )
+
+    plan = parse_step_plan(response)
+
+    assert plan.parse_ok is True
+    assert "INPUT: not a field" in plan.steps[0].input
+    assert plan.steps[1].dependencies == ["step_1"]
+
+
+def test_line_protocol_accepts_wrapped_step_fields() -> None:
+    response = (
+        "Step 1: GOAL: Compute the determinant D\n"
+        "| INPUT: A=[[1,2],[3,4]]\n"
+        "| EXPECTED_OUTPUT: the exact integer value of D\n"
+        "| DEPENDENCIES: none\n"
+        "Step 2: GOAL: State the determinant value\n"
+        "| INPUT: D from Step 1\n"
+        "| EXPECTED_OUTPUT: the exact integer value\n"
+        "| DEPENDENCIES: Step 1"
+    )
+
+    plan = parse_step_plan(response)
+
+    assert plan.parse_ok is True
+    assert len(plan.steps) == 2
+    assert plan.steps[0].input == "A=[[1,2],[3,4]]"
+    assert plan.steps[1].dependencies == ["step_1"]
+
+
+def test_parse_step_plan_anchored_blocks_accept_ordinary_labels() -> None:
+    response = (
+        "[[PLAN_BEGIN]]\n"
+        "[[STEP_BEGIN]]\n"
+        "GOAT: Justify attainability of the maximum\n"
+        "INPUT: the candidate length from the preceding argument\n"
+        "EXPECTED_OUTPUT: an explicit consecutive sequence\n"
+        "DEPENDENCIES: none\n"
+        "[[STEP_END]]\n"
+        "[[PLAN_END]]"
+    )
+    plan = parse_step_plan(response)
+
+    assert plan.parse_ok is True
+    assert plan.steps[0].step_id == "step_1"
+    assert plan.steps[0].goal == "Justify attainability of the maximum"
+
+
+def test_anchored_block_repairs_one_character_goal_label_typo() -> None:
+    response = (
+        "[[PLAN_BEGIN]]\n[[STEP_BEGIN]]\n"
+        "Step ID: step_1\n"
+        "GOOL: Compute the determinant D\n"
+        "INPUT: A=[[1,2],[3,4]]\n"
+        "EXPECTED_OUTPUT: the exact integer value of D\n"
+        "DEPENDENCIES: none\n"
+        "[[STEP_END]]\n[[PLAN_END]]"
+    )
+
+    plan = parse_step_plan(response)
+
+    assert plan.parse_ok is True
+    assert plan.steps[0].goal == "Compute the determinant D"
+
+
+def test_anchored_block_accepts_local_field_wrappers_and_surrounding_text() -> None:
+    response = (
+        "planner note that must be ignored\n"
+        "[[PLAN_BEGIN]]\n"
+        "[[STEP_BEGIN]]\n"
+        "[step_id]step_1[/step_id]\n"
+        "[goal]\nCompute the determinant D\n[/goal]\n"
+        "[input]A=[[1,2],[3,4]][/input]\n"
+        "[expected_output]the exact integer value of D[/expected_output]\n"
+        "[dependencies]none[/dependencies]\n"
+        "[[STEP_END]]\n"
+        "[[PLAN_END]]\n"
+        "trailing model text"
+    )
+
+    plan = parse_step_plan(response)
+
+    assert plan.parse_ok is True
+    assert plan.steps[0].step_id == "step_1"
+    assert plan.steps[0].goal == "Compute the determinant D"
+
+
+def test_parse_step_plan_accepts_single_bracket_step_anchors() -> None:
+    response = (
+        "[PLAN_BEGIN]\n"
+        "[STEP_BEGIN]\n"
+        "GOAL: Compute the determinant D\n"
+        "INPUT: A=[[1,2],[3,4]]\n"
+        "EXPECTED_OUTPUT: the exact integer value of D\n"
+        "DEPENDENCIES: none\n"
+        "[STEP_END]\n"
+        "[PLAN_END]"
+    )
+    plan = parse_step_plan(response)
+
+    assert plan.parse_ok is True
+    assert plan.steps[0].step_id == "step_1"
+
+
+def test_line_protocol_rejects_explanation_after_steps() -> None:
+    response = (
+        "Step 1: GOAL: Compute C(10,3) | INPUT: n=10 and k=3 | "
+        "EXPECTED_OUTPUT: the exact integer value | DEPENDENCIES: none\n"
+        "The answer follows by direct counting."
+    )
+    plan = parse_step_plan(response)
+
+    assert plan.parse_ok is False
+    assert plan.parse_error == "simple_plan_extra_text"
+
+
+def test_concrete_search_goal_is_not_rejected_as_implicit() -> None:
+    response = (
+        "Step 1: GOAL: Search for maximal consecutive runs in D | "
+        "INPUT: D is the set of products of two primes | "
+        "EXPECTED_OUTPUT: all maximal runs found in the tested range | "
+        "DEPENDENCIES: none"
+    )
+    plan = parse_step_plan(response)
+
+    assert plan.parse_ok is True
+
+
+def test_parse_step_plan_repairs_one_repeated_begin_marker() -> None:
+    malformed = PLAN_RESPONSE.replace(
+        "[[GOAL_END]]\n[[INPUT_BEGIN]]",
+        "[[GOAL_BEGIN]]\n[[INPUT_BEGIN]]",
+        1,
+    )
+    plan = parse_step_plan(malformed)
+
+    assert plan.parse_ok is True
+    assert plan.steps[0].goal == "Compute the committee-count expression"
     assert plan.steps[0].status == "pending"
 
 
@@ -40,51 +199,58 @@ def test_parser_rejects_unstructured_model_output() -> None:
     plan = parse_step_plan("I will solve the whole problem now.")
 
     assert plan.parse_ok is False
-    assert plan.parse_error == "plan_markers_missing"
+    assert plan.parse_error == "planner_protocol_missing"
 
 
-def test_parse_compact_step_protocol() -> None:
+def test_parser_rejects_incomplete_marker_protocol() -> None:
     plan = parse_step_plan(
-        "Step 1：GOAL: 识别题目中的组合结构 | INPUT: n=10 个对象 | "
-        "EXPECTED_OUTPUT: 组合计数表达式 | DEPENDENCIES: none\n"
-        ".......\n"
-        "Step 2: GOAL: 建立计数模型 | INPUT: step_1 的表达式 | "
-        "EXPECTED_OUTPUT: 整数计数值 | DEPENDENCIES: step_1"
+        "[[PLAN_BEGIN]]\n[[STEP_BEGIN]]\nSTEP_ID: step_1\n"
+        "[[STEP_END]]\n[[PLAN_END]]"
     )
 
-    assert plan.parse_ok is True
-    assert plan.steps[0].goal == "识别题目中的组合结构"
-    assert plan.steps[1].dependencies == ["step_1"]
+    assert plan.parse_ok is False
+    assert plan.parse_error == "step_block_fields_missing"
 
 
-def test_planner_only_builds_request_and_parses_response() -> None:
-    captured = {}
-
-    def fake_llm(prompt: str, **kwargs):
-        captured["prompt"] = prompt
-        captured["kwargs"] = kwargs
-        return SimpleNamespace(content=PLAN_RESPONSE)
-
-    planner = StepPlanningLLM(fake_llm, max_tokens=1024)
-    result = planner(
-        problem="Choose a committee.",
-        problem_spec={"target": "count"},
-        completed_steps=[{"step_id": "old", "result": "known fact"}],
-        failed_steps=[{"step_id": "bad", "error": "tool timeout"}],
-        replan_reason="the previous route was blocked",
-        mode="replan",
+def test_parser_requires_all_five_fields() -> None:
+    plan = parse_step_plan(
+        "[[PLAN_BEGIN]]\n[[STEP_BEGIN]]\n"
+        "[[STEP_ID_BEGIN]]step_1[[STEP_ID_END]]\n"
+        "[[GOAL_BEGIN]]Compute the count[[GOAL_END]]\n"
+        "[[INPUT_BEGIN]]n=10[[INPUT_END]]\n"
+        "[[EXPECTED_OUTPUT_BEGIN]]an integer count[[EXPECTED_OUTPUT_END]]\n"
+        "[[STEP_END]]\n[[PLAN_END]]"
     )
 
-    assert result.parse_ok is True
-    assert "known fact" in captured["prompt"]
-    assert "tool timeout" in captured["prompt"]
-    assert captured["kwargs"] == {
-        "temperature": 0.0,
-        "max_tokens": 1024,
-        "thinking_mode": False,
-    }
-    assert "不得输出其他内容" in STEP_PLANNER_SYSTEM_PROMPT
+    assert plan.parse_ok is False
+    assert plan.parse_error == "marker_step_fields_missing"
 
 
-def test_planner_has_no_step_count_limit() -> None:
+def test_parser_requires_dependencies_to_reference_an_earlier_step() -> None:
+    plan = parse_step_plan(
+        "[[PLAN_BEGIN]]\n[[STEP_BEGIN]]\n"
+        "[[STEP_ID_BEGIN]]step_2[[STEP_ID_END]]\n"
+        "[[GOAL_BEGIN]]Compute the count[[GOAL_END]]\n"
+        "[[INPUT_BEGIN]]n=10[[INPUT_END]]\n"
+        "[[EXPECTED_OUTPUT_BEGIN]]an integer count[[EXPECTED_OUTPUT_END]]\n"
+        "[[DEPENDENCIES_BEGIN]]step_1[[DEPENDENCIES_END]]\n"
+        "[[STEP_END]]\n[[PLAN_END]]"
+    )
+
+    assert plan.parse_ok is False
+    assert plan.parse_error == "invalid_dependency:step_2:step_1"
+
+
+def test_planner_prompt_declares_marker_protocol_without_step_limit() -> None:
+    assert "Step 1: GOAL:" in STEP_PLANNER_SYSTEM_PROMPT
+    assert "EXPECTED_OUTPUT" in STEP_PLANNER_SYSTEM_PROMPT
+    assert "DEPENDENCIES" in STEP_PLANNER_SYSTEM_PROMPT
+    assert "Do not output JSON" in STEP_PLANNER_SYSTEM_PROMPT
     assert "Maximum new steps" not in STEP_PLANNER_SYSTEM_PROMPT
+
+
+def test_planner_user_prompt_matches_primary_line_protocol() -> None:
+    prompt = build_step_planner_prompt(problem="Compute 2+2", problem_spec={})
+
+    assert "one Step N line per step" in prompt
+    assert "GOAL, INPUT, EXPECTED_OUTPUT" in prompt

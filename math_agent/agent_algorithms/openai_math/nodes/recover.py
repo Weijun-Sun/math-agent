@@ -213,12 +213,6 @@ def reroute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     elif capability_hint and bool(getattr(agent.config, "enable_math_tools", True)):
         hinted_tools = agent.tool_dispatcher.active_tool_names([capability_hint], limit=8)
         active_tools = list(dict.fromkeys([*hinted_tools, *active_tools]))[:8]
-    if (
-        bool(getattr(agent.config, "enable_math_tools", True))
-        and agent.tool_dispatcher.has_available_tool("plan_solution_steps")
-    ):
-        active_tools = [name for name in active_tools if name != "plan_solution_steps"]
-        active_tools = [*active_tools[:7], "plan_solution_steps"]
     adjusted_route.tools = active_tools
     payload = route_to_dict(adjusted_route)
     solve_state = merge_solve_state(

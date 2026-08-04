@@ -9,7 +9,7 @@ from math_agent.agent_algorithms.openai_math.reasoning import action_parser, con
 from math_agent.mathmcp import protocol as mathmcp_protocol
 from math_agent.schemas.model_response_adapter import ModelResponse
 
-from .reason import complete_prefilled_json, final_submission_ready, model_response_trace
+from .reason import final_submission_ready, model_response_trace
 from .route import select_active_tools
 from ..state import (
     NodeResult,
@@ -81,7 +81,6 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     response: ModelResponse | None = None
     request_error = ""
     try:
-        assistant_prefix = ""
         kwargs: Dict[str, Any] = {
             "temperature": min(0.3, float(agent.config.policy_temperature)),
             "max_tokens": int(agent.config.reason_max_tokens),
@@ -92,21 +91,18 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         # Fallback is controller-owned and is intentionally hidden from the
         # normal proof-reasoning turn.
         control_names = (
-            ["submit_step_result", "request_reroute"]
+            ["submit_step_result"]
             if staged_reasoning
             else ["submit_answer"]
             if final_submission
-            else ["request_reroute"]
+            else []
         )
         tools = [*math_tools, *control_tools.control_tool_schemas(control_names)]
         if tools:
             kwargs["tools"] = tools
         if not tools:
-            assistant_prefix = "{\n"
-            kwargs["assistant_prefix"] = assistant_prefix
+            raise RuntimeError("proof reasoning turns require at least one native tool")
         response = agent.openai_proof_reason_llm(prompt, **kwargs)
-        if assistant_prefix and not response.tool_calls:
-            response.content = complete_prefilled_json(response.content)
         artifact = _response_artifact(response)
     except Exception as exc:
         request_error = f"{type(exc).__name__}: {exc}"
@@ -212,8 +208,8 @@ def after_proof_reason(agent: Any, state: Dict[str, Any]) -> str:
     action_error = state_value(state, "action_request_error", {}) or {}
     action = str(state_value(state, "policy_action", "") or "").strip().lower()
     max_rounds = safe_int(
-        state_value(state, "max_reasoning_rounds", getattr(agent.config, "max_reasoning_rounds", 10)),
-        getattr(agent.config, "max_reasoning_rounds", 10),
+        state_value(state, "max_reasoning_rounds", getattr(agent.config, "max_reasoning_rounds", 15)),
+        getattr(agent.config, "max_reasoning_rounds", 15),
     )
     used_rounds = safe_int(state_value(state, "used_reasoning_rounds", 0), 0)
     if max_rounds > 0 and used_rounds >= max_rounds and action != "submit_answer":
@@ -240,7 +236,7 @@ def after_proof_reason(agent: Any, state: Dict[str, Any]) -> str:
         pending = list(state_value(state, "pending_tool_requests", []) or [])
         return "execute" if pending else "proof_recover"
     if action == "submit_step_result":
-        return "commit_step" if str(state_value(state, "current_step_id", "") or "").strip() else "proof_recover"
+        return "format_step" if str(state_value(state, "current_step_id", "") or "").strip() else "proof_recover"
     if action == "submit_answer":
         if final_submission_ready(state):
             return "proof_finalize"
@@ -250,8 +246,6 @@ def after_proof_reason(agent: Any, state: Dict[str, Any]) -> str:
         if isinstance(request, dict) and not _reroute_has_global_tool(agent, request):
             return "proof_recover"
         return "reroute" if remaining_reroutes > 0 else "proof_recover"
-    if action == "handoff_to_fallback":
-        return "proof_recover"
     return "proof_recover"
 
 
@@ -384,16 +378,7 @@ def _response_artifact(response: ModelResponse) -> Dict[str, Any]:
             "parse_ok": not response.has_argument_errors,
             "raw_response": response.content or "",
         }
-    raw = response.content or ""
-    data = mathmcp_protocol.extract_json_object(raw)
-    if not isinstance(data, dict):
-        return _empty_artifact("no_valid_proof_action_json", raw)
-    return {
-        **data,
-        "action_explicit": bool(str(data.get("action") or "").strip()),
-        "parse_ok": True,
-        "raw_response": raw,
-    }
+    return _empty_artifact("native_tool_call_required", response.content or "")
 
 
 def _empty_artifact(error: str, raw: str = "") -> Dict[str, Any]:

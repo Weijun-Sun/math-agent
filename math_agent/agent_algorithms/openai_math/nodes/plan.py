@@ -12,6 +12,7 @@ from math_agent.agent_algorithms.openai_math.planning.models import (
     plan_state_to_dict,
 )
 from math_agent.agent_algorithms.openai_math.planning.step_planner import parse_step_plan
+from math_agent.agent_algorithms.openai_math.knowledge_state import record_plan
 
 from ..reasoning import progress_context
 from ..state import NodeResult, merge_solve_state
@@ -26,6 +27,7 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
     """Generate, validate, and commit one staged-solving plan."""
 
     solve_state = _solve_state(state)
+    previous_plan = plan_state_from_dict(solve_state.get("plan_state"))
     if not should_plan(state):
         return {
             "solve_state": merge_solve_state(
@@ -48,10 +50,6 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
     try:
         prompt = progress_context.build_planner_context(state)
         planner_llm = getattr(agent, "openai_planner_llm", None)
-        # Keep the older injected attribute as a narrow compatibility alias;
-        # both names use the same marked, non-JSON planner contract.
-        if planner_llm is None:
-            planner_llm = getattr(agent, "openai_step_planner_llm", None)
         if planner_llm is None:
             raise AttributeError("planner LLM is not configured")
         response = planner_llm(
@@ -79,6 +77,16 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         plan = build_plan_state(payload, state=state, fallback_used=True)
         fallback_used = True
 
+    solution_graph = record_plan(
+        solve_state.get("solution_graph"),
+        plan_version=plan.version,
+        strategy=plan.strategy.name,
+        steps=plan.steps.values(),
+        previous_plan_version=previous_plan.version if previous_plan.steps else 0,
+        inherited_fact_ids=(solve_state.get("fact_ledger", {}) or {}).keys(),
+        status="fallback" if fallback_used else "active",
+        problem=str(state.get("problem") or solve_state.get("problem") or ""),
+    )
     solve_state = merge_solve_state(
         solve_state,
         current_phase="planning",
@@ -96,6 +104,7 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         plan_state=plan_state_to_dict(plan),
         plan_version=plan.version,
         plan_status="fallback" if fallback_used else "success",
+        solution_graph=solution_graph,
         current_step_id="",
         action_failure_streak=0,
         planning_diagnostics={
@@ -119,6 +128,8 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
                     "step_count": len(plan.steps),
                     "fallback_used": fallback_used,
                     "parse_error": parse_error,
+                    "planner_response_length": len(raw_response),
+                    "planner_response_preview": raw_response[:4000],
                 },
             }
         ],
@@ -170,21 +181,30 @@ def build_plan_state(
     for index, raw_step in enumerate(raw_steps, start=1):
         if not isinstance(raw_step, dict):
             raise ValueError(f"step {index} must be an object")
-        step_id = str(raw_step.get("id") or raw_step.get("step_id") or "").strip()
+        step_id = str(raw_step.get("id") or "").strip()
         goal = str(raw_step.get("goal") or "").strip()
+        input_text = str(raw_step.get("input") or "").strip()
         dependencies = _string_list(raw_step.get("dependencies"))
         success_criteria = _string_list(raw_step.get("success_criteria"))
         if not step_id:
             raise ValueError(f"step {index} is missing id")
+        expected_step_id = f"step_{index}"
+        if step_id != expected_step_id:
+            raise ValueError(
+                f"step {index} must use canonical id {expected_step_id}, got {step_id}"
+            )
         if step_id in steps:
             raise ValueError(f"duplicate step id: {step_id}")
         if not goal:
             raise ValueError(f"step {step_id} is missing goal")
+        if not input_text:
+            raise ValueError(f"step {step_id} is missing input")
         if not success_criteria:
             raise ValueError(f"step {step_id} is missing success_criteria")
         steps[step_id] = StepState(
             step_id=step_id,
             goal=goal,
+            input=input_text,
             dependencies=dependencies,
             success_criteria=success_criteria,
         )
@@ -235,7 +255,7 @@ def _parse_plan_payload(raw: str) -> dict[str, Any]:
     # JSON or silently accept a JSON-shaped answer as a second contract.
     parsed = parse_step_plan(raw)
     if not parsed.parse_ok or not parsed.steps:
-        raise ValueError(f"planner returned an invalid marked step plan: {parsed.parse_error}")
+        raise ValueError(f"planner returned an invalid plan protocol: {parsed.parse_error}")
     return {
         "global_goal": "",
         "strategy": {"name": "strict_step_plan", "confidence": 0.0},
@@ -243,6 +263,7 @@ def _parse_plan_payload(raw: str) -> dict[str, Any]:
             {
                 "id": step.step_id,
                 "goal": step.goal,
+                "input": step.input,
                 "dependencies": list(step.dependencies),
                 "success_criteria": [step.expected_output],
             }
@@ -266,8 +287,9 @@ def _fallback_plan_payload(state: dict[str, Any]) -> dict[str, Any]:
         },
         "steps": [
             {
-                "id": "s1",
+                "id": "step_1",
                 "goal": goal,
+                "input": str(state.get("problem") or solve_state.get("problem") or goal).strip(),
                 "dependencies": [],
                 "success_criteria": ["produce a complete, non-empty mathematical conclusion"],
             }
@@ -277,10 +299,12 @@ def _fallback_plan_payload(state: dict[str, Any]) -> dict[str, Any]:
 
 def _planner_prompt(context: dict[str, Any]) -> str:
     return (
-        "Create a staged plan for the problem using the marked Step N text protocol. "
+        "Create a staged plan for the problem using the Step N line protocol "
+        "defined in the system instruction. "
         "Use only the supplied problem and verified artifacts. "
         "Do not output JSON, solve any step, or add explanations. "
-        "Every line must contain GOAL, INPUT, EXPECTED_OUTPUT, and DEPENDENCIES.\n"
+        "Write one complete Step N line containing GOAL, INPUT, "
+        "EXPECTED_OUTPUT, and DEPENDENCIES.\n"
         f"{context}"
     )
 

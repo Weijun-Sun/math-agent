@@ -11,7 +11,6 @@ ALLOWED_ACTIONS: Set[str] = {
     "submit_step_result",
     "submit_answer",
     "request_reroute",
-    "handoff_to_fallback",
     "stop",
 }
 
@@ -141,13 +140,6 @@ def validate_action_request(
         return build_error(
             "INVALID_ARGUMENTS",
             "request_reroute requires reroute details",
-            recoverable=True,
-            suggested_action="repair_action_request",
-        )
-    if request.action == "handoff_to_fallback" and not request.reroute:
-        return build_error(
-            "INVALID_ARGUMENTS",
-            "handoff_to_fallback requires a reason",
             recoverable=True,
             suggested_action="repair_action_request",
         )

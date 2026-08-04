@@ -5,9 +5,22 @@ from math_agent.agent_algorithms.openai_math.state import initial_solve_state
 
 
 PLAN = """
-Step 1: GOAL: Establish the valid counting model | INPUT: ten labeled objects | EXPECTED_OUTPUT: the explicit counting expression | DEPENDENCIES: none
-Step 2: GOAL: Evaluate the resulting finite count | INPUT: the expression from step_1 | EXPECTED_OUTPUT: the integer count | DEPENDENCIES: step_1
-.......
+[[PLAN_BEGIN]]
+[[STEP_BEGIN]]
+[[STEP_ID_BEGIN]]step_1[[STEP_ID_END]]
+[[GOAL_BEGIN]]Establish the valid counting model[[GOAL_END]]
+[[INPUT_BEGIN]]ten labeled objects[[INPUT_END]]
+[[EXPECTED_OUTPUT_BEGIN]]the explicit counting expression[[EXPECTED_OUTPUT_END]]
+[[DEPENDENCIES_BEGIN]]none[[DEPENDENCIES_END]]
+[[STEP_END]]
+[[STEP_BEGIN]]
+[[STEP_ID_BEGIN]]step_2[[STEP_ID_END]]
+[[GOAL_BEGIN]]Evaluate the resulting finite count[[GOAL_END]]
+[[INPUT_BEGIN]]the expression from step_1[[INPUT_END]]
+[[EXPECTED_OUTPUT_BEGIN]]the integer count[[EXPECTED_OUTPUT_END]]
+[[DEPENDENCIES_BEGIN]]step_1[[DEPENDENCIES_END]]
+[[STEP_END]]
+[[PLAN_END]]
 """
 
 
@@ -15,6 +28,7 @@ def _state() -> dict:
     solve_state = initial_solve_state({}, session_id="test")
     solve_state.update(
         {
+            "planning_requested": True,
             "parsed": {
                 "problem_type": "discrete mathematics",
                 "subfield_candidates": ["combinatorics"],
@@ -44,19 +58,23 @@ def test_planning_is_a_workflow_node_after_route() -> None:
         return SimpleNamespace(content=PLAN)
 
     agent = SimpleNamespace(
-        config=SimpleNamespace(planner_max_tokens=4096, max_conversation_chars=256 * 1024),
-        openai_step_planner_llm=planner,
+        config=SimpleNamespace(
+            planner_temperature=0.0,
+            planner_max_tokens=4096,
+            planner_thinking_mode=False,
+            max_conversation_chars=256 * 1024,
+        ),
+        openai_planner_llm=planner,
     )
     result = plan_node(agent, _state())
     solve_state = result["solve_state"]
 
     assert solve_state["plan_status"] == "success"
-    assert solve_state["current_plan_step"]["step_id"] == "step_1"
-    assert len(solve_state["planned_steps"]) == 2
-    assert '"subject": "discrete mathematics"' in captured["prompt"]
-    assert captured["history"] == []
+    assert list(solve_state["plan_state"]["steps"]) == ["step_1", "step_2"]
+    assert "discrete mathematics" in captured["prompt"]
+    assert captured["history"] is None
     assert captured["thinking_mode"] is False
-    assert result["trace"][0]["event_type"] == "solving_plan_generated"
+    assert result["trace"][0]["event_type"] == "plan_created"
 
 
 def test_planning_failure_degrades_to_existing_reasoning_path() -> None:
@@ -64,14 +82,18 @@ def test_planning_failure_degrades_to_existing_reasoning_path() -> None:
         raise RuntimeError("planner unavailable")
 
     agent = SimpleNamespace(
-        config=SimpleNamespace(planner_max_tokens=4096, max_conversation_chars=256 * 1024),
-        openai_step_planner_llm=planner,
+        config=SimpleNamespace(
+            planner_temperature=0.0,
+            planner_max_tokens=4096,
+            planner_thinking_mode=False,
+            max_conversation_chars=256 * 1024,
+        ),
+        openai_planner_llm=planner,
     )
     result = plan_node(agent, _state())
     solve_state = result["solve_state"]
 
-    assert solve_state["plan_status"] == "failed"
-    assert solve_state["planned_steps"] == []
-    assert solve_state["current_plan_step"] == {}
-    assert "RuntimeError" in solve_state["plan_parse_error"]
-    assert result["trace"][0]["event_type"] == "solving_plan_failed"
+    assert solve_state["plan_status"] == "fallback"
+    assert list(solve_state["plan_state"]["steps"]) == ["step_1"]
+    assert "RuntimeError" in solve_state["planning_diagnostics"]["parse_error"]
+    assert result["trace"][0]["event_type"] == "plan_created"

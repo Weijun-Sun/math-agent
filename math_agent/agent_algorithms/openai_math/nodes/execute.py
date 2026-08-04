@@ -4,7 +4,8 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List
 
-from math_agent.agent_algorithms.openai_math.planning.step_planner import validate_plan_step
+from math_agent.agent_algorithms.openai_math.knowledge_state import record_evidence
+from math_agent.agent_algorithms.openai_math.planning.models import plan_state_from_dict
 from .route import select_active_tools
 from ..reasoning import conversation
 from ..state import (
@@ -21,6 +22,7 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     parsed = parsed_problem_from_graph_state(state)
     route = route_from_graph_state(state)
     active_tools = list(state_value(state, "active_tools", []) or []) or select_active_tools(agent, route, parsed)
+    evidence_step_id = str(state_value(state, "current_step_id", "") or "").strip()
     pending_requests = state_value(state, "pending_tool_requests", [])
     if not isinstance(pending_requests, list):
         pending_requests = []
@@ -59,7 +61,14 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             model_visible_results,
             len(solve_progress),
             round_id=int(state_value(state, "round_id", 0) or 0) + 1,
+            step_id=evidence_step_id,
         )
+    )
+
+    working_memory = _update_working_memory(
+        state_value(state, "working_memory", {}),
+        solve_progress,
+        step_id=evidence_step_id,
     )
 
     solve_state = merge_solve_state(
@@ -79,16 +88,12 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             max_chars=256 * 1024,
         ),
         solve_progress=solve_progress,
+        working_memory=working_memory,
     )
 
-    planner_events: list[dict[str, Any]] = []
-    for result in results:
-        if str(result.get("tool_name") or "").strip() != "plan_solution_steps":
-            continue
-        solve_state, planner_event = _commit_planner_result(solve_state, result)
-        planner_events.append(planner_event)
-
     tool_evidence: List[Dict[str, Any]] = []
+    plan = plan_state_from_dict(solve_state.get("plan_state"))
+    solution_graph = solve_state.get("solution_graph", {})
     request_by_id = {
         str(request.get("id") or request.get("request_id") or ""): request
         for request in prepared_requests
@@ -131,6 +136,17 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             count_tool_call=True,
         )
         tool_evidence.append(tool_record)
+        solution_graph = record_evidence(
+            solution_graph,
+            evidence_id=str(tool_record.get("tool_id") or ""),
+            step_id=evidence_step_id,
+            plan_version=plan.version,
+            tool_name=str(result.get("tool_name") or ""),
+            status=status,
+            usable=bool(tool_record.get("usable")),
+        )
+
+    solve_state = merge_solve_state(solve_state, solution_graph=solution_graph)
 
     return {
         "solve_state": solve_state,
@@ -144,7 +160,6 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                     "requests": prepared_requests,
                     "results": results,
                     "model_visible_results": model_visible_results,
-                    "planner_events": planner_events,
                     "skipped_duplicate_count": max(0, len(pending_requests) - len(fresh_requests)),
                     "context": {"solve_progress_count": len(solve_progress)},
                 },
@@ -166,138 +181,14 @@ def _prepare_tool_requests(
     prepared: List[Dict[str, Any]] = []
     for request in requests:
         item = dict(request)
-        tool_name = str(item.get("tool_name") or "").strip()
         arguments = dict(item.get("arguments") or {}) if isinstance(item.get("arguments"), dict) else {}
-        if tool_name == "plan_solution_steps":
-            # These fields are host-owned context. Do not let a model-supplied
-            # placeholder replace the original problem or durable progress.
-            arguments["problem"] = str(state.get("problem") or solve_state.get("problem") or "")
-            arguments["problem_spec"] = json.dumps(
-                solve_state.get("parsed", {}) or {}, ensure_ascii=False, default=str
-            )
-            arguments["completed_steps"] = json.dumps(
-                solve_state.get("P_solving_steps", []) or [], ensure_ascii=False, default=str
-            )
-            arguments["failed_steps"] = json.dumps(
-                solve_state.get("failed_plan_steps", []) or [], ensure_ascii=False, default=str
-            )
-            arguments["replan_reason"] = str(solve_state.get("repair_hint") or "").strip()
-            arguments["session_id"] = str(
-                solve_state.get("session_id") or state.get("session_id") or ""
-            ).strip()
         item["arguments"] = arguments
         prepared.append(item)
     return prepared
 
 
 def _model_visible_result(result: Dict[str, Any]) -> Dict[str, Any]:
-    """Hide the rest of a plan from the main model until it reaches each step."""
-
-    if str(result.get("tool_name") or "").strip() != "plan_solution_steps":
-        return result
-    payload = result.get("result") if isinstance(result.get("result"), dict) else {}
-    steps = payload.get("steps") if isinstance(payload.get("steps"), list) else []
-    current = steps[0] if steps and isinstance(steps[0], dict) else {}
-    public = dict(result)
-    public["result"] = {
-        "status": str(payload.get("status") or "failed"),
-        "mode": str(payload.get("mode") or ""),
-        "step_count": len(steps),
-        "current_step": {
-            key: current.get(key, "")
-            for key in ("step_id", "goal", "input", "expected_output")
-            if current.get(key) not in (None, "")
-        },
-        "error": str(payload.get("error") or ""),
-    }
-    return public
-
-
-def _commit_planner_result(
-    solve_state: Dict[str, Any],
-    result: Dict[str, Any],
-) -> tuple[Dict[str, Any], Dict[str, Any]]:
-    """Commit only the planning artifact returned by the native planner tool."""
-
-    payload = result.get("result")
-    payload = payload if isinstance(payload, dict) else {}
-    inner_status = str(payload.get("status") or "").strip().lower()
-    steps = payload.get("steps") if isinstance(payload.get("steps"), list) else []
-    normalized_steps: list[dict[str, Any]] = []
-    validation_error = ""
-    for index, item in enumerate(steps, start=1):
-        if not isinstance(item, dict):
-            validation_error = f"invalid_step:not_an_object:step_{index}"
-            break
-        normalized = {
-            "step_id": str(item.get("step_id") or f"step_{index}"),
-            "goal": str(item.get("goal") or "").strip(),
-            "input": str(item.get("input") or "").strip(),
-            "expected_output": str(item.get("expected_output") or "").strip(),
-            "dependencies": list(item.get("dependencies") or []),
-            "status": "pending",
-        }
-        validation_error = validate_plan_step(normalized)
-        if validation_error:
-            break
-        normalized_steps.append(normalized)
-    success = inner_status == "success" and bool(normalized_steps) and not validation_error
-    attempts = int(solve_state.get("planning_attempts", 0) or 0) + 1
-    is_replan = (
-        str(payload.get("mode") or "").strip().lower() == "replan"
-        or str(solve_state.get("plan_status") or "").strip().lower() == "replan_required"
-        or bool(solve_state.get("failed_plan_steps"))
-    )
-    path_id = f"path_{attempts}" if is_replan and success else ""
-    if path_id:
-        normalized_steps = _namespace_plan_steps(normalized_steps, path_id)
-    updated = merge_solve_state(
-        solve_state,
-        current_phase="plan" if success else "reasoning",
-        planned_steps=normalized_steps if success else list(solve_state.get("planned_steps", []) or []),
-        current_plan_step=normalized_steps[0] if success else {},
-        current_plan_step_index=0,
-        plan_status="success" if success else "failed",
-        plan_parse_error="" if success else (
-            validation_error
-            or str(payload.get("error") or result.get("message") or "planner_failed")
-        ),
-        planning_attempts=attempts,
-        plan_revision=attempts,
-        plan_path_id=path_id or str(solve_state.get("plan_path_id") or ""),
-    )
-    return updated, {
-        "status": "success" if success else "failed",
-        "step_count": len(normalized_steps),
-        "error": "" if success else (
-            validation_error
-            or str(payload.get("error") or result.get("message") or "planner_failed")
-        ),
-        "mode": str(payload.get("mode") or ""),
-        "path_id": path_id,
-    }
-
-
-def _namespace_plan_steps(steps: List[Dict[str, Any]], path_id: str) -> List[Dict[str, Any]]:
-    """Give a replacement plan a distinct identity from the prior plan."""
-
-    ids = {
-        str(item.get("step_id") or ""): f"{path_id}.{item.get('step_id') or ''}"
-        for item in steps
-        if str(item.get("step_id") or "").strip()
-    }
-    namespaced: List[Dict[str, Any]] = []
-    for item in steps:
-        step = dict(item)
-        old_id = str(step.get("step_id") or "")
-        step["step_id"] = ids.get(old_id, f"{path_id}.{old_id}")
-        dependencies = []
-        for dependency in list(step.get("dependencies") or []):
-            dependency_text = str(dependency)
-            dependencies.append(ids.get(dependency_text, dependency_text))
-        step["dependencies"] = dependencies
-        namespaced.append(step)
-    return namespaced
+    return result
 
 
 def _progress_steps_from_results(
@@ -305,6 +196,7 @@ def _progress_steps_from_results(
     results: List[Dict[str, Any]],
     previous_count: int = 0,
     round_id: int = 0,
+    step_id: str = "",
 ) -> List[Dict[str, Any]]:
     """Append concise completed steps without retaining raw model messages."""
 
@@ -320,9 +212,6 @@ def _progress_steps_from_results(
         if not isinstance(arguments, dict):
             arguments = {}
         tool_name = str(result.get("tool_name") or "").strip()
-        if tool_name == "plan_solution_steps":
-            # Planning is a state transition, not a solved mathematical step.
-            continue
         goal = (
             arguments.get("local_goal")
             or arguments.get("goal")
@@ -346,6 +235,7 @@ def _progress_steps_from_results(
         progress.append(
             {
                 "step": offset,
+                "step_id": str(step_id or "").strip(),
                 "round_id": round_id,
                 "request_id": str(result.get("request_id") or "").strip(),
                 "goal": str(goal or "").strip(),
@@ -364,6 +254,54 @@ def _progress_steps_from_results(
             }
         )
     return progress
+
+
+def _update_working_memory(
+    value: Any,
+    solve_progress: List[Dict[str, Any]],
+    *,
+    step_id: str,
+) -> Dict[str, Any]:
+    """Build a durable intermediate workspace for the active plan step."""
+
+    memory = dict(value) if isinstance(value, dict) else {}
+    current_id = str(step_id or memory.get("step_id") or "").strip()
+    entries = [
+        item for item in solve_progress
+        if isinstance(item, dict)
+        and (not current_id or str(item.get("step_id") or "") == current_id)
+    ]
+    derivations = []
+    temporary_conclusions = []
+    for item in entries:
+        derivation = {
+            "round_id": item.get("round_id", item.get("step", 0)),
+            "tool_name": item.get("tool_name", ""),
+            "operation": item.get("subproblem") or item.get("goal", ""),
+            "input": item.get("input", ""),
+            "result": item.get("result", ""),
+            "status": item.get("status", ""),
+            "result_status": item.get("result_status", ""),
+            "usable": bool(item.get("usable", False)),
+            "error": item.get("error", ""),
+        }
+        derivations.append(derivation)
+        if derivation["usable"] and str(derivation["result"]).strip():
+            temporary_conclusions.append(
+                {
+                    "id": f"T{len(temporary_conclusions) + 1}",
+                    "statement": str(derivation["result"]).strip(),
+                }
+            )
+    memory.update(
+        {
+            "step_id": current_id,
+            "derivations": derivations,
+            "temporary_conclusions": temporary_conclusions,
+            "last_update": derivations[-1] if derivations else {},
+        }
+    )
+    return memory
 
 
 def _result_text(result: Any, fallback: Any = "") -> str:

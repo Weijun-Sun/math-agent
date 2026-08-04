@@ -22,8 +22,15 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", type=Path, default=ROOT / "data" / "card_averaging_problem.jsonl")
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--max-rounds", type=int, default=4)
+    parser.add_argument("--max-rounds", type=int, default=15)
     parser.add_argument("--timeout", type=float, default=45.0)
+    parser.add_argument("--max-retries", type=int, default=2)
+    parser.add_argument("--max-model-request-failures", type=int, default=4)
+    parser.add_argument("--reason-max-tokens", type=int, default=16000)
+    parser.add_argument("--planner-max-tokens", type=int, default=4096)
+    parser.add_argument("--disable-adversarial-verifier", action="store_true")
+    parser.add_argument("--disable-verification-arbitrator", action="store_true")
+    parser.add_argument("--disable-step-verifier", action="store_true")
     return parser.parse_args()
 
 
@@ -54,7 +61,7 @@ def main() -> int:
     event_path.unlink(missing_ok=True)
 
     item = json.loads(args.input.read_text(encoding="utf-8").splitlines()[0])
-    client = InternChatClient(timeout=args.timeout, max_retries=0)
+    client = InternChatClient(timeout=args.timeout, max_retries=max(0, args.max_retries))
     original_chat = client.chat
     request_number = 0
 
@@ -110,9 +117,15 @@ def main() -> int:
         client=client,
         config=AgentConfig(
             max_reasoning_rounds=max(1, args.max_rounds),
+            reason_max_tokens=max(256, args.reason_max_tokens),
+            planner_max_tokens=max(256, args.planner_max_tokens),
+            max_model_request_failures=max(1, args.max_model_request_failures),
             enable_fallback_reason=False,
             enable_verifier=False,
             enable_recover=False,
+            enable_step_verifier=not args.disable_step_verifier,
+            enable_adversarial_verifier=not args.disable_adversarial_verifier,
+            enable_verification_arbitrator=not args.disable_verification_arbitrator,
         ),
     )
     append_event(event_path, {"event": "solve_started", "idx": item.get("idx")})

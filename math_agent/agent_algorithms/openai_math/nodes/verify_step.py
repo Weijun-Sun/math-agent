@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.planning.models import (
@@ -12,11 +11,17 @@ from math_agent.agent_algorithms.openai_math.planning.models import (
     plan_state_to_dict,
 )
 from math_agent.agent_algorithms.openai_math.reasoning import progress_context
-from math_agent.mathmcp import protocol as mathmcp_protocol
+from math_agent.agent_algorithms.openai_math.knowledge_state import (
+    mark_step_status,
+    record_artifact,
+    record_fact,
+    record_failure,
+)
+from ..verification_panel import run_verification_panel
 
-from .reason import model_response_trace
 from ..state import (
     NodeResult,
+    commit_verified_fact,
     merge_solve_state,
     refresh_remaining_budget,
     safe_int,
@@ -50,7 +55,6 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "step_id": step_id,
         "artifact_ids": artifact_ids,
         "artifacts": [_artifact_payload(item) for item in artifacts],
-        "success_criteria": list(step.success_criteria) if step else [],
         "dependencies": list(step.dependencies) if step else [],
     }
     verifier_context = progress_context.build_verifier_context(
@@ -66,31 +70,16 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         solve_state=solve_state,
     )
 
-    model_response = None
     verifier_transport_failed = False
-    llm_result = {"valid": True, "issues": [], "repair_hint": ""}
-    verifier = getattr(agent, "openai_step_verifier_agent", None)
-    if deterministic["valid"] and bool(getattr(agent.config, "enable_step_verifier", True)) and verifier:
-        try:
-            model_response = verifier(
-                _build_verifier_prompt(verifier_context),
-                temperature=float(getattr(agent.config, "step_verifier_temperature", 0.0)),
-                max_tokens=int(getattr(agent.config, "step_verifier_max_tokens", 2048)),
-                thinking_mode=bool(
-                    getattr(agent.config, "step_verifier_thinking_mode", False)
-                ),
-            )
-            llm_result = _parse_verifier_response(model_response.content or "")
-            verifier_transport_failed = not bool(llm_result.get("protocol_ok", False))
-        except Exception as exc:
-            verifier_transport_failed = True
-            llm_result = {
-                "valid": False,
-                "protocol_ok": False,
-                "issues": [{"type": "verifier_request_failed", "message": f"{type(exc).__name__}: {exc}"}],
-                "repair_hint": "步骤核验调用失败，重新规划当前步骤。",
-            }
-
+    llm_result = {"valid": True, "status": "passed", "issues": [], "repair_hint": ""}
+    if deterministic["valid"] and bool(getattr(agent.config, "enable_step_verifier", True)):
+        panel = run_verification_panel(agent, verifier_context)
+        llm_result = {
+            **panel,
+            "valid": bool(panel.get("valid")),
+            "status": str(panel.get("status") or "uncertain"),
+        }
+        verifier_transport_failed = not bool(panel.get("protocol_ok", False))
     protocol_failures = dict(solve_state.get("step_verifier_protocol_failures", {}) or {})
     protocol_failure_count = safe_int(protocol_failures.get(step_id), 0)
     if verifier_transport_failed:
@@ -102,7 +91,8 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 current_phase="step_verifier_transport_failed",
                 verification_pending_step_id=step_id,
                 verification_pending_artifact_ids=artifact_ids,
-                step_verification_status="verifier_retry",
+                step_verification_status="uncertain",
+                verification_transport_status="retry",
                 planning_decision="retry_verifier",
                 step_verifier_protocol_failures=protocol_failures,
                 verification_report={
@@ -124,22 +114,54 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                         "artifact_ids": artifact_ids,
                         "protocol_failure_count": protocol_failure_count,
                         "issues": llm_result.get("issues", []),
-                        "model": model_response_trace(model_response),
+                        "review_panel": llm_result,
                     },
                 }],
             }
-        # Do not burn mathematical retry/replan budget because the verifier
-        # is unavailable. After one retry, deterministic checks are the
-        # explicit degraded-mode acceptance policy.
-        accepted = bool(deterministic["valid"])
-        llm_result = {
-            **llm_result,
-            "valid": accepted,
-            "degraded": True,
+        # Review unavailability is not mathematical failure and is never
+        # evidence of correctness. Keep the candidate outside the fact layer
+        # and leave the mathematical retry/replan counters untouched.
+        updated = merge_solve_state(
+            solve_state,
+            current_phase="step_review_transport_blocked",
+            verification_pending_step_id=step_id,
+            verification_pending_artifact_ids=artifact_ids,
+            step_verification_status="uncertain",
+            verification_transport_status="unavailable",
+            planning_decision="retry_step",
+            step_verifier_protocol_failures=protocol_failures,
+            verification_report={
+                "step_id": step_id,
+                "passed": False,
+                "transport_failed": True,
+                "transport_blocked": True,
+                "deterministic": deterministic,
+                "llm": llm_result,
+            },
+        )
+        updated = refresh_remaining_budget(updated)
+        return {
+            "solve_state": updated,
+            "trace": [{
+                "step": "verify_step",
+                "event_type": "step_review_transport_blocked",
+                "content": {
+                    "step_id": step_id,
+                    "artifact_ids": artifact_ids,
+                    "protocol_failure_count": protocol_failure_count,
+                    "issues": llm_result.get("issues", []),
+                    "review_panel": llm_result,
+                },
+            }],
         }
     else:
         protocol_failures.pop(step_id, None)
-        accepted = bool(deterministic["valid"] and llm_result["valid"])
+        review_status = (
+            str(llm_result.get("status") or "uncertain").strip().lower()
+            if deterministic["valid"]
+            else "rejected"
+        )
+        accepted = review_status == "passed"
     issues = list(deterministic["issues"]) + list(llm_result["issues"])
     repair_hint = str(
         llm_result.get("repair_hint")
@@ -150,15 +172,16 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     for artifact in artifacts:
         artifact.verification = {
             **dict(artifact.verification or {}),
-            "status": "verified" if accepted else "rejected",
+            "status": "verified" if accepted else review_status,
+            "review_status": review_status,
             "deterministic": deterministic,
             "llm": llm_result,
             "repair_hint": repair_hint,
         }
-        artifact.status = "verified" if accepted else "rejected"
+        artifact.status = "verified" if accepted else review_status
 
     failure_event = {
-        "type": "step_verification_failed",
+        "type": f"step_verification_{review_status}",
         "step_id": step_id,
         "artifact_ids": artifact_ids,
         "plan_version": plan.version,
@@ -168,6 +191,8 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     failure_ledger = list(solve_state.get("failure_ledger", []) or [])
     step_failure_counts = dict(solve_state.get("step_verification_failures", {}) or {})
     used_replans = safe_int(solve_state.get("used_replans"), 0)
+    solution_graph = solve_state.get("solution_graph", {})
+    committed_fact_ids: list[str] = []
     if accepted:
         if step is not None:
             step.status = "completed"
@@ -180,11 +205,12 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             if isinstance(item, dict) and str(item.get("step_id") or "") != step_id
         ]
         if step is not None and artifacts:
+            trusted_input = _trusted_fact_input(step.dependencies)
             solving_steps.append(
                 {
                     "step_id": step_id,
                     "goal": step.goal,
-                    "input": "",
+                    "input": trusted_input,
                     "result": "\n".join(
                         str(artifact.content or "").strip()
                         for artifact in artifacts
@@ -192,6 +218,28 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                     ),
                 }
             )
+            for artifact in artifacts:
+                solve_state, fact = commit_verified_fact(
+                    solve_state,
+                    fact_id=artifact.artifact_id,
+                    step_id=step_id,
+                    goal=step.goal,
+                    input_text=trusted_input,
+                    result=artifact.content,
+                    depends_on_steps=artifact.depends_on_steps,
+                    evidence_ids=artifact.evidence_ids,
+                    source_artifact_id=artifact.artifact_id,
+                    plan_version=artifact.plan_version,
+                    verification=artifact.verification,
+                )
+                committed_fact_ids.append(str(fact.get("fact_id") or ""))
+                solution_graph = record_fact(solution_graph, fact)
+        solution_graph = mark_step_status(
+            solution_graph,
+            step_id=step_id,
+            plan_version=plan.version,
+            status="completed",
+        )
         step_failure_counts.pop(step_id, None)
         all_steps_completed = bool(plan.steps) and all(
             item.status == "completed" for item in plan.steps.values()
@@ -205,29 +253,79 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             if all_steps_completed
             else "success"
         )
+        # A verified step becomes a durable fact boundary. The next step is a
+        # fresh local problem and must not inherit the previous step's dialog,
+        # tool progress, or transient working memory.
+        next_step_context_reset = {
+            "conversation_messages": [],
+            "solve_progress": [],
+            "working_memory": {},
+            "llm_context": {},
+            "action_request": {},
+            "action_request_error": {},
+            "pending_tool_requests": [],
+            "tool_feedback": [],
+            "policy_artifact": {},
+            "policy_candidate_answer": "",
+            "compiled_candidates": [],
+            "policy_candidates": [],
+            "step_formatted_result": "",
+        }
     else:
         if step is not None:
             step.status = "pending"
-            step.failure_reason = repair_hint or "step verification failed"
+            step.failure_reason = repair_hint or f"step review returned {review_status}"
         failure_ledger.append(failure_event)
         plan.failure_events.append(failure_event)
         failure_count = safe_int(step_failure_counts.get(step_id), 0) + 1
         step_failure_counts[step_id] = failure_count
         replan_triggered = failure_count >= 2
+        step_status = "blocked" if replan_triggered else "pending"
+        verification_status = "blocked" if replan_triggered else review_status
+        if step is not None:
+            step.status = step_status
         if replan_triggered:
             used_replans += 1
         next_decision = "replan" if replan_triggered else "retry_step"
         updated_failure_ledger = failure_ledger
         plan_status = "replan_required" if replan_triggered else "retry_step"
+        for artifact in artifacts:
+            solution_graph = record_artifact(
+                solution_graph,
+                artifact_id=artifact.artifact_id,
+                step_id=step_id,
+                plan_version=artifact.plan_version,
+                content=artifact.content,
+                evidence_ids=artifact.evidence_ids,
+                status=review_status,
+            )
+        solution_graph, _ = record_failure(
+            solution_graph,
+            step_id=step_id,
+            plan_version=plan.version,
+            reason=repair_hint or f"step review returned {review_status}",
+            issues=issues,
+            attempt=failure_count,
+        )
+        solution_graph = mark_step_status(
+            solution_graph,
+            step_id=step_id,
+            plan_version=plan.version,
+            status=step_status,
+        )
+        next_step_context_reset = {}
 
     updated = merge_solve_state(
         solve_state,
-        current_phase="step_verified" if accepted else "step_verification_failed",
+        current_phase="step_verified" if accepted else (
+            "step_blocked" if replan_triggered else f"step_{review_status}"
+        ),
         plan_state=plan_state_to_dict(plan),
         current_step_id="",
         verification_pending_step_id="",
         verification_pending_artifact_ids=[],
-        step_verification_status="passed" if accepted else "failed",
+        step_verification_status="passed" if accepted else verification_status,
+        verification_transport_status="none",
         final_verification_status="pending",
         final_submission_ready=False,
         planning_decision=next_decision,
@@ -243,12 +341,16 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         repair_hint=repair_hint,
         verification_report={
             "step_id": step_id,
+            "status": "passed" if accepted else verification_status,
+            "artifact_review_status": review_status,
             "passed": accepted,
             "deterministic": deterministic,
             "llm": llm_result,
             "issues": issues,
         },
         errors=[] if accepted else [failure_event],
+        solution_graph=solution_graph,
+        **next_step_context_reset,
     )
     updated = refresh_remaining_budget(updated)
     return {
@@ -256,16 +358,25 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "trace": [
             {
                 "step": "verify_step",
-                "event_type": "step_verification_passed" if accepted else "step_verification_failed",
+                "event_type": (
+                    "step_verification_passed"
+                    if accepted
+                    else "step_blocked"
+                    if replan_triggered
+                    else f"step_verification_{review_status}"
+                ),
                 "content": {
                     "step_id": step_id,
                     "artifact_ids": artifact_ids,
                     "passed": accepted,
+                    "review_status": review_status,
+                    "step_status": "completed" if accepted else step_status,
                     "failure_count": failure_count,
                     "replan_triggered": replan_triggered,
                     "issues": issues,
                     "repair_hint": repair_hint,
-                    "model": model_response_trace(model_response),
+                    "fact_ids": committed_fact_ids,
+                    "review_panel": llm_result,
                     "context_type": verifier_context.get("context_type", ""),
                 },
             }
@@ -276,6 +387,15 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 def after_step_verification(agent: Any, state: Dict[str, Any]) -> str:
     """Choose the next graph node after step verification."""
 
+    transport_status = str(
+        state_value(state, "verification_transport_status", "none") or "none"
+    ).strip().lower()
+    if transport_status == "retry":
+        return "verify_step"
+    if transport_status == "unavailable":
+        # Transport failure is not a mathematical rejection and must not
+        # consume the step's two-attempt replan budget.
+        return "finalize"
     status = str(state_value(state, "step_verification_status", "") or "").strip().lower()
     if status == "passed":
         solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
@@ -288,8 +408,6 @@ def after_step_verification(agent: Any, state: Dict[str, Any]) -> str:
         if all_steps_completed:
             return "verify_complete"
         return "select_step"
-    if status == "verifier_retry":
-        return "verify_step"
     failure_counts = dict(state_value(state, "step_verification_failures", {}) or {})
     verification_report = state_value(state, "verification_report", {}) or {}
     if not isinstance(verification_report, dict):
@@ -419,41 +537,13 @@ def _artifact_payload(artifact: Artifact) -> dict[str, Any]:
     }
 
 
-def _build_verifier_prompt(context: dict[str, Any]) -> str:
-    scope = (
-        "Verification scope (strict): judge only whether the candidate result "
-        "answers the current step goal and satisfies its success criteria. "
-        "Do not solve the original problem, evaluate later steps, or require "
-        "the final answer. Check dependencies, conditions, non-empty output, "
-        "and supporting tool evidence only as they affect this current step.\n"
+def _trusted_fact_input(dependencies: list[str]) -> str:
+    dependency_text = ", ".join(
+        str(item) for item in dependencies if str(item).strip()
     )
-    return (
-        scope +
-        "核验当前步骤候选产物，只判断是否满足该步骤，不要解决整道题。\n"
-        f"{json.dumps(context, ensure_ascii=False, default=str)}"
-    )
-
-
-def _parse_verifier_response(raw: str) -> Dict[str, Any]:
-    payload = mathmcp_protocol.extract_json_object(raw)
-    if not isinstance(payload, dict):
-        return {
-            "valid": False,
-            "protocol_ok": False,
-            "issues": [{"type": "protocol_error", "message": "步骤核验器没有返回有效 JSON。"}],
-            "repair_hint": "重新规划并重新提交当前步骤。",
-        }
-    valid = bool(payload.get("valid"))
-    verdict = str(payload.get("verdict") or "").strip().lower()
-    if verdict in {"wrong", "invalid", "b"}:
-        valid = False
-    issues = [item for item in list(payload.get("issues", []) or []) if isinstance(item, dict)]
-    return {
-        "valid": valid,
-        "protocol_ok": True,
-        "issues": issues,
-        "repair_hint": str(payload.get("repair_hint") or "").strip(),
-    }
+    if dependency_text:
+        return f"Original problem conditions and verified dependency steps: {dependency_text}"
+    return "Original problem conditions"
 
 
 def _repair_hint(issues: list[Dict[str, str]]) -> str:

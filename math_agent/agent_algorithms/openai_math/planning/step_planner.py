@@ -10,7 +10,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import json
 import re
-from typing import Any, Callable, Iterable
+from typing import Any, Iterable
+
+
+PLAN_BEGIN = "[[PLAN_BEGIN]]"
+PLAN_END = "[[PLAN_END]]"
+STEP_BEGIN = "[[STEP_BEGIN]]"
+STEP_END = "[[STEP_END]]"
 
 
 STEP_PLANNER_SYSTEM_PROMPT = r"""
@@ -58,12 +64,6 @@ Do not output any other text. Do not output JSON, Markdown, a final answer,
 proof, calculation, or a complete solution.
 """.strip()
 
-PLAN_BEGIN = "[[PLAN_BEGIN]]"
-PLAN_END = "[[PLAN_END]]"
-STEP_BEGIN = "[[STEP_BEGIN]]"
-STEP_END = "[[STEP_END]]"
-
-
 @dataclass(frozen=True)
 class PlanStep:
     """One executable local objective produced by the planning model."""
@@ -106,53 +106,6 @@ class StepPlan:
         }
 
 
-class StepPlanningLLM:
-    """Call a supplied model agent without entering the solving workflow.
-
-    ``llm`` is expected to be an existing OpenAI-compatible model wrapper, such
-    as ``OpenAIModelAgent``. The wrapper only needs to accept a user string and
-    return either a response object with ``content`` or a plain string.
-    """
-
-    def __init__(
-        self,
-        llm: Callable[..., Any],
-        *,
-        max_tokens: int = 4096,
-        enable_thinking: bool = False,
-    ) -> None:
-        self.llm = llm
-        self.max_tokens = max(256, int(max_tokens))
-        self.enable_thinking = bool(enable_thinking)
-
-    def __call__(
-        self,
-        *,
-        problem: str,
-        problem_spec: Any = None,
-        completed_steps: Iterable[Any] = (),
-        failed_steps: Iterable[Any] = (),
-        replan_reason: str = "",
-        mode: str = "initial",
-    ) -> StepPlan:
-        prompt = build_step_planner_prompt(
-            problem=problem,
-            problem_spec=problem_spec,
-            completed_steps=completed_steps,
-            failed_steps=failed_steps,
-            replan_reason=replan_reason,
-            mode=mode,
-        )
-        response = self.llm(
-            prompt,
-            temperature=0.0,
-            max_tokens=self.max_tokens,
-            thinking_mode=self.enable_thinking,
-        )
-        content = response if isinstance(response, str) else getattr(response, "content", "")
-        return parse_step_plan(str(content or ""), mode=mode)
-
-
 def build_step_planner_prompt(
     *,
     problem: str,
@@ -179,62 +132,271 @@ def build_step_planner_prompt(
         f"{json.dumps(failed, ensure_ascii=False, default=str)}\n\n"
         "Reason for replanning:\n"
         f"{str(replan_reason or '').strip() or 'none'}\n\n"
-        "Follow the planner system contract exactly. Output only structured Step N lines. "
-        "Every line must contain GOAL, INPUT, EXPECTED_OUTPUT, and DEPENDENCIES. "
-        "Do not use vague task descriptions or output any other text."
+        "Follow the planner system contract exactly. Output one Step N line "
+        "per step with GOAL, INPUT, EXPECTED_OUTPUT, and DEPENDENCIES separated "
+        "by vertical bars. Do not use vague task descriptions or output any "
+        "other text."
     )
 
 
 def parse_step_plan(text: str, *, mode: str = "initial") -> StepPlan:
-    """Parse a marker response without accepting free-form solver prose."""
+    """Parse anchored steps first, then fall back to legacy protocols."""
 
     raw = str(text or "").strip()
     if not raw:
         return StepPlan([], False, "empty_response", raw, mode)
-    simple_plan = _parse_simple_steps(raw, mode=mode)
-    if simple_plan is not None:
-        return simple_plan
-    start = raw.find(PLAN_BEGIN)
-    end = raw.find(PLAN_END, start + len(PLAN_BEGIN)) if start >= 0 else -1
-    if start < 0 or end < 0:
-        return StepPlan([], False, "plan_markers_missing", raw, mode)
+    anchored_plan = _parse_anchored_step_blocks(raw, mode=mode)
+    if anchored_plan is not None:
+        return anchored_plan
+    marker_plan = _parse_marker_steps(raw, mode=mode)
+    if marker_plan is not None:
+        return marker_plan
+    line_plan = _parse_simple_steps(raw, mode=mode)
+    if line_plan is not None:
+        return line_plan
+    return StepPlan([], False, "planner_protocol_missing", raw, mode)
 
-    body = raw[start + len(PLAN_BEGIN) : end]
+
+def _parse_anchored_step_blocks(text: str, *, mode: str) -> StepPlan | None:
+    """Parse step anchors and ordinary labels inside each anchored block."""
+
+    plan_match = re.search(
+        r"\[\[?PLAN_BEGIN\]\]?(.*?)\[\[?PLAN_END\]\]?",
+        str(text),
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if not plan_match:
+        return None
     blocks = re.findall(
-        rf"{re.escape(STEP_BEGIN)}\s*(.*?){re.escape(STEP_END)}",
-        body,
+        r"\[\[?STEP_BEGIN\]\]?(.*?)\[\[?STEP_END\]\]?",
+        plan_match.group(1),
         flags=re.IGNORECASE | re.DOTALL,
     )
     if not blocks:
-        return StepPlan([], False, "step_markers_missing", raw, mode)
+        line_plan = _parse_simple_steps(plan_match.group(1), mode=mode)
+        if line_plan is not None:
+            return line_plan
+        return StepPlan([], False, "marker_steps_missing", str(text), mode)
 
     steps: list[PlanStep] = []
-    seen: set[str] = set()
-    required = ("STEP_ID", "GOAL", "INPUT", "EXPECTED_OUTPUT")
-    for block in blocks:
-        fields = _parse_fields(block)
-        missing = [name for name in required if not fields.get(name, "").strip()]
-        if missing:
-            return StepPlan([], False, f"missing_fields:{','.join(missing)}", raw, mode)
-        step_id = fields["STEP_ID"].strip()
-        if step_id in seen:
-            return StepPlan([], False, f"duplicate_step_id:{step_id}", raw, mode)
-        seen.add(step_id)
+    for number, block in enumerate(blocks, start=1):
+        fields = _extract_anchored_fields(block)
+        if fields is None:
+            if re.search(
+                r"\[\[(?:STEP_ID|GOAL|INPUT|EXPECTED_OUTPUT|DEPENDENCIES)_BEGIN\]\]",
+                block,
+                flags=re.IGNORECASE,
+            ):
+                # Let the legacy parser own legacy field-marker diagnostics.
+                return None
+            return StepPlan([], False, "step_block_fields_missing", str(text), mode)
         step = PlanStep(
-                step_id=step_id,
-                goal=fields["GOAL"].strip(),
-                input=fields["INPUT"].strip(),
-                expected_output=fields["EXPECTED_OUTPUT"].strip(),
-                dependencies=_parse_dependencies(fields.get("DEPENDENCIES", "")),
-            )
+            step_id=fields.get("STEP_ID") or f"step_{number}",
+            goal=fields.get("GOAL", ""),
+            input=fields.get("INPUT", ""),
+            expected_output=fields.get("EXPECTED_OUTPUT", ""),
+            dependencies=_parse_dependencies(fields.get("DEPENDENCIES", "")),
+        )
         validation_error = validate_plan_step(step)
         if validation_error:
-            return StepPlan([], False, validation_error, raw, mode)
+            return StepPlan([], False, validation_error, str(text), mode)
         steps.append(step)
     dependency_error = _validate_dependency_order(steps)
     if dependency_error:
-        return StepPlan([], False, dependency_error, raw, mode)
-    return StepPlan(steps, True, "", raw, mode)
+        return StepPlan([], False, dependency_error, str(text), mode)
+    return StepPlan(steps, True, "", str(text), mode)
+
+
+def _extract_anchored_fields_line_legacy(block: str) -> dict[str, str] | None:
+    """Extract labeled text without requiring a marker around every field."""
+
+    header = re.compile(
+        r"^[ \t]*([A-Za-z][A-Za-z _-]*)[ \t]*[:：][ \t]*",
+        flags=re.IGNORECASE | re.MULTILINE,
+    )
+    matches = list(header.finditer(str(block)))
+    if not matches:
+        return None
+    fields: dict[str, str] = {}
+    for index, match in enumerate(matches):
+        key = _canonical_anchored_field(match.group(1))
+        if not key:
+            continue
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(str(block))
+        value = str(block)[match.end():end].strip()
+        if value and key not in fields:
+            fields[key] = value
+    required = ("GOAL", "INPUT", "EXPECTED_OUTPUT", "DEPENDENCIES")
+    if any(not fields.get(key, "").strip() for key in required):
+        return None
+    return fields
+
+
+def _canonical_anchored_field(label: str) -> str:
+    """Normalize a field label and repair only an obvious one-character typo."""
+
+    normalized = re.sub(r"[^A-Za-z]", "", str(label or "").upper())
+    aliases = {
+        "STEPID": "STEP_ID",
+        "ID": "STEP_ID",
+        "GOAL": "GOAL",
+        "GOAT": "GOAL",
+        "GOOL": "GOAL",
+        "INPUT": "INPUT",
+        "EXPECTEDOUTPUT": "EXPECTED_OUTPUT",
+        "DEPENDENCIES": "DEPENDENCIES",
+    }
+    if normalized in aliases:
+        return aliases[normalized]
+    candidates = ("STEPID", "GOAL", "INPUT", "EXPECTEDOUTPUT", "DEPENDENCIES")
+    nearest = [candidate for candidate in candidates if _edit_distance(normalized, candidate) <= 1]
+    if len(nearest) == 1:
+        return aliases[nearest[0]]
+    return ""
+
+
+def _extract_anchored_fields(block: str) -> dict[str, str] | None:
+    """Extract fields using flexible local wrappers or ordinary labels.
+
+    The surrounding STEP_BEGIN/STEP_END markers are the structural boundary.
+    Inside one block, fields may be written as ``GOAL: value``,
+    ``[GOAL]value[/GOAL]``, or ``[[GOAL_BEGIN]]value[[GOAL_END]]``.
+    """
+
+    text = str(block)
+    fields: dict[str, str] = {}
+    wrapper_pattern = re.compile(
+        r"""
+        (?P<open>
+            \[\[\s*(?P<double>[A-Za-z][A-Za-z _-]*)\s*_\s*BEGIN\s*\]\]
+          | \[\s*(?P<single>[A-Za-z][A-Za-z _-]*)\s*\]
+          | <\s*(?P<angle>[A-Za-z][A-Za-z _-]*)\s*>
+        )
+        (?P<value>.*?)
+        (?P<close>
+            \[\[\s*(?P<double_end>[A-Za-z][A-Za-z _-]*)\s*_\s*END\s*\]\]
+          | \[\s*/\s*(?P<single_end>[A-Za-z][A-Za-z _-]*)\s*\]
+          | <\s*/\s*(?P<angle_end>[A-Za-z][A-Za-z _-]*)\s*>
+        )
+        """,
+        flags=re.IGNORECASE | re.DOTALL | re.VERBOSE,
+    )
+    for match in wrapper_pattern.finditer(text):
+        label = match.group("double") or match.group("single") or match.group("angle") or ""
+        closing_label = (
+            match.group("double_end")
+            or match.group("single_end")
+            or match.group("angle_end")
+            or ""
+        )
+        key = _canonical_anchored_field(label)
+        closing_key = _canonical_anchored_field(closing_label)
+        value = match.group("value").strip()
+        if key and key == closing_key and value and key not in fields:
+            fields[key] = value
+
+    header = re.compile(
+        r"^[ \t]*([A-Za-z][A-Za-z _-]*)[ \t]*[:：][ \t]*",
+        flags=re.IGNORECASE | re.MULTILINE,
+    )
+    matches = list(header.finditer(text))
+    for index, match in enumerate(matches):
+        key = _canonical_anchored_field(match.group(1))
+        if not key or key in fields:
+            continue
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        value = text[match.end():end].strip()
+        if value:
+            fields[key] = value
+
+    required = ("GOAL", "INPUT", "EXPECTED_OUTPUT", "DEPENDENCIES")
+    if any(not fields.get(key, "").strip() for key in required):
+        return None
+    return fields
+
+
+def _edit_distance(left: str, right: str) -> int:
+    previous = list(range(len(right) + 1))
+    for left_index, left_char in enumerate(left, start=1):
+        current = [left_index]
+        for right_index, right_char in enumerate(right, start=1):
+            current.append(
+                min(
+                    current[-1] + 1,
+                    previous[right_index] + 1,
+                    previous[right_index - 1] + (left_char != right_char),
+                )
+            )
+        previous = current
+    return previous[-1]
+
+
+def _parse_marker_steps(text: str, *, mode: str) -> StepPlan | None:
+    """Parse PLAN/STEP blocks and field BEGIN/END markers."""
+
+    plan_match = re.search(
+        r"\[\[PLAN_BEGIN\]\]\s*(.*?)\s*\[\[PLAN_END\]\]",
+        str(text),
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if not plan_match:
+        return None
+    blocks = re.findall(
+        r"\[\[STEP_BEGIN\]\](.*?)\[\[STEP_END\]\]",
+        plan_match.group(1),
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if not blocks:
+        return StepPlan([], False, "marker_steps_missing", str(text), mode)
+
+    steps: list[PlanStep] = []
+    required_fields = ("STEP_ID", "GOAL", "INPUT", "EXPECTED_OUTPUT", "DEPENDENCIES")
+    for block in blocks:
+        fields = {name: _extract_marker_field(block, name) for name in required_fields}
+        if any(value is None for value in fields.values()):
+            return StepPlan([], False, "marker_step_fields_missing", str(text), mode)
+        step = PlanStep(
+            step_id=str(fields["STEP_ID"] or "").strip(),
+            goal=str(fields["GOAL"] or "").strip(),
+            input=str(fields["INPUT"] or "").strip(),
+            expected_output=str(fields["EXPECTED_OUTPUT"] or "").strip(),
+            dependencies=_parse_dependencies(str(fields["DEPENDENCIES"] or "")),
+        )
+        validation_error = validate_plan_step(step)
+        if validation_error:
+            return StepPlan([], False, validation_error, str(text), mode)
+        steps.append(step)
+    dependency_error = _validate_dependency_order(steps)
+    if dependency_error:
+        return StepPlan([], False, dependency_error, str(text), mode)
+    return StepPlan(steps, True, "", str(text), mode)
+
+
+def _extract_marker_field(block: str, field_name: str) -> str | None:
+    """Extract exactly one ``[[FIELD_BEGIN]]...[[FIELD_END]]`` value."""
+
+    marker_pattern = rf"\[\[{re.escape(field_name)}_(?:BEGIN|END)\]\]"
+    matches = re.findall(
+        rf"\[\[{re.escape(field_name)}_BEGIN\]\](.*?)\[\[{re.escape(field_name)}_END\]\]",
+        str(block),
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if len(matches) != 1:
+        # Fast models occasionally repeat a field's BEGIN marker and omit its
+        # END marker. Repair only this unambiguous typo; old text/JSON
+        # protocols remain invalid.
+        markers = list(re.finditer(marker_pattern, str(block), flags=re.IGNORECASE))
+        begin_count = sum(
+            match.group(0).upper().endswith("_BEGIN]]") for match in markers
+        )
+        end_count = len(markers) - begin_count
+        if len(matches) == 0 and begin_count == 2 and end_count == 0:
+            first_end = markers[0].end()
+            second_start = markers[1].start()
+            value = str(block)[first_end:second_start].strip()
+            return value or None
+        return None
+    return matches[0].strip()
 
 
 def _parse_simple_steps(text: str, *, mode: str) -> StepPlan | None:
@@ -245,7 +407,7 @@ def _parse_simple_steps(text: str, *, mode: str) -> StepPlan | None:
         for line in str(text).splitlines()
         if line.strip() and not re.fullmatch(r"[.。…]+", line.strip())
     ]
-    if not lines or any(line.startswith("[[") for line in lines):
+    if not lines:
         return None
     matches = []
     for line in lines:
@@ -256,15 +418,15 @@ def _parse_simple_steps(text: str, *, mode: str) -> StepPlan | None:
             return None
         matches.append(match)
     steps: list[PlanStep] = []
-    previous_id = ""
-    for match in matches:
-        step_id = f"step_{match.group(1)}"
+    for expected_number, match in enumerate(matches, start=1):
+        actual_number = int(match.group(1))
+        if actual_number != expected_number:
+            return StepPlan([], False, "step_numbers_must_be_contiguous", str(text), mode)
+        step_id = f"step_{actual_number}"
         fields = _parse_inline_step_fields(match.group(2))
         if fields is None:
             return StepPlan([], False, "simple_step_fields_missing", str(text), mode)
         dependencies = _parse_dependencies(fields.get("DEPENDENCIES", ""))
-        if not dependencies and previous_id and "DEPENDENCIES" not in fields:
-            dependencies = [previous_id]
         step = PlanStep(
                 step_id=step_id,
                 goal=fields["GOAL"],
@@ -276,7 +438,6 @@ def _parse_simple_steps(text: str, *, mode: str) -> StepPlan | None:
         if validation_error:
             return StepPlan([], False, validation_error, str(text), mode)
         steps.append(step)
-        previous_id = step_id
     dependency_error = _validate_dependency_order(steps)
     if dependency_error:
         return StepPlan([], False, dependency_error, str(text), mode)
@@ -287,37 +448,96 @@ def _parse_inline_step_fields(value: str) -> dict[str, str] | None:
     """Parse required fields without asking the model for JSON output."""
 
     fields: dict[str, str] = {}
-    aliases = {
-        "GOAL": "GOAL",
-        "INPUT": "INPUT",
-        "EXPECTED_OUTPUT": "EXPECTED_OUTPUT",
-        "OUTPUT": "EXPECTED_OUTPUT",
-        "DEPENDENCIES": "DEPENDENCIES",
-    }
+    allowed = {"GOAL", "INPUT", "EXPECTED_OUTPUT", "DEPENDENCIES"}
     parts = re.split(r"\s*[|；;]\s*", str(value or "").strip())
     for part in parts:
         match = re.match(r"^([A-Za-z_]+)\s*[:：=]\s*(.+?)\s*$", part)
         if not match:
             continue
-        key = aliases.get(match.group(1).upper())
-        if key:
+        key = match.group(1).upper()
+        if key in allowed:
             fields[key] = match.group(2).strip()
-    required = ("GOAL", "INPUT", "EXPECTED_OUTPUT")
+    required = ("GOAL", "INPUT", "EXPECTED_OUTPUT", "DEPENDENCIES")
     if any(not fields.get(key, "").strip() for key in required):
         return None
     return fields
 
 
-def _parse_fields(block: str) -> dict[str, str]:
+def _parse_simple_steps(text: str, *, mode: str) -> StepPlan | None:
+    """Parse Step N lines and ignore text before the first step."""
+
+    lines = [
+        line.strip()
+        for line in str(text).splitlines()
+        if line.strip() and not re.fullmatch(r"[.\u3002!！?？]+", line.strip())
+    ]
+    if not lines:
+        return None
+    step_pattern = re.compile(
+        r"^(?:[-*]\s*)?Step\s+(\d+)\s*[:：]\s*(.+?)\s*$",
+        flags=re.IGNORECASE,
+    )
+    first_step = next(
+        (index for index, line in enumerate(lines) if step_pattern.match(line)),
+        None,
+    )
+    if first_step is None:
+        return None
+
+    matches = []
+    for line in lines[first_step:]:
+        match = step_pattern.match(line)
+        if not match:
+            return StepPlan([], False, "simple_plan_extra_text", str(text), mode)
+        matches.append(match)
+
+    steps: list[PlanStep] = []
+    for expected_number, match in enumerate(matches, start=1):
+        actual_number = int(match.group(1))
+        if actual_number != expected_number:
+            return StepPlan([], False, "step_numbers_must_be_contiguous", str(text), mode)
+        fields = _parse_inline_step_fields(match.group(2))
+        if fields is None:
+            return StepPlan([], False, "simple_step_fields_missing", str(text), mode)
+        step = PlanStep(
+            step_id=f"step_{actual_number}",
+            goal=fields["GOAL"],
+            input=fields["INPUT"],
+            expected_output=fields["EXPECTED_OUTPUT"],
+            dependencies=_parse_dependencies(fields["DEPENDENCIES"]),
+        )
+        validation_error = validate_plan_step(step)
+        if validation_error:
+            return StepPlan([], False, validation_error, str(text), mode)
+        steps.append(step)
+
+    dependency_error = _validate_dependency_order(steps)
+    if dependency_error:
+        return StepPlan([], False, dependency_error, str(text), mode)
+    return StepPlan(steps, True, "", str(text), mode)
+
+
+def _parse_inline_step_fields(value: str) -> dict[str, str] | None:
+    """Parse the four labeled fields from one Step N line."""
+
+    text = str(value or "").strip()
+    field_pattern = re.compile(
+        r"(?:^|\|)\s*(?P<label>[A-Za-z][A-Za-z _-]*)\s*[:：]\s*",
+        flags=re.IGNORECASE,
+    )
+    matches = list(field_pattern.finditer(text))
     fields: dict[str, str] = {}
-    current: str | None = None
-    for line in block.splitlines():
-        match = re.match(r"^\s*([A-Z_]+)\s*:\s*(.*)$", line)
-        if match:
-            current = match.group(1).upper()
-            fields[current] = match.group(2).strip()
-        elif current and line.strip():
-            fields[current] = f"{fields[current]}\n{line.strip()}".strip()
+    for index, match in enumerate(matches):
+        key = _canonical_anchored_field(match.group("label"))
+        if not key:
+            continue
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        item = text[match.end():end].strip().strip("|").strip()
+        if item and key not in fields:
+            fields[key] = item
+    required = ("GOAL", "INPUT", "EXPECTED_OUTPUT", "DEPENDENCIES")
+    if any(not fields.get(key, "").strip() for key in required):
+        return None
     return fields
 
 
@@ -328,6 +548,21 @@ def _parse_dependencies(value: str) -> list[str]:
     return [item for item in re.split(r"[,，、\s]+", text) if item]
 
 
+def _parse_dependencies(value: str) -> list[str]:
+    """Extract only canonical step references from a dependency field."""
+
+    text = str(value or "").strip()
+    if not text or text.casefold() in {"none", "-", "无", "无依赖"}:
+        return []
+    references = re.findall(r"\bstep(?:[\s_-]*)(\d+)\b", text, flags=re.IGNORECASE)
+    result: list[str] = []
+    for number in references:
+        step_id = f"step_{int(number)}"
+        if step_id not in result:
+            result.append(step_id)
+    return result
+
+
 def _validate_dependency_order(steps: list[PlanStep]) -> str:
     known: set[str] = set()
     for step in steps:
@@ -336,6 +571,128 @@ def _validate_dependency_order(steps: list[PlanStep]) -> str:
                 return f"invalid_dependency:{step.step_id}:{dependency}"
         known.add(step.step_id)
     return ""
+
+
+def _parse_simple_steps(text: str, *, mode: str) -> StepPlan | None:
+    """Parse Step N ranges, then slice fields by label positions.
+
+    This is the primary planner protocol. It does not require the whole line to
+    match a rigid pattern: each step starts at ``Step N:`` and runs until the
+    next ``Step N:``. Inside that range, fields are found only at clear field
+    boundaries such as line start or ``| INPUT:``.
+    """
+
+    raw = str(text or "").strip()
+    if not raw:
+        return None
+    step_matches = list(
+        re.finditer(
+            r"(?im)^(?:[-*]\s*)?Step\s+(\d+)\s*[:：]\s*",
+            raw,
+        )
+    )
+    if not step_matches:
+        return None
+
+    steps: list[PlanStep] = []
+    for index, match in enumerate(step_matches):
+        actual_number = int(match.group(1))
+        expected_number = index + 1
+        if actual_number != expected_number:
+            return StepPlan([], False, "step_numbers_must_be_contiguous", raw, mode)
+
+        end = step_matches[index + 1].start() if index + 1 < len(step_matches) else len(raw)
+        body = raw[match.end():end].strip()
+        fields = _parse_inline_step_fields(body)
+        if fields is None:
+            return StepPlan([], False, "simple_step_fields_missing", raw, mode)
+        if _dependency_field_has_extra_text(fields["DEPENDENCIES"]):
+            return StepPlan([], False, "simple_plan_extra_text", raw, mode)
+
+        step = PlanStep(
+            step_id=f"step_{actual_number}",
+            goal=fields["GOAL"],
+            input=fields["INPUT"],
+            expected_output=fields["EXPECTED_OUTPUT"],
+            dependencies=_parse_dependencies(fields["DEPENDENCIES"]),
+        )
+        validation_error = validate_plan_step(step)
+        if validation_error:
+            return StepPlan([], False, validation_error, raw, mode)
+        steps.append(step)
+
+    trailing = raw[step_matches[-1].end():].strip()
+    if not trailing:
+        return StepPlan([], False, "simple_step_fields_missing", raw, mode)
+    dependency_error = _validate_dependency_order(steps)
+    if dependency_error:
+        return StepPlan([], False, dependency_error, raw, mode)
+    return StepPlan(steps, True, "", raw, mode)
+
+
+def _parse_inline_step_fields(value: str) -> dict[str, str] | None:
+    """Extract GOAL/INPUT/EXPECTED_OUTPUT/DEPENDENCIES by keyword positions."""
+
+    text = str(value or "").strip()
+    if not text:
+        return None
+    matches = list(
+        re.finditer(
+            r"(?im)(?:^|[|\n\r])\s*(?P<label>[A-Za-z][A-Za-z _-]*)\s*[:：]\s*",
+            text,
+        )
+    )
+    if not matches:
+        return None
+
+    fields: dict[str, str] = {}
+    for index, match in enumerate(matches):
+        key = _canonical_anchored_field(match.group("label"))
+        if not key:
+            continue
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        item = text[match.end():end].strip()
+        item = re.sub(r"^\|+\s*", "", item).strip()
+        item = re.sub(r"\s*\|+$", "", item).strip()
+        if item and key not in fields:
+            fields[key] = item
+
+    required = ("GOAL", "INPUT", "EXPECTED_OUTPUT", "DEPENDENCIES")
+    if any(not fields.get(key, "").strip() for key in required):
+        return None
+    return fields
+
+
+def _parse_dependencies(value: str) -> list[str]:
+    """Extract canonical earlier-step references from dependency text."""
+
+    text = str(value or "").strip()
+    if not text or text.casefold() in {"none", "-", "no", "null", "n/a", "无", "无依赖"}:
+        return []
+    references = re.findall(r"\bstep(?:[\s_-]*)(\d+)\b", text, flags=re.IGNORECASE)
+    result: list[str] = []
+    for number in references:
+        step_id = f"step_{int(number)}"
+        if step_id not in result:
+            result.append(step_id)
+    return result
+
+
+def _dependency_field_has_extra_text(value: str) -> bool:
+    """Detect trailing prose that was accidentally captured after dependencies."""
+
+    text = str(value or "").strip()
+    if not text:
+        return False
+    if "\n" not in text and "\r" not in text:
+        return False
+    first_line, *rest = text.splitlines()
+    tail = " ".join(line.strip() for line in rest if line.strip())
+    if not tail:
+        return False
+    if first_line.strip().casefold() in {"none", "-", "no", "null", "n/a", "无", "无依赖"}:
+        return True
+    return not bool(re.search(r"\bstep(?:[\s_-]*)(\d+)\b", tail, flags=re.IGNORECASE))
 
 
 def _compact_step(value: Any) -> dict[str, Any]:
@@ -466,9 +823,15 @@ def _has_concrete_reference(value: str) -> bool:
 def _has_explicit_action(value: str) -> bool:
     text = str(value or "").casefold()
     action_words = (
-        "compute", "calculate", "evaluate", "derive", "prove", "show", "find",
-        "solve", "count", "enumerate", "construct", "determine", "establish",
-        "define", "identify", "express", "formulate", "characterize", "obtain",
+        "correct", "fix", "repair", "refine", "align", "rewrite",
+        "compute", "calculate", "evaluate", "simplify", "reduce", "derive",
+        "prove", "show", "find",
+        "justify",
+        "extract", "provide", "recognize", "recognise",
+        "solve", "count", "enumerate", "search", "list", "inspect", "conjecture",
+        "conclude", "summarize", "summarise",
+        "state", "construct", "determine", "establish", "define", "identify",
+        "express", "formulate", "characterize", "obtain",
         "analyze", "analyse", "verify", "check", "use", "apply", "classify",
         "compare", "bound", "计算", "求", "求解",
         "推导", "证明", "说明", "求出", "构造", "确定", "定义", "识别", "表示",
@@ -490,10 +853,13 @@ def _has_concrete_output_spec(value: str) -> bool:
 
 
 __all__ = [
+    "PLAN_BEGIN",
+    "PLAN_END",
+    "STEP_BEGIN",
+    "STEP_END",
     "STEP_PLANNER_SYSTEM_PROMPT",
     "PlanStep",
     "StepPlan",
-    "StepPlanningLLM",
     "build_step_planner_prompt",
     "parse_step_plan",
     "validate_plan_step",

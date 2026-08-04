@@ -151,8 +151,17 @@ class LocalGoalLLM:
         self.code_agent_llm = code_agent_llm
         self.max_iterations = max(1, int(max_iterations))
         self.thinking_mode = bool(thinking_mode)
+        self.conversation_messages: list[dict[str, Any]] = []
         self.request_history: list[dict[str, Any]] = []
         self.last_request_summary: dict[str, Any] = {}
+
+    def reset_context(self) -> None:
+        """Clear this helper's private dialogue and its nested code-agent context."""
+
+        self.conversation_messages = []
+        self.last_request_summary = {}
+        if self.code_agent_llm is not None:
+            self.code_agent_llm.reset_context()
 
     def solve_local_goal(
         self,
@@ -175,6 +184,7 @@ class LocalGoalLLM:
             {"role": "system", "content": LOCAL_HELPER_PROMPT.strip()},
             {"role": "user", "content": prompt},
         ]
+        self.conversation_messages = list(messages)
         code_was_successful = False
 
         for _ in range(self.max_iterations):
@@ -194,6 +204,7 @@ class LocalGoalLLM:
             self.request_history.append(dict(request_meta))
             response = self.client.chat(**request)
             normalized = normalize_model_response(response)
+            self.conversation_messages = list(messages)
             if len(normalized.tool_calls) != 1:
                 messages.append(_assistant_message(normalized))
                 messages.append(
@@ -266,7 +277,9 @@ class LocalGoalLLM:
                 continue
 
             if call.name == "submit_local_result":
-                return _parse_local_result(normalized)
+                result = _parse_local_result(normalized)
+                self.conversation_messages = list(messages)
+                return result
 
             messages.append(
                 {

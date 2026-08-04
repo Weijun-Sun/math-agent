@@ -47,38 +47,36 @@ class _PlannerAndReasoningClient:
 
         # The nested planner has its own request without native tools.
         if not tools and '"context_type": "final_verifier"' in str(messages[-1].get("content") or ""):
-            return {"choices": [{"message": {"content": '{"valid": true, "issues": [], "repair_hint": ""}', "tool_calls": []}, "finish_reason": "stop"}]}
+            status = "no_flaw" if "adversarial error search" in str(messages[-1].get("content") or "").lower() else "passed"
+            return {"choices": [{"message": {"content": f'[[REVIEW_STATUS_BEGIN]]\n{status}\n[[REVIEW_STATUS_END]]\n[[REVIEW_ISSUES_BEGIN]]\n[[REVIEW_ISSUES_END]]\n[[REVIEW_HINT_BEGIN]]\n[[REVIEW_HINT_END]]', "tool_calls": []}, "finish_reason": "stop"}]}
 
         if not tools and '"context_type": "verifier"' in str(messages[-1].get("content") or ""):
-            return {"choices": [{"message": {"content": '{"valid": true, "issues": [], "repair_hint": ""}', "tool_calls": []}, "finish_reason": "stop"}]}
+            if "adversarial error search" in str(messages[-1].get("content") or "").lower():
+                status = "no_flaw"
+            else:
+                status = "passed"
+            return {"choices": [{"message": {"content": f'[[REVIEW_STATUS_BEGIN]]\n{status}\n[[REVIEW_STATUS_END]]\n[[REVIEW_ISSUES_BEGIN]]\n[[REVIEW_ISSUES_END]]\n[[REVIEW_HINT_BEGIN]]\n[[REVIEW_HINT_END]]', "tool_calls": []}, "finish_reason": "stop"}]}
+
+        if not tools and "Organize the candidate result for one local solving step" in str(messages[-1].get("content") or ""):
+            candidate = "durable conclusion 2" if "durable conclusion 2" in str(messages[-1].get("content") or "") else "durable conclusion 1"
+            return {"choices": [{"message": {"content": f"[[ANSWER_BEGIN]]\n{candidate}\n[[ANSWER_END]]", "tool_calls": []}, "finish_reason": "stop"}]}
 
         if not tools:
             content = (
-                "Step 1: GOAL: Build the mathematical model | "
-                "INPUT: the bounded counting problem | "
-                "EXPECTED_OUTPUT: the explicit model | DEPENDENCIES: none\n"
-                "Step 2: GOAL: Obtain the final value | "
-                "INPUT: the model recorded in step_1 | "
-                "EXPECTED_OUTPUT: the integer 42 | DEPENDENCIES: step_1\n......."
+                "[[PLAN_BEGIN]]\n"
+                "[[STEP_BEGIN]]\n[[STEP_ID_BEGIN]]step_1[[STEP_ID_END]]\n"
+                "[[GOAL_BEGIN]]Compute the first bounded counting expression[[GOAL_END]]\n"
+                "[[INPUT_BEGIN]]the bounded counting problem[[INPUT_END]]\n"
+                "[[EXPECTED_OUTPUT_BEGIN]]the explicit first counting expression[[EXPECTED_OUTPUT_END]]\n"
+                "[[DEPENDENCIES_BEGIN]]none[[DEPENDENCIES_END]]\n[[STEP_END]]\n"
+                "[[STEP_BEGIN]]\n[[STEP_ID_BEGIN]]step_2[[STEP_ID_END]]\n"
+                "[[GOAL_BEGIN]]Evaluate the exact final count[[GOAL_END]]\n"
+                "[[INPUT_BEGIN]]the expression recorded in step_1[[INPUT_END]]\n"
+                "[[EXPECTED_OUTPUT_BEGIN]]the integer 42[[EXPECTED_OUTPUT_END]]\n"
+                "[[DEPENDENCIES_BEGIN]]step_1[[DEPENDENCIES_END]]\n[[STEP_END]]\n"
+                "[[PLAN_END]]"
             )
             return {"choices": [{"message": {"content": content, "tool_calls": []}, "finish_reason": "stop"}]}
-
-        # The first main turn is forced to call only the planner.
-        if "plan_solution_steps" in names and isinstance(tool_choice, dict):
-            arguments = json.dumps({"problem": "ignored; MCP injects the original"})
-            return {
-                "choices": [{
-                    "message": {
-                        "content": None,
-                        "tool_calls": [{
-                            "id": "plan_call",
-                            "type": "function",
-                            "function": {"name": "plan_solution_steps", "arguments": arguments},
-                        }],
-                    },
-                    "finish_reason": "tool_calls",
-                }]
-            }
 
         self.reason_prompts.append(str(messages[-1].get("content") or ""))
         if "submit_step_result" in names and self.step_calls < 2:
