@@ -74,6 +74,11 @@ def format_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
             "conclusions": [source],
             "step_id": step_id,
             "step_formatter_used": True,
+            "proof_artifact": dict(
+                policy_artifact.get("proof_artifact")
+                or action_request.get("proof_artifact")
+                or {}
+            ),
         }
     )
     updated = merge_solve_state(
@@ -139,6 +144,7 @@ def _build_prompt(step_id: str, goal: str, input_text: str, candidate: str) -> s
     return (
         "Organize the candidate result for one local solving step only. "
         "Do not solve, verify, correct, or complete the original problem. "
+        "Do not invent missing proof claims or close unresolved obligations. "
         "The returned content must be a complete, self-contained mathematical "
         "statement of the current step conclusion. Preserve all mathematical "
         "content needed for this local conclusion.\n"

@@ -137,7 +137,7 @@ class LocalGoalLLM:
         self,
         client: Any,
         *,
-        max_tokens: int = 2048,
+        max_tokens: int = 3072,
         temperature: float = 0.2,
         code_agent_llm: CodeAgentLLM | None = None,
         max_iterations: int = 4,
@@ -199,6 +199,7 @@ class LocalGoalLLM:
                 max_tokens=self.max_tokens,
                 thinking_mode=self.thinking_mode,
             )
+            request["request_label"] = "local_goal_llm"
             request_meta = request_summary(request)
             self.last_request_summary = request_meta
             self.request_history.append(dict(request_meta))
@@ -247,6 +248,7 @@ class LocalGoalLLM:
                             arguments.get("expected_output") or "computed local result"
                         ),
                         constraints=str(arguments.get("constraints") or ""),
+                        request_id=call.call_id,
                     )
                 except Exception as exc:
                     code_result = {

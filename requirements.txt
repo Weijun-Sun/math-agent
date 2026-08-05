@@ -7,6 +7,7 @@ asyncer==0.0.18
 tenacity==9.1.4
 ray==2.56.1
 sympy==1.14.0
+numpy==2.2.6
 antlr4-python3-runtime==4.11.1
 langgraph==1.2.9
 langchain-core==1.5.1

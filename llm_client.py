@@ -9,8 +9,11 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import random
+import threading
 import time
-from typing import Any
+from contextlib import contextmanager
+from typing import Any, Callable
 
 from openai import OpenAI
 from openai.types.chat import ChatCompletion
@@ -41,6 +44,98 @@ def _is_transient_provider_error(exc: Exception) -> bool:
     )
 
 
+ERROR_CATEGORIES = {"protocol_error", "rate_limit", "transport_error", "timeout", "math_error"}
+
+
+def classify_error(exc: Exception) -> str:
+    """Map provider and host failures to the stable recovery taxonomy."""
+
+    explicit = str(getattr(exc, "error_category", "") or "").strip().lower()
+    if explicit in ERROR_CATEGORIES:
+        return explicit
+    text = str(exc).lower()
+    if any(token in text for token in ("-20048", "request too frequent", "rate limit", "ratelimit")):
+        return "rate_limit"
+    if any(token in text for token in ("timeout", "timed out", "read timed out")):
+        return "timeout"
+    if any(token in text for token in ("protocol", "invalid response", "malformed")):
+        return "protocol_error"
+    return "transport_error"
+
+
+class ClassifiedRequestError(RuntimeError):
+    """A request failure that callers can recover without treating as math."""
+
+    def __init__(self, category: str, message: str, *, retryable: bool = False) -> None:
+        super().__init__(message)
+        self.error_category = category if category in ERROR_CATEGORIES else "transport_error"
+        self.retryable = bool(retryable)
+
+
+class RequestController:
+    """Process-wide request gate shared by every model role and API client."""
+
+    def __init__(self) -> None:
+        self.max_concurrency = max(1, int(os.environ.get("LLM_MAX_CONCURRENCY", "1")))
+        self._semaphore = threading.BoundedSemaphore(self.max_concurrency)
+        self._lock = threading.Lock()
+        self._cooldown_until = 0.0
+        self._circuit_open_until = 0.0
+        self._consecutive_rate_limits = 0
+        self._breaker_threshold = max(1, int(os.environ.get("LLM_RATE_LIMIT_BREAKER", "3")))
+        self._base_delay = max(0.0, float(os.environ.get("LLM_RATE_LIMIT_BASE_DELAY", "2")))
+
+    @contextmanager
+    def slot(self):
+        self._semaphore.acquire()
+        try:
+            yield
+        finally:
+            self._semaphore.release()
+
+    def wait_for_cooldown(self) -> float:
+        with self._lock:
+            until = max(self._cooldown_until, self._circuit_open_until)
+        delay = max(0.0, until - time.monotonic())
+        if delay:
+            time.sleep(delay)
+        return delay
+
+    def record_success(self) -> None:
+        with self._lock:
+            self._consecutive_rate_limits = 0
+            self._circuit_open_until = 0.0
+
+    def record_failure(self, category: str, attempt: int) -> float:
+        if category != "rate_limit":
+            return 0.0
+        with self._lock:
+            self._consecutive_rate_limits += 1
+            delay = min(self._base_delay * (2 ** max(0, attempt)), 16.0)
+            delay += random.uniform(0.0, min(0.5, delay * 0.1))
+            self._cooldown_until = max(self._cooldown_until, time.monotonic() + delay)
+            if self._consecutive_rate_limits >= self._breaker_threshold:
+                self._circuit_open_until = max(self._circuit_open_until, time.monotonic() + min(16.0, delay))
+            return delay
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            now = time.monotonic()
+            return {
+                "max_concurrency": self.max_concurrency,
+                "cooldown_seconds": round(max(0.0, self._cooldown_until - now), 3),
+                "circuit_open": self._circuit_open_until > now,
+                "consecutive_rate_limits": self._consecutive_rate_limits,
+            }
+
+
+_GLOBAL_REQUEST_CONTROLLER = RequestController()
+
+
+def get_request_controller() -> RequestController:
+    return _GLOBAL_REQUEST_CONTROLLER
+
+
 def _load_dotenv(path: Path | None = None) -> None:
     """Load simple project-level environment settings without overriding them."""
 
@@ -68,6 +163,7 @@ class InternChatClient:
         model: str | None = None,
         timeout: float = 120.0,
         max_retries: int = 4,
+        event_callback: Callable[[str, dict[str, Any]], None] | None = None,
     ) -> None:
         _load_dotenv()
 
@@ -102,6 +198,8 @@ class InternChatClient:
         self.max_retries = max(0, int(max_retries))
         self.last_request_summary: dict[str, Any] = {}
         self.request_history: list[dict[str, Any]] = []
+        self.event_callback = event_callback
+        self.request_controller = get_request_controller()
 
     def chat(
         self,
@@ -116,6 +214,7 @@ class InternChatClient:
         max_tokens: int | None = None,
         stream: bool = False,
         thinking_mode: bool | None = None,
+        request_label: str = "",
     ) -> ChatCompletion:
         """Send one Intern-compatible request with documented top-level fields.
 
@@ -147,19 +246,119 @@ class InternChatClient:
         # JSON body instead of being nested under ``extra_body``.
         self.last_request_summary = request_summary(request)
         self.request_history.append(dict(self.last_request_summary))
+        request_number = len(self.request_history)
+        started = time.monotonic()
+        self._emit_event(
+            "request_started",
+            {
+                "request_number": request_number,
+                "request_label": str(request_label or ""),
+                **self.last_request_summary,
+            },
+        )
         for attempt in range(self.max_retries + 1):
-            try:
-                return self.client.post(
-                    "/chat/completions",
-                    cast_to=ChatCompletion,
-                    body=request,
-                )
-            except Exception as exc:
-                if attempt >= self.max_retries or not _is_transient_provider_error(exc):
-                    raise
-                time.sleep(min(2.0 ** attempt, 16.0))
+            with self.request_controller.slot():
+                cooldown = self.request_controller.wait_for_cooldown()
+                if cooldown:
+                    self._emit_event(
+                        "request_cooldown_wait",
+                        {
+                            "request_number": request_number,
+                            "request_label": str(request_label or ""),
+                            "wait_seconds": round(cooldown, 3),
+                            **self.request_controller.snapshot(),
+                        },
+                    )
+                try:
+                    response = self.client.post(
+                        "/chat/completions",
+                        cast_to=ChatCompletion,
+                        body=request,
+                    )
+                    self.request_controller.record_success()
+                    self._emit_event(
+                        "request_finished",
+                        {
+                            "request_number": request_number,
+                            "request_label": str(request_label or ""),
+                            "attempt": attempt + 1,
+                            "elapsed_seconds": round(time.monotonic() - started, 3),
+                            "error_category": "",
+                            **self.request_controller.snapshot(),
+                            "response": _response_summary(response),
+                        },
+                    )
+                    return response
+                except Exception as exc:
+                    category = classify_error(exc)
+                    retryable = category in {"rate_limit", "transport_error", "timeout"}
+                    backoff = self.request_controller.record_failure(category, attempt)
+                    will_retry = bool(attempt < self.max_retries and retryable)
+                    self._emit_event(
+                        "request_failed",
+                        {
+                            "request_number": request_number,
+                            "request_label": str(request_label or ""),
+                            "attempt": attempt + 1,
+                            "elapsed_seconds": round(time.monotonic() - started, 3),
+                            "error_type": type(exc).__name__,
+                            "error": str(exc),
+                            "error_category": category,
+                            "retryable": will_retry,
+                            "backoff_seconds": round(backoff, 3),
+                            **self.request_controller.snapshot(),
+                        },
+                    )
+                    if not will_retry:
+                        raise ClassifiedRequestError(
+                            category,
+                            str(exc),
+                            retryable=retryable,
+                        ) from exc
+                    if backoff:
+                        time.sleep(backoff)
 
         raise RuntimeError("unreachable request retry state")
 
+    def _emit_event(self, event_type: str, content: dict[str, Any]) -> None:
+        callback = self.event_callback
+        if not callable(callback):
+            return
+        try:
+            callback(event_type, content)
+        except Exception:
+            return
 
-__all__ = ["InternChatClient"]
+
+def _response_summary(response: Any) -> dict[str, Any]:
+    """Return useful local diagnostics without serializing the SDK object."""
+
+    choices = getattr(response, "choices", None) or []
+    choice = choices[0] if choices else None
+    message = getattr(choice, "message", None) if choice else None
+    content = getattr(message, "content", "") if message else ""
+    tool_calls = getattr(message, "tool_calls", None) or [] if message else []
+    usage = getattr(response, "usage", None)
+    return {
+        "finish_reason": getattr(choice, "finish_reason", "") if choice else "",
+        "content": str(content or "")[:4000],
+        "tool_calls": [
+            str(getattr(getattr(call, "function", None), "name", "") or "")
+            for call in tool_calls
+        ],
+        "usage": {
+            "prompt_tokens": int(getattr(usage, "prompt_tokens", 0) or 0),
+            "completion_tokens": int(getattr(usage, "completion_tokens", 0) or 0),
+            "total_tokens": int(getattr(usage, "total_tokens", 0) or 0),
+        },
+    }
+
+
+__all__ = [
+    "ClassifiedRequestError",
+    "ERROR_CATEGORIES",
+    "InternChatClient",
+    "RequestController",
+    "classify_error",
+    "get_request_controller",
+]

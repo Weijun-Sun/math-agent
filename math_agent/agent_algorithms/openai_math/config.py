@@ -23,14 +23,22 @@ class AgentConfig:
     max_model_request_failures: int = 2
     max_replans: int = 10
     reason_max_tokens: int = REASON_MAX_TOKENS_SINGLE
+    # The controller chooses actions; long mathematical work belongs to the
+    # local helper and specialist tools.
+    reason_thinking_mode: bool = False
     planner_max_tokens: int = 4096
+    planner_max_attempts: int = 3
     planner_thinking_mode: bool = False
+    enable_plan_critic: bool = True
+    plan_critic_max_tokens: int = 2048
+    plan_critic_temperature: float = 0.0
+    plan_critic_thinking_mode: bool = False
     enable_planning: bool = True
     # Early-stage ablation: use a fixed model-assisted capability set instead
     # of spending a model-independent stage on domain/tool routing.
     enable_routing: bool = False
-    helper_max_tokens: int = 16000
-    code_agent_max_tokens: int = 16000
+    helper_max_tokens: int = 50000
+    code_agent_max_tokens: int = 2048
     code_agent_timeout: float = 30.0
     extractor_max_tokens: int = EXTRACTOR_MAX_TOKENS
     extractor_max_attempts: int = 2
@@ -65,6 +73,12 @@ class AgentConfig:
     max_conversation_chars: int = 256 * 1024
     max_fallback_calls: int = 1
     verifier_accept_threshold: float = 0.5
+    # Local convergence guards. Infrastructure failures do not consume these
+    # mathematical budgets; they are applied only to active-step work.
+    max_step_tool_calls: int = 2
+    max_step_independent_methods: int = 1
+    max_step_conflict_arbitrations: int = 1
+    max_stagnant_rounds: int = 2
 
 
 OpenAIMathConfig = AgentConfig

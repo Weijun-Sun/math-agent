@@ -22,6 +22,7 @@ def proof_fallback_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             prompt,
             temperature=0.1,
             max_tokens=int(agent.config.fallback_max_tokens),
+            thinking_mode=bool(getattr(agent.config, "reason_thinking_mode", False)),
             tools=control_tools.control_tool_schemas(["submit_answer"]),
         )
         artifact = _response_artifact(response)
@@ -44,6 +45,12 @@ def proof_fallback_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         proof_candidate={"source": "proof_fallback", "parts": submissions},
         conversation_messages=[],
         model_request_error=request_error,
+        proof_fallback_parse_failed=not bool(submissions),
+        proof_repair_hint=(
+            "Fallback did not submit a complete proof; continue the active step."
+            if not submissions
+            else str(state_value(state, "proof_repair_hint", "") or "").strip()
+        ),
     )
     solve_state["used_reasoning_rounds"] = safe_int(solve_state.get("used_reasoning_rounds"), 0) + 1
     solve_state = refresh_remaining_budget(solve_state)

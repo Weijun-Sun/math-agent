@@ -9,6 +9,9 @@ from math_agent.agent_algorithms.openai_math.config import AgentConfig
 from math_agent.agent_algorithms.openai_math.planning.step_planner import (
     STEP_PLANNER_SYSTEM_PROMPT,
 )
+from math_agent.agent_algorithms.openai_math.planning.plan_critic import (
+    PLAN_CRITIC_SYSTEM_PROMPT,
+)
 from math_agent.agent_algorithms.openai_math.prompts import (
     EXTRACT_PROMPT,
     FINAL_ANSWER_FORMATTER_PROMPT,
@@ -78,6 +81,8 @@ class OpenAIModelAgent:
         ):
             if name in supported and name in kwargs:
                 request[name] = kwargs[name]
+        if "request_label" in supported:
+            request["request_label"] = self.name
         if tools:
             request.setdefault("tool_choice", DEFAULT_TOOL_CHOICE)
 
@@ -97,6 +102,7 @@ class OpenAIModelAgent:
             "max_tokens",
             "stream",
             "thinking_mode",
+            "request_label",
         }
         try:
             parameters = inspect.signature(self.client.chat).parameters
@@ -146,6 +152,9 @@ class OpenAIMathEnvironment:
         )
         self.openai_planner_llm = OpenAIModelAgent(
             client, STEP_PLANNER_SYSTEM_PROMPT, "openai_planner_llm"
+        )
+        self.openai_plan_critic_llm = OpenAIModelAgent(
+            client, PLAN_CRITIC_SYSTEM_PROMPT, "openai_plan_critic_llm"
         )
         self.openai_answer_formatter_llm = OpenAIModelAgent(
             client, FINAL_ANSWER_FORMATTER_PROMPT, "openai_answer_formatter_llm"

@@ -24,6 +24,7 @@ from math_agent.agent_algorithms.openai_math.planning import (
     STEP_PLANNER_SYSTEM_PROMPT,
     build_step_planner_prompt,
     parse_step_plan,
+    planner_quality_feedback,
 )
 
 
@@ -32,6 +33,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--input_file", type=Path, required=True)
     parser.add_argument("--output_dir", type=Path, required=True)
     parser.add_argument("--max_tokens", type=int, default=4096)
+    parser.add_argument("--max_attempts", type=int, default=3)
     parser.add_argument("--timeout", type=float, default=60.0)
     return parser.parse_args()
 
@@ -91,30 +93,64 @@ def main() -> int:
                 },
             }
             try:
-                user_prompt = build_step_planner_prompt(
+                base_prompt = build_step_planner_prompt(
                     problem=record["problem"],
                     problem_spec={},
                     mode="initial",
                 )
-                response = client.chat(
-                    model=model,
-                    messages=[
-                        {"role": "system", "content": STEP_PLANNER_SYSTEM_PROMPT},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                    temperature=0.2,
-                    max_tokens=args.max_tokens,
-                    stream=False,
-                    thinking_mode=False,
-                )
-                raw = response_record(response)
-                parsed = parse_step_plan(raw["content"])
+                attempts = []
+                parsed = None
+                raw = {}
+                parse_error = ""
+                conversation = []
+                user_prompt = base_prompt
+                for attempt in range(1, max(1, args.max_attempts) + 1):
+                    response = client.chat(
+                        model=model,
+                        messages=[
+                            {"role": "system", "content": STEP_PLANNER_SYSTEM_PROMPT},
+                            *conversation,
+                            {"role": "user", "content": user_prompt},
+                        ],
+                        temperature=0.2,
+                        max_tokens=args.max_tokens,
+                        stream=False,
+                        thinking_mode=False,
+                    )
+                    raw = response_record(response)
+                    parsed = parse_step_plan(raw["content"], problem=record["problem"])
+                    parse_error = parsed.parse_error
+                    attempts.append(
+                        {
+                            "attempt": attempt,
+                            "parse_ok": parsed.parse_ok,
+                            "parse_error": parsed.parse_error,
+                            "response": raw,
+                        }
+                    )
+                    if parsed.parse_ok:
+                        break
+                    conversation.extend(
+                        [
+                            {"role": "user", "content": user_prompt},
+                            {"role": "assistant", "content": str(raw.get("content") or "")},
+                        ]
+                    )
+                    user_prompt = (
+                        "The previous complete plan was rejected. Generate a new complete "
+                        "plan from Step 1 without explanation. Audit every step. Rejection: "
+                        + parse_error
+                        + ". Required correction: "
+                        + planner_quality_feedback(parse_error)
+                    )
+                assert parsed is not None
                 record.update(
                     {
                         "status": "success",
                         "elapsed_seconds": round(time.perf_counter() - started, 3),
                         "response": raw,
                         "parsed": parsed.to_dict(),
+                        "attempts": attempts,
                     }
                 )
             except Exception as exc:  # Keep the remaining rows testable.
@@ -134,6 +170,7 @@ def main() -> int:
                     "parse_ok": record.get("parsed", {}).get("parse_ok", False),
                     "parse_error": record.get("parsed", {}).get("parse_error", record.get("error", {}).get("message", "")),
                     "step_count": len(record.get("parsed", {}).get("steps", [])),
+                    "attempt_count": len(record.get("attempts", [])),
                     "protocol": "marker" if "[[PLAN_BEGIN]]" in record.get("response", {}).get("content", "") else "line",
                 }
             )

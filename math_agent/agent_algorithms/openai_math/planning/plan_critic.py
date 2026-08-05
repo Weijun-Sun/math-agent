@@ -1,0 +1,273 @@
+"""Fast semantic review for a candidate mathematical task plan."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import json
+import re
+from typing import Any
+
+PLAN_CRITIC_SYSTEM_PROMPT = r"""
+You are a Plan Critic for mathematical proof-task plans.
+
+You are a skeptical reviewer, not a second solver. You do not solve the
+original problem or any plan step. In particular, do not prove a claim,
+calculate an answer, search for a construction, produce a counterexample,
+choose a replacement method, or write a corrected plan. Do not judge whether
+a future Solver artifact is mathematically true. Your only purpose is to find
+concrete plan defects before execution and limit the smallest necessary repair.
+
+Review the plan as a workflow contract: can each listed task be attempted from
+the supplied inputs, does it depend only on available earlier results, and is
+its requested artifact locally checkable? Report the defect and its location;
+leave the repair to the Planner.
+
+Treat a result-like sentence as a plan defect when the plan presents it as an
+already-known fact even though it is absent from the original problem and the
+verified facts. You do not need to decide whether that sentence is true: mark
+it UNVERIFIED_CLAIM and leave its mathematical investigation to the Solver.
+Reject a step that merely restates a supplied definition, combines several
+independent obligations, or names a claimed construction as if it were already
+available. These are plan-level observations, not requests to solve the claim.
+
+Review the candidate plan against the original problem, verified facts, and
+failure records. Focus on six concerns: root-requirement coverage, step size,
+dependency correctness, unverified guesses treated as facts, checkable success
+criteria, and repeated failed methods. Use these codes:
+- INVALID_GOAL: a step skips a required obligation or is not a meaningful local task.
+- MISSING_DEPENDENCY: INPUT relies on a fact or earlier result that is unavailable.
+- CONFLICT_WITH_FACT: a planned claim conflicts with an original condition or verified fact.
+- STEP_TOO_LARGE: a step combines multiple independently verifiable obligations or says to solve the whole problem.
+- UNVERIFIED_CLAIM: GOAL, INPUT, EXPECTED_OUTPUT, SUCCESS_CRITERIA, or METHOD_HINTS asserts an answer, example, formula, condition, or fact that has not been verified.
+- UNEXECUTABLE: the step is too vague for a solver and verifier to execute and assess.
+- INVALID_FACT_SCOPE: ALLOWED_FACT_IDS contains a fact that is not active and verified.
+- DEPENDENCY_GAP: the step names a dependency but does not identify its verified output.
+- OUTPUT_NOT_CHECKABLE: OUTPUT_SCHEMA or SUCCESS_CRITERIA does not define a locally checkable artifact.
+- ROOT_COVERAGE_GAP: the plan does not connect a step to the top-level obligation or leaves a required obligation uncovered.
+- STEP_REFINEMENT_REQUIRED: the current task contains multiple independently verifiable obligations.
+- FAILED_STRATEGY_REPLAY: the plan repeats a method explicitly falsified in the failure records.
+- DAG_CYCLE: the dependency graph contains a cycle.
+
+Choose exactly one status:
+- accept: no concrete blocking defect was found; this means executable, not correct.
+- repair: the route is usable after changing only the identified step or suffix.
+- reject: use only for a direct conflict with a verified fact or deterministic
+  counterexample, an omitted core problem requirement, a dependency cycle, or
+  a route built on a method explicitly recorded as falsified.
+
+Do not reject a plan merely because a method might fail, a proof is difficult,
+or an explanation could be longer. Do not generate a replacement plan.
+Never include a solution, a proof, a numerical result, a replacement formula,
+or replacement steps in the review.
+
+When a defect affects only a suffix, identify it in the issue location and use
+the phrase REPAIR_SCOPE: suffix_from=step_N. Do not rewrite the suffix.
+
+Output exactly:
+[[PLAN_CRITIC_STATUS_BEGIN]]accept or repair or reject[[PLAN_CRITIC_STATUS_END]]
+[[PLAN_CRITIC_ISSUES_BEGIN]]
+none
+or one issue per line as:
+CODE | step_id | severity=repairable or fatal | ISSUE: concise reason | TEST: concrete check | REPAIR_SCOPE: step_id or suffix_from=step_id | MINIMAL_REPAIR: concise repair constraint | BLOCKS_EXECUTION: true
+
+For backward compatibility, the compact form CODE | step_id | concise reason
+is also valid. Do not include a proof, answer, replacement formula, or new
+plan in any issue.
+[[PLAN_CRITIC_ISSUES_END]]
+
+Do not output JSON, Markdown, a proof, a solution, or any other text.
+""".strip()
+
+
+@dataclass(frozen=True)
+class CritiqueIssue:
+    """A localized, non-solution defect reported by the Plan Critic."""
+
+    code: str
+    step_id: str
+    severity: str = "repairable"
+    concrete_issue: str = ""
+    test_or_counterexample: str = ""
+    repair_scope: str = ""
+    minimal_repair: str = ""
+    blocks_execution: bool = True
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "code": self.code,
+            "step_id": self.step_id,
+            "severity": self.severity,
+            "concrete_issue": self.concrete_issue,
+            "test_or_counterexample": self.test_or_counterexample,
+            "repair_scope": self.repair_scope,
+            "minimal_repair": self.minimal_repair,
+            "blocks_execution": self.blocks_execution,
+        }
+
+
+@dataclass(frozen=True)
+class PlanCriticResult:
+    status: str
+    issues: list[str]
+    parse_ok: bool
+    parse_error: str = ""
+    raw_response: str = ""
+    repair_scope: str = ""
+    issue_objects: list[CritiqueIssue] = field(default_factory=list)
+
+
+def build_plan_critic_prompt(
+    *,
+    problem: str,
+    candidate_plan: dict[str, Any],
+    verified_facts: Any = None,
+    verified_artifacts: Any = None,
+    failures: Any = None,
+) -> str:
+    payload = {
+        "original_problem": str(problem or ""),
+        "candidate_plan": candidate_plan,
+        "verified_facts": verified_facts or {},
+        "verified_artifacts": verified_artifacts or [],
+        "failure_records": failures or [],
+    }
+    return (
+        "Review this candidate plan only for obvious planning defects. Treat "
+        "each step as a verifiable mathematical task contract, not as a chapter "
+        "heading or a predicted proof route.\n"
+        + json.dumps(payload, ensure_ascii=False, default=str)
+    )
+
+
+def parse_plan_critic_response(text: str) -> PlanCriticResult:
+    raw = str(text or "").strip()
+    status_match = re.search(
+        r"\[\[PLAN_CRITIC_STATUS_BEGIN\]\](.*?)\[\[PLAN_CRITIC_STATUS_END\]\]",
+        raw,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    issues_match = re.search(
+        r"\[\[PLAN_CRITIC_ISSUES_BEGIN\]\](.*?)\[\[PLAN_CRITIC_ISSUES_END\]\]",
+        raw,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if not status_match or not issues_match:
+        return PlanCriticResult("uncertain", [], False, "critic_markers_missing", raw, "", [])
+    raw_status = status_match.group(1).strip().casefold()
+    status = {"accepted": "accept", "rejected": "repair"}.get(raw_status, raw_status)
+    if status not in {"accept", "repair", "reject"}:
+        return PlanCriticResult("uncertain", [], False, "critic_status_invalid", raw, "", [])
+    issue_lines = [
+        line.strip().lstrip("-* ").strip()
+        for line in issues_match.group(1).splitlines()
+        if line.strip() and line.strip().casefold() != "none"
+    ]
+    if status in {"repair", "reject"} and not issue_lines:
+        return PlanCriticResult("uncertain", [], False, "critic_rejection_without_issue", raw, "", [])
+
+    if raw_status == "rejected":
+        hard_codes = {
+            _normalize_issue_code(line.split("|", 1)[0])
+            for line in issue_lines
+        }
+        if hard_codes.intersection({
+            "CONFLICT_WITH_FACT", "ROOT_COVERAGE_GAP", "DAG_CYCLE",
+            "FAILED_STRATEGY_REPLAY", "COUNTEREXAMPLE_FOUND",
+        }):
+            status = "reject"
+
+    issue_objects = [_parse_issue(line) for line in issue_lines]
+    repair_scope = ""
+    for issue in issue_objects:
+        if issue.repair_scope:
+            repair_scope = issue.repair_scope
+            break
+    return PlanCriticResult(status, issue_lines, True, "", raw, repair_scope, issue_objects)
+
+
+def _parse_issue(line: str) -> CritiqueIssue:
+    parts = [part.strip() for part in str(line or "").split("|")]
+    code = _normalize_issue_code(parts[0] if parts else "UNKNOWN")
+    step_id = parts[1] if len(parts) > 1 else ""
+    severity = "repairable"
+    concrete_issue = parts[2] if len(parts) > 2 else ""
+    test = ""
+    repair_scope = ""
+    minimal_repair = ""
+    blocks_execution = True
+    # A compact legacy line may put prose and the first keyed field in the
+    # same segment, e.g. ``reason; REPAIR_SCOPE: suffix_from=step_3``.
+    # Parse keyed fragments from the complete line first, then retain the
+    # remaining prose as the issue description.
+    keyed = re.compile(
+        r"(?:^|[;])\s*(severity|issue|concrete_issue|test|"
+        r"test_or_counterexample|repair_scope|minimal_repair|repair|"
+        r"blocks_execution)\s*:\s*([^;|]+)",
+        flags=re.IGNORECASE,
+    )
+    keyed_values: dict[str, str] = {}
+    for match in keyed.finditer(";".join(parts[2:])):
+        keyed_values[match.group(1).casefold().replace(" ", "_")] = match.group(2).strip()
+
+    for part in parts[2:]:
+        key, separator, value = part.partition(":")
+        if not separator:
+            key, separator, value = part.partition("=")
+        normalized_key = key.strip().casefold().replace(" ", "_")
+        value = value.strip() if separator else part.strip()
+        if normalized_key == "severity":
+            severity = value.casefold() or severity
+        elif normalized_key in {"issue", "concrete_issue"}:
+            concrete_issue = value
+        elif normalized_key in {"test", "test_or_counterexample"}:
+            test = value
+        elif normalized_key == "repair_scope":
+            repair_scope = value
+            match = re.search(r"suffix_from\s*=\s*([A-Za-z][A-Za-z0-9_.-]*)", value, re.I)
+            if match:
+                repair_scope = match.group(1)
+        elif normalized_key in {"minimal_repair", "repair"}:
+            minimal_repair = value
+        elif normalized_key == "blocks_execution":
+            blocks_execution = value.casefold() not in {"false", "0", "no"}
+
+    if keyed_values:
+        severity = keyed_values.get("severity", severity).casefold() or severity
+        concrete_issue = keyed_values.get("issue", keyed_values.get("concrete_issue", concrete_issue))
+        test = keyed_values.get("test", keyed_values.get("test_or_counterexample", test))
+        repair_scope = keyed_values.get("repair_scope", repair_scope)
+        minimal_repair = keyed_values.get("minimal_repair", keyed_values.get("repair", minimal_repair))
+        blocks_execution = keyed_values.get("blocks_execution", "true").casefold() not in {"false", "0", "no"}
+
+    match = re.search(r"suffix_from\s*=\s*([A-Za-z][A-Za-z0-9_.-]*)", repair_scope, re.I)
+    if match:
+        repair_scope = match.group(1)
+    return CritiqueIssue(
+        code=code,
+        step_id=step_id,
+        severity=severity,
+        concrete_issue=concrete_issue,
+        test_or_counterexample=test,
+        repair_scope=repair_scope,
+        minimal_repair=minimal_repair,
+        blocks_execution=blocks_execution,
+    )
+
+
+def _normalize_issue_code(value: str) -> str:
+    code = re.sub(r"[^A-Za-z0-9_]+", "_", str(value or "").strip()).strip("_").upper()
+    aliases = {
+        "MISSING_FACT": "MISSING_DEPENDENCY",
+        "PLAN_INVALID": "INVALID_GOAL",
+        "STEP_TOO_BROAD": "STEP_TOO_LARGE",
+    }
+    return aliases.get(code, code or "UNKNOWN")
+
+
+__all__ = [
+    "PLAN_CRITIC_SYSTEM_PROMPT",
+    "CritiqueIssue",
+    "PlanCriticResult",
+    "build_plan_critic_prompt",
+    "parse_plan_critic_response",
+]

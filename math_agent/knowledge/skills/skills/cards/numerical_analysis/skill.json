@@ -1,0 +1,188 @@
+{
+  "name": "numerical_analysis",
+  "version": "1.1.0",
+  "description": "Solve numerical analysis problems on floating-point error, nonlinear equations, interpolation, approximation, quadrature, linear systems, eigenvalues, and ODE discretization. Use for Chinese or English questions requiring a stable algorithm, convergence conditions, error order, or a reproducible numerical result.",
+  "subject": "numerical_analysis",
+  "subject_aliases": [],
+  "competition_categories": [
+    "数值分析"
+  ],
+  "activation_level": "competition_category",
+  "subfields": [
+    "numerical_analysis"
+  ],
+  "tags": [
+    "数值分析",
+    "error",
+    "root-finding",
+    "interpolation",
+    "quadrature",
+    "linear-systems",
+    "eigenvalues",
+    "ODE"
+  ],
+  "decision_protocol": [
+    "忠实抄录对象、定义域、参数范围、初始或边界条件、目标和答案类型，不补造题设。",
+    "用定义而不是孤立关键词判断主板块；若问题跨域，按决定最终结论的数学结构选主 Skill。",
+    "把目标改写为标准对象或标准方程，并先列出候选方法所需的全部假设。",
+    "选择信息损失最少、验证路径最短的方法；解析推导优先，数值与工具计算作为可复算证据。",
+    "分步推导并记录分支条件、等号条件、唯一性条件以及任何除法、换序、极限交换的合法性。",
+    "至少使用两种独立检查：定义回代、边界/初值、小规模特例、量纲/符号、结构不变量或第二种算法。",
+    "先给可判分的最终结论，再给必要推导；证明题保留关键方向，构造题验证全部约束。"
+  ],
+  "topic_router": [
+    {
+      "topic": "error-conditioning",
+      "signals": "截断/舍入误差、有效数字、病态、condition number、backward error",
+      "primary_methods": "区分数据误差与算法误差；先估条件数，再做前向/后向误差分析",
+      "required_conditions": "范数、精度模型和扰动方式必须固定；相对误差的分母不能为零"
+    },
+    {
+      "topic": "nonlinear-roots",
+      "signals": "二分、Newton、割线、不动点、收敛阶",
+      "primary_methods": "隔离根；选保区间法或局部快速法；推导误差递推并给停止准则",
+      "required_conditions": "二分需连续和异号；Newton需导数信息及局部初值条件；压缩迭代需映入自身且L<1"
+    },
+    {
+      "topic": "interpolation",
+      "signals": "Lagrange、Newton差商、Hermite、spline、插值余项",
+      "primary_methods": "按节点与导数信息选形式；计算多项式并用余项界控制误差",
+      "required_conditions": "节点互异；Hermite重数与数据匹配；样条边界条件明确"
+    },
+    {
+      "topic": "approximation",
+      "signals": "正交多项式、least squares、best approximation、Chebyshev",
+      "primary_methods": "投影到基空间或使用交错条件；解正规方程并评估误差",
+      "required_conditions": "内积正定、基线性无关；一致最佳逼近需满足相应交错条件"
+    },
+    {
+      "topic": "quadrature",
+      "signals": "Newton-Cotes、梯形、Simpson、Gauss、Romberg、差分公式",
+      "primary_methods": "由插值/矩匹配推导权重；给代数精度、余项和复合误差",
+      "required_conditions": "被积函数具有余项所需光滑性；复合公式网格与步数满足规则"
+    },
+    {
+      "topic": "linear-systems",
+      "signals": "Gaussian elimination、LU、Cholesky、Jacobi、Gauss-Seidel、迭代收敛",
+      "primary_methods": "直接法做主元/分解；迭代法写迭代矩阵并判谱半径",
+      "required_conditions": "Cholesky需Hermitian正定；无主元消元需主子式条件；迭代收敛以ρ(B)<1为准"
+    },
+    {
+      "topic": "eigenvalues",
+      "signals": "power method、inverse iteration、QR、Gershgorin、Rayleigh quotient",
+      "primary_methods": "先定位谱，再选幂法/逆迭代/QR；给收敛比和归一化",
+      "required_conditions": "幂法需主特征值模严格占优且初向量分量非零；对称情形再用变分结论"
+    },
+    {
+      "topic": "ode-numerics",
+      "signals": "Euler、Runge-Kutta、multistep、local truncation、absolute stability",
+      "primary_methods": "写离散格式；判一致性、零稳定性与绝对稳定域；给全局误差阶",
+      "required_conditions": "存在唯一解与所需光滑性；多步法收敛需一致性加零稳定性"
+    }
+  ],
+  "core_invariants": [
+    "算法输出满足原方程残差或离散方程",
+    "误差阶通过步长减半比值复核",
+    "迭代停止同时考虑残差和步长",
+    "矩阵分解可重构原矩阵",
+    "求积权重和与常数函数积分一致",
+    "概率或物理量保持其允许范围"
+  ],
+  "verification_checks": [
+    "缩放量纲、上界非负、误差随精度或步长变化趋势合理",
+    "残差、步长和误差估计同时检查，迭代值不得越出已证安全区",
+    "逐节点回代，次数不超界，余项含正确阶导数与节点积",
+    "残差与逼近空间正交，Gram矩阵对称正定或说明退化",
+    "对低次多项式做精确性测试，权重和应等于区间长度",
+    "回代残差、分解重构和条件数；不以小残差自动推出小前向误差",
+    "检查Av-λv残差、向量范数及迹/行列式谱不变量",
+    "代入测试方程y'=λy，检查h→0、初值和阶数条件"
+  ],
+  "forbidden_steps": [
+    "不得只报迭代表而不说明算法、初值和停止准则。",
+    "不得把残差小等同于前向误差小。",
+    "不得在未证收敛时按观察到的若干步外推极限。",
+    "不得混淆局部截断误差与全局误差。",
+    "不得用浮点近似覆盖可得的精确结构。"
+  ],
+  "answer_contract": [
+    "跟随题目语言作答；中英文混合题默认中文。",
+    "第一段给最终答案；选择题给选项和值，数值题给精确值并按需附近似值。",
+    "每次首次调用定理时说明本题为何满足其关键条件。",
+    "分类讨论必须穷尽且互斥；条件不足时给条件化结论，不臆造缺失信息。",
+    "证明题明确必要性、充分性或双向；反例题同时验证题设与反例破坏的结论。",
+    "JSON 最终字段只放可判分答案，解释与校验放在独立字段，禁止输出 UNKNOWN 或占位语。"
+  ],
+  "reference_routes": {
+    "error-conditioning": "references/topic-map.md#error-conditioning",
+    "nonlinear-roots": "references/topic-map.md#nonlinear-roots",
+    "interpolation": "references/topic-map.md#interpolation",
+    "approximation": "references/topic-map.md#approximation",
+    "quadrature": "references/topic-map.md#quadrature",
+    "linear-systems": "references/topic-map.md#linear-systems",
+    "eigenvalues": "references/topic-map.md#eigenvalues",
+    "ode-numerics": "references/topic-map.md#ode-numerics"
+  },
+  "repository_references": [
+    {
+      "path": "math_agent/knowledge/skills/cards/numerical_analysis/SKILL.md",
+      "role": "板块总控流程"
+    },
+    {
+      "path": "math_agent/knowledge/skills/cards/numerical_analysis/references/theorem-conditions.md",
+      "role": "定理适用条件和禁区"
+    },
+    {
+      "path": "math_agent/knowledge/skills/cards/numerical_analysis/references/verification-and-output.md",
+      "role": "结构校验与输出合同"
+    }
+  ],
+  "upstream_provenance": {
+    "runtime_dependency": false,
+    "sources": [
+      {
+        "title": "Burden & Faires, Numerical Analysis",
+        "use": "本科数值方法、误差与收敛主线"
+      },
+      {
+        "title": "Stoer & Bulirsch, Introduction to Numerical Analysis",
+        "use": "稳定性、逼近和高阶方法交叉校验"
+      }
+    ]
+  },
+  "intern_s_profile": {
+    "model_family": "Intern-S",
+    "mode": "deterministic_first",
+    "prompt_profile": "single_active_topic_v1",
+    "prompt_budget_chars": 6500,
+    "max_active_topics": 1,
+    "stage_order": [
+      "direct_registered_tool_then_proof",
+      "independent_verification",
+      "answer_only_format"
+    ],
+    "tool_protocol": "native_tool_call_or_compact_mathmcp_json",
+    "thinking_policy": {
+      "extract_tool_verify_format": false,
+      "unsupported_proof_or_synthesis": true
+    },
+    "sampling": {
+      "tool_temperature": 0.2,
+      "reasoning_temperature": 0.7,
+      "top_p": 1.0,
+      "top_k": 50,
+      "min_p": 0.0
+    },
+    "recovery": "retain_verified_facts_and_retry_only_current_goal"
+  },
+  "quality_gates": [
+    "routing: exactly one official competition category and one active topic",
+    "theorem: every invoked theorem has its hypotheses checked in this problem",
+    "boundary: parameters, endpoints, degenerate cases, units, and domains are explicit",
+    "adversarial: search a small case, limiting case, or counterexample before accepting",
+    "independent: recompute with a second method, invariant, substitution, or deterministic tool",
+    "construction: verify every requested property rather than only presenting the object",
+    "proof: cover necessity and sufficiency when the statement is biconditional",
+    "output: final answer is directly gradable and contains no UNKNOWN placeholder"
+  ]
+}

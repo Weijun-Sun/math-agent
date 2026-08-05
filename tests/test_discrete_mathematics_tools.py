@@ -29,7 +29,7 @@ def test_discrete_contracts_are_specific_and_complete() -> None:
         for name, contract in load_tool_manifests().items()
         if contract.subject == "discrete_mathematics"
     }
-    assert len(contracts) == 18
+    assert len(contracts) == 19
     forbidden = {
         "All supplied arguments",
         "computed fields described above",

@@ -120,6 +120,63 @@ def test_executor_context_exposes_only_the_minimal_step_contract() -> None:
     assert context["W_working_memory"]["items"] == []
 
 
+def test_executor_context_does_not_leak_unscoped_facts() -> None:
+    state = _state()
+    state["solve_state"]["fact_ledger"] = {
+        "F1": {
+            "fact_id": "F1",
+            "step_id": "s1",
+            "status": "verified",
+            "active": True,
+            "result": "trusted premise",
+        },
+        "F2": {
+            "fact_id": "F2",
+            "step_id": "other_step",
+            "status": "verified",
+            "active": True,
+            "result": "unrelated premise",
+        },
+    }
+
+    context = build_executor_context({**state, "solve_state": {
+        **state["solve_state"],
+        "plan_state": {
+            **state["solve_state"]["plan_state"],
+            "steps": {
+                **state["solve_state"]["plan_state"]["steps"],
+                "s2": {
+                    **state["solve_state"]["plan_state"]["steps"]["s2"],
+                    "allowed_fact_ids": ["F1"],
+                    "available_fact_ids": [],
+                },
+            },
+        },
+    }})
+
+    items = context["K_known_conditions"]["items"]
+    assert [item["statement"] for item in items] == ["trusted premise"]
+
+
+def test_executor_context_with_no_dependencies_exposes_no_facts() -> None:
+    state = _state()
+    state["solve_state"]["fact_ledger"] = {
+        "F1": {
+            "fact_id": "F1",
+            "step_id": "s1",
+            "status": "verified",
+            "active": True,
+            "result": "trusted premise",
+        }
+    }
+    state["solve_state"]["plan_state"]["steps"]["s2"]["dependencies"] = []
+    state["solve_state"]["plan_state"]["steps"]["s2"]["allowed_fact_ids"] = []
+
+    context = build_executor_context(state)
+
+    assert context["K_known_conditions"]["items"] == []
+
+
 def test_verifier_context_selects_artifact_evidence() -> None:
     context = build_verifier_context(
         _state(),

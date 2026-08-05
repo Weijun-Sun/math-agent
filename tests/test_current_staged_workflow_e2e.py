@@ -39,12 +39,12 @@ class _CurrentStagedClient:
                 "[[STEP_BEGIN]]\n[[STEP_ID_BEGIN]]step_1[[STEP_ID_END]]\n"
                 "[[GOAL_BEGIN]]Derive the first fact[[GOAL_END]]\n"
                 "[[INPUT_BEGIN]]the bounded counting problem[[INPUT_END]]\n"
-                "[[EXPECTED_OUTPUT_BEGIN]]the first fact is explicit[[EXPECTED_OUTPUT_END]]\n"
+                "[[EXPECTED_OUTPUT_BEGIN]]a proof or exact mathematical expression[[EXPECTED_OUTPUT_END]][[SUCCESS_CRITERIA_BEGIN]]the first fact is established[[SUCCESS_CRITERIA_END]]\n"
                 "[[DEPENDENCIES_BEGIN]]none[[DEPENDENCIES_END]]\n[[STEP_END]]\n"
                 "[[STEP_BEGIN]]\n[[STEP_ID_BEGIN]]step_2[[STEP_ID_END]]\n"
                 "[[GOAL_BEGIN]]Derive the final value[[GOAL_END]]\n"
                 "[[INPUT_BEGIN]]the first fact from step_1[[INPUT_END]]\n"
-                "[[EXPECTED_OUTPUT_BEGIN]]the integer 42[[EXPECTED_OUTPUT_END]]\n"
+                "[[EXPECTED_OUTPUT_BEGIN]]a proof or exact mathematical expression[[EXPECTED_OUTPUT_END]][[SUCCESS_CRITERIA_BEGIN]]a justified exact integer is established[[SUCCESS_CRITERIA_END]]\n"
                 "[[DEPENDENCIES_BEGIN]]step_1[[DEPENDENCIES_END]]\n[[STEP_END]]\n"
                 "[[PLAN_END]]"
             )
@@ -99,8 +99,9 @@ def test_current_graph_runs_planner_steps_verify_and_integrate() -> None:
     client = _CurrentStagedClient()
     solver = OpenAIMathSolver(
         client,
-        AgentConfig(
-            enable_answer_formatter=False,
+            AgentConfig(
+                enable_plan_critic=False,
+                enable_answer_formatter=False,
             enable_verifier=False,
             enable_fallback_reason=False,
             enable_recover=False,
@@ -125,8 +126,9 @@ def test_current_graph_runs_planner_steps_verify_and_integrate() -> None:
 def test_current_graph_reaches_answer_formatter_after_integration() -> None:
     solver = OpenAIMathSolver(
         _CurrentStagedClient(),
-        AgentConfig(
-            enable_answer_formatter=True,
+            AgentConfig(
+                enable_plan_critic=False,
+                enable_answer_formatter=True,
             enable_verifier=False,
             enable_fallback_reason=False,
             enable_recover=False,

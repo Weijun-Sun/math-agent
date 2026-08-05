@@ -1,0 +1,189 @@
+{
+  "name": "complex_analysis",
+  "version": "1.1.0",
+  "description": "Solve complex analysis problems involving holomorphic functions, Cauchy-Riemann equations, contour integrals, series, singularities, residues, analytic principles, and conformal maps. Use when complex differentiability or contour topology is essential to the requested result.",
+  "subject": "complex_analysis",
+  "subject_aliases": [],
+  "competition_categories": [
+    "复分析"
+  ],
+  "activation_level": "competition_category",
+  "subfields": [
+    "complex_numbers_algebra",
+    "complex_integral_residue"
+  ],
+  "tags": [
+    "复分析",
+    "holomorphic",
+    "Cauchy",
+    "Laurent",
+    "residue",
+    "conformal",
+    "Möbius"
+  ],
+  "decision_protocol": [
+    "忠实抄录对象、定义域、参数范围、初始或边界条件、目标和答案类型，不补造题设。",
+    "用定义而不是孤立关键词判断主板块；若问题跨域，按决定最终结论的数学结构选主 Skill。",
+    "把目标改写为标准对象或标准方程，并先列出候选方法所需的全部假设。",
+    "选择信息损失最少、验证路径最短的方法；解析推导优先，数值与工具计算作为可复算证据。",
+    "分步推导并记录分支条件、等号条件、唯一性条件以及任何除法、换序、极限交换的合法性。",
+    "至少使用两种独立检查：定义回代、边界/初值、小规模特例、量纲/符号、结构不变量或第二种算法。",
+    "先给可判分的最终结论，再给必要推导；证明题保留关键方向，构造题验证全部约束。"
+  ],
+  "topic_router": [
+    {
+      "topic": "holomorphic-cr",
+      "signals": "complex differentiable、holomorphic、analytic、Cauchy-Riemann",
+      "primary_methods": "写u+iv→检验偏导与CR→必要时用Wirtinger或极坐标形式",
+      "required_conditions": "CR加一阶偏导连续可保证全纯；单点CR不足"
+    },
+    {
+      "topic": "series",
+      "signals": "power series、Taylor、Laurent、annulus of convergence",
+      "primary_methods": "定位奇点→按区域选择几何级数展开→确定收敛环域",
+      "required_conditions": "展开中心和环域必须声明；逐项微积分只在收敛域内部"
+    },
+    {
+      "topic": "contour-cauchy",
+      "signals": "contour integral、closed curve、Cauchy integral formula、primitive",
+      "primary_methods": "检查域、路径和奇点→用原函数/Cauchy定理/公式→处理绕数",
+      "required_conditions": "全纯域与同伦条件；Cauchy公式点在曲线内部且路径定向正确"
+    },
+    {
+      "topic": "singularities",
+      "signals": "removable、pole、essential、order of zero",
+      "primary_methods": "求Laurent主部或极限→分可去/极点/本性→用零点阶",
+      "required_conditions": "先确认奇点孤立；商函数需比较分子分母零点阶"
+    },
+    {
+      "topic": "residues",
+      "signals": "residue、pole、evaluate real integral、semicircle",
+      "primary_methods": "列出围道内奇点→算留数→估计附加弧→取极限",
+      "required_conditions": "围道定向、边界上无奇点或另作凹口主值处理；弧积分确实趋零"
+    },
+    {
+      "topic": "analytic-principles",
+      "signals": "maximum modulus、Liouville、open mapping、Schwarz lemma",
+      "primary_methods": "验证非恒定/有界/单位圆盘映射条件→套相应原则→分析等号",
+      "required_conditions": "函数在相关连通域全纯；最大模需内部极值；Schwarz需f(0)=0且映入单位盘"
+    },
+    {
+      "topic": "zeros-counting",
+      "signals": "number of zeros、argument principle、Rouche",
+      "primary_methods": "选比较函数g→在边界证|f-g|<|g|→计零极点含重数",
+      "required_conditions": "边界上函数无零/极点，围道简单闭合且定向明确"
+    },
+    {
+      "topic": "conformal-maps",
+      "signals": "conformal、Mobius、map disk/half-plane、cross ratio",
+      "primary_methods": "用三点确定Möbius；分解平移旋转缩放反演；检查区域一侧",
+      "required_conditions": "导数非零保证局部共形；Möbius矩阵行列式非零"
+    }
+  ],
+  "core_invariants": [
+    "展开环域不跨奇点",
+    "围道方向与绕数正确",
+    "所有围道内奇点完整列出",
+    "留数与极点阶匹配",
+    "全纯定理的域连通/单连通条件核对",
+    "共形映射内部点落在目标区域",
+    "实积分答案实值性和符号合理"
+  ],
+  "verification_checks": [
+    "沿两条方向差商一致，导数表达与u_x+iv_x吻合",
+    "乘回/代回函数，系数与奇点主部吻合",
+    "变形路径不穿过奇点，常数与2πi符号正确",
+    "乘(z-z0)^m后的极限，主部项数与分类一致",
+    "简单极点用两种公式复算，数值/实虚性质与原积分一致",
+    "常函数和边界情况单独处理，等号导致旋转形式",
+    "零点数为整数并与低阶/数值根粗检一致",
+    "边界圆/直线映到圆/直线，测试内部点确定正确半域"
+  ],
+  "forbidden_steps": [
+    "不得只在一点满足CR就断言邻域全纯。",
+    "不得在含奇点的洞域无条件使用Cauchy定理。",
+    "不得把Taylor展开用于跨越最近奇点的区域。",
+    "不得忽略边界上的极点和主值处理。",
+    "不得只映射边界而不验证内部落在哪一侧。"
+  ],
+  "answer_contract": [
+    "跟随题目语言作答；中英文混合题默认中文。",
+    "第一段给最终答案；选择题给选项和值，数值题给精确值并按需附近似值。",
+    "每次首次调用定理时说明本题为何满足其关键条件。",
+    "分类讨论必须穷尽且互斥；条件不足时给条件化结论，不臆造缺失信息。",
+    "证明题明确必要性、充分性或双向；反例题同时验证题设与反例破坏的结论。",
+    "JSON 最终字段只放可判分答案，解释与校验放在独立字段，禁止输出 UNKNOWN 或占位语。"
+  ],
+  "reference_routes": {
+    "holomorphic-cr": "references/topic-map.md#holomorphic-cr",
+    "series": "references/topic-map.md#series",
+    "contour-cauchy": "references/topic-map.md#contour-cauchy",
+    "singularities": "references/topic-map.md#singularities",
+    "residues": "references/topic-map.md#residues",
+    "analytic-principles": "references/topic-map.md#analytic-principles",
+    "zeros-counting": "references/topic-map.md#zeros-counting",
+    "conformal-maps": "references/topic-map.md#conformal-maps"
+  },
+  "repository_references": [
+    {
+      "path": "math_agent/knowledge/skills/cards/complex_analysis/SKILL.md",
+      "role": "板块总控流程"
+    },
+    {
+      "path": "math_agent/knowledge/skills/cards/complex_analysis/references/theorem-conditions.md",
+      "role": "定理适用条件和禁区"
+    },
+    {
+      "path": "math_agent/knowledge/skills/cards/complex_analysis/references/verification-and-output.md",
+      "role": "结构校验与输出合同"
+    }
+  ],
+  "upstream_provenance": {
+    "runtime_dependency": false,
+    "sources": [
+      {
+        "title": "Ahlfors, Complex Analysis",
+        "use": "Cauchy理论、解析原理与映射"
+      },
+      {
+        "title": "Conway, Functions of One Complex Variable",
+        "use": "奇点、级数与严谨条件交叉校验"
+      }
+    ]
+  },
+  "intern_s_profile": {
+    "model_family": "Intern-S",
+    "mode": "hybrid",
+    "prompt_profile": "single_active_topic_v1",
+    "prompt_budget_chars": 6500,
+    "max_active_topics": 1,
+    "stage_order": [
+      "structure_then_tool_or_deep_reason",
+      "independent_verification",
+      "answer_only_format"
+    ],
+    "tool_protocol": "native_tool_call_or_compact_mathmcp_json",
+    "thinking_policy": {
+      "extract_tool_verify_format": false,
+      "unsupported_proof_or_synthesis": true
+    },
+    "sampling": {
+      "tool_temperature": 0.2,
+      "reasoning_temperature": 0.7,
+      "top_p": 1.0,
+      "top_k": 50,
+      "min_p": 0.0
+    },
+    "recovery": "retain_verified_facts_and_retry_only_current_goal"
+  },
+  "quality_gates": [
+    "routing: exactly one official competition category and one active topic",
+    "theorem: every invoked theorem has its hypotheses checked in this problem",
+    "boundary: parameters, endpoints, degenerate cases, units, and domains are explicit",
+    "adversarial: search a small case, limiting case, or counterexample before accepting",
+    "independent: recompute with a second method, invariant, substitution, or deterministic tool",
+    "construction: verify every requested property rather than only presenting the object",
+    "proof: cover necessity and sufficiency when the statement is biconditional",
+    "output: final answer is directly gradable and contains no UNKNOWN placeholder"
+  ]
+}

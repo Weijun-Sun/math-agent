@@ -30,6 +30,40 @@
     {
       "type": "function",
       "function": {
+        "name": "graph_spanning_tree_count",
+        "description": "Return an exact Matrix-Tree report for K_n with deleted edges. The function is deterministic and returns matrices and consistency checks needed by a verifier, rather than only the final determinant. Returns: adjacency matrix, degrees, Laplacian, principal minor, consistency checks, and exact spanning-tree count. Domain: discrete mathematics. Conditions: vertex_count is positive and removed edges use distinct 1-based vertex pairs.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "vertex_count": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The positive number of labeled vertices in K_n."
+            },
+            "removed_edge": {
+              "type": "array",
+              "items": {"type": "integer"},
+              "description": "Optional single 1-based edge [u, v] to delete."
+            },
+            "removed_edges": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {"type": "integer"},
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "description": "Optional list of 1-based edges [[u, v], ...] to delete."
+            }
+          },
+          "required": ["vertex_count"],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
         "name": "combination_count",
         "description": "Use when the exact number of unordered selections of k distinct objects from n objects is required. Do not manually evaluate the binomial coefficient before calling this tool. Returns: The integer binomial coefficient C(n,k). Domain: discrete mathematics. Conditions: n is a non-negative integer and k is an integer with 0 <= k <= n.",
         "parameters": {
@@ -635,6 +669,20 @@
     }
   ],
   "contracts": {
+    "graph_spanning_tree_count": {
+      "binding": {
+        "module": "math_agent.math_tools.discrete_mathematics.discrete_tools",
+        "callable": "graph_spanning_tree_count"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "vertex_count is positive and removed edges use distinct 1-based vertex pairs."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A complete exact Matrix-Tree report including the spanning-tree count."
+      }
+    },
     "cayley_tree_count": {
       "binding": {
         "module": "math_agent.math_tools.discrete_mathematics.discrete_tools",

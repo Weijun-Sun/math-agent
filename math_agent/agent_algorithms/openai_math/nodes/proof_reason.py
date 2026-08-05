@@ -46,6 +46,12 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         loaded_tools=active_tools,
     )
     solve_state["used_reasoning_rounds"] = safe_int(solve_state.get("used_reasoning_rounds"), 0) + 1
+    step_rounds = dict(solve_state.get("step_reasoning_rounds", {}) or {})
+    if current_step_id:
+        step_rounds[current_step_id] = safe_int(
+            step_rounds.get(current_step_id), 0
+        ) + 1
+    solve_state["step_reasoning_rounds"] = step_rounds
     solve_state = refresh_remaining_budget(solve_state)
     if staged_reasoning:
         llm_context = progress_context.build_executor_context(
@@ -85,6 +91,7 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         kwargs: Dict[str, Any] = {
             "temperature": min(0.3, float(agent.config.policy_temperature)),
             "max_tokens": int(agent.config.reason_max_tokens),
+            "thinking_mode": bool(getattr(agent.config, "reason_thinking_mode", False)),
         }
         math_tools: list[Dict[str, Any]] = []
         if agent.config.enable_dynamic_tools and active_tools:
@@ -212,7 +219,13 @@ def after_proof_reason(agent: Any, state: Dict[str, Any]) -> str:
         state_value(state, "max_reasoning_rounds", getattr(agent.config, "max_reasoning_rounds", 15)),
         getattr(agent.config, "max_reasoning_rounds", 15),
     )
-    used_rounds = safe_int(state_value(state, "used_reasoning_rounds", 0), 0)
+    current_step_id = str(state_value(state, "current_step_id", "") or "").strip()
+    step_rounds = state_value(state, "step_reasoning_rounds", {}) or {}
+    used_rounds = (
+        safe_int(step_rounds.get(current_step_id), 0)
+        if current_step_id and isinstance(step_rounds, dict)
+        else safe_int(state_value(state, "used_reasoning_rounds", 0), 0)
+    )
     if max_rounds > 0 and used_rounds >= max_rounds and action != "submit_answer":
         if safe_int(state_value(state, "fallback_calls_used", 0), 0) < safe_int(
             getattr(agent.config, "max_fallback_calls", 1), 1

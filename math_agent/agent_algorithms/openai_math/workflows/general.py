@@ -63,6 +63,7 @@ def build_general_workflow(agent: Any):
         {
             "select_step": "select_step",
             "reason": "reason",
+            "finalize": "finalize",
         },
     )
     graph.add_conditional_edges(
@@ -108,6 +109,7 @@ def build_general_workflow(agent: Any):
         {
             "select_step": "select_step",
             "reason": "reason",
+            "verify_step": "verify_step",
             "verify_complete": "verify_complete",
             "plan": "plan",
             "verify_step": "verify_step",
@@ -154,6 +156,8 @@ def _after_plan(state: OpenAIMathGraphState) -> str:
     solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
     if not isinstance(solve_state, dict):
         return "reason"
+    if str(solve_state.get("plan_status") or "").strip().lower() == "blocked":
+        return "finalize"
     plan = solve_state.get("plan_state", {})
     steps = plan.get("steps", {}) if isinstance(plan, dict) else {}
     return "select_step" if solve_state.get("planning_enabled") and steps else "reason"
@@ -163,6 +167,11 @@ def _after_select_step(state: OpenAIMathGraphState) -> str:
     solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
     if not isinstance(solve_state, dict):
         return "reason"
+    if str(solve_state.get("verification_transport_status") or "").lower() in {
+        "unavailable",
+        "cooldown",
+    } and solve_state.get("verification_pending_artifact_ids"):
+        return "verify_step"
     decision = str(solve_state.get("planning_decision", "") or "").strip().lower()
     if decision == "verify_complete":
         return "verify_complete"

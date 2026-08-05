@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.answering import compiler as answer_compiler
 from math_agent.agent_algorithms.openai_math.reasoning import action_parser, control_tools, progress_context
 from math_agent.mathmcp import protocol as mathmcp_protocol
 from math_agent.schemas.model_response_adapter import ModelResponse
+from ..planning.models import plan_state_from_dict
 
 from .route import select_active_tools
 from ..state import (
@@ -48,12 +50,18 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     planning_enabled = bool(state_value(state, "planning_enabled", False))
     current_step_id = str(state_value(state, "current_step_id", "") or "").strip()
     staged_reasoning = planning_enabled and bool(current_step_id)
+    step_tool_limited = staged_reasoning and (
+        bool(state_value(state, "step_tool_budget_exhausted", False))
+        or safe_int(
+            (state_value(state, "stagnant_rounds", {}) or {}).get(current_step_id), 0
+        ) >= int(getattr(agent.config, "max_stagnant_rounds", 2))
+    )
     integrating = planning_enabled and not current_step_id and (
         str(state_value(state, "planning_decision", "") or "").strip().lower()
         == "integrate"
     )
     final_submission = integrating and final_submission_ready(state)
-    active_tools = [] if final_submission else _ensure_helper_tool(agent, active_tools)
+    active_tools = [] if (final_submission or step_tool_limited) else _ensure_helper_tool(agent, active_tools)
     solve_state = merge_solve_state(
         solve_state,
         active_tools=active_tools,
@@ -89,22 +97,31 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     )
     response: ModelResponse | None = None
     request_error = ""
+    math_tools: list[Dict[str, Any]] = []
+    deterministic_request = _deterministic_graph_request(state, active_tools)
+    if staged_reasoning:
+        control_names = ["submit_step_result"]
+    elif final_submission:
+        control_names = ["submit_answer"]
+    else:
+        control_names = []
     try:
         request_kwargs: Dict[str, Any] = {
             "temperature": agent.config.policy_temperature,
             "max_tokens": _max_tokens_for_route(agent, route),
+            "thinking_mode": bool(getattr(agent.config, "reason_thinking_mode", False)),
         }
-        math_tools: list[Dict[str, Any]] = []
         if agent.config.enable_dynamic_tools:
             math_tools = agent.tool_dispatcher.openai_tools_for_names(active_tools)
         # Fallback is controller-owned and is intentionally hidden from the
         # normal reasoning turn. The main loop must use math tools or helper.
-        if staged_reasoning:
-            control_names = ["submit_step_result"]
-        elif final_submission:
-            control_names = ["submit_answer"]
-        else:
-            control_names = []
+        if deterministic_request is not None:
+            artifact = _artifact_from_data(
+                {"action": "call_tools", "tool_calls": [deterministic_request]},
+                route,
+                raw_response="deterministic_graph_fast_path",
+            )
+
         tools = [
             *math_tools,
             *control_tools.control_tool_schemas(control_names),
@@ -113,13 +130,16 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             request_kwargs["tools"] = tools
         if not tools:
             raise RuntimeError("reasoning turns require at least one native tool")
-        reason_llm = (
+        if deterministic_request is not None:
+            reason_llm = None
+        else:
+            reason_llm = (
             getattr(agent, "openai_step_reason_llm", None)
             if staged_reasoning
             else None
-        ) or agent.openai_reason_llm
-        response = reason_llm(prompt, **request_kwargs)
-        artifact = _parse_model_action(response, route)
+            ) or agent.openai_reason_llm
+            response = reason_llm(prompt, **request_kwargs)
+            artifact = _parse_model_action(response, route)
     except Exception as exc:  # A model transport failure is recoverable by the controller.
         request_error = f"{type(exc).__name__}: {exc}"
         artifact = _empty_artifact(route, parse_error="model_request_failed", raw_response="")
@@ -335,6 +355,11 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
         return "finalize"
 
     if action_error:
+        # A request for a tool after the step budget is exhausted is a
+        # controller/protocol error, not a mathematical failure. Do not let
+        # it consume the replan gate.
+        if bool(state_value(state, "step_tool_budget_exhausted", False)):
+            return "recover"
         if (
             safe_int(state_value(state, "action_failure_streak", 0), 0) >= 2
             and bool(state_value(state, "planning_enabled", False))
@@ -353,6 +378,8 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
         return "execute" if isinstance(pending, list) and pending else "recover"
     if action == "submit_step_result":
         if bool(str(state_value(state, "current_step_id", "") or "").strip()):
+            if _has_structured_step_submission(state):
+                return "commit_step"
             return "format_step"
         return "recover"
     if action == "submit_answer":
@@ -373,6 +400,31 @@ def _answer_destination(agent: Any) -> str:
     if bool(agent.config.enable_verifier):
         return "verify"
     return "finalize"
+
+
+def _has_structured_step_submission(state: Dict[str, Any]) -> bool:
+    """Skip the formatter when the solver already submitted a parseable artifact."""
+
+    request = state_value(state, "action_request", {}) or {}
+    if not isinstance(request, dict):
+        return False
+    result = request.get("step_result", {})
+    if not isinstance(result, dict) or not str(result.get("result") or "").strip():
+        return False
+    if bool(
+        isinstance(result.get("proof_artifact"), dict)
+        or isinstance(result.get("claims"), list)
+        or result.get("structured_artifact") is True
+    ):
+        return True
+    solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
+    if not isinstance(solve_state, dict):
+        return False
+    plan = plan_state_from_dict(solve_state.get("plan_state"))
+    step = plan.steps.get(str(solve_state.get("current_step_id") or ""))
+    # Numeric/enumerative steps already have a machine-checkable result after
+    # a native submit call; avoid a second LLM request just to add wrappers.
+    return bool(step and str(step.task_type or "").lower() in {"compute", "enumerate", "deterministic_batch"})
 
 
 def _reroute_has_global_tool(agent: Any, request: Dict[str, Any]) -> bool:
@@ -656,6 +708,51 @@ def _tool_hints(route: Any, parsed: Any) -> list[str]:
 
 def _max_tokens_for_route(agent: Any, route: Any) -> int:
     return int(agent.config.reason_max_tokens)
+
+
+def _deterministic_graph_request(
+    state: Dict[str, Any],
+    active_tools: list[str],
+) -> Dict[str, Any] | None:
+    """Create a tool request from explicit K_n/deleted-edge problem data."""
+
+    if "graph_spanning_tree_count" not in set(active_tools):
+        return None
+    solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
+    evidence = solve_state.get("tool_evidence", {}) if isinstance(solve_state, dict) else {}
+    if isinstance(evidence, dict) and any(
+        isinstance(item, dict)
+        and str(item.get("tool_name") or "") == "graph_spanning_tree_count"
+        and str(item.get("status") or "") == "success"
+        for item in evidence.values()
+    ):
+        return None
+    problem = str(state.get("problem") or (solve_state or {}).get("problem") or "")
+    lowered = problem.casefold()
+    if not any(token in lowered for token in ("spanning", "生成树", "鐢熸垚鏍?")):
+        return None
+    match = re.search(r"K\s*_?\s*(\d+)", problem, flags=re.IGNORECASE)
+    if match is None:
+        match = re.search(r"K(\d+)", problem, flags=re.IGNORECASE)
+    if match is None:
+        return None
+    vertex_count = int(match.group(1))
+    edges = [
+        [int(left), int(right)]
+        for left, right in re.findall(
+            r"[\{\[]\s*(\d+)\s*,\s*(\d+)\s*[\}\]]", problem
+        )
+        if int(left) != int(right)
+    ]
+    if not edges:
+        return None
+    step_id = str((solve_state or {}).get("current_step_id") or "step").strip()
+    round_id = safe_int((solve_state or {}).get("round_id"), 0)
+    return {
+        "request_id": f"deterministic_graph:{step_id}:{round_id}",
+        "tool_name": "graph_spanning_tree_count",
+        "arguments": {"vertex_count": vertex_count, "removed_edges": edges},
+    }
 
 
 def model_response_trace(response: ModelResponse | None) -> Dict[str, Any]:
