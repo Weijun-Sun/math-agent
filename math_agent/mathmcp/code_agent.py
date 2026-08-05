@@ -288,7 +288,6 @@ class CodeAgentLLM:
         }
         messages = [
             {"role": "system", "content": CODE_AGENT_PROMPT},
-            *self.conversation_messages,
             {"role": "user", "content": user_prompt},
         ]
         last_execution: dict[str, Any] = {}
@@ -449,11 +448,10 @@ class CodeAgentLLM:
 
         call_record["result"] = result_payload
         self.calls.append(call_record)
-        self.conversation_messages = _trim_messages(
-            messages[1:],
-            max_messages=12,
-            max_chars=self.max_context_chars,
-        )
+        # Each call is an independent computation boundary. Keep audit records
+        # in self.calls, but do not let prior failed repairs inflate or bias the
+        # next code-agent prompt.
+        self.conversation_messages = []
         return result_payload
 
     def context_snapshot(self) -> dict[str, Any]:

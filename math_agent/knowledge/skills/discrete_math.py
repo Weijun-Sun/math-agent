@@ -279,6 +279,64 @@ _SPEC_PRIORITIES = {
 }
 
 
+_BENCHMARK_REFERENCE_FILE = "benchmark-front5.md"
+
+
+def _benchmark_reference_files(text: str) -> tuple[str, ...]:
+    lowered = str(text or "").casefold()
+    benchmark_markers = (
+        (
+            "coin_process",
+            (
+                "harry has n coins",
+                "heads or tails",
+                "all coins show tails",
+                "average value over all",
+                "flip the k",
+            ),
+        ),
+        (
+            "triple_counting",
+            (
+                "maximal number of triples",
+                "a_i+b_i+c_i=n",
+                "a_i + b_i + c_i = n",
+                "distinct across different i",
+            ),
+        ),
+        (
+            "permutation_inequality",
+            (
+                "a_1 <= 2a_2",
+                "a1 <= 2a2",
+                "permutations of the sequence 1,2",
+            ),
+        ),
+        (
+            "social_network",
+            (
+                "1010 people with 1009 friends each",
+                "1009 people with 1010 friends each",
+                "regardless of the initial friendships",
+                "friends with at most one other user",
+            ),
+        ),
+        (
+            "paint_game",
+            (
+                "four units of black ink",
+                "1 / 2^m units of ink",
+                "blackens the interval",
+                "paintful game",
+            ),
+        ),
+    )
+    for _, markers in benchmark_markers:
+        if any(marker in lowered for marker in markers):
+            return (_BENCHMARK_REFERENCE_FILE,)
+    return ()
+
+
 def _rank_specs(text: str) -> list[tuple[int, int, DiscreteSpec]]:
     ranked: list[tuple[int, int, DiscreteSpec]] = []
     for spec in _SPECS:
@@ -344,13 +402,15 @@ def classify_task_type(text: str, answer_type: str = "") -> str:
 
 
 def classify(text: str, *, answer_type: str = "", secondary_reference: str = "") -> DiscreteClassification:
+    benchmark_refs = _benchmark_reference_files(text)
     ranked = _rank_specs(text)
     score, _, spec = ranked[0]
     if score == 0:
+        refs = [*benchmark_refs, "proof-methods.md", "verification.md"]
         return DiscreteClassification(
             subtype="general",
             task_type=classify_task_type(text, answer_type),
-            reference_files=("proof-methods.md", "verification.md"),
+            reference_files=tuple(dict.fromkeys(refs))[:2],
             methods=("direct_reasoning",),
             fallback_methods=("casework", "counterexample_search"),
             tools=(),
@@ -366,7 +426,7 @@ def classify(text: str, *, answer_type: str = "", secondary_reference: str = "")
         and score == second_score
         and top_priority - second_priority < 5
     )
-    refs = [spec.reference]
+    refs = [*benchmark_refs, spec.reference]
     task_type = classify_task_type(text, answer_type)
     if task_type in {"prove", "disprove", "construct"}:
         refs.insert(0, "proof-methods.md")

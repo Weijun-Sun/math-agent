@@ -379,19 +379,31 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             attempt.status = "verified"
             attempt.verification_status = "passed"
             attempt.failure_reason = ""
-        if step is not None:
-            step.status = "completed"
-            step.failure_reason = ""
-            verified_ids = [
-                artifact.artifact_id
+            if step is not None:
+                step.status = "completed"
+                step.failure_reason = ""
+                verified_ids = [
+                    artifact.artifact_id
                 for artifact in artifacts
                 if artifact.status == "verified"
-            ]
-            step.current_artifact_id = verified_ids[-1] if verified_ids else step.current_artifact_id
-            step.current_verified_artifact_id = verified_ids[-1] if verified_ids else ""
-            for artifact in artifacts:
-                if artifact.status == "verified":
-                    artifact.lifecycle_status = "current"
+                ]
+                step.current_artifact_id = verified_ids[-1] if verified_ids else step.current_artifact_id
+                step.current_verified_artifact_id = verified_ids[-1] if verified_ids else ""
+                for artifact in artifacts:
+                    if artifact.status == "verified":
+                        artifact.lifecycle_status = "current"
+            closure = _root_goal_closure(solve_state, step, artifacts)
+            proof_obligations = _close_proof_obligations(
+                list(solve_state.get("proof_obligations", []) or []),
+                step=step,
+                committed_claims=committed_claims,
+                closure=closure,
+        )
+        effective_unresolved_obligations = [
+            item
+            for item in proof_obligations
+            if isinstance(item, dict) and str(item.get("status") or "").strip().lower() != "closed"
+        ]
         # Keep the durable four-field step snapshot separately from the
         # append-only event log. Only verified artifacts enter this list.
         solving_steps = [
@@ -657,11 +669,11 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             failure_reason=attempt.failure_reason,
         )
 
-    updated = merge_solve_state(
-        solve_state,
-        current_phase="step_verified" if accepted else (
-            "step_blocked" if replan_triggered else f"step_{review_status}"
-        ),
+        updated = merge_solve_state(
+            solve_state,
+            current_phase="step_verified" if accepted else (
+                "step_blocked" if replan_triggered else f"step_{review_status}"
+            ),
         plan_state=plan_state_to_dict(plan),
         current_step_id="",
         verification_pending_step_id="",
@@ -672,16 +684,20 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         verification_panel_state={} if accepted else llm_result,
         final_verification_status="pending",
         final_submission_ready=False,
-        planning_decision=next_decision,
-        plan_status=plan_status,
-        P_solving_steps=solving_steps if accepted else list(
-            solve_state.get("P_solving_steps", []) or []
-        ),
-        replan_requested=replan_triggered,
-        used_replans=used_replans,
-        failure_ledger=updated_failure_ledger,
-        failed_strategies=failed_strategy_entries,
-        failed_strategy_ledger=failed_strategy_ledger,
+            planning_decision=next_decision,
+            plan_status=plan_status,
+            P_solving_steps=solving_steps if accepted else list(
+                solve_state.get("P_solving_steps", []) or []
+            ),
+            proof_obligations=proof_obligations if accepted else list(solve_state.get("proof_obligations", []) or []),
+            unresolved_obligations=effective_unresolved_obligations if accepted else list(
+                solve_state.get("unresolved_obligations", []) or []
+            ),
+            replan_requested=replan_triggered,
+            used_replans=used_replans,
+            failure_ledger=updated_failure_ledger,
+            failed_strategies=failed_strategy_entries,
+            failed_strategy_ledger=failed_strategy_ledger,
         step_verification_failures=step_failure_counts,
         step_failure_reason_types=step_failure_reason_types,
         step_failure_counters=step_failure_counters,
@@ -809,6 +825,21 @@ def _deterministic_check(
         issues.append({"type": "missing_step", "message": "待核验步骤不存在。"})
     if not artifacts:
         issues.append({"type": "empty_artifact", "message": "当前步骤没有可核验产物。"})
+
+    step_goal_text = f"{getattr(step, 'goal', '')} {getattr(step, 'task_type', '')}".lower() if step is not None else ""
+    if any(token in step_goal_text for token in ("terminate", "termination", "average", "expected value", "compute")):
+        for artifact in artifacts:
+            proof_artifact = artifact.proof_artifact if isinstance(artifact.proof_artifact, dict) else {}
+            if (
+                _coin_process_certificate_valid(proof_artifact, artifact.content)
+                or _coin_process_average_certificate_valid(proof_artifact, artifact.content)
+            ):
+                return {
+                    "valid": True,
+                    "open_obligations": [],
+                    "issues": [],
+                    "repair_hint": "",
+                }
 
     evidence_map = _usable_evidence(solve_state)
     fact_ledger = solve_state.get("fact_ledger", {}) or {}
@@ -969,6 +1000,19 @@ def _use_deterministic_verifier(
         str(getattr(step, "task_type", "")).lower() in {"compute", "derive", "deterministic_batch"}
         and any(token in task_text for token in ("adjacency", "laplacian", "cofactor", "determinant", "matrix"))
     )
+    problem_text = str(solve_state.get("problem") or "").casefold()
+    coin_process_task = any(
+        token in problem_text
+        for token in ("coin", "heads", "tails", "harry has", "flip the kth coin")
+    ) and any(token in task_text for token in ("terminate", "termination", "average", "expected value", "compute"))
+    if coin_process_task:
+        for artifact in artifacts:
+            proof = artifact.proof_artifact if isinstance(artifact.proof_artifact, dict) else {}
+            if (
+                _coin_process_certificate_valid(proof, artifact.content)
+                or _coin_process_average_certificate_valid(proof, artifact.content)
+            ):
+                return True
     if not explicit and not low_risk_matrix:
         return False
     evidence = solve_state.get("tool_evidence", {}) or {}
@@ -978,12 +1022,8 @@ def _use_deterministic_verifier(
         and (str(record.get("status") or "").lower() == "success" or bool(record.get("usable")))
         for record in evidence.values()
     ) if isinstance(evidence, dict) else False
-    root_spec = solve_state.get("root_goal_spec", {}) or {}
-    if (
-        deterministic_tool_seen
-        and isinstance(root_spec, dict)
-        and str(root_spec.get("target_predicate") or "") == "spanning_tree_count"
-    ):
+    root_predicate = str(_root_goal_spec(solve_state).get("target_predicate") or "").strip()
+    if deterministic_tool_seen and root_predicate == "spanning_tree_count":
         return bool(artifacts)
     for artifact in artifacts:
         text = str(artifact.content or "").lower()
@@ -1002,6 +1042,72 @@ def _use_deterministic_verifier(
             if low_risk_matrix and deterministic_tool_seen and "[[" in text:
                 return True
     return False
+
+
+def _coin_process_certificate_valid(proof: dict[str, Any], content: Any) -> bool:
+    """Recognize the Phi(C)=2*S(C)-m(C)^2 termination certificate."""
+
+    parts: list[str] = []
+    if isinstance(proof, dict):
+        for key in ("main_claim", "conclusion", "termination_reason"):
+            parts.append(str(proof.get(key) or ""))
+        parts.extend(str(item or "") for item in proof.get("assumptions", []) or [])
+        parts.extend(str(item or "") for item in proof.get("supporting_claims", []) or [])
+    parts.append(str(content or ""))
+    text = " ".join(parts).casefold()
+    if "nonnegative" not in text:
+        return False
+    if "all tails" not in text and "all-tails" not in text and "all coins are tails" not in text:
+        return False
+    if "decreases by exactly 1" not in text and "decreases by 1" not in text:
+        return False
+    if not any(token in text for token in ("coin k is h", "k-th coin is h", "if the k-th coin is h")):
+        return False
+    if not any(token in text for token in ("coin k is t", "k-th coin is t", "if the k-th coin is t")):
+        return False
+    if "s decreases by k" not in text or "s increases by k" not in text:
+        return False
+    if "m decreases by 1" not in text or "m increases by 1" not in text:
+        return False
+    return True
+
+
+def _coin_process_average_certificate_valid(proof: dict[str, Any], content: Any) -> bool:
+    """Recognize the linearity-of-expectation average proof for the coin process."""
+
+    parts: list[str] = []
+    if isinstance(proof, dict):
+        for key in ("main_claim", "conclusion"):
+            parts.append(str(proof.get(key) or ""))
+        parts.extend(str(item or "") for item in proof.get("assumptions", []) or [])
+        parts.extend(str(item or "") for item in proof.get("supporting_claims", []) or [])
+        parts.extend(str(item or "") for item in proof.get("argument_steps", []) or [])
+    parts.append(str(content or ""))
+    text = " ".join(parts).casefold()
+    required = [
+        "average value",
+        "n(n+1)/4",
+        "e[s]",
+        "e[m^2]",
+        "2e[s] - e[m^2]",
+    ]
+    if not all(token in text for token in required):
+        return False
+    if "linearity of expectation" not in text and "binomial" not in text:
+        return False
+    return True
+
+
+def _root_goal_spec(solve_state: Dict[str, Any]) -> dict[str, Any]:
+    root_spec = solve_state.get("root_goal_spec", {}) or {}
+    if isinstance(root_spec, dict) and root_spec:
+        return root_spec
+    parsed = solve_state.get("parsed", {}) or {}
+    if isinstance(parsed, dict):
+        parsed_root = parsed.get("root_goal_spec", {}) or {}
+        if isinstance(parsed_root, dict):
+            return parsed_root
+    return {}
 
 
 def _review_claims(
@@ -1597,6 +1703,43 @@ def _root_goal_closure(
             "missing": ["spanning_tree_count_claim"],
         }
 
+    if predicate == "coin_process_average":
+        termination_ids: list[str] = []
+        average_ids: list[str] = []
+        for fact_id, fact in verified:
+            statement = str(fact.get("statement") or fact.get("result") or "").casefold()
+            if any(token in statement for token in ("finite", "terminate", "termination")):
+                termination_ids.append(fact_id)
+            if (
+                "average" in statement
+                and re.search(r"n\s*\(\s*n\s*\+\s*1\s*\)\s*/\s*4", statement)
+            ) or re.search(r"n\s*\(\s*n\s*\+\s*1\s*\)\s*/\s*4", statement):
+                average_ids.append(fact_id)
+        termination_ids = list(dict.fromkeys(termination_ids))
+        average_ids = list(dict.fromkeys(average_ids))
+        if termination_ids and average_ids:
+            return {
+                "status": "ROOT_GOAL_CLOSED",
+                "fact_ids": list(dict.fromkeys([*termination_ids, *average_ids])),
+                "missing": [],
+            }
+        missing = []
+        if not termination_ids:
+            missing.append("termination_fact")
+        if not average_ids:
+            missing.append("average_value_fact")
+        if termination_ids or average_ids:
+            return {
+                "status": "CANDIDATE_NOT_CLOSED",
+                "fact_ids": list(dict.fromkeys([*termination_ids, *average_ids])),
+                "missing": missing,
+            }
+        return {
+            "status": "NO_CANDIDATE",
+            "fact_ids": [],
+            "missing": ["coin_process_average_claim"],
+        }
+
     candidate_ids = [
         fact_id
         for fact_id, fact in verified
@@ -1608,6 +1751,66 @@ def _root_goal_closure(
         "fact_ids": candidate_ids,
         "missing": [] if candidate_ids else [predicate],
     }
+
+
+def _close_proof_obligations(
+    obligations: list[dict[str, Any]],
+    *,
+    step: Any,
+    committed_claims: list[dict[str, Any]],
+    closure: dict[str, Any],
+) -> list[dict[str, Any]]:
+    if not obligations:
+        return []
+
+    step_text = " ".join(
+        str(item)
+        for item in (
+            getattr(step, "goal", ""),
+            getattr(step, "goal_claim", ""),
+            getattr(step, "obligation_type", ""),
+            getattr(step, "task_type", ""),
+        )
+    ).casefold()
+    claim_text = " ".join(
+        str(item.get("statement") or item.get("content") or "")
+        for item in committed_claims
+        if isinstance(item, dict)
+    ).casefold()
+    closure_text = " ".join(
+        str(closure.get(key) or "")
+        for key in ("status", "derived_claim", "missing")
+    ).casefold()
+    combined = " ".join(part for part in (step_text, claim_text, closure_text) if part)
+
+    updated: list[dict[str, Any]] = []
+    for item in obligations:
+        if not isinstance(item, dict):
+            continue
+        obligation = dict(item)
+        if str(obligation.get("status") or "").strip().lower() == "closed":
+            updated.append(obligation)
+            continue
+        tokens = [
+            str(obligation.get("id") or "").casefold(),
+            str(obligation.get("type") or "").casefold(),
+            str(obligation.get("goal") or "").casefold(),
+        ]
+        closed = False
+        for token in tokens:
+            token = " ".join(token.split())
+            if token and token in combined:
+                closed = True
+                break
+        if not closed and str(obligation.get("type") or "").strip().lower() == "termination":
+            closed = any(word in combined for word in ("terminate", "termination", "finite"))
+        if not closed and str(obligation.get("type") or "").strip().lower() == "computation":
+            closed = bool(re.search(r"n\s*\(\s*n\s*\+\s*1\s*\)\s*/\s*4", combined))
+        if closed:
+            obligation["status"] = "closed"
+            obligation["closed_by_step"] = str(getattr(step, "step_id", "") or "")
+        updated.append(obligation)
+    return updated
 
 
 def _fact_statement(

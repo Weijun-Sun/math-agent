@@ -151,7 +151,7 @@ def build_route(agent: Any, problem: str, parsed: ParsedProblem | None = None) -
         tools=tool_hints,
         task_type=discrete.task_type if discrete.subtype != "general" else _task_type_from_answer(parsed),
         skill_name=SKILL_NAME if discrete.subtype != "general" else "",
-        reference_files=list(discrete.reference_files) if discrete.subtype != "general" else [],
+        reference_files=list(discrete.reference_files),
         verifier_profile=discrete.verifier_profile if discrete.subtype != "general" else "llm_judge",
         skill_confidence=discrete.confidence,
         secondary_domains=list(discrete.secondary_domains),

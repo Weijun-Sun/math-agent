@@ -16,7 +16,7 @@ class AgentConfig:
     policy_temperature: float = 0.6
     verifier_temperature: float = 0.0
     planner_temperature: float = 0.2
-    max_tokens: int = 12288
+    max_tokens: int = 4096
     max_reasoning_rounds: int = 15
     # Transport retries are separate from mathematical reasoning rounds.
     # A timeout must not consume the budget needed to use returned evidence.
@@ -27,7 +27,9 @@ class AgentConfig:
     # local helper and specialist tools.
     reason_thinking_mode: bool = False
     planner_max_tokens: int = 4096
-    planner_max_attempts: int = 3
+    # One initial plan plus one local repair/recheck. Open-ended planner
+    # debates are handled as a new route request, never as more repair turns.
+    planner_max_attempts: int = 2
     planner_thinking_mode: bool = False
     enable_plan_critic: bool = True
     plan_critic_max_tokens: int = 2048

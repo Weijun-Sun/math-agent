@@ -461,8 +461,18 @@ def _build_reason_prompt(
         instruction = "整合所有已完成步骤和它们的产物，形成并提交原题的完整最终答案。"
     else:
         instruction = "根据下面的当前求解状态推进当前最关键的未完成目标。"
+    math_tools_available = any(
+        str(name).strip() and str(name).strip() != "solve_local_goal"
+        for name in active_tools
+    )
+    no_math_tool_instruction = (
+        "This turn has no usable math tool. Do not request tools; submit the current step result directly. "
+        if staged_reasoning and not math_tools_available
+        else ""
+    )
     return (
         instruction
+        + no_math_tool_instruction
         + (
             "Context field contract: Q_problem is the original problem and parsed requirements; "
             "K_known_conditions contains the problem conditions and verified conditions from completed steps; "
