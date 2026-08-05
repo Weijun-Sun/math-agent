@@ -3,6 +3,7 @@ import asyncio
 import json
 import os
 import time
+import sys
 from pathlib import Path
 from typing import Dict, List
 
@@ -18,6 +19,11 @@ from math_agent.agent_algorithms.openai_math.state import (
 # The provider rate-limits shared API keys aggressively. Keep batch solving
 # sequential by default; experiments may opt into concurrency explicitly.
 LOCAL_MAX_CONCURRENCY = int(os.environ.get("LOCAL_MAX_CONCURRENCY", "1"))
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 
 ##读取一个 jsonl 文件，把每一行转换成一个 Python 字典，最后返回一个列表。
@@ -293,6 +299,7 @@ async def run(args: argparse.Namespace) -> None:##只负责执行
         policy_sample_times=max(1, args.policy_sample_times),
         enable_rules=not args.disable_rules,
         enable_math_tools=bool(args.enable_math_tools and not args.disable_math_tools),
+        enable_routing=True,
         enable_planning=not args.disable_planning,
         enable_verifier=args.enable_verifier,
         helper_only=args.helper_only,

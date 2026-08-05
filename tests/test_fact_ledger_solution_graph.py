@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 
 from math_agent.agent_algorithms.openai_math.nodes.commit_step import commit_step_node
@@ -152,6 +153,15 @@ def test_step_result_is_formatted_before_commit() -> None:
     assert artifact["content"] == "I=7"
 
 
+def test_final_answer_formatter_rejects_placeholder_only_output() -> None:
+    from math_agent.agent_algorithms.openai_math.answering.final_answer_formatter import extract_marked_parts
+
+    parts, error = extract_marked_parts("[[ANSWER_BEGIN]]\n最终答案\n[[ANSWER_END]]", 1)
+
+    assert parts == {}
+    assert error == "placeholder_answer"
+
+
 def test_verified_step_resets_local_context_but_keeps_facts() -> None:
     state = _active_state()
     state["solve_state"].update(
@@ -173,6 +183,132 @@ def test_verified_step_resets_local_context_but_keeps_facts() -> None:
     assert solve_state["fact_ledger"]["step_1_artifact_1"]["result"] == "I=7"
 
 
+def test_executor_context_surfaces_recent_failure_feedback() -> None:
+    state = _active_state()
+    state["solve_state"].update(
+        {
+            "repair_hint": "close the missing justification",
+            "failed_strategies": [{"method": "binary potential", "reason": "counterexample"}],
+            "counterexamples": [{"counterexample": "step 1 increases"}],
+        }
+    )
+
+    context = build_executor_context(state, step_id="step_1", active_tools=["solve_local_goal"])
+
+    assert context["failure_feedback"]["repair_hint"] == "close the missing justification"
+    assert context["failure_feedback"]["failed_strategies"][0]["method"] == "binary potential"
+    assert context["failure_feedback"]["counterexamples"][0]["counterexample"] == "step 1 increases"
+
+
+def test_verified_step_closes_matching_proof_obligation() -> None:
+    state = _active_state()
+    state["solve_state"]["plan_state"]["steps"]["step_1"]["goal"] = "Prove termination of the process"
+    state["solve_state"]["plan_state"]["steps"]["step_1"]["task_type"] = "prove"
+    state["solve_state"]["plan_state"]["steps"]["step_1"]["goal_claim"] = "Prove termination"
+    state["solve_state"]["plan_state"]["steps"]["step_1"]["obligation_type"] = "termination"
+    state["solve_state"].update(
+        {
+            "proof_obligations": [
+                {"id": "termination", "type": "termination", "goal": "Prove termination", "status": "open"},
+                {"id": "average_value", "type": "computation", "goal": "Compute the average value", "status": "open"},
+            ],
+            "unresolved_obligations": [
+                {"id": "termination", "type": "termination", "goal": "Prove termination", "status": "open"},
+                {"id": "average_value", "type": "computation", "goal": "Compute the average value", "status": "open"},
+            ],
+        }
+    )
+    verified = verify_step_node(
+        SimpleNamespace(config=SimpleNamespace(enable_step_verifier=False)),
+        commit_step_node(None, state),
+    )
+
+    obligations = verified["solve_state"]["proof_obligations"]
+    assert obligations[0]["status"] == "closed"
+    assert obligations[1]["status"] == "open"
+    unresolved = verified["solve_state"]["unresolved_obligations"]
+    assert [item["id"] for item in unresolved] == ["average_value"]
+
+
+
+
+def test_coin_process_certificate_uses_deterministic_step_verification() -> None:
+    solve_state = initial_solve_state({"max_reasoning_rounds": 4}, session_id="coin")
+    plan = empty_plan_state("coin process average")
+    plan["version"] = 1
+    plan["steps"] = {
+        "step_1": StepState(
+            step_id="step_1",
+            goal="Prove termination for the coin process",
+            input="n is a positive integer; C is a sequence of n H/T coins",
+            success_criteria=["the process reaches the all-T state in finite time for every C"],
+            task_type="prove",
+            verifier_profile="llm_judge",
+            status="active",
+            root_obligation_id="termination",
+            obligation_type="termination",
+        ).__dict__,
+    }
+    solve_state.update(
+        {
+            "problem": "Let n be a positive integer. Harry has n coins lined up on his desk...",
+            "parsed": {
+                "target": "prove termination and compute the average value",
+                "answer_type": "proof_and_expression",
+                "root_goal_spec": {
+                    "target_object": "ell(C)",
+                    "target_predicate": "coin_process_average",
+                    "relation": "equals",
+                    "value": "?",
+                    "answer_type": "proof_and_expression",
+                    "required_obligations": [
+                        {"id": "termination", "type": "termination", "required": True, "status": "open"},
+                        {"id": "average_value", "type": "computation", "required": True, "status": "open"},
+                    ],
+                },
+            },
+            "planning_enabled": True,
+            "plan_state": plan,
+            "plan_version": 1,
+            "current_step_id": "step_1",
+            "action_request": {
+                "action": "submit_step_result",
+                "step_result": {
+                    "step_id": "step_1",
+                    "result": "Proof that Phi(C)=2*S(C)-m(C)^2 is a nonnegative integer with Phi(C)=0 iff all coins are tails, and each operation reduces Phi by exactly 1, guaranteeing termination in finite steps.",
+                    "status": "success",
+                },
+                "proof_artifact": {
+                    "main_claim": "For any initial configuration C of n coins, the process terminates in a finite number of steps.",
+                    "assumptions": [
+                        "n is a positive integer",
+                        "C is a sequence of n H/T coins",
+                        "operation rule: if k>0 heads, flip the k-th coin; else stop",
+                        "m(C) = number of heads in C",
+                        "S(C) = sum of positions of heads in C (1-indexed)",
+                        "Phi(C) = 2S(C) - m(C)^2",
+                    ],
+                    "supporting_claims": [
+                        "Phi(C) is a nonnegative integer for all configurations C",
+                        "Phi(C) = 0 if and only if all coins are tails (all-T state)",
+                        "When k = m(C) > 0, flipping the k-th coin reduces Phi by exactly 1: if coin k is H, S decreases by k and m decreases by 1; if coin k is T, S increases by k and m increases by 1; in both cases Phi decreases by 1",
+                        "Since Phi is a nonnegative integer that strictly decreases by 1 at each step, the process must terminate in finite steps",
+                    ],
+                },
+            },
+        }
+    )
+
+    committed = commit_step_node(None, {"problem": "...", "solve_state": solve_state})
+    verified = verify_step_node(
+        SimpleNamespace(config=SimpleNamespace(enable_step_verifier=True)),
+        committed,
+    )
+
+    assert verified["solve_state"]["plan_state"]["steps"]["step_1"]["status"] == "completed"
+    assert verified["solve_state"]["fact_ledger"]
+    assert verified["solve_state"]["verification_report"]["deterministic"]["valid"] is True
+
 def test_tool_agent_context_resets_together_without_erasing_audit_records() -> None:
     class _Client:
         def chat(self, **kwargs):
@@ -192,6 +328,103 @@ def test_tool_agent_context_resets_together_without_erasing_audit_records() -> N
     assert helper.conversation_messages == []
     assert len(code_agent.calls) == 1
     assert len(helper.request_history) == 1
+
+
+def _tool_response(name: str, arguments: dict) -> dict:
+    return {
+        "choices": [
+            {
+                "message": {
+                    "content": "",
+                    "tool_calls": [
+                        {
+                            "id": "call_1",
+                            "type": "function",
+                            "function": {
+                                "name": name,
+                                "arguments": json.dumps(arguments),
+                            },
+                        }
+                    ],
+                },
+                "finish_reason": "tool_calls",
+            }
+        ],
+        "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+    }
+
+
+def test_local_proof_goal_does_not_expose_code_agent() -> None:
+    class _Client:
+        def __init__(self) -> None:
+            self.tool_names: list[list[str]] = []
+
+        def chat(self, **kwargs):
+            self.tool_names.append(
+                [tool["function"]["name"] for tool in kwargs.get("tools", [])]
+            )
+            return _tool_response(
+                "submit_local_result",
+                {"result": "The requested local lemma follows.", "status": "success"},
+            )
+
+    client = _Client()
+    helper = LocalGoalLLM(
+        client,
+        code_agent_llm=SimpleNamespace(solve_code_agent=lambda **kwargs: kwargs),
+    )
+
+    result = helper.solve_local_goal(
+        local_goal="Prove the local upper bound using the pigeonhole principle.",
+        context="Only the current local proof obligation is relevant.",
+        expected_output="proof of the local bound",
+    )
+
+    assert result["status"] == "success"
+    assert client.tool_names == [["submit_local_result"]]
+
+
+def test_code_agent_starts_each_call_without_stale_private_context() -> None:
+    class _Client:
+        def __init__(self) -> None:
+            self.calls = 0
+            self.seen_message_texts: list[str] = []
+
+        def chat(self, **kwargs):
+            self.calls += 1
+            self.seen_message_texts.append(
+                "\n".join(str(message.get("content") or "") for message in kwargs["messages"])
+            )
+            if self.calls == 1:
+                return _tool_response(
+                    "run_python_code",
+                    {"code": "print(7)", "purpose": "compute the requested integer"},
+                )
+            return _tool_response(
+                "submit_code_result",
+                {
+                    "result": "7",
+                    "status": "success",
+                    "method": "exact_count",
+                    "code_summary": "The program printed 7.",
+                },
+            )
+
+    client = _Client()
+    code_agent = CodeAgentLLM(client)
+    code_agent.conversation_messages = [
+        {"role": "assistant", "content": "STALE PRIOR FAILED MODEL"}
+    ]
+
+    result = code_agent.solve_code_agent(
+        local_goal="Compute the integer value of 3+4.",
+        expected_output="integer",
+    )
+
+    assert result["status"] == "success"
+    assert "STALE PRIOR FAILED MODEL" not in client.seen_message_texts[0]
+    assert code_agent.conversation_messages == []
+    assert len(code_agent.calls) == 1
 
 
 def test_submitting_step_flushes_tool_agents_before_verification() -> None:
@@ -349,6 +582,7 @@ def test_llm_context_projects_verified_facts_but_not_candidate_artifacts() -> No
         "Q_problem",
         "K_known_conditions",
         "P_current_step",
+        "failure_feedback",
         "W_working_memory",
         "R_recent",
     }

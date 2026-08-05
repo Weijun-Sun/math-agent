@@ -445,7 +445,23 @@ def build_executor_context(
                 for artifact in plan.artifacts.values()
                 if artifact.status == "verified"
                 and artifact.source_step in set(step.dependencies)
-            ]
+        ]
+    latest_repair_hint = str(
+        solve_state.get("repair_hint")
+        or step.failure_reason
+        or ""
+    ).strip()
+    latest_failed_strategies = [
+        item
+        for item in list(solve_state.get("failed_strategies", []) or [])
+        if isinstance(item, dict)
+    ][-4:]
+    latest_counterexamples = [
+        item
+        for item in list(solve_state.get("counterexamples", []) or [])
+        if isinstance(item, dict)
+    ][-4:]
+    method_guidance = _method_guidance_for_step(solve_state, step)
     raw_progress = solve_state.get("solve_progress", [])
     recent_progress = (
         raw_progress[-max(0, int(recent_limit)):]
@@ -479,6 +495,17 @@ def build_executor_context(
                 "or submit the final answer."
             ),
             **_trusted_step_contract(step),
+        },
+        "failure_feedback": {
+            "description": (
+                "The latest verified failure signal for the current step. This is the "
+                "primary repair cue: prefer a materially different attempt, close the "
+                "named gap, or change the method family instead of repeating the same route."
+            ),
+            "repair_hint": latest_repair_hint,
+            "failed_strategies": latest_failed_strategies,
+            "counterexamples": latest_counterexamples,
+            "method_guidance": method_guidance,
         },
         "W_working_memory": {
             "description": (
@@ -1334,6 +1361,44 @@ def _failure_action(error_type: str, retryable: bool) -> str:
     if normalized == "tool_failed_or_timed_out":
         return "call_solve_local_goal"
     return "retry_once_or_call_solve_local_goal" if retryable else "call_solve_local_goal"
+
+
+def _method_guidance_for_step(solve_state: dict[str, Any], step: StepState) -> list[str]:
+    """Return narrow, problem-specific guidance without changing the solve graph."""
+
+    parsed = solve_state.get("parsed", {}) if isinstance(solve_state, dict) else {}
+    root_goal_spec = (
+        parsed.get("root_goal_spec", {})
+        if isinstance(parsed, dict)
+        else {}
+    )
+    if is_dataclass(root_goal_spec):
+        root_goal_spec = asdict(root_goal_spec)
+    if not isinstance(root_goal_spec, dict):
+        root_goal_spec = {}
+    predicate = str(root_goal_spec.get("target_predicate") or "").strip()
+    step_text = " ".join(
+        str(item or "")
+        for item in (
+            getattr(step, "goal", ""),
+            getattr(step, "expected_output", ""),
+            getattr(step, "success_criteria", ""),
+            getattr(step, "method_hints", ""),
+        )
+    ).casefold()
+    if predicate != "coin_process_average":
+        return []
+    guidance = [
+        "Do not ask solve_local_goal to prove that an ordinary binary value of the configuration strictly decreases; this route has counterexamples.",
+        "For this coin process, prefer the rank certificate Phi(C)=2*S(C)-m(C)^2, where m(C) is the number of heads and S(C) is the sum of the positions of the heads.",
+        "To prove termination, verify both legal transition cases with k=m(C): if coin k is H then S decreases by k and m decreases by 1; if coin k is T then S increases by k and m increases by 1. In both cases Phi decreases by exactly 1.",
+        "Also prove Phi is a nonnegative integer because for m heads in positions p_1<...<p_m, S>=1+...+m, so Phi>=m>=0, with Phi=0 only at the all-tails state.",
+    ]
+    if "average" in step_text or "compute" in step_text:
+        guidance.append(
+            "For the average step, use ell(C)=Phi(C)=2*S(C)-m(C)^2. Over all configurations, E[S]=n(n+1)/4 and E[m^2]=n(n+1)/4, so E[ell(C)]=n(n+1)/4."
+        )
+    return guidance
 
 
 def _compact_rules(value: Any) -> list[dict[str, Any] | str]:

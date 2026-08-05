@@ -94,6 +94,14 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "planning_requested": bool(metadata.get("planning_requested", False)),
         "planning_enabled": False,
         "plan_state": empty_plan_state(),
+        # Small plan bank: planning failures may update latest_plan, but only
+        # an accepted candidate may replace accepted_plan and active_plan.
+        "latest_plan": empty_plan_state(),
+        "accepted_plan": empty_plan_state(),
+        "active_plan": empty_plan_state(),
+        "latest_plan_id": "",
+        "accepted_plan_id": "",
+        "active_plan_id": "",
         "plan_version": 0,
         "plan_status": "pending",
         "P_solving_steps": [],

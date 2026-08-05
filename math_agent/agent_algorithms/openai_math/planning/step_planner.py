@@ -354,6 +354,13 @@ def parse_step_plan(text: str, *, mode: str = "initial", problem: str = "") -> S
     raw = str(text or "").strip()
     if not raw:
         return StepPlan([], False, "empty_response", raw, mode)
+    # Repair responses intentionally contain a non-contiguous subset such as
+    # only Step 2. Parse the compact line protocol first so the normal full
+    # plan numbering rule does not reject a valid local patch.
+    if mode == "repair":
+        local_plan = _parse_simple_steps(raw, mode=mode)
+        if local_plan is not None:
+            return _apply_plan_quality_gate(local_plan, problem=problem)
     anchored_plan = _parse_anchored_step_blocks(raw, mode=mode)
     if anchored_plan is not None:
         return _apply_plan_quality_gate(anchored_plan, problem=problem)
@@ -696,7 +703,7 @@ def _parse_simple_steps(text: str, *, mode: str) -> StepPlan | None:
     steps: list[PlanStep] = []
     for expected_number, match in enumerate(matches, start=1):
         actual_number = int(match.group(1))
-        if actual_number != expected_number:
+        if mode != "repair" and actual_number != expected_number:
             return StepPlan([], False, "step_numbers_must_be_contiguous", str(text), mode)
         step_id = f"step_{actual_number}"
         fields = _parse_inline_step_fields(match.group(2))
@@ -718,7 +725,7 @@ def _parse_simple_steps(text: str, *, mode: str) -> StepPlan | None:
             return StepPlan([], False, validation_error, str(text), mode)
         steps.append(step)
     dependency_error = _validate_dependency_order(steps)
-    if dependency_error:
+    if dependency_error and mode != "repair":
         return StepPlan([], False, dependency_error, str(text), mode)
     return StepPlan(steps, True, "", str(text), mode)
 
@@ -962,11 +969,13 @@ def _parse_simple_steps(text: str, *, mode: str) -> StepPlan | None:
     for index, match in enumerate(step_matches):
         actual_number = int(match.group(1))
         expected_number = index + 1
-        if actual_number != expected_number:
+        if mode != "repair" and actual_number != expected_number:
             return StepPlan([], False, "step_numbers_must_be_contiguous", raw, mode)
 
         end = step_matches[index + 1].start() if index + 1 < len(step_matches) else len(raw)
         body = raw[match.end():end].strip()
+        if _has_non_field_continuation_text(body):
+            return StepPlan([], False, "simple_plan_extra_text", raw, mode)
         fields = _parse_inline_step_fields(body)
         if fields is None:
             return StepPlan([], False, "simple_step_fields_missing", raw, mode)
@@ -988,11 +997,8 @@ def _parse_simple_steps(text: str, *, mode: str) -> StepPlan | None:
             return StepPlan([], False, validation_error, raw, mode)
         steps.append(step)
 
-    trailing = raw[step_matches[-1].end():].strip()
-    if not trailing:
-        return StepPlan([], False, "simple_step_fields_missing", raw, mode)
     dependency_error = _validate_dependency_order(steps)
-    if dependency_error:
+    if dependency_error and mode != "repair":
         return StepPlan([], False, dependency_error, raw, mode)
     return StepPlan(steps, True, "", raw, mode)
 
@@ -1060,6 +1066,25 @@ def _dependency_field_has_extra_text(value: str) -> bool:
     if first_line.strip().casefold() in {"none", "-", "no", "null", "n/a", "无", "无依赖"}:
         return True
     return not bool(re.search(r"\bstep(?:[\s_-]*)(\d+)\b", tail, flags=re.IGNORECASE))
+
+
+def _has_non_field_continuation_text(body: str) -> bool:
+    """Reject free-form prose after a multi-line step body while keeping field continuations."""
+
+    lines = [line.strip() for line in str(body or "").splitlines() if line.strip()]
+    if len(lines) <= 1:
+        return False
+    continuation_pattern = re.compile(
+        r"^\|?\s*(?:GOAL|INPUT|EXPECTED_OUTPUT|SUCCESS_CRITERIA|DEPENDENCIES|METHOD_HINTS|"
+        r"ROOT_OBLIGATION_ID|REQUIRED|TASK_TYPE|ALLOWED_FACT_IDS|OUTPUT_SCHEMA|RISK_TAGS|"
+        r"VERIFIER_PROFILE|GOAL_CLAIM|OBLIGATION_TYPE|LOCAL_ASSUMPTIONS|AVAILABLE_FACT_IDS|"
+        r"EXPECTED_EVIDENCE|CLOSURE_TARGETS|METHOD_HYPOTHESES|BRANCH_ID)\s*[:??]",
+        flags=re.IGNORECASE,
+    )
+    for line in lines[1:]:
+        if not continuation_pattern.match(line):
+            return True
+    return False
 
 
 def _compact_step(value: Any) -> dict[str, Any]:
@@ -1224,26 +1249,19 @@ def validate_step_plan_quality(steps: Iterable[PlanStep], *, problem: str = "") 
             issues.append(
                 f"invalid_plan_quality:unverified_assumption:{step.step_id}"
             )
-        if _BOUND_METHOD_PATTERN.search(goal) or _BOUND_METHOD_PATTERN.search(criteria):
-            issues.append(f"invalid_plan_quality:method_selected:{step.step_id}")
+        method_hint_text = " ".join(str(item or "") for item in step.method_hints)
+        if (
+            _BOUND_METHOD_PATTERN.search(goal)
+            or _BOUND_METHOD_PATTERN.search(criteria)
+            or re.search(r"\bmust\s+(?:use|apply|invoke)\b", method_hint_text, re.I)
+        ):
+            issues.append(f"invalid_plan_quality:binding_method_hint:{step.step_id}")
         # Dependency IDs are checked structurally by validate_plan_contract.
         # Do not reject an otherwise executable plan merely because the model
         # did not repeat every dependency in natural-language INPUT; the
         # executor supplies verified dependency results in its context.
         if not str(step.output_schema or "").strip():
             issues.append(f"invalid_plan_quality:output_schema_missing:{step.step_id}")
-        for hint in step.method_hints:
-            if (
-                re.search(
-                    r"^\s*(?:must|observe\s+that)\b|"
-                    r"\b(?:required|only|likely\s+involves)\b|=",
-                    hint,
-                    flags=re.IGNORECASE,
-                )
-                or _RESULT_ASSERTION_PATTERN.search(hint)
-            ):
-                issues.append(f"invalid_plan_quality:binding_method_hint:{step.step_id}")
-                break
     return ";".join(dict.fromkeys(issues))
 
 

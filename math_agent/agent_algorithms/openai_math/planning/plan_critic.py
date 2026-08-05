@@ -79,6 +79,15 @@ Do not output JSON, Markdown, a proof, a solution, or any other text.
 """.strip()
 
 
+HARD_REJECT_CODES = frozenset({
+    "CONFLICT_WITH_FACT",
+    "ROOT_COVERAGE_GAP",
+    "DAG_CYCLE",
+    "FAILED_STRATEGY_REPLAY",
+    "COUNTEREXAMPLE_FOUND",
+})
+
+
 @dataclass(frozen=True)
 class CritiqueIssue:
     """A localized, non-solution defect reported by the Plan Critic."""
@@ -123,18 +132,34 @@ def build_plan_critic_prompt(
     verified_facts: Any = None,
     verified_artifacts: Any = None,
     failures: Any = None,
+    recheck_issues: Any = None,
 ) -> str:
     payload = {
         "original_problem": str(problem or ""),
         "candidate_plan": candidate_plan,
-        "verified_facts": verified_facts or {},
-        "verified_artifacts": verified_artifacts or [],
-        "failure_records": failures or [],
+        "verified_facts": _compact_verified_facts(verified_facts),
+        "failure_records": _compact_failures(failures),
     }
+    if recheck_issues:
+        payload["review_mode"] = "targeted_recheck"
+        payload["issues_to_recheck"] = recheck_issues
+        instruction = (
+            "This is the single targeted recheck after a local repair. Check only "
+            "whether the listed original issues were resolved and whether the patch "
+            "introduced a new fatal defect. Do not reopen accepted steps, propose new "
+            "improvements, or perform a fresh full-plan review.\n"
+        )
+    else:
+        instruction = (
+            "Review this candidate plan only for the six permitted planning concerns: "
+            "requirement coverage, step granularity, dependency validity, premature "
+            "commitment, checkable success criteria, and failed-method reuse.\n"
+        )
     return (
-        "Review this candidate plan only for obvious planning defects. Treat "
-        "each step as a verifiable mathematical task contract, not as a chapter "
-        "heading or a predicted proof route.\n"
+        instruction
+        + "Treat the candidate as an external planner's submission. You have no "
+        "access to that planner's hidden reasoning or conversation. A concern without "
+        "a localized contract defect is a warning and must not block execution.\n"
         + json.dumps(payload, ensure_ascii=False, default=str)
     )
 
@@ -170,10 +195,7 @@ def parse_plan_critic_response(text: str) -> PlanCriticResult:
             _normalize_issue_code(line.split("|", 1)[0])
             for line in issue_lines
         }
-        if hard_codes.intersection({
-            "CONFLICT_WITH_FACT", "ROOT_COVERAGE_GAP", "DAG_CYCLE",
-            "FAILED_STRATEGY_REPLAY", "COUNTEREXAMPLE_FOUND",
-        }):
+        if hard_codes.intersection(HARD_REJECT_CODES):
             status = "reject"
 
     issue_objects = [_parse_issue(line) for line in issue_lines]
@@ -264,8 +286,43 @@ def _normalize_issue_code(value: str) -> str:
     return aliases.get(code, code or "UNKNOWN")
 
 
+def _compact_verified_facts(value: Any) -> list[dict[str, Any]]:
+    items = value.items() if isinstance(value, dict) else enumerate(value or [])
+    compact: list[dict[str, Any]] = []
+    for fallback_id, raw in items:
+        if not isinstance(raw, dict):
+            continue
+        if str(raw.get("status") or "verified").casefold() != "verified":
+            continue
+        if not bool(raw.get("active", True)):
+            continue
+        compact.append({
+            "fact_id": str(raw.get("fact_id") or fallback_id),
+            "statement": str(raw.get("statement") or raw.get("content") or raw.get("result") or "")[:1200],
+            "scope": raw.get("scope", {}),
+        })
+    return compact[-24:]
+
+
+def _compact_failures(value: Any) -> list[dict[str, Any]]:
+    compact: list[dict[str, Any]] = []
+    for raw in list(value or [])[-16:]:
+        if not isinstance(raw, dict):
+            continue
+        compact.append({
+            key: raw.get(key)
+            for key in (
+                "step_id", "failure_type", "reason_type", "reason", "method",
+                "method_family", "counterexample", "forbidden_until_replanned",
+            )
+            if raw.get(key) not in (None, "", [], {})
+        })
+    return compact
+
+
 __all__ = [
     "PLAN_CRITIC_SYSTEM_PROMPT",
+    "HARD_REJECT_CODES",
     "CritiqueIssue",
     "PlanCriticResult",
     "build_plan_critic_prompt",

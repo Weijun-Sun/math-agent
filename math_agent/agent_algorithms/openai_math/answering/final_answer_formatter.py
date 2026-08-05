@@ -13,8 +13,17 @@ ANSWER_BEGIN = "[[ANSWER_BEGIN]]"
 ANSWER_END = "[[ANSWER_END]]"
 PART_MARKER = "[[PART_{part_id}]]"
 
+_PLACEHOLDER_ANSWERS = {
+    "最终答案",
+    "答案",
+    "请填写最终答案",
+    "该小问最终答案",
+    "final answer",
+    "answer",
+}
+
 _ANSWER_BLOCK_PATTERN = re.compile(
-    r"\[\[ANSWER_BEGIN\]\](.*?)\[\[ANSWER_END\]\]",
+    r"(?:\[\[ANSWER_BEGIN\]\]|\[\[ANSWER\]\])(.*?)(?:\[\[ANSWER_END\]\])",
     flags=re.IGNORECASE | re.DOTALL,
 )
 _PART_PATTERN = re.compile(r"\[\[PART_(\d+)\]\]", flags=re.IGNORECASE)
@@ -54,11 +63,11 @@ def build_prompt(
     raw_response = str(candidate.get("raw_response") or "")[-6000:]
     current_answer = str(candidate.get("answer") or "")
     if expected_count == 1:
-        part_template = "最终答案"
-        part_instruction = "单问题直接填写最终答案，不要添加 PART 标记。"
+        part_template = ""
+        part_instruction = "单问题直接在标记之间填写最终答案本身，不要添加 PART 标记或占位词。"
     else:
         part_template = "\n".join(
-            f"{PART_MARKER.format(part_id=part_id)}\n该小问最终答案"
+            f"{PART_MARKER.format(part_id=part_id)}\n"
             for part_id in range(1, expected_count + 1)
         )
         part_instruction = "多问题必须按照 PART_n 标记逐个填写，不能遗漏、合并或交换小问。"
@@ -81,9 +90,13 @@ def extract_marked_parts(text: str, expected_count: int) -> tuple[Dict[int, str]
     if not matches:
         return {}, "answer_markers_missing"
     block = matches[-1].group(1).strip()
+    if expected_count == 1 and _is_placeholder_answer(block):
+        return {}, "placeholder_answer"
     part_matches = list(_PART_PATTERN.finditer(block))
     if not part_matches:
         if expected_count == 1 and block:
+            if _is_placeholder_answer(block):
+                return {}, "placeholder_answer"
             return {1: block}, ""
         return {}, "part_markers_missing"
 
@@ -93,6 +106,8 @@ def extract_marked_parts(text: str, expected_count: int) -> tuple[Dict[int, str]
         start = match.end()
         end = part_matches[index + 1].start() if index + 1 < len(part_matches) else len(block)
         answer = block[start:end].strip()
+        if _is_placeholder_answer(answer):
+            return {}, "placeholder_answer"
         if 1 <= part_id <= expected_count and answer:
             parts[part_id] = answer
 
@@ -100,6 +115,18 @@ def extract_marked_parts(text: str, expected_count: int) -> tuple[Dict[int, str]
     if missing:
         return parts, f"missing_parts:{','.join(str(item) for item in missing)}"
     return parts, ""
+
+
+def _is_placeholder_answer(text: str) -> bool:
+    normalized = " ".join(str(text or "").strip().split()).casefold()
+    if not normalized:
+        return False
+    if normalized in _PLACEHOLDER_ANSWERS:
+        return True
+    return bool(
+        re.fullmatch(r"(?:请\s*)?(?:在此|这里|下方)\s*(?:填写|输入)\s*(?:最终)?答案", normalized)
+        or re.fullmatch(r"(?:final\s*)?answer\s*(?:here)?", normalized)
+    )
 
 
 def _source_conclusions_by_part(

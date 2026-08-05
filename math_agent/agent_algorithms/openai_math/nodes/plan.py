@@ -22,6 +22,7 @@ from math_agent.agent_algorithms.openai_math.planning.step_planner import (
     validate_plan_contract,
 )
 from math_agent.agent_algorithms.openai_math.planning.plan_critic import (
+    HARD_REJECT_CODES,
     build_plan_critic_prompt,
     parse_plan_critic_response,
 )
@@ -31,9 +32,9 @@ from ..reasoning import progress_context
 from ..state import NodeResult, merge_solve_state
 
 
-# Planning is not capped by a fixed number of steps.  The graph-level safety
-# ceiling remains the responsibility of the workflow/runtime budget.
-MAX_PLAN_STEPS: int | None = None
+# The planner is a short-horizon obligation generator. Longer routes should be
+# expanded after verified facts reduce uncertainty, not predicted up front.
+MAX_PLAN_STEPS = 4
 
 
 def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
@@ -41,6 +42,7 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
 
     solve_state = _solve_state(state)
     previous_plan = plan_state_from_dict(solve_state.get("plan_state"))
+    accepted_plan = plan_state_from_dict(solve_state.get("accepted_plan"))
     if not should_plan(state):
         return {
             "solve_state": merge_solve_state(
@@ -64,7 +66,11 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
     critic_reviews: list[dict[str, Any]] = []
     payload: dict[str, Any] | None = None
     rejected_payload: dict[str, Any] | None = None
+    repair_base_payload: dict[str, Any] | None = None
+    repair_step_ids: list[str] = []
+    recheck_issues: list[dict[str, Any]] = []
     critic_blocked = False
+    advisory_plan_issue_codes: set[str] = set()
     try:
         prompt = progress_context.build_planner_context(state)
         planner_llm = getattr(agent, "openai_planner_llm", None)
@@ -72,7 +78,6 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
             raise AttributeError("planner LLM is not configured")
         base_prompt = _planner_prompt(prompt)
         max_attempts = min(2, max(1, int(getattr(agent.config, "planner_max_attempts", 2))))
-        planner_history: list[dict[str, str]] = []
         request_prompt = base_prompt
         for attempt in range(1, max_attempts + 1):
             attempt_raw_response = ""
@@ -80,16 +85,29 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
             try:
                 response = planner_llm(
                     request_prompt,
-                    conversation_messages=planner_history or None,
+                    # Planning and repair requests are independent sessions.
+                    # The repair prompt carries only the frozen plan contract
+                    # and localized Critic issues, never hidden model history.
+                    conversation_messages=None,
                     temperature=float(agent.config.planner_temperature),
                     max_tokens=int(agent.config.planner_max_tokens),
                     thinking_mode=bool(getattr(agent.config, "planner_thinking_mode", False)),
                 )
                 attempt_raw_response = str(getattr(response, "content", "") or "")
                 raw_response = attempt_raw_response
-                payload = _parse_plan_payload(
+                candidate_payload = _parse_plan_payload(
                     raw_response,
                     problem=str(state.get("problem") or solve_state.get("problem") or ""),
+                    mode="repair" if repair_base_payload is not None else "initial",
+                )
+                payload = (
+                    _merge_local_plan_repair(
+                        repair_base_payload,
+                        candidate_payload,
+                        repair_step_ids,
+                    )
+                    if repair_base_payload is not None and repair_step_ids
+                    else candidate_payload
                 )
                 if previous_plan.steps and bool(solve_state.get("replan_requested")):
                     old_fingerprint = plan_fingerprint(plan_state_to_dict(previous_plan))
@@ -98,59 +116,130 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
                         critic_blocked = True
                         rejected_payload = payload
                         raise ValueError("NO_MATERIAL_PLAN_CHANGE")
-                critic_review = _review_candidate_plan(agent, state, payload)
+                critic_review = _review_candidate_plan(
+                    agent,
+                    state,
+                    payload,
+                    recheck_issues=recheck_issues,
+                )
+                critic_issue_codes = {
+                    str(item.get("code") or "").strip().upper()
+                    for item in list(critic_review.get("issue_objects", []) or [])
+                }
+                static_warnings = list(payload.get("planner_quality_warnings", []) or [])
+                static_warning_codes = {
+                    str(str(warning).split(":", 2)[1] if str(warning).count(":") >= 2 else "")
+                    .strip()
+                    .upper()
+                    for warning in static_warnings
+                }
+                all_plan_issue_codes = {
+                    code for code in {*(critic_issue_codes or set()), *(static_warning_codes or set())}
+                    if code
+                }
+                only_advisory_issues = bool(all_plan_issue_codes) and all(
+                    code in advisory_plan_issue_codes for code in all_plan_issue_codes
+                )
                 # Deterministic contract findings are authoritative for
                 # planner overreach.  The LLM Critic still sees the complete
                 # candidate and may add semantic issues, but it cannot
                 # approve a step that already contains a leaked result,
                 # locked method, or oversized obligation.
-                static_warnings = list(payload.get("planner_quality_warnings", []) or [])
                 if critic_review.get("status") == "accept" and static_warnings:
+                    if only_advisory_issues:
+                        critic_review = {
+                            **critic_review,
+                            "issues": [
+                                *list(critic_review.get("issues", []) or []),
+                                *static_warnings,
+                            ],
+                            "issue_objects": [
+                                *list(critic_review.get("issue_objects", []) or []),
+                                *[
+                                    {
+                                        "code": warning.split(":", 2)[1].upper()
+                                        if warning.count(":") >= 2 else "STATIC_PLAN_QUALITY",
+                                        "step_id": warning.rsplit(":", 1)[-1],
+                                        "severity": "repairable",
+                                        "concrete_issue": warning,
+                                        "test_or_counterexample": "deterministic planner contract check",
+                                        "repair_scope": warning.rsplit(":", 1)[-1],
+                                        "minimal_repair": "remove the unverified assertion or split the obligation",
+                                        "blocks_execution": False,
+                                    }
+                                    for warning in static_warnings
+                                ],
+                            ],
+                        }
+                    else:
+                        critic_review = {
+                            **critic_review,
+                            "status": "repair",
+                            "repair_scope": static_warnings[0].rsplit(":", 1)[-1],
+                            "issues": [
+                                *list(critic_review.get("issues", []) or []),
+                                *static_warnings,
+                            ],
+                            "issue_objects": [
+                                *list(critic_review.get("issue_objects", []) or []),
+                                *[
+                                    {
+                                        "code": warning.split(":", 2)[1].upper()
+                                        if warning.count(":") >= 2 else "STATIC_PLAN_QUALITY",
+                                        "step_id": warning.rsplit(":", 1)[-1],
+                                        "severity": "fatal",
+                                        "concrete_issue": warning,
+                                        "test_or_counterexample": "deterministic planner contract check",
+                                        "repair_scope": warning.rsplit(":", 1)[-1],
+                                        "minimal_repair": "remove the unverified assertion or split the obligation",
+                                        "blocks_execution": True,
+                                    }
+                                    for warning in static_warnings
+                                ],
+                            ],
+                        }
+                elif critic_review.get("status") == "repair" and only_advisory_issues:
                     critic_review = {
                         **critic_review,
-                        "status": "repair",
-                        "repair_scope": static_warnings[0].rsplit(":", 1)[-1],
-                        "issues": [
-                            *list(critic_review.get("issues", []) or []),
-                            *static_warnings,
-                        ],
-                        "issue_objects": [
-                            *list(critic_review.get("issue_objects", []) or []),
-                            *[
-                                {
-                                    "code": warning.split(":", 2)[1].upper()
-                                    if warning.count(":") >= 2 else "STATIC_PLAN_QUALITY",
-                                    "step_id": warning.rsplit(":", 1)[-1],
-                                    "severity": "fatal",
-                                    "concrete_issue": warning,
-                                    "test_or_counterexample": "deterministic planner contract check",
-                                    "repair_scope": warning.rsplit(":", 1)[-1],
-                                    "minimal_repair": "remove the unverified assertion or split the obligation",
-                                    "blocks_execution": True,
-                                }
-                                for warning in static_warnings
-                            ],
-                        ],
+                        "status": "accept",
                     }
                 critic_reviews.append(critic_review)
                 if critic_review["status"] == "deferred":
+                    if accepted_plan.steps:
+                        critic_blocked = True
+                        payload = None
+                        parse_error = critic_review.get("parse_error", "critic_deferred")
                     planner_attempts.append(
                         {
                             "attempt": attempt,
-                            "accepted": True,
+                            "accepted": not bool(accepted_plan.steps),
                             "error": "",
                             "critic_status": "deferred",
                             "critic_issues": [],
                             "critic_issue_objects": [],
                         }
                     )
-                    parse_error = ""
-                    critic_blocked = False
+                    if not accepted_plan.steps:
+                        parse_error = ""
+                        critic_blocked = False
                     break
                 if critic_review["status"] != "accept":
                     critic_blocked = True
                     issue_text = "; ".join(critic_review.get("issues", []))
                     rejected_payload = payload
+                    if critic_review["status"] == "repair":
+                        repair_base_payload = payload
+                        repair_step_ids = _critic_repair_step_ids(
+                            critic_review,
+                            payload,
+                        )
+                        recheck_issues = list(
+                            critic_review.get("issue_objects", []) or []
+                        )
+                    else:
+                        repair_base_payload = None
+                        repair_step_ids = []
+                        recheck_issues = []
                     payload = None
                     raise ValueError(
                         f"plan_critic_{critic_review['status']}: "
@@ -194,43 +283,50 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
                         ),
                     }
                 )
-                # Keep the original task and the retry turn, but do not feed a
-                # rejected plan back as assistant context. Low-temperature
-                # planners tend to copy that invalid plan verbatim.
-                planner_history.extend(
-                    [
-                        {"role": "user", "content": request_prompt},
-                        {
-                            "role": "assistant",
-                            "content": "The candidate plan was rejected; regenerate it from Step 1.",
-                        },
-                    ]
-                )
                 request_prompt = _planner_retry_prompt(
                     parse_error,
                     repair_scope=(critic_review or {}).get("repair_scope", ""),
                     candidate_payload=rejected_payload,
+                    repair_step_ids=repair_step_ids,
+                    issue_objects=(critic_review or {}).get("issue_objects", []),
                 )
     except Exception as exc:
         category = str(getattr(exc, "error_category", "") or "").strip()
         parse_error = f"{category + ': ' if category else ''}{type(exc).__name__}: {exc}"
 
     infrastructure_failure = _is_infrastructure_error(parse_error)
-    if payload is None and infrastructure_failure and previous_plan.steps:
-        # Preserve the active plan exactly. Infrastructure failures are not a
-        # mathematical reason to create a new plan or a fallback step.
+    preserved_plan = accepted_plan if accepted_plan.steps else previous_plan
+    preserve_reason = ""
+    can_restore_accepted = not (
+        critic_blocked
+        and bool(solve_state.get("replan_requested"))
+    )
+    if payload is None and preserved_plan.steps and can_restore_accepted:
+        if infrastructure_failure:
+            preserve_reason = "infrastructure_failure"
+        elif critic_blocked and accepted_plan.steps:
+            preserve_reason = "repair_or_review_failed"
+        elif accepted_plan.steps and not bool(solve_state.get("replan_requested")):
+            preserve_reason = "candidate_or_review_failure"
+    if preserve_reason:
+        # A failed request or repair cannot erase an already accepted plan.
+        # This is a plan-bank rollback, not a mathematical replan.
         planning_metrics = _update_planning_metrics(
             solve_state,
-            previous_plan,
+            preserved_plan,
             has_existing_plan=True,
         )
+        preserved_dict = plan_state_to_dict(preserved_plan)
         solve_state = merge_solve_state(
             solve_state,
-            current_phase="planning_deferred",
+            current_phase="planning_restored",
             planning_enabled=True,
             replan_requested=False,
             planning_metrics=planning_metrics,
-            plan_status=previous_plan.status,
+            plan_status="success",
+            plan_state=preserved_dict,
+            active_plan=preserved_dict,
+            active_plan_id=preserved_plan.plan_id,
             planning_diagnostics={
                 "parse_ok": False,
                 "fallback_used": False,
@@ -238,16 +334,18 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
                 "error_category": classify_error(RuntimeError(parse_error)),
                 "attempts": planner_attempts,
                 "critic_reviews": critic_reviews,
-                "preserved_plan": previous_plan.plan_id,
+                "preserved_plan": preserved_plan.plan_id,
+                "preserve_reason": preserve_reason,
             },
         )
         return {
             "solve_state": solve_state,
             "trace": [{
                 "step": "plan",
-                "event_type": "planning_deferred_infrastructure_failure",
+                "event_type": "accepted_plan_restored",
                 "content": {
-                    "plan_id": previous_plan.plan_id,
+                    "plan_id": preserved_plan.plan_id,
+                    "reason": preserve_reason,
                     "error_category": classify_error(RuntimeError(parse_error)),
                     "parse_error": parse_error,
                     "fallback_used": False,
@@ -319,6 +417,18 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         created_from=plan.created_from,
         creation_reason=plan.creation_reason,
     )
+    plan_dict = plan_state_to_dict(plan)
+    critic_accepted = bool(
+        not critic_blocked
+        and not fallback_used
+        and critic_reviews
+        and critic_reviews[-1].get("status") == "accept"
+    )
+    accepted_plan_dict = (
+        plan_dict
+        if critic_accepted
+        else dict(solve_state.get("accepted_plan", {}) or {})
+    )
     solve_state = merge_solve_state(
         solve_state,
         current_phase="planning",
@@ -338,7 +448,13 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         planning_metrics=planning_metrics,
         step_verifier_protocol_failures={},
         step_reasoning_rounds={},
-        plan_state=plan_state_to_dict(plan),
+        plan_state=plan_dict,
+        latest_plan=plan_dict,
+        accepted_plan=accepted_plan_dict,
+        active_plan=plan_dict,
+        latest_plan_id=plan.plan_id,
+        accepted_plan_id=(plan.plan_id if critic_accepted else str(solve_state.get("accepted_plan_id") or "")),
+        active_plan_id=plan.plan_id,
         plan_version=plan.version,
         plan_status=("blocked" if critic_blocked else "fallback" if fallback_used else "success"),
         solution_graph=solution_graph,
@@ -594,12 +710,21 @@ def build_plan_state(
     )
 
 
-def _parse_plan_payload(raw: str, *, problem: str = "") -> dict[str, Any]:
+def _parse_plan_payload(
+    raw: str,
+    *,
+    problem: str = "",
+    mode: str = "initial",
+) -> dict[str, Any]:
     # The planner is intentionally a text protocol. Do not ask the model for
     # JSON or silently accept a JSON-shaped answer as a second contract.
-    parsed = parse_step_plan(raw, problem=problem)
+    parsed = parse_step_plan(raw, mode=mode, problem=problem)
     if not parsed.parse_ok or not parsed.steps:
         raise ValueError(f"planner returned an invalid plan protocol: {parsed.parse_error}")
+    if len(parsed.steps) > MAX_PLAN_STEPS:
+        raise ValueError(
+            f"planner returned {len(parsed.steps)} steps; maximum is {MAX_PLAN_STEPS}"
+        )
     return {
         "global_goal": "",
         "strategy": {"name": "strict_step_plan", "confidence": 0.0},
@@ -634,6 +759,83 @@ def _parse_plan_payload(raw: str, *, problem: str = "") -> dict[str, Any]:
     }
 
 
+def _critic_repair_step_ids(
+    review: dict[str, Any],
+    payload: dict[str, Any],
+) -> list[str]:
+    """Extract only the steps the Critic authorized for local modification."""
+
+    known = {
+        str(item.get("id") or "")
+        for item in list(payload.get("steps", []) or [])
+        if isinstance(item, dict)
+    }
+    ids: list[str] = []
+    for issue in list(review.get("issue_objects", []) or []):
+        if not isinstance(issue, dict):
+            continue
+        step_id = str(issue.get("step_id") or "").strip()
+        if step_id in known:
+            ids.append(step_id)
+        scope = str(issue.get("repair_scope") or "").strip()
+        if scope.startswith("suffix_from="):
+            start = _step_number(scope.split("=", 1)[1])
+            ids.extend(step_id for step_id in known if _step_number(step_id) >= start)
+    if not ids:
+        scope = str(review.get("repair_scope") or "").strip()
+        if scope in known:
+            ids.append(scope)
+    return sorted(set(ids), key=_step_number)
+
+
+def _merge_local_plan_repair(
+    base_payload: dict[str, Any],
+    patch_payload: dict[str, Any],
+    repair_step_ids: list[str],
+) -> dict[str, Any]:
+    """Apply a Planner patch without allowing unaffected steps to drift."""
+
+    base_steps = [
+        dict(item)
+        for item in list(base_payload.get("steps", []) or [])
+        if isinstance(item, dict)
+    ]
+    patch_by_id = {
+        str(item.get("id") or ""): dict(item)
+        for item in list(patch_payload.get("steps", []) or [])
+        if isinstance(item, dict)
+    }
+    missing = [step_id for step_id in repair_step_ids if step_id not in patch_by_id]
+    if missing:
+        raise ValueError(
+            "local plan repair omitted required steps: " + ", ".join(missing)
+        )
+    allowed = set(repair_step_ids)
+    base_ids = {str(item.get("id") or "") for item in base_steps}
+    merged_steps = [
+        patch_by_id.get(str(item.get("id") or ""), item)
+        if str(item.get("id") or "") in allowed
+        else item
+        for item in base_steps
+    ]
+    # A malformed first draft may omit later steps entirely. In that case the
+    # repair response may restore missing IDs, but it still cannot alter any
+    # existing unaffected step.
+    merged_steps.extend(
+        patch_by_id[step_id]
+        for step_id in sorted(patch_by_id, key=_step_number)
+        if step_id not in base_ids
+    )
+    merged = dict(base_payload)
+    merged["steps"] = merged_steps
+    merged["planner_quality_warnings"] = [
+        warning
+        for warning in list(patch_payload.get("planner_quality_warnings", []) or [])
+        if not str(warning).startswith(("invalid_dependency:", "dependency_not_earlier:"))
+    ]
+    return merged
+
+
 def _fallback_plan_payload(state: dict[str, Any]) -> dict[str, Any]:
     solve_state = _solve_state(state)
     parsed = solve_state.get("parsed", {}) or {}
@@ -665,6 +867,8 @@ def _review_candidate_plan(
     agent: Any,
     state: dict[str, Any],
     payload: dict[str, Any],
+    *,
+    recheck_issues: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     critic_llm = getattr(agent, "openai_plan_critic_llm", None)
     if not bool(getattr(agent.config, "enable_plan_critic", True)) or critic_llm is None:
@@ -688,6 +892,7 @@ def _review_candidate_plan(
             plan_state_from_dict(solve_state.get("plan_state"))
         ).get("artifacts", {}),
         failures=solve_state.get("failure_ledger", []),
+        recheck_issues=recheck_issues,
     )
     try:
         response = critic_llm(
@@ -728,6 +933,25 @@ def _review_candidate_plan(
                 str(item.get("concrete_issue") or item.get("code") or "")
                 for item in supported_issue_objects
             ]
+    blocking_codes = {
+        str(item.get("code") or "").upper()
+        for item in supported_issue_objects
+        if bool(item.get("blocks_execution", True))
+    }
+    hard_reject = bool(blocking_codes.intersection(HARD_REJECT_CODES))
+    if hard_reject:
+        status = "reject"
+    if status == "reject" and not hard_reject:
+        # Critic has no absolute mathematical veto. Non-fatal concerns are a
+        # local repair request, or a warning when the plan remains executable.
+        status = "repair" if supported_issue_objects else "accept"
+    if status in {"repair", "reject"} and supported_issue_objects:
+        nonblocking_only = all(
+            not bool(item.get("blocks_execution", True))
+            for item in supported_issue_objects
+        )
+        if nonblocking_only:
+            status = "accept"
     repair_scope = review.repair_scope
     if not repair_scope and supported_issue_objects:
         repair_scope = str(supported_issue_objects[0].get("step_id") or "")
@@ -740,6 +964,7 @@ def _review_candidate_plan(
         "parse_error": review.parse_error,
         "raw_response": review.raw_response,
         "repair_scope": repair_scope,
+        "recheck": bool(recheck_issues),
         "skipped": False,
     }
 
@@ -783,15 +1008,42 @@ def _supported_critic_issues(
 
 
 def _planner_prompt(context: dict[str, Any]) -> str:
+    original = context.get("Q_original", {}) if isinstance(context, dict) else {}
+    route = context.get("S_route", {}) if isinstance(context, dict) else {}
+    failures = context.get("F_failures", []) if isinstance(context, dict) else []
+    failed_methods = context.get("F_failed_strategy_ledger", []) if isinstance(context, dict) else []
+    compact_context = {
+        "problem": original.get("problem", ""),
+        "root_requirements": (
+            original.get("root_goal_spec", {}).get("required_obligations", [])
+            if isinstance(original.get("root_goal_spec", {}), dict)
+            else []
+        ) or original.get("hard_constraints", []),
+        "verified_facts": context.get("K_verified_facts", []),
+        "failed_methods": [
+            item for item in list(failed_methods or [])[-12:]
+            if isinstance(item, dict)
+        ],
+        "recent_failures": [
+            item for item in list(failures or [])[-8:]
+            if isinstance(item, dict)
+        ],
+        "available_capabilities": list(
+            route.get("tools", []) or route.get("active_tools", []) or []
+        ),
+    }
     return (
-        "Create a staged plan for the problem using the Step N line protocol "
+        "Create a short staged plan for the problem using the Step N line protocol "
         "defined in the system instruction. "
-        "Use only the supplied problem and verified artifacts. "
+        "Use only the supplied problem, root requirements, active verified facts, "
+        "failed methods, and available capabilities. Do not use hidden history. "
         "Do not output JSON, solve any step, or add explanations. "
         "Treat F_failed_strategy_ledger as a prohibition list: do not repeat a "
         "method family marked forbidden_until_replanned=true. A counterexample "
         "is control feedback, not a premise and not a replacement solution. "
-        "Write one complete Step N line containing GOAL, INPUT, EXPECTED_OUTPUT, "
+        "Write 2 to 4 effective Step N lines when planning is needed. Each Step "
+        "must be one local obligation and strictly smaller than the root goal. "
+        "Write one Step N line containing GOAL, INPUT, EXPECTED_OUTPUT, "
         "SUCCESS_CRITERIA, DEPENDENCIES, TASK_TYPE, OUTPUT_SCHEMA, RISK_TAGS, "
         "and optional METHOD_HINTS. "
         "For proof-like problems, optionally include GOAL_CLAIM, OBLIGATION_TYPE, "
@@ -802,7 +1054,7 @@ def _planner_prompt(context: dict[str, Any]) -> str:
         "and VERIFIER_PROFILE to describe the appropriate checking mode. "
         "EXPECTED_OUTPUT names only the artifact type; SUCCESS_CRITERIA states "
         "only its acceptance standard. Neither may reveal an answer.\n"
-        f"{context}"
+        f"\nPlanner input:\n{json.dumps(compact_context, ensure_ascii=False, default=str)}"
     )
 
 
@@ -811,11 +1063,38 @@ def _planner_retry_prompt(
     *,
     repair_scope: str = "",
     candidate_payload: dict[str, Any] | None = None,
+    repair_step_ids: list[str] | None = None,
+    issue_objects: list[dict[str, Any]] | None = None,
 ) -> str:
+    repair_ids = list(dict.fromkeys(
+        str(item) for item in (repair_step_ids or []) if str(item).strip()
+    ))
+    if repair_ids:
+        target_steps = [
+            item
+            for item in list((candidate_payload or {}).get("steps", []) or [])
+            if isinstance(item, dict)
+            and str(item.get("id") or "") in set(repair_ids)
+        ]
+        return (
+            "The independent Critic requested a local repair. Return only the "
+            "modified Step N lines for these exact step IDs: "
+            f"{', '.join(repair_ids)}. Do not return unchanged steps, a full plan, "
+            "a solution, or an explanation. Generate a new complete plan from "
+            "Step 1 is not permitted for this local repair. Preserve all steps "
+            "outside this set. "
+            "Remove only the identified planning defect and keep the task local.\n"
+            f"Critic issues:\n{json.dumps(issue_objects or [], ensure_ascii=False, default=str)}\n"
+            f"Original target contracts:\n{json.dumps(target_steps, ensure_ascii=False, default=str)}\n"
+            f"Frozen unaffected contracts:\n{json.dumps((candidate_payload or {}).get('steps', []), ensure_ascii=False, default=str)}\n"
+            f"Protocol or contract error, if any: {str(error or 'none')}\n"
+            f"Required correction: {planner_quality_feedback(error)}"
+        )
     base = (
-        "The previous complete plan was rejected by the planner quality gate. "
-        "Generate a new complete plan from Step 1; do not patch or explain the "
-        "old plan. Audit every step, not only the first reported failure. "
+        "The previous complete plan was rejected for a hard planning defect. "
+        "Generate one materially different complete plan from Step 1. Do not "
+        "patch or explain the old plan. Replace the affected route or dependency "
+        "structure while preserving only verified facts. "
         f"Rejection: {str(error or 'invalid planner output')}. "
         f"Required correction: {planner_quality_feedback(error)}"
     )
@@ -830,33 +1109,7 @@ def _planner_retry_prompt(
             " Keep every unaffected step unchanged and apply only the Critic's "
             "minimal requested modification."
         )
-    if not repair_scope:
-        return base
-
-    # A Critic repair scope is deliberately advisory: the model still returns
-    # a complete plan, while the protected prefix prevents a local defect from
-    # causing already-valid obligations to drift during regeneration.
-    steps = (candidate_payload or {}).get("steps", [])
-    prefix: list[dict[str, Any]] = []
-    target_match = re.search(r"(\d+)$", str(repair_scope))
-    target_number = int(target_match.group(1)) if target_match else 1
-    if isinstance(steps, list):
-        prefix = [
-            item for item in steps
-            if isinstance(item, dict)
-            and _step_number(item.get("id")) < target_number
-        ]
-    return (
-        f"{base}\n\nThe independent Critic identified a local repair scope: "
-        f"suffix_from={repair_scope}. Preserve every step before that point "
-        "including its IDs, goals, dependencies, and contract fields. "
-        "Regenerate only the affected suffix, while still returning the full "
-        "plan in the required Step N protocol. The response must begin with "
-        "Step 1, include the repaired step at its original ID, and use contiguous "
-        "step numbers. Never output only the suffix. Do not solve any step.\n"
-        "Protected prefix:\n"
-        f"{json.dumps(prefix, ensure_ascii=False, default=str)}"
-    )
+    return base
 
 
 def _step_number(value: Any) -> int:

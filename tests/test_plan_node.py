@@ -280,3 +280,90 @@ def test_critic_dependency_objection_is_discarded_when_input_names_dependency() 
     review = result["solve_state"]["planning_diagnostics"]["critic_reviews"][0]
     assert review["status"] == "accept"
     assert review["discarded_issue_objects"]
+
+
+def test_local_repair_response_only_replaces_target_step() -> None:
+    class _LocalRepairAgent(_PlannerAgent):
+        def __init__(self) -> None:
+            super().__init__()
+            self.critic_calls = 0
+
+        def openai_planner_llm(self, prompt, **kwargs):
+            self.requests.append({"prompt": prompt, "kwargs": kwargs})
+            if len(self.requests) == 1:
+                return ModelResponse(content=(
+                    "Step 1: GOAL: Keep the first verified obligation | "
+                    "INPUT: the original conditions | EXPECTED_OUTPUT: a local fact | "
+                    "SUCCESS_CRITERIA: the fact is justified | DEPENDENCIES: none\n"
+                    "Step 2: GOAL: Solve the whole problem | INPUT: the first obligation | "
+                    "EXPECTED_OUTPUT: a proof | SUCCESS_CRITERIA: the target is complete | "
+                    "DEPENDENCIES: step_1"
+                ), finish_reason="stop")
+            return ModelResponse(content=(
+                "Step 2: GOAL: Close the remaining local obligation | "
+                "INPUT: the verified result of step_1 | EXPECTED_OUTPUT: a local proof | "
+                "SUCCESS_CRITERIA: the local obligation is justified | DEPENDENCIES: step_1"
+            ), finish_reason="stop")
+
+        def openai_plan_critic_llm(self, prompt, **kwargs):
+            self.critic_calls += 1
+            status = "repair" if self.critic_calls == 1 else "accept"
+            issue = (
+                "STEP_TOO_LARGE | step_2 | local defect; REPAIR_SCOPE: step_2"
+                if status == "repair" else "none"
+            )
+            return ModelResponse(content=(
+                f"[[PLAN_CRITIC_STATUS_BEGIN]]{status}[[PLAN_CRITIC_STATUS_END]]\n"
+                "[[PLAN_CRITIC_ISSUES_BEGIN]]\n"
+                f"{issue}\n[[PLAN_CRITIC_ISSUES_END]]"
+            ), finish_reason="stop")
+
+    result = plan_node(_LocalRepairAgent(), _state())
+    steps = result["solve_state"]["plan_state"]["steps"]
+    assert steps["step_1"]["goal"] == "Keep the first verified obligation"
+    assert steps["step_2"]["goal"] == "Close the remaining local obligation"
+    assert result["solve_state"]["accepted_plan"]["steps"]["step_1"]["goal"] == (
+        "Keep the first verified obligation"
+    )
+
+
+def test_accepted_plan_is_restored_when_critic_request_fails() -> None:
+    class _AcceptedThenFailingCritic(_PlannerAgent):
+        def __init__(self) -> None:
+            super().__init__()
+            self.fail_critic = False
+
+        def openai_plan_critic_llm(self, prompt, **kwargs):
+            if self.fail_critic:
+                raise RuntimeError("critic timeout")
+            return ModelResponse(content=(
+                "[[PLAN_CRITIC_STATUS_BEGIN]]accept[[PLAN_CRITIC_STATUS_END]]\n"
+                "[[PLAN_CRITIC_ISSUES_BEGIN]]none[[PLAN_CRITIC_ISSUES_END]]"
+            ), finish_reason="stop")
+
+    agent = _AcceptedThenFailingCritic()
+    first = plan_node(agent, _state())
+    state = {"problem": "Count the objects.", "solve_state": first["solve_state"]}
+    agent.fail_critic = True
+    state["solve_state"]["replan_requested"] = False
+    second = plan_node(agent, state)
+
+    assert second["solve_state"]["plan_status"] == "success"
+    assert second["solve_state"]["planning_diagnostics"]["preserved_plan"] == "plan_v1"
+    assert second["solve_state"]["active_plan_id"] == "plan_v1"
+
+
+def test_nonblocking_critic_reject_is_downgraded_to_accept() -> None:
+    class _NonblockingCritic(_PlannerAgent):
+        def openai_plan_critic_llm(self, prompt, **kwargs):
+            return ModelResponse(content=(
+                "[[PLAN_CRITIC_STATUS_BEGIN]]reject[[PLAN_CRITIC_STATUS_END]]\n"
+                "[[PLAN_CRITIC_ISSUES_BEGIN]]\n"
+                "STEP_TOO_LARGE | step_1 | severity=repairable | "
+                "ISSUE: this may be difficult | BLOCKS_EXECUTION: false\n"
+                "[[PLAN_CRITIC_ISSUES_END]]"
+            ), finish_reason="stop")
+
+    result = plan_node(_NonblockingCritic(), _state())
+    assert result["solve_state"]["plan_status"] == "success"
+    assert result["solve_state"]["planning_diagnostics"]["critic_reviews"][0]["status"] == "accept"

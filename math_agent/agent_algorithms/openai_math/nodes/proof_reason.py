@@ -313,8 +313,18 @@ def _build_prompt(
         instruction = "整合所有已完成步骤与已验证产物，提交完整证明。"
     else:
         instruction = "根据当前证明状态推进最关键的未完成目标，并保留已经验证的工具结果和有效推导。"
+    math_tools_available = any(
+        str(name).strip() and str(name).strip() != "solve_local_goal"
+        for name in active_tools
+    )
+    no_math_tool_instruction = (
+        "This turn has no usable math tool. Do not request tools; submit the current proof result directly. "
+        if staged_reasoning and not math_tools_available
+        else ""
+    )
     return (
         f"{instruction}\n"
+        f"{no_math_tool_instruction}"
         "证明中的可执行计算优先调用本轮匹配工具；没有直接匹配的确定性工具，或此前工具失败且无法有效重试时，"
         "调用solve_local_goal处理自包含的局部引理或证明缺口。只有当前能力域明显错误时才请求重路由；"
         "证明完整时再提交statement与proof。本轮允许调用一个或多个互不依赖的必要工具。\n"

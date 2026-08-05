@@ -729,7 +729,7 @@ class MathToolDispatcher:
                     },
                     "expected_output": {
                         "annotation": "str",
-                        "required": True,
+                        "required": False,
                         "description": (
                             "The exact form and required contents of the local conclusion. For example: "
                             "\"return the bound and its conditions\", \"return the minimum integer with key "
@@ -791,7 +791,7 @@ class MathToolDispatcher:
                     },
                     "expected_output": {
                         "annotation": "str",
-                        "required": True,
+                        "required": False,
                         "description": (
                             "The exact numeric result format required, such as an integer "
                             "count, rational expectation, determinant, number of spanning "

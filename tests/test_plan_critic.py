@@ -97,3 +97,16 @@ def test_plan_critic_supports_accept_repair_reject_protocol() -> None:
     assert repair.repair_scope == "step_2"
     assert reject.status == "reject"
     assert "accept or repair or reject" in PLAN_CRITIC_SYSTEM_PROMPT
+
+
+def test_parser_preserves_explicit_reject_for_orchestrator_normalization() -> None:
+    review = parse_plan_critic_response(
+        "[[PLAN_CRITIC_STATUS_BEGIN]]reject[[PLAN_CRITIC_STATUS_END]]\n"
+        "[[PLAN_CRITIC_ISSUES_BEGIN]]\n"
+        "STEP_TOO_LARGE | step_2 | severity=repairable | "
+        "ISSUE: this may still be difficult | BLOCKS_EXECUTION: false\n"
+        "[[PLAN_CRITIC_ISSUES_END]]"
+    )
+
+    assert review.status == "reject"
+    assert review.issue_objects[0].blocks_execution is False

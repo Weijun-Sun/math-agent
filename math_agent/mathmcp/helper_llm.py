@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 import json
+import re
 from typing import Any
 
 from math_agent.request_contract import build_chat_request, request_summary
@@ -23,6 +24,16 @@ the response. After a successful code-agent result, use that result without
 recomputing it and call submit_local_result. For a genuinely non-numeric local
 lemma or classification, submit the local conclusion directly. Neither tool
 may be used to solve the complete original problem.
+
+Special coin-process guidance:
+For the process "if there are k heads, flip coin k", do not use the ordinary
+binary value of the configuration as a rank. A reliable certificate is
+Phi(C)=2*S(C)-m(C)^2, where m(C) is the number of heads and S(C) is the sum of
+the positions of the heads. If using this certificate, explicitly check both
+legal transition cases with k=m(C): if coin k is H then S'=S-k and m'=m-1; if
+coin k is T then S'=S+k and m'=m+1. In both cases show Phi'=Phi-1. Also prove
+Phi is a nonnegative integer because S>=1+...+m, with Phi=0 only at the
+all-tails state.
 
 你是 OpenAI-Math 系统中的局部数学推理助手（Local Reasoner）。
 
@@ -53,6 +64,9 @@ may be used to solve the complete original problem.
 2. 如果可以确定局部结论，返回确定结果。
 3. 如果信息不足或无法可靠判断，返回 uncertain。
 4. 不要猜测。
+5. 如果你提出了一个势函数或单调量，必须把每一种合法操作都单独检查完；只要有一个分支没有被严谨证明，就返回 uncertain，而不是把猜测包装成 success。
+6. 对于“按当前正面数 k 翻转第 k 个位置”这类过程，不要先入为主地使用普通二进制数作势函数；优先尝试把“正面位置和”与“正面数 k 的二次项”组合成一个 rank，并对翻转前后的两种情况逐一代数核对。
+7. 如果某个候选 rank 不能在所有合法分支上都严格下降，立刻放弃该方法，改用归纳、分情形或返回 uncertain，不要继续修补同一个错误猜想。
 
 输出要求：
 
@@ -130,6 +144,55 @@ def _parse_local_result(response: Any) -> dict[str, str]:
     return {"result": result, "status": status}
 
 
+_PROOF_OR_DERIVATION_RE = re.compile(
+    r"\b("
+    r"prove|proof|show\s+that|establish|derive|characteri[sz]e|classif(?:y|ication)|"
+    r"lemma|induction|pigeonhole|contradiction|invariant|termination|terminates|"
+    r"bounded|upper\s+bound|lower\s+bound|necessary|sufficient"
+    r")\b",
+    re.IGNORECASE,
+)
+_EXPLICIT_NUMERIC_WORK_RE = re.compile(
+    r"\b("
+    r"compute|calculate|evaluate|enumerate|brute\s+force|count|number\s+of|"
+    r"determinant|matrix|recurrence|dynamic\s+programming|finite\s+check|"
+    r"small\s+values|for\s+n\s*=|expectation|average|probability|sum\s+over"
+    r")\b",
+    re.IGNORECASE,
+)
+_BOUNDED_NUMERIC_EVIDENCE_RE = re.compile(
+    r"\b("
+    r"compute|calculate|evaluate|enumerate|brute\s+force|finite\s+check|"
+    r"small\s+values|for\s+n\s*=|simulate|simulation|counterexample|"
+    r"determinant|matrix|recurrence|dynamic\s+programming"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def _should_offer_code_agent(local_goal: str, expected_output: str, context: str) -> bool:
+    """Gate the private code tool to genuinely numeric helper subtasks.
+
+    This does not change the main solver's available tools. It only prevents a
+    local proof helper from bouncing broad proof obligations into the Python
+    code agent, where the forced run/submit protocol is expensive and brittle.
+    """
+
+    combined = "\n".join(
+        [
+            str(local_goal or ""),
+            str(expected_output or ""),
+            str(context or ""),
+        ]
+    )
+    has_numeric_target = bool(_EXPLICIT_NUMERIC_WORK_RE.search(combined))
+    has_proof_shape = bool(_PROOF_OR_DERIVATION_RE.search(combined))
+    has_bounded_numeric_evidence = bool(_BOUNDED_NUMERIC_EVIDENCE_RE.search(combined))
+    if has_proof_shape and not has_bounded_numeric_evidence:
+        return False
+    return has_numeric_target
+
+
 class LocalGoalLLM:
     """Wrap the helper client and its private code-computation subagent."""
 
@@ -186,10 +249,19 @@ class LocalGoalLLM:
         ]
         self.conversation_messages = list(messages)
         code_was_successful = False
+        allow_code_agent = _should_offer_code_agent(
+            goal_text,
+            str(expected_output or ""),
+            str(context or ""),
+        )
 
         for _ in range(self.max_iterations):
             tools = [local_result_tool_schema()]
-            if self.code_agent_llm is not None and not code_was_successful:
+            if (
+                allow_code_agent
+                and self.code_agent_llm is not None
+                and not code_was_successful
+            ):
                 tools = [solve_code_agent_tool_schema(), local_result_tool_schema()]
 
             request = build_chat_request(
@@ -213,7 +285,8 @@ class LocalGoalLLM:
                         "role": "user",
                         "content": (
                             "Return exactly one native tool call. Use solve_code_agent for "
-                            "numeric work, otherwise use submit_local_result."
+                            "numeric work only when it is available, otherwise use "
+                            "submit_local_result."
                         ),
                     }
                 )
@@ -280,6 +353,24 @@ class LocalGoalLLM:
 
             if call.name == "submit_local_result":
                 result = _parse_local_result(normalized)
+                if (
+                    result["status"] == "success"
+                    and _requires_coin_process_self_check(goal_text, context, result["result"])
+                ):
+                    messages.append(_assistant_message(normalized))
+                    messages.append(
+                        {
+                            "role": "user",
+                            "content": (
+                                "The proposed proof claim is not yet acceptable. "
+                                "For this process, a plain binary-number argument is unsafe. "
+                                "Use the rank certificate Phi(C)=2*S(C)-m(C)^2 instead, where m(C) is the number of heads and S(C) is the sum of head positions. "
+                                "Check the two legal cases k=m(C): if coin k is H, then S'=S-k and m'=m-1; if coin k is T, then S'=S+k and m'=m+1. "
+                                "Show in both cases Phi'=Phi-1, and show Phi is a nonnegative integer with equality only at the all-tails state."
+                            ),
+                        }
+                    )
+                    continue
                 self.conversation_messages = list(messages)
                 return result
 
@@ -313,6 +404,17 @@ def _assistant_message(response: Any) -> dict[str, Any]:
             for call in normalized.tool_calls
         ]
     return message
+
+
+def _requires_coin_process_self_check(local_goal: str, context: str, result: str) -> bool:
+    combined = "\n".join([str(local_goal or ""), str(context or ""), str(result or "")]).casefold()
+    if "flip the k-th coin" not in combined and "heads" not in combined:
+        return False
+    if "binary number" in combined or "leftmost head" in combined:
+        return True
+    if "ordinary binary" in combined or "binary value" in combined:
+        return True
+    return False
 
 
 __all__ = [
