@@ -1,13 +1,14 @@
 from types import SimpleNamespace
 
 from math_agent.agent_algorithms.openai_math.nodes.execute import _progress_steps_from_results
+from math_agent.agent_algorithms.openai_math.nodes.verify_step import _root_goal_closure
 from math_agent.agent_algorithms.openai_math.reasoning.progress_context import build_message_context
 from math_agent.agent_algorithms.openai_math.state import commit_tool_evidence, initial_solve_state
 
 
 def _message_context_for_helper_result(result_status: str):
     solve_state = initial_solve_state({})
-    usable = result_status == "success"
+    usable = False
     solve_state, _ = commit_tool_evidence(
         solve_state,
         request_id="request_1",
@@ -37,17 +38,10 @@ def _message_context_for_helper_result(result_status: str):
     )
 
 
-def test_successful_helper_result_is_usable_without_verification():
+def test_successful_helper_result_is_candidate_without_verification():
     context = _message_context_for_helper_result("success")
 
-    assert context["P_solving_steps"] == [
-        {
-            "step_id": 1,
-            "goal": "solve the local claim",
-            "input": "solve the local claim",
-            "result": "local conclusion",
-        }
-    ]
+    assert context["P_solving_steps"] == []
     assert "R_recent" in context
 
 
@@ -126,5 +120,75 @@ def test_recent_progress_exposes_helper_result_semantics():
 
     assert progress[0]["status"] == "llm_returned"
     assert progress[0]["result_status"] == "success"
-    assert progress[0]["usable"] is True
+    # A model-assisted helper result is evidence/candidate only. It must not
+    # become a premise before deterministic or verifier admission.
+    assert progress[0]["usable"] is False
     assert progress[0]["result"] == "claim holds"
+
+
+def test_root_goal_closure_does_not_treat_a_minor_as_the_answer():
+    state = {
+        "root_goal_spec": {
+            "target_object": "G",
+            "target_predicate": "spanning_tree_count",
+            "relation": "equals",
+            "value": "?",
+            "answer_type": "number",
+        },
+        "fact_ledger": {
+            "f_minor": {
+                "status": "verified",
+                "active": True,
+                "statement": "det(L_minor)=75",
+            }
+        },
+    }
+    assert _root_goal_closure(state, None, [])["status"] == "CANDIDATE_NOT_CLOSED"
+
+
+def test_root_goal_closure_requires_a_verified_target_claim():
+    state = {
+        "root_goal_spec": {
+            "target_object": "G",
+            "target_predicate": "spanning_tree_count",
+            "relation": "equals",
+            "value": "?",
+            "answer_type": "number",
+        },
+        "fact_ledger": {
+            "f_root": {
+                "status": "verified",
+                "active": True,
+                "statement": "tau(G) = 75; exact principal-minor determinant",
+                "provenance": {"method": "deterministic_tool"},
+            }
+        },
+    }
+    assert _root_goal_closure(state, None, [])["status"] == "ROOT_GOAL_CLOSED"
+
+
+def test_root_goal_closure_can_combine_connection_and_value_facts():
+    state = {
+        "root_goal_spec": {
+            "target_object": "G",
+            "target_predicate": "spanning_tree_count",
+            "relation": "equals",
+            "value": "?",
+            "answer_type": "number",
+        },
+        "fact_ledger": {
+            "f_connection": {
+                "status": "verified",
+                "active": True,
+                "statement": "Matrix-Tree theorem gives tau(G)=det(L_minor)",
+            },
+            "f_value": {
+                "status": "verified",
+                "active": True,
+                "statement": "det(L_minor)=75",
+            },
+        },
+    }
+    closure = _root_goal_closure(state, None, [])
+    assert closure["status"] == "ROOT_GOAL_CLOSED"
+    assert set(closure["fact_ids"]) == {"f_connection", "f_value"}

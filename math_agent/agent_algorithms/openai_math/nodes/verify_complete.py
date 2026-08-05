@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.reasoning import progress_context
@@ -24,6 +26,10 @@ def verify_complete_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         solve_state = {}
     plan = plan_state_from_dict(solve_state.get("plan_state"))
     deterministic = _deterministic_complete(plan, solve_state)
+    deterministic_signature = _verification_signature(plan, deterministic)
+    previous_signature = str(solve_state.get("final_verification_signature") or "")
+    stall_count = int(solve_state.get("final_verification_stall_count", 0) or 0)
+    stall_count = stall_count + 1 if deterministic_signature == previous_signature else 0
     verifier_result = {
         "valid": True,
         "protocol_ok": True,
@@ -31,7 +37,7 @@ def verify_complete_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "repair_hint": "",
     }
     verifier_enabled = bool(getattr(agent.config, "enable_final_verifier", True))
-    if deterministic["valid"] and verifier_enabled:
+    if deterministic["valid"] and verifier_enabled and _needs_final_llm_review(plan, solve_state):
         context = progress_context.build_final_verifier_context(
             {**state, "solve_state": solve_state}
         )
@@ -40,6 +46,16 @@ def verify_complete_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             **verifier_result,
             "valid": bool(verifier_result.get("valid")),
             "status": str(verifier_result.get("status") or "uncertain"),
+        }
+    elif deterministic["valid"] and verifier_enabled:
+        verifier_result = {
+            "valid": True,
+            "protocol_ok": True,
+            "status": "passed",
+            "reason_type": "",
+            "issues": [],
+            "repair_hint": "",
+            "verification_type": "deterministic",
         }
 
     transport_failed = bool(
@@ -51,9 +67,24 @@ def verify_complete_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         solve_state.get("final_verifier_protocol_failures", {}) or {}
     )
     protocol_failure_count = int(protocol_failures.get("complete", 0) or 0)
+    state_only_blocker = bool(deterministic.get("issues")) and all(
+        str(item.get("type") or "") in {
+            "missing_current_verified_artifact",
+            "unverified_artifact",
+        }
+        for item in deterministic.get("issues", [])
+        if isinstance(item, dict)
+    )
     if transport_failed:
         protocol_failure_count += 1
         protocol_failures["complete"] = protocol_failure_count
+    elif not deterministic["valid"] and (state_only_blocker or stall_count >= 1):
+        # No state changed and the blocker is an accounting/lifecycle issue.
+        # Do not ask the model to re-solve the problem or create another plan.
+        failures = max(1, failures)
+        status = "blocked"
+        decision = "finalize_unverified"
+        transport_status = "none"
     else:
         protocol_failures.pop("complete", None)
 
@@ -108,6 +139,8 @@ def verify_complete_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         final_verifier_transport_status=transport_status,
         final_submission_ready=accepted,
         final_verification_failures=failures,
+        final_verification_signature=deterministic_signature,
+        final_verification_stall_count=stall_count,
         final_verifier_protocol_failures=protocol_failures,
         planning_decision=decision,
         verification_report={
@@ -115,6 +148,10 @@ def verify_complete_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             "passed": accepted,
             "deterministic": deterministic,
             "llm": verifier_result,
+            "current_artifact_ids": deterministic.get("current_artifact_ids", []),
+            "historical_artifact_count": deterministic.get("historical_artifact_count", 0),
+            "blockers": list(deterministic.get("issues", []) or []),
+            "state_signature": deterministic_signature,
         },
         repair_hint=str(verifier_result.get("repair_hint") or "").strip(),
         solution_graph=solution_graph,
@@ -145,24 +182,183 @@ def after_verify_complete(agent: Any, state: Dict[str, Any]) -> str:
         return "reason"
     if str((solve_state or {}).get("final_verifier_transport_status") or "none") == "blocked":
         return "finalize"
+    if str((solve_state or {}).get("planning_decision") or "").lower() == "finalize_unverified":
+        return "finalize"
     if str((solve_state or {}).get("planning_decision") or "").lower() == "retry_final_verification":
         return "verify_complete"
     return "plan"
 
 
+def _verification_signature(plan: Any, deterministic: Dict[str, Any]) -> str:
+    payload = {
+        "plan_id": str(plan.plan_id or ""),
+        "plan_version": int(plan.version or 0),
+        "current_artifact_ids": list(deterministic.get("current_artifact_ids", []) or []),
+        "issues": [
+            {
+                "type": item.get("type", ""),
+                "step_id": item.get("step_id", ""),
+                "artifact_id": item.get("artifact_id", ""),
+            }
+            for item in deterministic.get("issues", [])
+            if isinstance(item, dict)
+        ],
+    }
+    return hashlib.sha256(
+        json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+
+
+def _needs_final_llm_review(plan: Any, solve_state: Dict[str, Any]) -> bool:
+    """Avoid a second LLM judgment when the complete claim is tool-backed."""
+
+    if str(solve_state.get("root_goal_status") or "").upper() == "ROOT_GOAL_CLOSED":
+        return False
+
+    problem = str(solve_state.get("problem") or "").lower()
+    parsed = solve_state.get("parsed", {}) or {}
+    graph_problem = (
+        any(token in problem for token in ("spanning", "matrix tree", "生成树", "矩阵树"))
+        or str(parsed.get("domain") or "").lower() == "graph"
+        or any("graph" in str(item).lower() for item in list(parsed.get("subfield_candidates", []) or []))
+    )
+    if not graph_problem:
+        return True
+    facts = solve_state.get("fact_ledger", {}) or {}
+    text = " ".join(
+        str(item.get("statement") or item.get("result") or "")
+        for item in facts.values()
+        if isinstance(item, dict)
+    ).lower() if isinstance(facts, dict) else ""
+    evidence = solve_state.get("tool_evidence", {}) or {}
+    tool_backed = isinstance(evidence, dict) and any(
+        isinstance(item, dict)
+        and any(token in str(item.get("tool_name") or "").lower() for token in ("matrix", "determinant", "spanning_tree"))
+        and (str(item.get("status") or "").lower() == "success" or bool(item.get("usable")))
+        for item in evidence.values()
+    )
+    return not (tool_backed and any(
+        token in text for token in ("spanning_tree_count", "tau(", "生成树")
+    ))
+
+
 def _deterministic_complete(plan: Any, solve_state: Dict[str, Any]) -> Dict[str, Any]:
     issues: list[Dict[str, str]] = []
+    current_artifacts: list[Any] = []
+    current_artifact_ids: list[str] = []
+    root_closed = bool(solve_state.get("root_obligation_closed"))
     if not plan.steps:
         issues.append({"type": "missing_plan", "message": "No staged plan is available."})
-    if plan.steps and any(step.status != "completed" for step in plan.steps.values()):
+    if plan.steps and any(
+        step.status != "completed"
+        and not (root_closed and step.status == "abandoned")
+        for step in plan.steps.values()
+    ):
         issues.append({"type": "incomplete_plan", "message": "Not all plan steps are completed."})
     if not solve_state.get("P_solving_steps"):
         issues.append({"type": "missing_solving_steps", "message": "No verified solving steps are recorded."})
     if plan.steps and not solve_state.get("fact_ledger"):
         issues.append({"type": "missing_fact_ledger", "message": "No verified facts are recorded."})
-    if any(artifact.status != "verified" for artifact in plan.artifacts.values()):
-        issues.append({"type": "unverified_artifact", "message": "A plan artifact is not verified."})
-    return {"valid": not issues, "issues": issues}
+    for step_id, step in plan.steps.items():
+        if root_closed and step.status == "abandoned":
+            continue
+        selected_id = str(
+            step.current_verified_artifact_id
+            or (step.current_artifact_id if step.status == "completed" else "")
+            or ""
+        ).strip()
+        selected = plan.artifacts.get(selected_id) if selected_id else None
+        if not (
+            selected is not None
+            and selected.source_step == step_id
+            and selected.status == "verified"
+            and selected.lifecycle_status not in {"archived", "superseded", "revoked"}
+        ):
+            # Compatibility for plans written before lifecycle pointers were
+            # introduced: choose only the newest active verified artifact for
+            # this step, never an arbitrary rejected historical artifact.
+            candidates = [
+                artifact
+                for artifact in plan.artifacts.values()
+                if artifact.source_step == step_id
+                and artifact.status == "verified"
+                and artifact.lifecycle_status not in {"archived", "superseded", "revoked"}
+            ]
+            selected = candidates[-1] if candidates else None
+        if selected is None:
+            historical = [
+                {
+                    "artifact_id": artifact.artifact_id,
+                    "step_id": artifact.source_step,
+                    "plan_id": artifact.plan_id,
+                    "attempt_id": artifact.attempt_id,
+                    "status": artifact.status,
+                    "lifecycle_status": artifact.lifecycle_status,
+                }
+                for artifact in plan.artifacts.values()
+                if artifact.source_step == step_id
+            ]
+            issues.append({
+                "type": "missing_current_verified_artifact",
+                "message": f"Step {step_id} has no current verified artifact.",
+                "step_id": step_id,
+                "artifacts": historical,
+            })
+            continue
+        current_artifacts.append(selected)
+        current_artifact_ids.append(selected.artifact_id)
+    open_obligations = [
+        item for item in list(solve_state.get("unresolved_obligations", []) or [])
+        if str(item).strip()
+    ]
+    if open_obligations:
+        issues.append({
+            "type": "open_proof_obligations",
+            "message": "Proof obligations remain open.",
+            "items": open_obligations[:16],
+        })
+    for artifact in current_artifacts:
+        proof_artifact = artifact.proof_artifact or {}
+        unresolved = proof_artifact.get("unresolved_obligations", [])
+        if isinstance(unresolved, str):
+            unresolved = [unresolved]
+        if any(str(item).strip() for item in unresolved or []):
+            issues.append({
+                "type": "artifact_has_open_obligations",
+                "message": f"Verified artifact {artifact.artifact_id} still declares open proof obligations.",
+            })
+        used_fact_ids = proof_artifact.get("used_fact_ids", [])
+        if isinstance(used_fact_ids, str):
+            used_fact_ids = [used_fact_ids]
+        facts = solve_state.get("fact_ledger", {}) or {}
+        for fact_id in used_fact_ids or []:
+            fact = facts.get(str(fact_id)) if isinstance(facts, dict) else None
+            if not isinstance(fact, dict) or str(fact.get("status") or "").lower() != "verified":
+                issues.append({
+                    "type": "unverified_proof_dependency",
+                    "message": f"Proof artifact {artifact.artifact_id} cites non-verified fact {fact_id}.",
+                })
+    graph = solve_state.get("solution_graph", {}) or {}
+    nodes = graph.get("nodes", {}) if isinstance(graph, dict) else {}
+    open_graph_obligations = [
+        node for node in nodes.values()
+        if isinstance(node, dict)
+        and node.get("node_type") == "proof_obligation"
+        and str(node.get("status") or "open").lower() != "closed"
+    ]
+    if open_graph_obligations and not root_closed:
+        issues.append({
+            "type": "proof_graph_not_closed",
+            "message": "The proof-obligation graph still contains open obligations.",
+            "count": len(open_graph_obligations),
+        })
+    return {
+        "valid": not issues,
+        "issues": issues,
+        "current_artifact_ids": current_artifact_ids,
+        "historical_artifact_count": max(0, len(plan.artifacts) - len(current_artifacts)),
+        "root_obligation_closed": root_closed,
+    }
 
 
 __all__ = ["after_verify_complete", "verify_complete_node"]

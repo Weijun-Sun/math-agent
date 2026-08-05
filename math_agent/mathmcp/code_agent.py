@@ -229,7 +229,7 @@ class CodeAgentLLM:
         self,
         client: Any,
         *,
-        max_tokens: int = 16000,
+        max_tokens: int = 2048,
         temperature: float = 0.0,
         code_timeout: float = 8.0,
         max_iterations: int = 3,
@@ -262,6 +262,7 @@ class CodeAgentLLM:
         context: str = "",
         expected_output: str = "computed local result",
         constraints: str = "",
+        request_id: str = "",
     ) -> dict[str, Any]:
         """Solve one self-contained computational subproblem by generating and running Python."""
 
@@ -308,6 +309,7 @@ class CodeAgentLLM:
                 max_tokens=self.max_tokens,
                 thinking_mode=self.thinking_mode,
             )
+            request["request_label"] = "code_agent_llm"
             request_meta = request_summary(request)
             self.last_request_summary = request_meta
             self.request_history.append(dict(request_meta))
@@ -415,7 +417,15 @@ class CodeAgentLLM:
                     "stderr": str(last_execution.get("stderr") or ""),
                     "returncode": last_execution.get("returncode"),
                     "executed_code": last_execution.get("code", ""),
+                    "request_id": str(request_id or ""),
+                    "execution_evidence": "stdout:" + str(last_execution.get("stdout") or "")[-4000:],
                 }
+                if not _result_is_supported_by_stdout(result, str(last_execution.get("stdout") or "")):
+                    result_payload.update({
+                        "status": "failed",
+                        "error_type": "INTERNAL_RESULT_MISMATCH",
+                        "error": "submitted result is not present in the successful program output",
+                    })
                 messages.append(_assistant_message(normalized))
                 break
 
@@ -433,6 +443,8 @@ class CodeAgentLLM:
                 "stderr": str(last_execution.get("stderr") or ""),
                 "returncode": last_execution.get("returncode"),
                 "executed_code": last_execution.get("code", ""),
+                "request_id": str(request_id or ""),
+                "error_type": "CODE_AGENT_NO_SUBMISSION",
             }
 
         call_record["result"] = result_payload
@@ -506,6 +518,21 @@ def execute_python_code(code: str, *, timeout: float = 8.0) -> dict[str, Any]:
         "returncode": completed.returncode,
         "code": code_text,
     }
+
+
+def _result_is_supported_by_stdout(result: str, stdout: str) -> bool:
+    """Require the submitted scalar to be observable in the executed output."""
+
+    candidate = " ".join(str(result or "").split()).strip()
+    observed = " ".join(str(stdout or "").split()).strip()
+    if not candidate or not observed:
+        return False
+    if candidate in observed:
+        return True
+    # Numeric submissions may include thousands separators while programs do
+    # not, so compare their normalized textual forms as a narrow fallback.
+    normalized = candidate.replace(",", "")
+    return bool(normalized and normalized in observed.replace(",", ""))
 
 
 def _assistant_message(response: ModelResponse) -> dict[str, Any]:

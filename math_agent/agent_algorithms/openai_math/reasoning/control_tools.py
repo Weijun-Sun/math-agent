@@ -39,7 +39,12 @@ def submit_answer(final_answer: str, tool_ids: list[str] | None = None) -> dict[
     }
 
 
-def submit_step_result(step_id: str, result: str, status: str) -> dict[str, Any]:
+def submit_step_result(
+    step_id: str,
+    result: str,
+    status: str,
+    proof_artifact: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Commit the result of exactly the currently exposed planned step."""
 
     current_step_id = str(step_id or "").strip()
@@ -60,6 +65,7 @@ def submit_step_result(step_id: str, result: str, status: str) -> dict[str, Any]
             "result": local_result,
             "status": local_status,
         },
+        "proof_artifact": _normalize_proof_artifact(proof_artifact),
         "reroute": None,
     }
 
@@ -118,6 +124,27 @@ _CONTROL_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (
                         "type": "string",
                         "enum": ["success", "blocked"],
                         "description": "success means the current step is complete; blocked requests a new complete plan.",
+                    },
+                    "proof_artifact": {
+                        "type": "object",
+                        "description": (
+                            "Optional structured proof artifact for a proof step. Copy only claims "
+                            "actually established for the current step; unresolved_obligations must "
+                            "list anything still open."
+                        ),
+                        "properties": {
+                            "main_claim": {"type": "string"},
+                            "assumptions": {"type": "array", "items": {"type": "string"}},
+                            "supporting_claims": {"type": "array", "items": {"type": "string"}},
+                            "argument_steps": {"type": "array", "items": {"type": "string"}},
+                            "used_fact_ids": {"type": "array", "items": {"type": "string"}},
+                            "evidence_ids": {"type": "array", "items": {"type": "string"}},
+                            "case_coverage": {"type": "array", "items": {"type": "string"}},
+                            "unresolved_obligations": {"type": "array", "items": {"type": "string"}},
+                            "obligation_type": {"type": "string"},
+                            "quantifier": {"type": "string"},
+                        },
+                        "additionalProperties": False,
                     },
                 },
                 "required": ["step_id", "result", "status"],
@@ -213,6 +240,32 @@ def control_action_from_call(name: str, arguments: dict[str, Any]) -> dict[str, 
 
 def _clean_string_list(values: list[str] | None) -> list[str]:
     return list(dict.fromkeys(str(value).strip() for value in values or [] if str(value).strip()))
+
+
+def _normalize_proof_artifact(value: dict[str, Any] | None) -> dict[str, Any]:
+    """Keep the optional proof payload bounded and mechanically inspectable."""
+
+    if not isinstance(value, dict):
+        return {}
+    result: dict[str, Any] = {}
+    scalar_fields = {"main_claim", "obligation_type", "quantifier"}
+    list_fields = {
+        "assumptions", "supporting_claims", "argument_steps", "used_fact_ids",
+        "evidence_ids", "case_coverage", "unresolved_obligations",
+    }
+    for key in scalar_fields:
+        text = str(value.get(key) or "").strip()
+        if text:
+            result[key] = text
+    for key in list_fields:
+        raw = value.get(key, [])
+        if isinstance(raw, str):
+            raw = [raw]
+        if isinstance(raw, list):
+            values = list(dict.fromkeys(str(item).strip() for item in raw if str(item).strip()))
+            if values:
+                result[key] = values
+    return result
 
 
 _CONTROL_TOOL_HANDLERS: dict[str, Callable[..., dict[str, Any]]] = {

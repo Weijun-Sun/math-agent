@@ -1,6 +1,7 @@
 """Planning data structures for staged mathematical problem solving."""
 
 from .models import (
+    Attempt,
     Artifact,
     PlanState,
     StepState,
@@ -19,9 +20,20 @@ from .step_planner import (
     StepPlan,
     build_step_planner_prompt,
     parse_step_plan,
+    planner_quality_feedback,
+    validate_plan_contract,
+    validate_plan_step,
+    validate_step_plan_quality,
+)
+from .plan_critic import (
+    PLAN_CRITIC_SYSTEM_PROMPT,
+    PlanCriticResult,
+    build_plan_critic_prompt,
+    parse_plan_critic_response,
 )
 
 __all__ = [
+    "Attempt",
     "Artifact",
     "PlanState",
     "StepState",
@@ -38,4 +50,12 @@ __all__ = [
     "StepPlan",
     "build_step_planner_prompt",
     "parse_step_plan",
+    "planner_quality_feedback",
+    "validate_plan_contract",
+    "validate_plan_step",
+    "validate_step_plan_quality",
+    "PLAN_CRITIC_SYSTEM_PROMPT",
+    "PlanCriticResult",
+    "build_plan_critic_prompt",
+    "parse_plan_critic_response",
 ]

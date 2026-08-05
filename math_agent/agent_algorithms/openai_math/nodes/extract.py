@@ -10,7 +10,7 @@ from math_agent.knowledge.taxonomy import (
     normalize_competition_category,
 )
 from math_agent.knowledge.taxonomy import subjects as taxonomy
-from math_agent.schemas import ParsedProblem
+from math_agent.schemas import ParsedProblem, RootGoalSpec
 from math_agent.schemas.model_response_adapter import ModelResponse
 
 from ..prompts import PROBLEM_EXTRACTION_MARKERS, PROBLEM_EXTRACTION_PREFIX
@@ -62,6 +62,8 @@ def extract_problem_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         hard_constraints=list(parsed.hard_constraints),
         proof_obligations=_initial_proof_obligations(parsed),
         unresolved_obligations=_initial_proof_obligations(parsed),
+        root_goal_spec=asdict(parsed.root_goal_spec),
+        root_goal_status="NO_CANDIDATE",
     )
     return {
         "solve_state": solve_state,
@@ -153,7 +155,7 @@ def _extract_problem(agent: Any, problem: str) -> tuple[ParsedProblem, Dict[str,
     parsed = (
         _parsed_problem_with_fallback(problem, best_data, fallback)
         if fallback_used
-        else _parsed_problem_without_fallback(best_data)
+        else _parsed_problem_without_fallback(best_data, problem=problem)
     )
     return parsed, {
         "model": model_trace,
@@ -191,6 +193,9 @@ def _heuristic_extract_problem(problem: str) -> ParsedProblem:
         target=target,
         domain=_infer_domain(problem),
         answer_type=_infer_answer_type(problem),
+        root_goal_spec=_build_root_goal_spec(
+            target, _infer_domain(problem), _infer_answer_type(problem), problem
+        ),
     )
 
 
@@ -263,17 +268,27 @@ def _merge_extraction_data(primary: Dict[str, str], secondary: Dict[str, str]) -
     return merged
 
 
-def _parsed_problem_without_fallback(data: Dict[str, str]) -> ParsedProblem:
+def _parsed_problem_without_fallback(
+    data: Dict[str, str],
+    *,
+    problem: str = "",
+) -> ParsedProblem:
     answer_type = str(data.get("answer_type") or "").strip().lower()
+    target = str(data.get("target") or "unknown")
+    domain = _normalized_domain(data.get("domain"), "unknown")
+    normalized_answer_type = answer_type if answer_type in ANSWER_TYPES else "expression"
     return ParsedProblem(
         problem_type=_problem_type(data.get("problem_type"), "general"),
         subfield_candidates=_subfield_candidates(data.get("subfield_candidates")),
         variables=_list_field(data.get("variables"), split_commas=True),
         conditions=_list_field(data.get("conditions")),
         hard_constraints=_list_field(data.get("hard_constraints")) or _list_field(data.get("conditions")),
-        target=str(data.get("target") or "unknown"),
-        domain=_normalized_domain(data.get("domain"), "unknown"),
-        answer_type=answer_type if answer_type in ANSWER_TYPES else "expression",
+        target=target,
+        domain=domain,
+        answer_type=normalized_answer_type,
+        root_goal_spec=_build_root_goal_spec(
+            target, domain, normalized_answer_type, problem or " ".join(data.values())
+        ),
     )
 
 
@@ -282,6 +297,9 @@ def _parsed_problem_with_fallback(
     data: Dict[str, str],
     fallback: ParsedProblem,
 ) -> ParsedProblem:
+    target = str(data.get("target") or fallback.target)
+    domain = _normalized_domain(data.get("domain"), fallback.domain)
+    answer_type = _normalized_answer_type(problem, data.get("answer_type"), fallback.answer_type)
     return ParsedProblem(
         problem_type=_problem_type(data.get("problem_type"), fallback.problem_type),
         subfield_candidates=(
@@ -294,9 +312,54 @@ def _parsed_problem_with_fallback(
         or fallback.hard_constraints
         or _list_field(data.get("conditions"))
         or fallback.conditions,
-        target=str(data.get("target") or fallback.target),
-        domain=_normalized_domain(data.get("domain"), fallback.domain),
-        answer_type=_normalized_answer_type(problem, data.get("answer_type"), fallback.answer_type),
+        target=target,
+        domain=domain,
+        answer_type=answer_type,
+        root_goal_spec=_build_root_goal_spec(target, domain, answer_type, problem),
+    )
+
+
+def _build_root_goal_spec(
+    target: str,
+    domain: str,
+    answer_type: str,
+    problem: str,
+) -> RootGoalSpec:
+    """Define the unknown answer slot and its predicate, never its value."""
+
+    text = " ".join((str(target or ""), str(problem or ""))).casefold()
+    if any(token in text for token in ("spanning tree", "spanning_tree", "生成树", "鐢熸垚鏍?")):
+        return RootGoalSpec(
+            target_object="G",
+            target_predicate="spanning_tree_count",
+            relation="equals",
+            value="?",
+            answer_type="number",
+            required_obligations=["identify_graph", "establish_spanning_tree_count"],
+        )
+    if (
+        any(token in text for token in ("terminate", "termination", "finite"))
+        and any(token in text for token in ("average", "mean", "expected", "average value"))
+    ):
+        return RootGoalSpec(
+            target_object="ell(C)",
+            target_predicate="coin_process_average",
+            relation="equals",
+            value="?",
+            answer_type="proof_and_expression",
+            required_obligations=[
+                {"id": "termination", "type": "termination", "required": True, "status": "open"},
+                {"id": "average_value", "type": "computation", "required": True, "status": "open"},
+            ],
+        )
+    predicate = "prove" if answer_type in PROOF_TASK_TYPES else "value"
+    return RootGoalSpec(
+        target_object="",
+        target_predicate=predicate,
+        relation="equals",
+        value="?",
+        answer_type=answer_type,
+        required_obligations=["close_root_goal"],
     )
 
 
@@ -384,6 +447,22 @@ def _list_field(value: Any, *, split_commas: bool = False) -> list[str]:
 
 
 def _initial_proof_obligations(parsed: ParsedProblem) -> list[Dict[str, Any]]:
+    required = list(parsed.root_goal_spec.required_obligations or [])
+    if required and any(isinstance(item, dict) for item in required):
+        obligations: list[Dict[str, Any]] = []
+        for item in required:
+            if not isinstance(item, dict):
+                continue
+            obligation = dict(item)
+            obligation.setdefault("id", f"goal_{len(obligations) + 1}")
+            obligation.setdefault(
+                "goal",
+                str(parsed.target or "").strip() or "prove the target statement",
+            )
+            obligation.setdefault("status", "open")
+            obligations.append(obligation)
+        if obligations:
+            return obligations
     if parsed.answer_type not in PROOF_TASK_TYPES:
         return []
     goal = str(parsed.target or "").strip() or "prove the target statement"

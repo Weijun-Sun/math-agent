@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import operator
+from contextvars import ContextVar, Token
 from typing import Annotated, Any, Dict, Iterable, TypedDict
 
 from math_agent.agent_algorithms.openai_math.constants import CONCLUSION_TYPES_REQUIRING_EVIDENCE
 from math_agent.agent_algorithms.openai_math.knowledge_state import empty_solution_graph
 from math_agent.mathmcp import protocol as mathmcp_protocol
-from math_agent.schemas import MathState, ParsedProblem, RouteDecision, RuleContext
+from math_agent.schemas import MathState, ParsedProblem, RootGoalSpec, RouteDecision, RuleContext
 from math_agent.agent_algorithms.openai_math.planning.models import empty_plan_state
 
 
@@ -26,6 +27,36 @@ class OpenAIMathGraphState(TypedDict, total=False):
 
 
 NodeResult = Dict[str, Any]
+
+
+_RUNTIME_EVENT_SINK: ContextVar[Any] = ContextVar(
+    "openai_math_runtime_event_sink",
+    default=None,
+)
+
+
+def set_runtime_event_sink(sink: Any) -> Token[Any]:
+    """Install a per-solve live event sink without putting callbacks in graph state."""
+
+    return _RUNTIME_EVENT_SINK.set(sink)
+
+
+def reset_runtime_event_sink(token: Token[Any]) -> None:
+    """Restore the previous live event sink after one solve."""
+
+    _RUNTIME_EVENT_SINK.reset(token)
+
+
+def emit_runtime_event(event_type: str, content: Dict[str, Any] | None = None) -> None:
+    """Forward a compact runtime event; logging must never break solving."""
+
+    sink = _RUNTIME_EVENT_SINK.get()
+    if not callable(sink):
+        return
+    try:
+        sink(str(event_type or "runtime_event"), **dict(content or {}))
+    except Exception:
+        return
 
 
 def safe_int(value: Any, default: int = 1) -> int:
@@ -71,17 +102,66 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "verification_pending_artifact_ids": [],
         "step_verification_status": "pending",
         "verification_transport_status": "none",
+        "verification_failure_category": "",
+        "verification_panel_state": {},
         "final_verification_status": "pending",
         "final_verifier_transport_status": "none",
         "final_submission_ready": False,
         "final_verification_failures": 0,
+        "final_verification_signature": "",
+        "final_verification_stall_count": 0,
         "replan_requested": False,
         "working_memory": {},
         "failure_ledger": [],
         "step_verification_failures": {},
+        "step_failure_reason_types": {},
+        # Failure counters are intentionally separated by layer. Only the
+        # route/math counters can block a step; protocol and transport issues
+        # must remain recoverable without consuming mathematical budget.
+        "step_failure_counters": {},
+        "reliability_metrics": {
+            "claims_observed": 0,
+            "claims_verified": 0,
+            "claims_rejected": 0,
+            "claims_incomplete": 0,
+            "claims_uncertain": 0,
+            "claims_recovered_after_rejection": 0,
+            "wrong_fact_admissions": 0,
+            "unknown_causes": {},
+            "recovery_attempts": 0,
+            "recovery_successes": 0,
+            "wrong_fact_admission_rate": 0.0,
+            "correct_claim_retention_rate": 0.0,
+            "false_rejection_rate": 0.0,
+            "recovery_success_rate": 0.0,
+            "unknown_rate_by_cause": {},
+        },
+        "claim_review_history": {},
+        "planning_metrics": {
+            "plans_generated": 0,
+            "plan_revisions": 0,
+            "steps_observed": 0,
+            "executable_steps": 0,
+            "oversized_steps": 0,
+            "unverified_assumption_steps": 0,
+            "dependency_checks": 0,
+            "accurate_dependency_checks": 0,
+            "step_refinement_attempts": 0,
+            "step_refinement_successes": 0,
+            "unknown_due_to_plan_error": 0,
+            "step_executability_rate": 0.0,
+            "oversized_step_rate": 0.0,
+            "unverified_assumption_in_plan_rate": 0.0,
+            "dependency_accuracy": 0.0,
+            "plan_revision_rate": 0.0,
+            "step_refinement_success_rate": 0.0,
+        },
+        "unknown_cause": "",
+        "unknown_causes": [],
         "context_version": 0,
         "tool_evidence": {},
         "fact_ledger": {},
+        "revoked_fact_ids": [],
         "solution_graph": empty_solution_graph(),
         "conclusions": {},
         "verified_conclusions": {},
@@ -91,9 +171,18 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "current_strategy": "",
         "active_hypothesis": "",
         "failed_strategies": [],
+        "failed_strategy_ledger": [],
         "counterexamples": [],
         "proof_obligations": [],
         "unresolved_obligations": [],
+        "root_obligation_closed": False,
+        "root_goal_spec": {},
+        "root_goal_status": "NO_CANDIDATE",
+        "root_goal_closure": {},
+        "root_closure_fact_ids": [],
+        "stagnant_rounds": {},
+        "step_tool_call_counts": {},
+        "step_conflict_arbitrations": {},
         "used_tool_calls": 0,
         "used_reasoning_rounds": 0,
         "model_request_failures": 0,
@@ -149,6 +238,14 @@ def normalize_node_result(
         event.setdefault("event_id", f"event_{previous_count + offset:05d}")
         event.setdefault("node", node)
         events.append(event)
+        emit_runtime_event(
+            str(event.get("event_type") or "node_event"),
+            {
+                "node": event.get("node", node),
+                "step": event.get("step", ""),
+                "content": event.get("content", {}),
+            },
+        )
     normalized["event_log"] = events
     return normalized
 
@@ -364,6 +461,42 @@ def refresh_remaining_budget(solve_state: Dict[str, Any]) -> Dict[str, Any]:
     return refreshed
 
 
+def record_unknown_cause(
+    solve_state: Dict[str, Any] | None,
+    cause: str,
+    *,
+    detail: str = "",
+) -> Dict[str, Any]:
+    """Record why UNKNOWN was emitted so failures remain diagnosable."""
+
+    updated = merge_solve_state(solve_state)
+    normalized = str(cause or "state_incomplete").strip().lower() or "state_incomplete"
+    record = {
+        "cause": normalized,
+        "detail": str(detail or "").strip(),
+    }
+    causes = list(updated.get("unknown_causes", []) or [])
+    causes.append(record)
+    metrics = dict(updated.get("reliability_metrics", {}) or {})
+    by_cause = dict(metrics.get("unknown_causes", {}) or {})
+    by_cause[normalized] = safe_int(by_cause.get(normalized), 0) + 1
+    metrics["unknown_causes"] = by_cause
+    metrics["unknown_rate_by_cause"] = dict(by_cause)
+    planning_metrics = dict(updated.get("planning_metrics", {}) or {})
+    if normalized in {"plan_invalid", "root_obligation_unclosed", "planner_exhausted"}:
+        try:
+            planning_metrics["unknown_due_to_plan_error"] = int(
+                planning_metrics.get("unknown_due_to_plan_error", 0) or 0
+            ) + 1
+        except (TypeError, ValueError):
+            planning_metrics["unknown_due_to_plan_error"] = 1
+    updated["planning_metrics"] = planning_metrics
+    updated["unknown_causes"] = causes
+    updated["unknown_cause"] = normalized
+    updated["reliability_metrics"] = metrics
+    return updated
+
+
 def commit_tool_evidence(
     solve_state: Dict[str, Any] | None,
     *,
@@ -420,9 +553,16 @@ def commit_verified_fact(
     result: str,
     depends_on_steps: Iterable[str] | None = None,
     evidence_ids: Iterable[str] | None = None,
+    depends_on_fact_ids: Iterable[str] | None = None,
     source_artifact_id: str = "",
     plan_version: int = 0,
     verification: Dict[str, Any] | None = None,
+    statement: str = "",
+    fact_type: str = "",
+    assumptions: Iterable[str] | None = None,
+    scope: Dict[str, Any] | None = None,
+    quantifier: str = "",
+    proof_artifact: Dict[str, Any] | None = None,
 ) -> tuple[Dict[str, Any], Dict[str, Any]]:
     """Commit one verified fact with its complete dependency and evidence scope."""
 
@@ -434,6 +574,15 @@ def commit_verified_fact(
     if not normalized_result:
         raise ValueError("verified fact result is required")
 
+    verification_record = dict(verification or {})
+    verification_status = str(
+        verification_record.get("review_status")
+        or verification_record.get("status")
+        or "passed"
+    ).strip().lower()
+    if verification_status not in {"passed", "verified"}:
+        raise ValueError("only passed verification may enter the fact ledger")
+
     dependency_steps = list(dict.fromkeys(
         str(item).strip() for item in (depends_on_steps or []) if str(item).strip()
     ))
@@ -441,26 +590,66 @@ def commit_verified_fact(
         str(item).strip() for item in (evidence_ids or []) if str(item).strip()
     ))
     facts = dict(updated.get("fact_ledger", {}) or {})
-    dependency_fact_ids = [
-        existing_id
-        for existing_id, existing in facts.items()
-        if isinstance(existing, dict)
-        and str(existing.get("status") or "").lower() == "verified"
-        and str(existing.get("step_id") or "") in dependency_steps
+    explicit_dependencies = list(dict.fromkeys(
+        str(item).strip()
+        for item in (depends_on_fact_ids or [])
+        if str(item).strip()
+    ))
+    invalid_fact_dependencies = [
+        fact_id
+        for fact_id in explicit_dependencies
+        if not isinstance(facts.get(fact_id), dict)
+        or str(facts[fact_id].get("status") or "").lower() != "verified"
+        or not bool(facts[fact_id].get("active", True))
     ]
+    if invalid_fact_dependencies:
+        raise ValueError(
+            "verified fact cites unavailable facts: "
+            + ", ".join(invalid_fact_dependencies)
+        )
+    dependency_fact_ids = []
+    missing_dependencies = []
+    for dependency_step in dependency_steps:
+        matching = [
+            existing_id
+            for existing_id, existing in facts.items()
+            if isinstance(existing, dict)
+            and str(existing.get("status") or "").lower() == "verified"
+            and bool(existing.get("active", True))
+            and str(existing.get("step_id") or "") == dependency_step
+        ]
+        if not matching:
+            missing_dependencies.append(dependency_step)
+        dependency_fact_ids.extend(matching)
+    if missing_dependencies:
+        raise ValueError(
+            "verified fact depends on unavailable steps: "
+            + ", ".join(missing_dependencies)
+        )
     fact = {
         "fact_id": normalized_id,
         "step_id": str(step_id or "").strip(),
         "goal": str(goal or "").strip(),
         "input": str(input_text or "").strip(),
         "result": normalized_result,
+        "statement": str(statement or normalized_result).strip(),
+        "fact_type": str(fact_type or "").strip(),
+        "assumptions": list(dict.fromkeys(
+            str(item).strip() for item in (assumptions or []) if str(item).strip()
+        )),
+        "scope": dict(scope or {}),
+        "quantifier": str(quantifier or "").strip(),
+        "proof_artifact": dict(proof_artifact or {}),
         "status": "verified",
-        "depends_on": dependency_fact_ids,
+        "trust_status": "verified",
+        "active": True,
+        "usable_as_premise": True,
+        "depends_on": list(dict.fromkeys([*dependency_fact_ids, *explicit_dependencies])),
         "depends_on_steps": dependency_steps,
         "evidence_ids": evidence,
         "source_artifact_id": str(source_artifact_id or normalized_id).strip(),
         "plan_version": int(plan_version or 0),
-        "verification": dict(verification or {}),
+        "verification": verification_record,
     }
 
     fingerprint = _fact_fingerprint(fact)
@@ -596,6 +785,13 @@ def parsed_problem_from_graph_state(state: OpenAIMathGraphState) -> ParsedProble
         target=str(data.get("target", "unknown")),
         domain=str(data.get("domain", "unknown")),
         answer_type=str(data.get("answer_type", "expression")),
+        root_goal_spec=RootGoalSpec(
+            **{
+                key: value
+                for key, value in dict(data.get("root_goal_spec", {}) or {}).items()
+                if key in RootGoalSpec.__dataclass_fields__
+            }
+        ),
     )
 
 
@@ -705,10 +901,14 @@ __all__ = [
     "initial_solve_state",
     "math_state_from_graph_state",
     "merge_solve_state",
+    "emit_runtime_event",
+    "set_runtime_event_sink",
+    "reset_runtime_event_sink",
     "normalize_conclusion_type",
     "normalize_node_result",
     "parsed_problem_from_graph_state",
     "refresh_remaining_budget",
+    "record_unknown_cause",
     "route_from_dict",
     "route_from_graph_state",
     "render_trace",

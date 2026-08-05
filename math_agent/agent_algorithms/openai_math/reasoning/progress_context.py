@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, is_dataclass
 from typing import Any
 
 from math_agent.agent_algorithms.openai_math.planning.models import (
@@ -378,6 +378,7 @@ def build_planner_context(
                 _clip(item, 800)
                 for item in list(solve_state.get("hard_constraints", []) or [])
             ],
+            "root_goal_spec": dict(solve_state.get("root_goal_spec", {}) or {}),
         },
         "S_route": _compact_route_dict(solve_state.get("route", {})),
         "P_plan": _compact_plan_state(plan, include_artifacts=False),
@@ -397,6 +398,11 @@ def build_planner_context(
                 or solve_state.get("failed_strategies")
                 or []
             )
+            if isinstance(item, dict)
+        ][-max(0, int(max_failures)):],
+        "F_failed_strategy_ledger": [
+            item
+            for item in list(solve_state.get("failed_strategy_ledger", []) or [])
             if isinstance(item, dict)
         ][-max(0, int(max_failures)):],
         "B_budget": _compact_budget(solve_state),
@@ -421,6 +427,25 @@ def build_executor_context(
         or ""
     ).strip()
     step = plan.steps.get(selected_id, StepState(step_id=selected_id))
+    allowed_fact_ids = list(dict.fromkeys(
+        [*step.allowed_fact_ids, *step.available_fact_ids]
+    ))
+    if not allowed_fact_ids and step.dependencies:
+        allowed_fact_ids = [
+            str(fact.get("fact_id") or fact_id)
+            for fact_id, fact in (solve_state.get("fact_ledger", {}) or {}).items()
+            if isinstance(fact, dict)
+            and str(fact.get("status") or "").lower() == "verified"
+            and bool(fact.get("active", True))
+            and str(fact.get("step_id") or "") in set(step.dependencies)
+        ]
+        if not allowed_fact_ids:
+            allowed_fact_ids = [
+                str(artifact.artifact_id)
+                for artifact in plan.artifacts.values()
+                if artifact.status == "verified"
+                and artifact.source_step in set(step.dependencies)
+            ]
     raw_progress = solve_state.get("solve_progress", [])
     recent_progress = (
         raw_progress[-max(0, int(recent_limit)):]
@@ -441,7 +466,12 @@ def build_executor_context(
                 "Problem conditions and verified conditions obtained from completed steps. "
                 "Use only the listed items as premises; unverified candidates are not conditions."
             ),
-            "items": _known_condition_snapshots(solve_state, plan, limit=24),
+            "items": _known_condition_snapshots(
+                solve_state,
+                plan,
+                limit=24,
+                allowed_fact_ids=allowed_fact_ids,
+            ),
         },
         "P_current_step": {
             "description": (
@@ -550,6 +580,9 @@ def build_integrator_context(
     ]
     return {
         "context_type": "integrator",
+        "root_goal_spec": dict(solve_state.get("root_goal_spec", {}) or {}),
+        "root_goal_status": str(solve_state.get("root_goal_status") or "NO_CANDIDATE"),
+        "root_goal_closure": dict(solve_state.get("root_goal_closure", {}) or {}),
         "Q_problem": {
             "problem": _clip(state.get("problem") or solve_state.get("problem"), 10000),
             "parsed": _compact_parsed_dict(solve_state.get("parsed", {})),
@@ -571,6 +604,8 @@ def build_integrator_context(
             _clip(item, 1000)
             for item in list(solve_state.get("unresolved_obligations", []) or [])
         ],
+        "root_goal_status": str(solve_state.get("root_goal_status") or "NO_CANDIDATE"),
+        "root_goal_closure": dict(solve_state.get("root_goal_closure", {}) or {}),
     }
 
 
@@ -581,6 +616,9 @@ def build_final_verifier_context(state: dict[str, Any]) -> dict[str, Any]:
     plan = plan_state_from_dict(solve_state.get("plan_state"))
     return {
         "context_type": "final_verifier",
+        "root_goal_spec": dict(solve_state.get("root_goal_spec", {}) or {}),
+        "root_goal_status": str(solve_state.get("root_goal_status") or "NO_CANDIDATE"),
+        "root_goal_closure": dict(solve_state.get("root_goal_closure", {}) or {}),
         "Q_problem": {
             "problem": _clip(state.get("problem") or solve_state.get("problem"), 10000),
             "parsed": _compact_parsed_dict(solve_state.get("parsed", {})),
@@ -623,6 +661,11 @@ def _solve_state(state: dict[str, Any]) -> dict[str, Any]:
 def _compact_parsed_dict(value: Any) -> dict[str, Any]:
     if not isinstance(value, dict):
         return {}
+    root_goal_spec = value.get("root_goal_spec", {}) or {}
+    if is_dataclass(root_goal_spec):
+        root_goal_spec = asdict(root_goal_spec)
+    if not isinstance(root_goal_spec, dict):
+        root_goal_spec = {}
     return {
         "problem_type": _clip(value.get("problem_type"), 120),
         "subfield_candidates": [
@@ -640,6 +683,18 @@ def _compact_parsed_dict(value: Any) -> dict[str, Any]:
         "target": _clip(value.get("target"), 1200),
         "domain": _clip(value.get("domain"), 120),
         "answer_type": _clip(value.get("answer_type"), 120),
+        "root_goal_spec": {
+            key: item
+            for key, item in root_goal_spec.items()
+            if key in {
+                "target_object",
+                "target_predicate",
+                "relation",
+                "value",
+                "answer_type",
+                "required_obligations",
+            }
+        },
     }
 
 
@@ -680,19 +735,38 @@ def _compact_route_dict(value: Any) -> dict[str, Any]:
 def _compact_step(step: StepState) -> dict[str, Any]:
     return {
         "id": _clip(step.step_id, 100),
+        "plan_id": _clip(step.plan_id, 100),
+        "root_obligation_id": _clip(step.root_obligation_id, 140),
+        "task_type": _clip(step.task_type, 80),
         "goal": _clip(step.goal, 1800),
         "input": _clip(step.input, 1800),
+        "expected_output": _clip(step.expected_output, 1000),
+        "output_schema": _clip(step.output_schema, 1200),
         "dependencies": [_clip(item, 100) for item in step.dependencies[:12]],
         "success_criteria": [
             _clip(item, 800)
             for item in step.success_criteria[:12]
         ],
+        "method_hints": [_clip(item, 500) for item in step.method_hints[:8]],
+        "goal_claim": _clip(step.goal_claim, 1800),
+        "obligation_type": _clip(step.obligation_type, 100),
+        "local_assumptions": [_clip(item, 800) for item in step.local_assumptions[:12]],
+        "available_fact_ids": [_clip(item, 100) for item in step.available_fact_ids[:24]],
+        "allowed_fact_ids": [_clip(item, 100) for item in step.allowed_fact_ids[:24]],
+        "branch_id": _clip(step.branch_id, 160),
+        "risk_tags": [_clip(item, 120) for item in step.risk_tags[:16]],
+        "verifier_profile": _clip(step.verifier_profile, 100),
         "status": _clip(step.status, 60),
         "attempts": int(step.attempts),
         "artifact_ids": [
             _clip(item, 100)
             for item in step.artifact_ids[:12]
         ],
+        "attempt_ids": [
+            _clip(item, 140)
+            for item in step.attempt_ids[:12]
+        ],
+        "current_attempt_id": _clip(step.current_attempt_id, 160),
         "failure_reason": _clip(step.failure_reason, 800),
     }
 
@@ -702,17 +776,33 @@ def _trusted_step_contract(step: StepState) -> dict[str, Any]:
 
     return {
         "id": _clip(step.step_id, 100),
+        "plan_id": _clip(step.plan_id, 100),
+        "root_obligation_id": _clip(step.root_obligation_id, 140),
+        "task_type": _clip(step.task_type, 80),
         "goal": _clip(step.goal, 1800),
         "input": _clip(step.input, 1800),
+        "expected_output": _clip(step.expected_output, 1000),
+        "output_schema": _clip(step.output_schema, 1200),
         "dependencies": [_clip(item, 100) for item in step.dependencies[:12]],
         "success_criteria": [
             _clip(item, 800)
             for item in step.success_criteria[:12]
         ],
+        "method_hints": [_clip(item, 500) for item in step.method_hints[:8]],
+        "goal_claim": _clip(step.goal_claim, 1800),
+        "obligation_type": _clip(step.obligation_type, 100),
+        "local_assumptions": [_clip(item, 800) for item in step.local_assumptions[:12]],
+        "available_fact_ids": [_clip(item, 100) for item in step.available_fact_ids[:24]],
+        "allowed_fact_ids": [_clip(item, 100) for item in step.allowed_fact_ids[:24]],
+        "branch_id": _clip(step.branch_id, 160),
+        "risk_tags": [_clip(item, 120) for item in step.risk_tags[:16]],
+        "verifier_profile": _clip(step.verifier_profile, 100),
         "completion_requirement": (
-            "Return a non-empty, mathematically justified conclusion that directly "
+            "Return a non-empty, mathematically justified conclusion or proof artifact that directly "
             "answers this goal using only the original problem and verified dependency "
-            "facts. The input and success criteria define the current step contract; "
+            "facts. Expected output defines only the artifact type, and method hints "
+            "are optional suggestions rather than requirements. The input and success "
+            "criteria define the current step contract; "
             "they are not facts and must not be promoted to the fact layer."
         ),
         "status": _clip(step.status, 60),
@@ -721,6 +811,11 @@ def _trusted_step_contract(step: StepState) -> dict[str, Any]:
             _clip(item, 100)
             for item in step.artifact_ids[:12]
         ],
+        "attempt_ids": [
+            _clip(item, 140)
+            for item in step.attempt_ids[:12]
+        ],
+        "current_attempt_id": _clip(step.current_attempt_id, 160),
         "failure_reason": _clip(step.failure_reason, 800),
     }
 
@@ -741,6 +836,11 @@ def _compact_fact(fact: Any) -> dict[str, Any]:
         ],
         "evidence_ids": [_clip(item, 100) for item in list(fact.get("evidence_ids", []) or [])[:16]],
         "source_artifact_id": _clip(fact.get("source_artifact_id"), 100),
+        "statement": _clip(fact.get("statement") or fact.get("result"), 3000),
+        "fact_type": _clip(fact.get("fact_type"), 120),
+        "assumptions": [_clip(item, 800) for item in list(fact.get("assumptions", []) or [])[:12]],
+        "scope": _clip_mapping(fact.get("scope", {}), max_chars=1200),
+        "quantifier": _clip(fact.get("quantifier"), 400),
         "plan_version": _safe_int(fact.get("plan_version"), 0),
     }
 
@@ -749,14 +849,21 @@ def _compact_fact_ledger(
     value: Any,
     *,
     step_ids: set[str] | None = None,
+    fact_ids: set[str] | None = None,
     limit: int = 24,
 ) -> list[dict[str, Any]]:
     records = value.values() if isinstance(value, dict) else value if isinstance(value, list) else []
     facts = []
     for item in records:
-        if not isinstance(item, dict) or str(item.get("status") or "").lower() != "verified":
+        if (
+            not isinstance(item, dict)
+            or str(item.get("status") or "").lower() != "verified"
+            or not bool(item.get("active", True))
+        ):
             continue
         if step_ids is not None and str(item.get("step_id") or "") not in step_ids:
+            continue
+        if fact_ids is not None and str(item.get("fact_id") or "") not in fact_ids:
             continue
         compact = _compact_fact(item)
         if compact:
@@ -769,12 +876,14 @@ def _known_condition_snapshots(
     plan: PlanState,
     *,
     limit: int,
+    allowed_fact_ids: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Return verified results in the LLM-facing condition contract."""
 
     facts = _compact_fact_ledger(
         solve_state.get("fact_ledger", {}),
         limit=limit,
+        fact_ids=set(allowed_fact_ids) if allowed_fact_ids is not None else None,
     )
     if facts:
         fact_to_condition = {
@@ -798,6 +907,14 @@ def _known_condition_snapshots(
         ]
 
     fallback_steps = _compact_verified_steps(plan, limit=limit)
+    if allowed_fact_ids is not None:
+        if not allowed_fact_ids:
+            return []
+        allowed = set(allowed_fact_ids)
+        fallback_steps = [
+            item for item in fallback_steps
+            if allowed.intersection(str(x) for x in item.get("artifact_ids", []))
+        ]
     step_to_condition = {
         str(item.get("id") or ""): f"K{index}"
         for index, item in enumerate(fallback_steps, start=1)
@@ -882,6 +999,8 @@ def _known_condition_scope(solve_state: dict[str, Any]) -> dict[str, Any]:
 def _compact_artifact(artifact: Artifact) -> dict[str, Any]:
     return {
         "id": _clip(artifact.artifact_id, 100),
+        "attempt_id": _clip(artifact.attempt_id, 160),
+        "plan_id": _clip(artifact.plan_id, 100),
         "type": _clip(artifact.artifact_type, 100),
         "content": _clip(artifact.content, 1800),
         "source_step": _clip(artifact.source_step, 100),
@@ -895,8 +1014,33 @@ def _compact_artifact(artifact: Artifact) -> dict[str, Any]:
             for item in artifact.depends_on_steps[:12]
         ],
         "plan_version": int(artifact.plan_version),
+        "claims": _compact_claims(artifact.claims),
+        "proof_artifact": _clip_mapping(artifact.proof_artifact, max_chars=3000),
         "verification": _clip_mapping(artifact.verification, max_chars=1200),
     }
+
+
+def _compact_claims(value: Any) -> list[dict[str, Any]]:
+    claims = value if isinstance(value, list) else []
+    compact: list[dict[str, Any]] = []
+    for item in claims[:24]:
+        if not isinstance(item, dict):
+            continue
+        compact.append({
+            "claim_id": _clip(item.get("claim_id"), 160),
+            "statement": _clip(item.get("statement"), 2200),
+            "assumptions": [
+                _clip(x, 500) for x in list(item.get("assumptions", []) or [])[:8]
+            ],
+            "scope": _clip_mapping(item.get("scope", {}), max_chars=800),
+            "depends_on": [
+                _clip(x, 120) for x in list(item.get("depends_on", []) or [])[:12]
+            ],
+            "status": _clip(item.get("status"), 60),
+            "trust_status": _clip(item.get("trust_status"), 80),
+            "usable_as_premise": bool(item.get("usable_as_premise", False)),
+        })
+    return compact
 
 
 def _compact_plan_artifacts(
@@ -958,6 +1102,11 @@ def _compact_plan_state(
         steps = selected + others
     payload = {
         "version": int(plan.version),
+        "plan_id": _clip(plan.plan_id, 100),
+        "parent_plan_id": _clip(plan.parent_plan_id, 100),
+        "created_from": _clip(plan.created_from, 60),
+        "creation_reason": _clip(plan.creation_reason, 800),
+        "status": _clip(plan.status, 60),
         "global_goal": _clip(plan.global_goal, 2000),
         "strategy": {
             "name": _clip(plan.strategy.name, 160),
@@ -970,6 +1119,10 @@ def _compact_plan_state(
         },
         "current_step_id": selected_step_id,
         "steps": [_compact_step(step) for step in steps[:12]],
+        "attempts": [
+            _compact_attempt(attempt)
+            for attempt in list(plan.attempts.values())[-12:]
+        ],
         "replan_count": int(plan.replan_count),
     }
     if include_artifacts:
@@ -979,6 +1132,25 @@ def _compact_plan_state(
             limit=12,
         )
     return payload
+
+
+def _compact_attempt(attempt: Any) -> dict[str, Any]:
+    return {
+        "attempt_id": _clip(getattr(attempt, "attempt_id", ""), 160),
+        "plan_id": _clip(getattr(attempt, "plan_id", ""), 100),
+        "step_id": _clip(getattr(attempt, "step_id", ""), 100),
+        "method": _clip(getattr(attempt, "method", ""), 400),
+        "model": _clip(getattr(attempt, "model", ""), 160),
+        "status": _clip(getattr(attempt, "status", ""), 60),
+        "candidate_artifact_ids": [
+            _clip(item, 140)
+            for item in list(getattr(attempt, "candidate_artifact_ids", []) or [])[:12]
+        ],
+        "verification_status": _clip(
+            getattr(attempt, "verification_status", ""), 60
+        ),
+        "failure_reason": _clip(getattr(attempt, "failure_reason", ""), 800),
+    }
 
 
 def _compact_budget(solve_state: dict[str, Any]) -> dict[str, int]:
@@ -1018,25 +1190,50 @@ def _compact_working_memory(
     step_id: str,
     step: StepState,
 ) -> list[dict[str, str]]:
-    """Expose only reusable temporary conclusions to the executor."""
+    """Expose step-local memory with explicit trust boundaries."""
 
     memory = value if isinstance(value, dict) else {}
     del step_id, step
-    return [
-        {
-            "id": _clip(item.get("id"), 100)
-            if isinstance(item, dict)
-            else f"T{index}",
-            "statement": _clip(
-                item.get("statement") if isinstance(item, dict) else item,
-                3000,
-            ),
-        }
-        for index, item in enumerate(
-            list(memory.get("temporary_conclusions", []) or []),
-            start=1,
-        )
-    ]
+    items: list[dict[str, Any]] = []
+    categories = (
+        ("established_in_step", "established_in_step", True),
+        ("hypothesis", "hypothesis", False),
+        ("failed_attempt", "failed_attempt", False),
+    )
+    for key, trust_status, usable in categories:
+        raw_items = memory.get(key, []) or []
+        if not isinstance(raw_items, list):
+            continue
+        for index, item in enumerate(raw_items, start=1):
+            if isinstance(item, dict):
+                statement = item.get("statement") or item.get("result") or ""
+                item_id = item.get("id") or f"{trust_status}_{index}"
+                source = item.get("source") or "step_local"
+            else:
+                statement = item
+                item_id = f"{trust_status}_{index}"
+                source = "step_local"
+            statement = str(statement or "").strip()
+            if statement:
+                items.append({
+                    "id": _clip(item_id, 100),
+                    "statement": _clip(statement, 3000),
+                    "trust_status": trust_status,
+                    "usable_as_premise": usable,
+                    "source": _clip(source, 120),
+                })
+    if not items:
+        for index, item in enumerate(list(memory.get("temporary_conclusions", []) or []), start=1):
+            statement = item.get("statement") if isinstance(item, dict) else item
+            if str(statement or "").strip():
+                items.append({
+                    "id": f"established_in_step_{index}",
+                    "statement": _clip(statement, 3000),
+                    "trust_status": "established_in_step",
+                    "usable_as_premise": True,
+                    "source": "step_local",
+                })
+    return items
 
 
 def _compact_evidence_by_ids(

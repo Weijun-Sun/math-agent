@@ -15,6 +15,7 @@ from ..state import (
     safe_int,
     state_value,
 )
+from ..planning.failure_ledger import record_failed_strategy
 
 
 def recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
@@ -102,6 +103,8 @@ def after_recover(agent: Any, state: Dict[str, Any]) -> str:
         return "finalize"
     if bool(state_value(state, "fallback_reason_used", False)):
         return "finalize"
+    if bool(state_value(state, "step_tool_budget_exhausted", False)):
+        return "finalize"
     if (
         bool(agent.config.enable_fallback_reason)
         and _system_exception_requires_fallback(agent, state)
@@ -167,17 +170,27 @@ def _record_failed_strategy(
 ) -> Dict[str, Any]:
     if not strategy and not hypothesis:
         return solve_state
-    record = {
-        "strategy": strategy or "unknown",
-        "hypothesis": hypothesis or "",
-        "reason": reason or "failed",
-        "round": round_id,
-        "status": "failed",
-    }
-    failed_strategies = list(solve_state.get("failed_strategies", []) or [])
-    if record not in failed_strategies:
-        failed_strategies.append(record)
-    return merge_solve_state(solve_state, failed_strategies=failed_strategies)
+    failed_strategies = record_failed_strategy(
+        solve_state.get("failed_strategies", []),
+        method=strategy,
+        hypothesis=hypothesis,
+        reason=reason,
+        counterexample="",
+        round_id=round_id,
+    )
+    ledger = record_failed_strategy(
+        solve_state.get("failed_strategy_ledger", []),
+        method=strategy,
+        hypothesis=hypothesis,
+        reason=reason,
+        counterexample="",
+        round_id=round_id,
+    )
+    return merge_solve_state(
+        solve_state,
+        failed_strategies=failed_strategies,
+        failed_strategy_ledger=ledger,
+    )
 
 
 def reroute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:

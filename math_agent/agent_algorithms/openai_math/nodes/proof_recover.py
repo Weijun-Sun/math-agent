@@ -14,6 +14,7 @@ from ..state import (
     safe_int,
     state_value,
 )
+from ..planning.failure_ledger import record_failed_strategy
 
 
 def proof_recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
@@ -195,17 +196,25 @@ def _record_failed_strategy(
 ) -> Dict[str, Any]:
     if not strategy and not hypothesis:
         return solve_state
-    record = {
-        "strategy": strategy or "unknown",
-        "hypothesis": hypothesis or "",
-        "reason": reason or "failed",
-        "round": round_id,
-        "status": "failed",
-    }
-    failed_strategies = list(solve_state.get("failed_strategies", []) or [])
-    if record not in failed_strategies:
-        failed_strategies.append(record)
-    return merge_solve_state(solve_state, failed_strategies=failed_strategies)
+    failed_strategies = record_failed_strategy(
+        solve_state.get("failed_strategies", []),
+        method=strategy,
+        hypothesis=hypothesis,
+        reason=reason,
+        round_id=round_id,
+    )
+    ledger = record_failed_strategy(
+        solve_state.get("failed_strategy_ledger", []),
+        method=strategy,
+        hypothesis=hypothesis,
+        reason=reason,
+        round_id=round_id,
+    )
+    return merge_solve_state(
+        solve_state,
+        failed_strategies=failed_strategies,
+        failed_strategy_ledger=ledger,
+    )
 
 
 __all__ = ["after_proof_recover", "proof_recover_node", "proof_reroute_node"]

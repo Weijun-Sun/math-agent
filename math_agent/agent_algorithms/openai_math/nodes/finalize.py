@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.answering import compiler as answer_compiler
-from ..state import NodeResult, route_from_graph_state, state_value
+from ..state import NodeResult, record_unknown_cause, route_from_graph_state, state_value
 
 
 def _final_answer_from_compiler_artifact(compiler_artifact: Dict[str, Any]) -> str:
@@ -86,6 +86,15 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         return {
             "final_response": final_response,
             "structured_result": structured_result,
+            "solve_state": (
+                record_unknown_cause(
+                    state_value(state, "solve_state", {}) or {},
+                    "verified_conclusions_not_compilable",
+                    detail="The verified conclusion set did not compile to an answer.",
+                )
+                if final_response == "UNKNOWN"
+                else state_value(state, "solve_state", {}) or {}
+            ),
             "trace": [finalize_event],
         }
 
@@ -127,6 +136,15 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         return {
             "final_response": final_answer,
             "structured_result": structured_result,
+            "solve_state": (
+                record_unknown_cause(
+                    state_value(state, "solve_state", {}) or {},
+                    "no_verified_result",
+                    detail="No verified conclusion or usable answer candidate remained.",
+                )
+                if final_answer == "UNKNOWN"
+                else state_value(state, "solve_state", {}) or {}
+            ),
             "trace": [
                 {
                     "step": "finalize",
@@ -159,6 +177,15 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     compiled_answer = _final_answer_from_compiler_artifact(compiler_artifact)
     final_answer = compiled_answer if allow_best_effort and compiled_answer != "UNKNOWN" else "UNKNOWN"
     final_response = final_answer
+    final_solve_state = (
+        record_unknown_cause(
+            state_value(state, "solve_state", {}) or {},
+            "recovery_budget_exhausted_or_unverified",
+            detail="Finalization did not have a verified submission path.",
+        )
+        if final_response == "UNKNOWN"
+        else state_value(state, "solve_state", {}) or {}
+    )
     structured_result = {
         "final_answer": final_answer,
         "answer": final_response,
@@ -188,6 +215,7 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     return {
         "final_response": final_response,
         "structured_result": structured_result,
+        "solve_state": final_solve_state,
         "trace": [finalize_event],
     }
 

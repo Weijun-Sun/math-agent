@@ -37,6 +37,7 @@ def fallback_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             prompt,
             temperature=min(0.2, float(agent.config.policy_temperature)),
             max_tokens=max(4096, int(agent.config.fallback_max_tokens)),
+            thinking_mode=bool(getattr(agent.config, "reason_thinking_mode", False)),
             tools=control_tools.control_tool_schemas(["submit_answer"]),
         )
         artifact = _parse_fallback_model_response(response, route)

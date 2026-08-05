@@ -307,6 +307,85 @@ def cayley_tree_count(n: int) -> int:
         raise ValueError("n must be positive")
     return 1 if n <= 2 else n ** (n - 2)
 
+
+def graph_spanning_tree_count(
+    vertex_count: int,
+    removed_edge: Sequence[Any] | None = None,
+    removed_edges: Sequence[Sequence[Any]] | None = None,
+) -> dict[str, Any]:
+    """Description:
+    Return an exact Matrix-Tree report for K_n with deleted edges.
+
+    The function is deterministic and returns matrices and consistency checks
+    needed by a verifier, rather than only the final determinant.
+
+    Args:
+        vertex_count: The positive number of labeled vertices in K_n.
+        removed_edge: Optional single 1-based edge [u, v] to delete.
+        removed_edges: Optional list of 1-based edges [[u, v], ...] to delete.
+
+    Returns:
+        An exact JSON-serializable Matrix-Tree report.
+
+    Conditions:
+        vertex_count is positive and removed edges use distinct 1-based vertex pairs.
+    """
+
+    n = int(vertex_count)
+    if n < 1:
+        raise ValueError("vertex_count must be positive")
+    edge_values: list[Any] = []
+    if removed_edges is not None:
+        edge_values.extend(list(removed_edges))
+    elif removed_edge is not None:
+        # Accept the older singular field and the convenient [[a,b], ...]
+        # shape used by graph problem inputs.
+        values = list(removed_edge)
+        edge_values = values if values and isinstance(values[0], (list, tuple)) else [values]
+
+    deleted: list[tuple[int, int]] = []
+    for edge in edge_values:
+        if len(edge) != 2:
+            raise ValueError("each removed edge must contain exactly two vertices")
+        a, b = int(edge[0]), int(edge[1])
+        if not (1 <= a <= n and 1 <= b <= n and a != b):
+            raise ValueError("removed_edge must be two distinct 1-based vertices")
+        normalized = (a, b) if a < b else (b, a)
+        if normalized not in deleted:
+            deleted.append(normalized)
+
+    adjacency = [[0 if i == j else 1 for j in range(n)] for i in range(n)]
+    for a, b in deleted:
+        a, b = a - 1, b - 1
+        adjacency[a][b] = 0
+        adjacency[b][a] = 0
+    degrees = [sum(row) for row in adjacency]
+    laplacian = [
+        [degrees[i] if i == j else -adjacency[i][j] for j in range(n)]
+        for i in range(n)
+    ]
+    minor = [row[:-1] for row in laplacian[:-1]]
+    determinant = int(sympy.Matrix(minor).det())
+    return {
+        "vertex_count": n,
+        "removed_edges": [list(edge) for edge in deleted],
+        "adjacency_matrix": adjacency,
+        "degrees": degrees,
+        "laplacian_matrix": laplacian,
+        "principal_minor": minor,
+        "spanning_tree_count": determinant,
+        "checks": {
+            "adjacency_symmetric": adjacency == [list(column) for column in zip(*adjacency)],
+            "zero_diagonal": all(adjacency[i][i] == 0 for i in range(n)),
+            "laplacian_is_D_minus_A": all(
+                laplacian[i][j] == (degrees[i] if i == j else 0) - adjacency[i][j]
+                for i in range(n) for j in range(n)
+            ),
+            "laplacian_row_sums_zero": all(sum(row) == 0 for row in laplacian),
+            "determinant_is_integer": isinstance(determinant, int),
+        },
+    }
+
 def fibonacci_number(n: int) -> int:
     """Description:
     Use when the exact nth Fibonacci number is required under the convention F_0 = 0 and F_1 = 1. Do not use a different indexing convention.
@@ -359,6 +438,7 @@ __all__ = [
     "shortest_path_unweighted",
     "euler_planar_edge_bound",
     "cayley_tree_count",
+    "graph_spanning_tree_count",
     "fibonacci_number",
     "recurrence_linear_first_order",
 ]

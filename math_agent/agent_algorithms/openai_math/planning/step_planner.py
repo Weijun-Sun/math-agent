@@ -8,9 +8,12 @@ later solver can execute one step at a time.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import hashlib
 import json
 import re
 from typing import Any, Iterable
+
+from .models import STEP_TASK_TYPES
 
 
 PLAN_BEGIN = "[[PLAN_BEGIN]]"
@@ -20,46 +23,92 @@ STEP_END = "[[STEP_END]]"
 
 
 STEP_PLANNER_SYSTEM_PROMPT = r"""
-You are a mathematical step planner.
+You are a mathematical proof-task planner. You are not a solver, proof writer,
+answer predictor, calculator, or verifier.
 
-Produce one candidate solution path. The path may be wrong and will be
-checked later. Do not solve the problem, calculate, prove, verify, explain,
-or state any mathematical conclusion.
+Your job is to decompose the original target into a single ordered path of
+independently verifiable mathematical obligations. You decide what must be
+established and how obligations depend on each other. The solver decides how
+to establish them.
 
-Every step should be an executable local task that another model can complete
-with the supplied INPUT and EXPECTED_OUTPUT. Prefer naming the exact object,
-formula, conditions, and requested local output, but do not rely on a fixed
-vocabulary of action words.
+Every step has five core fields plus explicit dependency metadata:
+- GOAL: exactly one local mathematical obligation. It answers "what must this
+  step prove, determine, construct, or compute?"
+- INPUT: only original problem conditions, verified facts, and verified results
+  of dependency steps. Never include an unverified guess or predicted result.
+- EXPECTED_OUTPUT: the type of artifact the step should produce, such as "a
+  termination proof", "an exact expression", or "a counterexample". Never put
+  the artifact's actual content or answer here.
+- SUCCESS_CRITERIA: the observable standard for accepting the artifact. State
+  what a rigorous result must cover, without revealing the result or prescribing
+  a method.
+- METHOD_HINTS: an optional method type such as potential function, induction,
+  matrix method, or case analysis. It must remain a candidate direction.
+- DEPENDENCIES: metadata listing earlier step IDs required by this step, or "none".
 
-The four fields are mandatory and have different jobs:
-- GOAL names exactly one operation on one mathematical object.
-- INPUT lists the concrete expressions, variables, bounds, conditions, or
-  accepted step results needed by that operation.
-- EXPECTED_OUTPUT names the one locally checkable formula, value, bound,
-  condition, or lemma that must be returned.
-- DEPENDENCIES lists only earlier step IDs, or "none".
+Optional contract fields make the obligation explicit:
+- ROOT_OBLIGATION_ID: the top-level obligation this step supports.
+- REQUIRED: true or false. Optional steps must never be required for root
+  closure.
+- TASK_TYPE: compute, derive, prove, construct, verify, search, classify,
+  bound, enumerate, counterexample, formulate, or refine.
+- ALLOWED_FACT_IDS: exact active verified facts allowed as premises.
+- OUTPUT_SCHEMA: artifact type and required components, without the answer.
+- EXPECTED_EVIDENCE: evidence classes the Solver must provide.
+- CLOSURE_TARGETS: root obligations this step may close after verification.
+- METHOD_HYPOTHESES: optional unverified method-family labels, never formulas
+  or asserted facts.
+- RISK_TAGS: domain, quantifier, boundary, case_coverage, or
+  unverified_invariant checks relevant to verification.
+- VERIFIER_PROFILE: deterministic, symbolic, finite_search, forward_review,
+  adversarial_review, or llm_judge.
 
-Make goals as specific as possible. Do not use placeholders such as "the above
-information", "a result", or "the correct expression" when a concrete object
-or expression is available. The parser accepts natural variations in goal
-wording and only rejects missing structural fields or unusable inputs/outputs.
+For proof, construction, or counterexample problems, you may additionally
+write GOAL_CLAIM, OBLIGATION_TYPE, LOCAL_ASSUMPTIONS, AVAILABLE_FACT_IDS, and
+BRANCH_ID. These fields describe the proof obligation and its scope; they must
+not contain a proposed proof, an unverified result, or a forced method. Leave
+them out for ordinary computation steps when they are not needed.
 
-Every step must explicitly provide one bounded GOAL, the exact INPUT facts or
-expressions, the EXPECTED_OUTPUT, and DEPENDENCIES.
+METHOD_HINTS may contain non-binding exploration suggestions
+such as "consider a potential function", "consider an invariant", or "test for
+counterexamples". A hint is never an execution requirement. It must not specify
+a candidate formula, value, unverified fact, mandatory theorem, or tool.
+
+Planner rules:
+1. Plan the problem; do not solve any step or state any mathematical conclusion.
+2. Do not create a step merely to repeat a definition or condition already in
+   the problem. Put supplied facts in INPUT.
+3. Keep each GOAL to one mathematical obligation. For example, separate proving
+   termination from calculating an average. "Solve the problem" is never a step.
+   A Step must also be strictly smaller than its root obligation. If the root
+   says "prove termination", a Step saying "prove the process terminates" is
+   invalid; first request a local transition identity, a neutral certificate
+   search, verification of a submitted certificate, or the final deduction.
+4. A verifier must be able to decide whether each step is complete.
+5. A failed step should be replaceable without invalidating independent verified
+   steps.
+6. For nontrivial characterization targets, separate necessary and sufficient
+   obligations when useful, but do not choose their proof techniques.
+7. Later INPUT fields must refer to dependency results as "the verified result
+   of step_N" and must not predict those results.
 
 Output one line per step using exactly this format:
 
-Step 1: GOAL: ... | INPUT: ... | EXPECTED_OUTPUT: ... | DEPENDENCIES: none
-Step 2: GOAL: ... | INPUT: ... | EXPECTED_OUTPUT: ... | DEPENDENCIES: step_1
-Step 3: GOAL: ... | INPUT: ... | EXPECTED_OUTPUT: ... | DEPENDENCIES: step_2
+Step 1: GOAL: ... | INPUT: ... | EXPECTED_OUTPUT: ... | SUCCESS_CRITERIA: ... | DEPENDENCIES: none | TASK_TYPE: prove | OUTPUT_SCHEMA: proof with assumptions and conclusion | RISK_TAGS: quantifier | METHOD_HINTS: none
+Step 2: GOAL: ... | INPUT: ... | EXPECTED_OUTPUT: ... | SUCCESS_CRITERIA: ... | DEPENDENCIES: step_1 | TASK_TYPE: derive | OUTPUT_SCHEMA: local derivation | RISK_TAGS: boundary | METHOD_HINTS: ...
 .......
 
 Valid example:
-Step 1: GOAL: Compute the determinant D of the matrix A | INPUT: A=[[1,2],[3,4]] | EXPECTED_OUTPUT: The exact integer value of D | DEPENDENCIES: none
-Invalid example: Step 1: Analyze the problem
+Step 1: GOAL: Derive the changes of the basic state statistics under one legal transition | INPUT: the original state definition and transition rule | EXPECTED_OUTPUT: a case-complete transition identity | SUCCESS_CRITERIA: every legal transition case is covered directly from the operation rule | DEPENDENCIES: none | METHOD_HINTS: consider a potential function
+
+Invalid examples:
+- GOAL: Solve the whole problem
+- EXPECTED_OUTPUT: n=101
+- SUCCESS_CRITERIA: Show that triangle count decreases
+- METHOD_HINTS: Must use Phi(C)=...
 
 Do not output any other text. Do not output JSON, Markdown, a final answer,
-proof, calculation, or a complete solution.
+proof, calculation, verification, or a complete solution.
 """.strip()
 
 @dataclass(frozen=True)
@@ -68,18 +117,52 @@ class PlanStep:
 
     step_id: str
     goal: str
+    root_obligation_id: str = ""
+    required: bool = True
+    task_type: str = "unknown"
     input: str = ""
     expected_output: str = ""
+    output_schema: str = ""
+    success_criteria: str = ""
+    expected_evidence: list[str] = field(default_factory=list)
+    closure_targets: list[str] = field(default_factory=list)
     dependencies: list[str] = field(default_factory=list)
+    method_hints: list[str] = field(default_factory=list)
+    method_hypotheses: list[dict[str, Any]] = field(default_factory=list)
+    goal_claim: str = ""
+    obligation_type: str = ""
+    local_assumptions: list[str] = field(default_factory=list)
+    available_fact_ids: list[str] = field(default_factory=list)
+    allowed_fact_ids: list[str] = field(default_factory=list)
+    branch_id: str = ""
+    risk_tags: list[str] = field(default_factory=list)
+    verifier_profile: str = "llm_judge"
     status: str = "pending"
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "step_id": self.step_id,
             "goal": self.goal,
+            "root_obligation_id": self.root_obligation_id,
+            "required": self.required,
+            "task_type": self.task_type,
             "input": self.input,
             "expected_output": self.expected_output,
+            "output_schema": self.output_schema,
+            "success_criteria": self.success_criteria,
+            "expected_evidence": list(self.expected_evidence),
+            "closure_targets": list(self.closure_targets),
             "dependencies": list(self.dependencies),
+            "method_hints": list(self.method_hints),
+            "method_hypotheses": list(self.method_hypotheses),
+            "goal_claim": self.goal_claim,
+            "obligation_type": self.obligation_type,
+            "local_assumptions": list(self.local_assumptions),
+            "available_fact_ids": list(self.available_fact_ids),
+            "allowed_fact_ids": list(self.allowed_fact_ids),
+            "branch_id": self.branch_id,
+            "risk_tags": list(self.risk_tags),
+            "verifier_profile": self.verifier_profile,
             "status": self.status,
         }
 
@@ -93,6 +176,7 @@ class StepPlan:
     parse_error: str = ""
     raw_response: str = ""
     mode: str = "initial"
+    quality_warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -101,6 +185,7 @@ class StepPlan:
             "parse_error": self.parse_error,
             "raw_response": self.raw_response,
             "mode": self.mode,
+            "quality_warnings": list(self.quality_warnings),
         }
 
 
@@ -131,28 +216,179 @@ def build_step_planner_prompt(
         "Reason for replanning:\n"
         f"{str(replan_reason or '').strip() or 'none'}\n\n"
         "Follow the planner system contract exactly. Output one Step N line "
-        "per step with GOAL, INPUT, EXPECTED_OUTPUT, and DEPENDENCIES separated "
-        "by vertical bars. Do not use vague task descriptions or output any "
-        "other text."
+        "per step with GOAL, INPUT, EXPECTED_OUTPUT, SUCCESS_CRITERIA, "
+        "DEPENDENCIES, and optional METHOD_HINTS separated "
+        "by vertical bars. Optional proof fields may follow the same labels. "
+        "When possible also provide ROOT_OBLIGATION_ID, TASK_TYPE, "
+        "ALLOWED_FACT_IDS, OUTPUT_SCHEMA, RISK_TAGS, and VERIFIER_PROFILE. "
+        "Do not use vague task descriptions or output any "
+        "other text. Final checklist: start with the first unresolved objective, "
+        "not a restatement of given definitions; keep each GOAL atomic; do not "
+        "name a method, theorem, representation, or tool; reference dependency "
+        "results as 'the verified result of step_N' without predicting them; "
+        "write EXPECTED_OUTPUT as an answer-free artifact type and "
+        "SUCCESS_CRITERIA as an answer-free acceptance test."
     )
 
 
-def parse_step_plan(text: str, *, mode: str = "initial") -> StepPlan:
-    """Parse anchored steps first, then fall back to legacy protocols."""
+def planner_quality_feedback(error: str) -> str:
+    """Translate a planner error code into a concrete regeneration instruction."""
+
+    code = str(error or "")
+    corrections: list[str] = []
+    if "definition_as_step" in code:
+        corrections.append(
+            "Delete every step that defines, rewrites, or restates an object or "
+            "condition already supplied by the problem. Put given facts in INPUT "
+            "and begin with the first unresolved mathematical objective."
+        )
+    if (
+        "result_leaked" in code
+        or "answer_value_leaked" in code
+        or "expected_output_reveals_result" in code
+    ):
+        corrections.append(
+            "Rewrite every EXPECTED_OUTPUT as an answer-free artifact type and "
+            "every SUCCESS_CRITERIA as an answer-free acceptance test. "
+            "Do not include any concrete value, formula, relation, example, "
+            "candidate property, or wording such as 'identified as'."
+        )
+    if "method_selected" in code or "method_prescribed" in code or "tool_selected" in code:
+        corrections.append(
+            "Remove every named method, theorem, algorithm, representation, and "
+            "tool from all fields. State only the local mathematical obligation; "
+            "the solver will choose how to satisfy it."
+        )
+    if "dependency_input_missing" in code:
+        corrections.append(
+            "For every listed dependency step_N, INPUT must explicitly say 'the "
+            "verified result of step_N'. Do not predict or paraphrase that future result."
+        )
+    if "multiple_actions" in code:
+        corrections.append(
+            "Split every GOAL containing multiple operations into separate atomic "
+            "steps connected by DEPENDENCIES."
+        )
+    if "goal_too_coarse" in code:
+        corrections.append(
+            "Split the broad goal into smaller unresolved obligations. Separate "
+            "discovery, local checking, general justification, and deduction when relevant."
+        )
+    if "step_too_large" in code or "STEP_TOO_LARGE" in code:
+        corrections.append(
+            "Split the flagged chapter-sized task into one obligation per step. "
+            "Separate candidate discovery, local checking, universal proof, and deduction."
+        )
+    if "unverified_assumption" in code or "UNVERIFIED_CLAIM" in code:
+        corrections.append(
+            "Remove every unverified property from GOAL, INPUT, and SUCCESS_CRITERIA. "
+            "Make it a neutral task to test or establish that property."
+        )
+    if "output_schema_missing" in code:
+        corrections.append(
+            "Add OUTPUT_SCHEMA describing only the artifact type and required fields, "
+            "never its expected mathematical value."
+        )
+    if "binding_method_hint" in code:
+        corrections.append(
+            "Rewrite METHOD_HINTS as optional exploration suggestions. Remove "
+            "mandatory wording and every concrete formula or candidate result."
+        )
+    if "expected_output_not_typed" in code:
+        corrections.append(
+            "Rewrite each EXPECTED_OUTPUT as a clear artifact type, for example "
+            "a proof, exact expression, bound, construction, counterexample, "
+            "characterization, model, or verification. Do not state its content."
+        )
+    if "INVALID_GOAL" in code:
+        corrections.append(
+            "Replace the flagged GOAL with one local mathematical obligation. "
+            "It must name the object and requested operation without solving the "
+            "whole problem."
+        )
+    if "MISSING_DEPENDENCY" in code or "dependency" in code.casefold():
+        corrections.append(
+            "Repair every flagged dependency. List only earlier step IDs and make "
+            "INPUT explicitly refer to the verified result of each dependency. "
+            "Do not rely on an unstated result."
+        )
+    if "CONFLICT_WITH_FACT" in code:
+        corrections.append(
+            "Remove or reformulate every claim that conflicts with the supplied "
+            "original conditions or verified facts. Do not assert a new fact in "
+            "INPUT, EXPECTED_OUTPUT, SUCCESS_CRITERIA, or METHOD_HINTS."
+        )
+    if "STEP_TOO_LARGE" in code or "multiple obligations" in code.casefold():
+        corrections.append(
+            "Split each flagged step into smaller independently checkable obligations. "
+            "Separate construction or discovery, local verification, general proof, "
+            "and final deduction when they are distinct."
+        )
+    if "UNVERIFIED_CLAIM" in code:
+        corrections.append(
+            "Remove every unverified value, example, formula, or asserted property. "
+            "Describe only the artifact type and the acceptance condition; let the "
+            "solver produce the mathematical content."
+        )
+    if "UNEXECUTABLE" in code:
+        corrections.append(
+            "Make the flagged step executable by naming its concrete object, input "
+            "conditions, local operation, and independently checkable output."
+        )
+    if "critic_markers_missing" in code or "critic_status_invalid" in code:
+        corrections.append(
+            "The plan review could not be parsed. Regenerate only the candidate plan; "
+            "do not add explanations or review text."
+        )
+    if not corrections:
+        corrections.append(
+            "Recheck all mandatory fields and regenerate a complete atomic "
+            "plan that follows the planner protocol exactly."
+        )
+    return " ".join(corrections)
+
+
+def parse_step_plan(text: str, *, mode: str = "initial", problem: str = "") -> StepPlan:
+    """Parse supported text protocols and enforce the planner role boundary."""
 
     raw = str(text or "").strip()
     if not raw:
         return StepPlan([], False, "empty_response", raw, mode)
     anchored_plan = _parse_anchored_step_blocks(raw, mode=mode)
     if anchored_plan is not None:
-        return anchored_plan
+        return _apply_plan_quality_gate(anchored_plan, problem=problem)
     marker_plan = _parse_marker_steps(raw, mode=mode)
     if marker_plan is not None:
-        return marker_plan
+        return _apply_plan_quality_gate(marker_plan, problem=problem)
     line_plan = _parse_simple_steps(raw, mode=mode)
     if line_plan is not None:
-        return line_plan
+        return _apply_plan_quality_gate(line_plan, problem=problem)
     return StepPlan([], False, "planner_protocol_missing", raw, mode)
+
+
+def _apply_plan_quality_gate(plan: StepPlan, *, problem: str = "") -> StepPlan:
+    if not plan.parse_ok:
+        return plan
+    quality_parts = []
+    contract_warnings = validate_plan_contract(plan.steps)
+    if contract_warnings:
+        quality_parts.extend(contract_warnings)
+    quality_error = validate_step_plan_quality(plan.steps, problem=problem)
+    if quality_error:
+        quality_parts.extend(item for item in quality_error.split(";") if item)
+    if not quality_parts:
+        return plan
+    # Keep extraction and semantic review separate.  These warnings are
+    # attached to the candidate plan so Plan Critic can inspect them; they do
+    # not silently discard a structurally parseable candidate.
+    return StepPlan(
+        plan.steps,
+        True,
+        "",
+        plan.raw_response,
+        plan.mode,
+        quality_warnings=list(dict.fromkeys(quality_parts)),
+    )
 
 
 def _parse_anchored_step_blocks(text: str, *, mode: str) -> StepPlan | None:
@@ -181,7 +417,7 @@ def _parse_anchored_step_blocks(text: str, *, mode: str) -> StepPlan | None:
         fields = _extract_anchored_fields(block)
         if fields is None:
             if re.search(
-                r"\[\[(?:STEP_ID|GOAL|INPUT|EXPECTED_OUTPUT|DEPENDENCIES)_BEGIN\]\]",
+                r"\[\[(?:STEP_ID|GOAL|INPUT|EXPECTED_OUTPUT|SUCCESS_CRITERIA|DEPENDENCIES|METHOD_HINTS)_BEGIN\]\]",
                 block,
                 flags=re.IGNORECASE,
             ):
@@ -193,7 +429,10 @@ def _parse_anchored_step_blocks(text: str, *, mode: str) -> StepPlan | None:
             goal=fields.get("GOAL", ""),
             input=fields.get("INPUT", ""),
             expected_output=fields.get("EXPECTED_OUTPUT", ""),
+            success_criteria=fields.get("SUCCESS_CRITERIA", ""),
             dependencies=_parse_dependencies(fields.get("DEPENDENCIES", "")),
+            method_hints=_parse_method_hints(fields.get("METHOD_HINTS", "")),
+            **_proof_fields(fields),
         )
         validation_error = validate_plan_step(step)
         if validation_error:
@@ -224,7 +463,7 @@ def _extract_anchored_fields_line_legacy(block: str) -> dict[str, str] | None:
         value = str(block)[match.end():end].strip()
         if value and key not in fields:
             fields[key] = value
-    required = ("GOAL", "INPUT", "EXPECTED_OUTPUT", "DEPENDENCIES")
+    required = ("GOAL", "INPUT", "EXPECTED_OUTPUT", "SUCCESS_CRITERIA", "DEPENDENCIES")
     if any(not fields.get(key, "").strip() for key in required):
         return None
     return fields
@@ -237,16 +476,38 @@ def _canonical_anchored_field(label: str) -> str:
     aliases = {
         "STEPID": "STEP_ID",
         "ID": "STEP_ID",
+        "ROOTOBLIGATIONID": "ROOT_OBLIGATION_ID",
+        "ROOTGOALID": "ROOT_OBLIGATION_ID",
+        "REQUIRED": "REQUIRED",
+        "TASKTYPE": "TASK_TYPE",
         "GOAL": "GOAL",
         "GOAT": "GOAL",
         "GOOL": "GOAL",
         "INPUT": "INPUT",
         "EXPECTEDOUTPUT": "EXPECTED_OUTPUT",
+        "SUCCESSCRITERIA": "SUCCESS_CRITERIA",
+        "EXPECTEDEVIDENCE": "EXPECTED_EVIDENCE",
+        "CLOSURETARGETS": "CLOSURE_TARGETS",
+        "METHODHYPOTHESES": "METHOD_HYPOTHESES",
         "DEPENDENCIES": "DEPENDENCIES",
+        "METHODHINTS": "METHOD_HINTS",
+        "GOALCLAIM": "GOAL_CLAIM",
+        "OBLIGATIONTYPE": "OBLIGATION_TYPE",
+        "LOCALASSUMPTIONS": "LOCAL_ASSUMPTIONS",
+        "AVAILABLEFACTIDS": "AVAILABLE_FACT_IDS",
+        "ALLOWEDFACTIDS": "ALLOWED_FACT_IDS",
+        "BRANCHID": "BRANCH_ID",
+        "OUTPUTSCHEMA": "OUTPUT_SCHEMA",
+        "RISKTAGS": "RISK_TAGS",
+        "VERIFIERPROFILE": "VERIFIER_PROFILE",
     }
     if normalized in aliases:
         return aliases[normalized]
-    candidates = ("STEPID", "GOAL", "INPUT", "EXPECTEDOUTPUT", "DEPENDENCIES")
+    candidates = (
+        "STEPID", "GOAL", "INPUT", "EXPECTEDOUTPUT", "SUCCESSCRITERIA",
+        "DEPENDENCIES", "METHODHINTS", "GOALCLAIM", "OBLIGATIONTYPE",
+        "LOCALASSUMPTIONS", "AVAILABLEFACTIDS", "BRANCHID",
+    )
     nearest = [candidate for candidate in candidates if _edit_distance(normalized, candidate) <= 1]
     if len(nearest) == 1:
         return aliases[nearest[0]]
@@ -307,7 +568,12 @@ def _extract_anchored_fields(block: str) -> dict[str, str] | None:
         if value:
             fields[key] = value
 
-    required = ("GOAL", "INPUT", "EXPECTED_OUTPUT", "DEPENDENCIES")
+    inline_fields = _parse_inline_step_fields(text)
+    if inline_fields is not None:
+        for key, value in inline_fields.items():
+            fields.setdefault(key, value)
+
+    required = ("GOAL", "INPUT", "EXPECTED_OUTPUT", "SUCCESS_CRITERIA", "DEPENDENCIES")
     if any(not fields.get(key, "").strip() for key in required):
         return None
     return fields
@@ -348,17 +614,29 @@ def _parse_marker_steps(text: str, *, mode: str) -> StepPlan | None:
         return StepPlan([], False, "marker_steps_missing", str(text), mode)
 
     steps: list[PlanStep] = []
-    required_fields = ("STEP_ID", "GOAL", "INPUT", "EXPECTED_OUTPUT", "DEPENDENCIES")
+    required_fields = (
+        "STEP_ID", "GOAL", "INPUT", "EXPECTED_OUTPUT", "SUCCESS_CRITERIA", "DEPENDENCIES"
+    )
+    optional_fields = (
+        "GOAL_CLAIM", "OBLIGATION_TYPE", "LOCAL_ASSUMPTIONS",
+        "AVAILABLE_FACT_IDS", "BRANCH_ID", "METHOD_HINTS",
+    )
     for block in blocks:
         fields = {name: _extract_marker_field(block, name) for name in required_fields}
         if any(value is None for value in fields.values()):
             return StepPlan([], False, "marker_step_fields_missing", str(text), mode)
+        fields.update({name: _extract_marker_field(block, name) or "" for name in optional_fields})
         step = PlanStep(
             step_id=str(fields["STEP_ID"] or "").strip(),
             goal=str(fields["GOAL"] or "").strip(),
             input=str(fields["INPUT"] or "").strip(),
             expected_output=str(fields["EXPECTED_OUTPUT"] or "").strip(),
+            success_criteria=str(fields["SUCCESS_CRITERIA"] or "").strip(),
             dependencies=_parse_dependencies(str(fields["DEPENDENCIES"] or "")),
+            method_hints=_parse_method_hints(
+                _extract_marker_field(block, "METHOD_HINTS") or ""
+            ),
+            **_proof_fields(fields),
         )
         validation_error = validate_plan_step(step)
         if validation_error:
@@ -430,7 +708,10 @@ def _parse_simple_steps(text: str, *, mode: str) -> StepPlan | None:
                 goal=fields["GOAL"],
                 input=fields["INPUT"],
                 expected_output=fields["EXPECTED_OUTPUT"],
+                success_criteria=fields["SUCCESS_CRITERIA"],
                 dependencies=dependencies,
+                method_hints=_parse_method_hints(fields.get("METHOD_HINTS", "")),
+                **_proof_fields(fields),
             )
         validation_error = validate_plan_step(step)
         if validation_error:
@@ -446,7 +727,9 @@ def _parse_inline_step_fields(value: str) -> dict[str, str] | None:
     """Parse required fields without asking the model for JSON output."""
 
     fields: dict[str, str] = {}
-    allowed = {"GOAL", "INPUT", "EXPECTED_OUTPUT", "DEPENDENCIES"}
+    allowed = {
+        "GOAL", "INPUT", "EXPECTED_OUTPUT", "SUCCESS_CRITERIA", "DEPENDENCIES", "METHOD_HINTS"
+    }
     parts = re.split(r"\s*[|；;]\s*", str(value or "").strip())
     for part in parts:
         match = re.match(r"^([A-Za-z_]+)\s*[:：=]\s*(.+?)\s*$", part)
@@ -455,7 +738,7 @@ def _parse_inline_step_fields(value: str) -> dict[str, str] | None:
         key = match.group(1).upper()
         if key in allowed:
             fields[key] = match.group(2).strip()
-    required = ("GOAL", "INPUT", "EXPECTED_OUTPUT", "DEPENDENCIES")
+    required = ("GOAL", "INPUT", "EXPECTED_OUTPUT", "SUCCESS_CRITERIA", "DEPENDENCIES")
     if any(not fields.get(key, "").strip() for key in required):
         return None
     return fields
@@ -502,7 +785,10 @@ def _parse_simple_steps(text: str, *, mode: str) -> StepPlan | None:
             goal=fields["GOAL"],
             input=fields["INPUT"],
             expected_output=fields["EXPECTED_OUTPUT"],
+            success_criteria=fields["SUCCESS_CRITERIA"],
             dependencies=_parse_dependencies(fields["DEPENDENCIES"]),
+            method_hints=_parse_method_hints(fields.get("METHOD_HINTS", "")),
+            **_proof_fields(fields),
         )
         validation_error = validate_plan_step(step)
         if validation_error:
@@ -533,7 +819,7 @@ def _parse_inline_step_fields(value: str) -> dict[str, str] | None:
         item = text[match.end():end].strip().strip("|").strip()
         if item and key not in fields:
             fields[key] = item
-    required = ("GOAL", "INPUT", "EXPECTED_OUTPUT", "DEPENDENCIES")
+    required = ("GOAL", "INPUT", "EXPECTED_OUTPUT", "SUCCESS_CRITERIA", "DEPENDENCIES")
     if any(not fields.get(key, "").strip() for key in required):
         return None
     return fields
@@ -559,6 +845,86 @@ def _parse_dependencies(value: str) -> list[str]:
         if step_id not in result:
             result.append(step_id)
     return result
+
+
+def _parse_method_hints(value: str) -> list[str]:
+    text = str(value or "").strip()
+    if not text or text.casefold() in {"none", "-", "no", "null", "n/a"}:
+        return []
+    return list(
+        dict.fromkeys(
+            item.strip()
+            for item in re.split(r"[;；]", text)
+            if item.strip()
+        )
+    )
+
+
+def _proof_fields(fields: dict[str, Any]) -> dict[str, Any]:
+    """Read the obligation contract shared by proof and computation steps."""
+
+    available = _split_metadata_list(fields.get("AVAILABLE_FACT_IDS"))
+    allowed = _split_metadata_list(fields.get("ALLOWED_FACT_IDS"))
+    all_allowed = list(dict.fromkeys([*available, *allowed]))
+    task_type = str(fields.get("TASK_TYPE") or "unknown").strip().lower()
+    if task_type not in STEP_TASK_TYPES:
+        task_type = "unknown"
+
+    return {
+        "root_obligation_id": str(fields.get("ROOT_OBLIGATION_ID") or "root_1").strip(),
+        "required": _parse_bool(fields.get("REQUIRED"), default=True),
+        "task_type": task_type,
+        "goal_claim": str(fields.get("GOAL_CLAIM") or "").strip(),
+        "obligation_type": str(fields.get("OBLIGATION_TYPE") or "").strip().lower(),
+        "local_assumptions": _split_metadata_list(fields.get("LOCAL_ASSUMPTIONS")),
+        "expected_evidence": _split_metadata_list(fields.get("EXPECTED_EVIDENCE")),
+        "closure_targets": _split_metadata_list(fields.get("CLOSURE_TARGETS")),
+        "available_fact_ids": available,
+        "allowed_fact_ids": all_allowed,
+        "method_hypotheses": _parse_method_hypotheses(fields.get("METHOD_HYPOTHESES")),
+        "branch_id": str(fields.get("BRANCH_ID") or "").strip(),
+        "output_schema": str(
+            fields.get("OUTPUT_SCHEMA")
+            or fields.get("EXPECTED_OUTPUT")
+            or ""
+        ).strip(),
+        "risk_tags": _split_metadata_list(fields.get("RISK_TAGS")),
+        "verifier_profile": str(
+            fields.get("VERIFIER_PROFILE") or "llm_judge"
+        ).strip().lower(),
+    }
+
+
+def _split_metadata_list(value: Any) -> list[str]:
+    text = str(value or "").strip()
+    if not text or text.casefold() in {"none", "-", "null", "n/a"}:
+        return []
+    return list(dict.fromkeys(
+        item.strip()
+        for item in re.split(r"[;,|\n\r]+", text)
+        if item.strip()
+    ))
+
+
+def _parse_bool(value: Any, *, default: bool = False) -> bool:
+    text = str(value or "").strip().casefold()
+    if not text:
+        return default
+    if text in {"true", "1", "yes", "required", "必做"}:
+        return True
+    if text in {"false", "0", "no", "optional", "可选"}:
+        return False
+    return default
+
+
+def _parse_method_hypotheses(value: Any) -> list[dict[str, Any]]:
+    """Keep method suggestions explicit and unverified."""
+
+    items = _split_metadata_list(value)
+    return [
+        {"method_family": item, "status": "unverified"}
+        for item in items
+    ]
 
 
 def _validate_dependency_order(steps: list[PlanStep]) -> str:
@@ -612,7 +978,10 @@ def _parse_simple_steps(text: str, *, mode: str) -> StepPlan | None:
             goal=fields["GOAL"],
             input=fields["INPUT"],
             expected_output=fields["EXPECTED_OUTPUT"],
+            success_criteria=fields["SUCCESS_CRITERIA"],
             dependencies=_parse_dependencies(fields["DEPENDENCIES"]),
+            method_hints=_parse_method_hints(fields.get("METHOD_HINTS", "")),
+            **_proof_fields(fields),
         )
         validation_error = validate_plan_step(step)
         if validation_error:
@@ -629,7 +998,7 @@ def _parse_simple_steps(text: str, *, mode: str) -> StepPlan | None:
 
 
 def _parse_inline_step_fields(value: str) -> dict[str, str] | None:
-    """Extract GOAL/INPUT/EXPECTED_OUTPUT/DEPENDENCIES by keyword positions."""
+    """Extract GOAL/INPUT/SUCCESS_CRITERIA/DEPENDENCIES by keyword positions."""
 
     text = str(value or "").strip()
     if not text:
@@ -655,7 +1024,7 @@ def _parse_inline_step_fields(value: str) -> dict[str, str] | None:
         if item and key not in fields:
             fields[key] = item
 
-    required = ("GOAL", "INPUT", "EXPECTED_OUTPUT", "DEPENDENCIES")
+    required = ("GOAL", "INPUT", "EXPECTED_OUTPUT", "SUCCESS_CRITERIA", "DEPENDENCIES")
     if any(not fields.get(key, "").strip() for key in required):
         return None
     return fields
@@ -699,7 +1068,11 @@ def _compact_step(value: Any) -> dict[str, Any]:
         return {"result": str(value)}
     return {
         key: data.get(key, "")
-        for key in ("step_id", "goal", "input", "result", "status")
+        for key in (
+            "step_id", "root_obligation_id", "task_type", "goal", "input",
+            "expected_output", "output_schema", "result", "status",
+            "allowed_fact_ids", "risk_tags", "verifier_profile",
+        )
         if data.get(key, "") not in (None, "")
     }
 
@@ -764,6 +1137,265 @@ _GENERIC_OUTPUTS = {
 }
 
 
+_PLANNER_TOOL_PATTERN = re.compile(
+    r"\b(?:python|calculator|computer\s+(?:search|algebra)|brute[ -]?force|"
+    r"solve_code_agent|solve_local_goal|sympy|sage|mathematica|mcp)\b",
+    flags=re.IGNORECASE,
+)
+_PLANNER_METHOD_PATTERN = re.compile(
+    r"\b(?:rank|determinant|eigenvalues?|generating\s+function|polya\s+urn|"
+    r"induction|potential\s+function|invariant|inclusion[- ]exclusion|"
+    r"burnside(?:'s)?\s+lemma|hall(?:'s)?\s+theorem|matrix[- ]tree\s+theorem|"
+    r"pigeonhole\s+principle|dynamic\s+programming|fourier\s+transform|"
+    r"spectral\s+(?:analysis|properties)|eigenvalue\s+(?:analysis|method)|"
+    r"cauchy[- ]schwarz|jensen(?:'s)?\s+inequality)\b",
+    flags=re.IGNORECASE,
+)
+_METHOD_DIRECTIVE_PATTERN = re.compile(
+    r"^\s*(?:use|apply|invoke)\b|\busing\s+(?:phi|Φ)\b",
+    flags=re.IGNORECASE,
+)
+_BOUND_METHOD_PATTERN = re.compile(
+    r"\b(?:define|let|set|take|use|apply|invoke|consider)\s+"
+    r"(?:the\s+)?(?:candidate\s+)?(?:potential|ranking|invariant|binary|"
+    r"encoding|representation|function|quantity)\b[^|\n]{0,160}"
+    r"(?:=|\bmust\s+decrease\b|\bstrictly\s+decrease\b)",
+    flags=re.IGNORECASE,
+)
+_NAMED_PROPERTY_PATTERN = re.compile(
+    r"\b(?:number|count|sum|value|quantity)\s+of\s+.{1,80}?\s+"
+    r"(?:strictly\s+)?(?:decreases|increases|remains\s+constant|is\s+invariant)\b",
+    flags=re.IGNORECASE,
+)
+_ANSWER_VALUE_PATTERN = re.compile(
+    r"\b(?:answer|value|integer|number|count)\s*(?:is|equals|:|=)\s*"
+    r"[-+]?\d+(?:\.\d+)?\b",
+    flags=re.IGNORECASE,
+)
+_RESULT_ASSERTION_PATTERN = re.compile(
+    r"\b(?:defined|determined|identified|established|computed|expressed|"
+    r"assigned|shown|proved|stated|confirmed)\s+as\s+(?:uniform\b|\{|[-+]?\d|"
+    r"[^|\n]{0,80}[=/])|"
+    r"(?:^|\s)[A-Za-z][A-Za-z0-9_]*(?:\([^)]*\))?\s*=|"
+    r"\b\d+\s*/\s*\d+\b|"
+    r"\b(?:upper\s+bound|lower\s+bound|maximum|minimum|maximal\s+length)\s+"
+    r"(?:of|is|equals)\s+[-+]?\d+\b|"
+    r"\b(?:is|are|equals)\s+(?:uniform\b|(?:a\s+)?power\s+of\s+\d+)|"
+    r"\b(?:maximal\s+length|maximum|minimum|answer|value)\s+is\s+exactly\s+\d+|"
+    r"\bmaximal\s+length\b[^|\n]{0,80}\bis\s+\d+\b|"
+    r"\bsequence\s+of\s+\d+\s+consecutive\b|"
+    r"\b[A-Za-z][A-Za-z0-9_]*\s*/\s*\d+\b|"
+    r"\bdivisible\s+by\s+\d+\b|\bmod(?:ulo)?\s+\d+\b",
+    flags=re.IGNORECASE,
+)
+_GOAL_ACTION_PATTERN = re.compile(
+    r"\b(?:find|identify|choose|construct|test|check|verify|prove|show|"
+    r"establish|deduce|derive|compute|calculate|determine|classify|count|"
+    r"enumerate|bound|evaluate|simplify)\b",
+    flags=re.IGNORECASE,
+)
+_RESTATEMENT_GOAL_PATTERN = re.compile(
+    r"^(?:define|restate|rewrite)\s+(?:the\s+)?",
+    flags=re.IGNORECASE,
+)
+
+
+def validate_step_plan_quality(steps: Iterable[PlanStep], *, problem: str = "") -> str:
+    """Return static contract warnings for Plan Critic, without solving."""
+
+    issues: list[str] = []
+    del problem
+    for step in steps:
+        goal = " ".join(str(step.goal or "").split())
+        expected_output = " ".join(str(step.expected_output or "").split())
+        criteria = " ".join(str(step.success_criteria or "").split())
+        artifact_contract = f"{goal}\n{expected_output}\n{criteria}"
+        if _ANSWER_VALUE_PATTERN.search(artifact_contract):
+            issues.append(f"invalid_plan_quality:answer_value_leaked:{step.step_id}")
+        verification_test_literals = (
+            str(step.task_type or "").casefold() == "verify"
+            and bool(re.search(r"\b(?:small|test|edge|enumerat|example)\b", artifact_contract, re.I))
+        )
+        if _RESULT_ASSERTION_PATTERN.search(artifact_contract) and not verification_test_literals:
+            issues.append(f"invalid_plan_quality:result_leaked:{step.step_id}")
+        if _is_oversized_step(goal):
+            issues.append(f"invalid_plan_quality:step_too_large:{step.step_id}")
+        if _contains_unverified_assumption(artifact_contract):
+            issues.append(
+                f"invalid_plan_quality:unverified_assumption:{step.step_id}"
+            )
+        if _BOUND_METHOD_PATTERN.search(goal) or _BOUND_METHOD_PATTERN.search(criteria):
+            issues.append(f"invalid_plan_quality:method_selected:{step.step_id}")
+        # Dependency IDs are checked structurally by validate_plan_contract.
+        # Do not reject an otherwise executable plan merely because the model
+        # did not repeat every dependency in natural-language INPUT; the
+        # executor supplies verified dependency results in its context.
+        if not str(step.output_schema or "").strip():
+            issues.append(f"invalid_plan_quality:output_schema_missing:{step.step_id}")
+        for hint in step.method_hints:
+            if (
+                re.search(
+                    r"^\s*(?:must|observe\s+that)\b|"
+                    r"\b(?:required|only|likely\s+involves)\b|=",
+                    hint,
+                    flags=re.IGNORECASE,
+                )
+                or _RESULT_ASSERTION_PATTERN.search(hint)
+            ):
+                issues.append(f"invalid_plan_quality:binding_method_hint:{step.step_id}")
+                break
+    return ";".join(dict.fromkeys(issues))
+
+
+def validate_plan_contract(
+    steps: Iterable[PlanStep | dict[str, Any]],
+    *,
+    verified_fact_ids: Iterable[str] | None = None,
+) -> list[str]:
+    """Run deterministic plan-contract checks without judging mathematics."""
+
+    items = list(steps)
+    issues: list[str] = []
+    ids: list[str] = []
+    known_facts = (
+        {str(item).strip() for item in verified_fact_ids if str(item).strip()}
+        if verified_fact_ids is not None
+        else None
+    )
+    for index, raw in enumerate(items, start=1):
+        data = raw.to_dict() if hasattr(raw, "to_dict") else raw
+        if not isinstance(data, dict):
+            issues.append(f"invalid_plan_contract:step_not_object:{index}")
+            continue
+        step_id = str(data.get("step_id") or data.get("id") or "").strip()
+        ids.append(step_id)
+        if not step_id:
+            issues.append(f"invalid_plan_contract:missing_step_id:{index}")
+        if not str(data.get("root_obligation_id") or "").strip():
+            issues.append(f"invalid_plan_contract:root_obligation_missing:{step_id or index}")
+        if not str(data.get("task_type") or "unknown").strip():
+            issues.append(f"invalid_plan_contract:task_type_missing:{step_id or index}")
+        if not str(data.get("output_schema") or data.get("expected_output") or "").strip():
+            issues.append(f"invalid_plan_contract:output_schema_missing:{step_id or index}")
+        if not str(data.get("verifier_profile") or "").strip():
+            issues.append(f"invalid_plan_contract:verifier_profile_missing:{step_id or index}")
+        allowed = list(data.get("allowed_fact_ids") or data.get("available_fact_ids") or [])
+        unavailable = [
+            str(fact_id)
+            for fact_id in allowed
+            if known_facts is not None and str(fact_id) not in known_facts
+        ]
+        if unavailable:
+            issues.append(
+                f"invalid_fact_scope:{step_id or index}:{','.join(unavailable)}"
+            )
+    duplicates = {step_id for step_id in ids if step_id and ids.count(step_id) > 1}
+    for step_id in sorted(duplicates):
+        issues.append(f"invalid_plan_contract:duplicate_step_id:{step_id}")
+    positions = {step_id: index for index, step_id in enumerate(ids)}
+    for index, raw in enumerate(items):
+        data = raw.to_dict() if hasattr(raw, "to_dict") else raw
+        if not isinstance(data, dict):
+            continue
+        step_id = str(data.get("step_id") or data.get("id") or "").strip()
+        for dependency in list(data.get("dependencies", []) or []):
+            dependency = str(dependency).strip()
+            if dependency not in positions:
+                issues.append(f"invalid_dependency:{step_id}:{dependency}")
+            elif positions[dependency] >= index:
+                issues.append(f"dependency_not_earlier:{step_id}:{dependency}")
+    return list(dict.fromkeys(issues))
+
+
+def plan_fingerprint(plan: Any) -> str:
+    """Hash the mathematical contract of a plan, ignoring version metadata.
+
+    This is used only to detect a replan that is textually regenerated but
+    substantively identical.  It does not judge whether either plan is true.
+    """
+
+    if hasattr(plan, "to_dict"):
+        plan = plan.to_dict()
+    raw_steps = plan.get("steps", []) if isinstance(plan, dict) else plan
+    if isinstance(raw_steps, dict):
+        raw_steps = list(raw_steps.values())
+    if not isinstance(raw_steps, list):
+        raw_steps = []
+
+    def compact(value: Any) -> str:
+        return " ".join(str(value or "").casefold().split())
+
+    contracts: list[dict[str, Any]] = []
+    for raw in raw_steps:
+        if hasattr(raw, "to_dict"):
+            raw = raw.to_dict()
+        if not isinstance(raw, dict):
+            continue
+        hypotheses = raw.get("method_hypotheses") or raw.get("method_hints") or []
+        normalized_hypotheses: list[str] = []
+        for item in hypotheses if isinstance(hypotheses, list) else [hypotheses]:
+            if isinstance(item, dict):
+                item = item.get("method_family") or item.get("family") or item.get("method") or ""
+            normalized_hypotheses.append(compact(item))
+        contracts.append(
+            {
+                "root_obligation_id": compact(raw.get("root_obligation_id")),
+                "task_type": compact(raw.get("task_type")),
+                "goal": compact(raw.get("goal") or raw.get("goal_claim")),
+                "input": compact(raw.get("input")),
+                "dependencies": sorted(compact(item) for item in (raw.get("dependencies") or [])),
+                "allowed_fact_ids": sorted(compact(item) for item in (raw.get("allowed_fact_ids") or [])),
+                "output_schema": compact(raw.get("output_schema") or raw.get("expected_output")),
+                "success_criteria": sorted(compact(item) for item in (raw.get("success_criteria") or [])),
+                "closure_targets": sorted(compact(item) for item in (raw.get("closure_targets") or [])),
+                "method_hypotheses": sorted(normalized_hypotheses),
+            }
+        )
+    payload = json.dumps(contracts, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _is_oversized_step(goal: str) -> bool:
+    text = " ".join(str(goal or "").casefold().split())
+    if re.search(
+        r"\b(?:solve|complete|finish)\s+(?:the\s+)?(?:whole\s+|entire\s+)?problem\b|"
+        r"\bcomplete\s+(?:the\s+)?(?:proof|solution)\b|"
+        r"\bprove\s+the\s+(?:whole\s+)?theorem\b",
+        text,
+    ):
+        return True
+    operations = re.findall(
+        r"\b(?:and|then|followed by)\b|\b(?:prove|compute|construct|verify|classify|bound)\b",
+        text,
+    )
+    return len(operations) >= 3
+
+
+def _contains_unverified_assumption(text: str) -> bool:
+    normalized = " ".join(str(text or "").casefold().split())
+    return bool(
+        re.search(
+            r"\b(?:must use|using|apply)\s+(?:phi|\w+\s+function|a\s+potential|an?\s+invariant)\b|"
+            r"\b(?:assume|assumes|assuming)\s+[^.]{0,100}\b(?:decreases|increases|is invariant|equals|is exactly)\b|"
+            r"\b(?:triangle|edge|state|quantity|sum|count)\s+(?:number\s+)?(?:strictly\s+)?(?:decreases|increases|is invariant)\b",
+            normalized,
+            flags=re.IGNORECASE,
+        )
+    )
+
+
+def _references_verified_dependencies(input_text: str, dependencies: list[str]) -> bool:
+    normalized = " ".join(str(input_text or "").casefold().split())
+    return all(
+        re.search(
+            rf"\b(?:verified\s+result|verified\s+fact|fact)\s+of\s+{re.escape(dep.casefold())}\b",
+            normalized,
+        )
+        or dep.casefold() in normalized
+        for dep in dependencies
+    )
+
+
 def validate_plan_step(step: PlanStep | dict[str, Any]) -> str:
     """Return a protocol error when a planned step is not executable.
 
@@ -778,24 +1410,20 @@ def validate_plan_step(step: PlanStep | dict[str, Any]) -> str:
     step_id = str(data.get("step_id") or "").strip()
     goal = str(data.get("goal") or "").strip()
     input_text = str(data.get("input") or "").strip()
-    expected = str(data.get("expected_output") or "").strip()
+    expected_output = str(data.get("expected_output") or "").strip()
+    criteria = str(data.get("success_criteria") or "").strip()
     if not step_id:
         return "invalid_step:missing_step_id"
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]*", step_id):
         return f"invalid_step:bad_step_id:{step_id}"
-    if not goal or not input_text or not expected:
+    if not goal or not input_text or not expected_output or not criteria:
         return f"invalid_step:missing_required_field:{step_id}"
     # Keep the protocol boundary permissive.  Wording such as "hypothesize"
-    # can still describe a useful local task when INPUT and EXPECTED_OUTPUT
+    # can still describe a useful local task when INPUT and SUCCESS_CRITERIA
     # make the task concrete.  Semantic quality is handled downstream.
-    if input_text.casefold() in _GENERIC_INPUTS or input_text in _GENERIC_INPUTS:
-        return f"invalid_step:generic_input:{step_id}"
-    if expected.casefold() in _GENERIC_OUTPUTS or expected in _GENERIC_OUTPUTS:
-        return f"invalid_step:generic_expected_output:{step_id}"
-    if not _has_concrete_reference(input_text):
-        return f"invalid_step:input_has_no_concrete_reference:{step_id}"
-    if not _has_concrete_output_spec(expected):
-        return f"invalid_step:expected_output_not_checkable:{step_id}"
+    # Generic wording, answer leakage, vague actions, and method choices are
+    # plan-quality questions for Plan Critic.  Keeping them here would prevent
+    # the independent reviewer from seeing the candidate it must audit.
     return ""
 
 
@@ -835,7 +1463,7 @@ def _has_explicit_action(value: str) -> bool:
     return any(word in text for word in action_words)
 
 
-def _has_concrete_output_spec(value: str) -> bool:
+def _has_concrete_success_criteria(value: str) -> bool:
     text = str(value or "")
     if _matches_vague_only(text):
         return False
@@ -843,7 +1471,23 @@ def _has_concrete_output_spec(value: str) -> bool:
         re.search(r"\d", text)
         or re.search(r"[A-Za-z](?:[_A-Za-z0-9]*)", text)
         or re.search(r"[=<>+*/^()\[\]{}∈∑∫≤≥≠]", text)
-        or re.search(r"(?:formula|expression|value|integer|number|bound|condition|lemma|identity|set|count|result|公式|表达式|数值|整数|数|界|条件|引理|恒等式|集合|计数|结论)", text, re.IGNORECASE)
+        or re.search(r"(?:formula|expression|value|integer|number|bound|condition|lemma|identity|set|count|result|proof|argument|derivation|justification|property|existence|uniqueness|termination|classification|公式|表达式|数值|整数|数|界|条件|引理|恒等式|集合|计数|结论)", text, re.IGNORECASE)
+    )
+
+
+def _has_artifact_type(value: str) -> bool:
+    return bool(
+        re.search(
+            r"(?:proof|argument|derivation|justification|expression|formula|value|"
+            r"number|integer|probability|bound|condition|criterion|classification|"
+            r"characterization|construction|example|counterexample|witness|lemma|"
+            r"identity|set|list|table|algorithm|result|description|model|formulation|"
+            r"verification|check|answer|statement|distribution|representation|properties|rank|"
+            r"证明|表达式|公式|数值|界|条件|"
+            r"分类|构造|反例|引理|恒等式|集合|列表|结果)",
+            str(value or ""),
+            flags=re.IGNORECASE,
+        )
     )
 
 
@@ -857,5 +1501,9 @@ __all__ = [
     "StepPlan",
     "build_step_planner_prompt",
     "parse_step_plan",
+    "planner_quality_feedback",
     "validate_plan_step",
+    "validate_plan_contract",
+    "validate_step_plan_quality",
+    "plan_fingerprint",
 ]

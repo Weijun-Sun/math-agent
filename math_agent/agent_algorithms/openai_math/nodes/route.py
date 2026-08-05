@@ -92,6 +92,10 @@ def build_fixed_initial_route(agent: Any) -> RouteDecision:
         for name in ("solve_code_agent", "solve_local_goal")
         if agent.tool_dispatcher.has_available_tool(name)
     ]
+    if bool(getattr(getattr(agent, "config", None), "enable_math_tools", False)):
+        for name in ("graph_spanning_tree_count",):
+            if agent.tool_dispatcher.has_available_tool(name):
+                route.tools.append(name)
     return route
 
 

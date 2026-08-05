@@ -668,6 +668,12 @@ class MathToolDispatcher:
             ToolSpec("solve_linear_system_matrix", linear_algebra_tools.solve_linear_system_matrix, "Solve Ax=b.", ("matrix", "linear_system", "linear_algebra")),
             ToolSpec("combination_count", discrete_tools.combination_count, "Compute C(n,k).", ("combinatorics", "discrete", "sympy_combinatorics")),
             ToolSpec("permutation_count", discrete_tools.permutation_count, "Compute P(n,k).", ("combinatorics", "discrete")),
+            ToolSpec(
+                "graph_spanning_tree_count",
+                discrete_tools.graph_spanning_tree_count,
+                "Compute an exact Matrix-Tree report for K_n with deleted edges.",
+                ("graph", "spanning_tree", "matrix_tree", "discrete"),
+            ),
             ToolSpec("gcd_lcm", number_theory_tools.gcd_lcm, "Compute gcd and lcm.", ("number_theory", "abstract_algebra", "sympy_number_theory")),
             ToolSpec("modular_inverse", number_theory_tools.modular_inverse, "Compute modular inverse.", ("number_theory", "modular", "sympy_number_theory")),
             ToolSpec("solve_linear_congruence", number_theory_tools.solve_linear_congruence, "Solve a linear congruence.", ("number_theory", "modular")),

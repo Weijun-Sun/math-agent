@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import json
+import hashlib
 from typing import Any, Dict, List
 
 from math_agent.agent_algorithms.openai_math.knowledge_state import record_evidence
 from math_agent.agent_algorithms.openai_math.planning.models import plan_state_from_dict
+from math_agent.agent_algorithms.openai_math.planning.failure_ledger import record_failed_strategy
 from .route import select_active_tools
 from ..reasoning import conversation
 from ..state import (
@@ -47,11 +49,53 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         state,
         parsed,
     )
+    allowed_step_calls = _remaining_step_tool_calls(agent, state, evidence_step_id)
     results = agent.tool_dispatcher.execute_many(
-        prepared_requests,
+        prepared_requests[:allowed_step_calls],
         active_tools=active_tools,
     )
     model_visible_results = [_model_visible_result(result) for result in results]
+    counterexamples = list(state_value(state, "counterexamples", []) or [])
+    failed_strategy_entries = list(state_value(state, "failed_strategies", []) or [])
+    failed_strategy_ledger = list(state_value(state, "failed_strategy_ledger", []) or [])
+    current_step_goal = ""
+    current_plan = plan_state_from_dict(state_value(state, "plan_state", {}))
+    current_step = current_plan.steps.get(evidence_step_id)
+    if current_step is not None:
+        current_step_goal = str(current_step.goal or "")
+    for result in model_visible_results:
+        counterexample = _counterexample_from_tool_result(result)
+        if not counterexample:
+            continue
+        counterexamples.append({
+            "type": "tool_counterexample",
+            "step_id": evidence_step_id,
+            "tool_name": str(result.get("tool_name") or ""),
+            "counterexample": counterexample,
+            "request_id": str(result.get("request_id") or ""),
+        })
+        method = str(result.get("tool_name") or "").strip()
+        hypothesis = str(state_value(state, "active_hypothesis", "") or "").strip()
+        failed_strategy_entries = record_failed_strategy(
+            failed_strategy_entries,
+            method=method,
+            hypothesis=hypothesis,
+            goal=current_step_goal,
+            reason="deterministic counterexample from tool output",
+            counterexample=counterexample,
+            step_id=evidence_step_id,
+            round_id=int(state_value(state, "round_id", 0) or 0),
+        )
+        failed_strategy_ledger = record_failed_strategy(
+            failed_strategy_ledger,
+            method=method,
+            hypothesis=hypothesis,
+            goal=current_step_goal,
+            reason="deterministic counterexample from tool output",
+            counterexample=counterexample,
+            step_id=evidence_step_id,
+            round_id=int(state_value(state, "round_id", 0) or 0),
+        )
     previous_feedback = list(state_value(state, "tool_feedback", []) or [])
     tool_feedback = previous_feedback + model_visible_results
     solve_progress = list(state_value(state, "solve_progress", []) or [])
@@ -89,6 +133,17 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         ),
         solve_progress=solve_progress,
         working_memory=working_memory,
+        step_tool_call_counts=_updated_step_tool_counts(state, evidence_step_id, len(results)),
+        step_tool_budget_exhausted=(
+            _updated_step_tool_counts(state, evidence_step_id, len(results)).get(evidence_step_id, 0)
+            >= int(getattr(getattr(agent, "config", None), "max_step_tool_calls", 2))
+        ),
+        stagnant_rounds=_updated_stagnant_rounds(
+            state, evidence_step_id, model_visible_results
+        ),
+        counterexamples=counterexamples[-32:],
+        failed_strategies=failed_strategy_entries,
+        failed_strategy_ledger=failed_strategy_ledger,
     )
 
     tool_evidence: List[Dict[str, Any]] = []
@@ -117,7 +172,10 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             if isinstance(raw_result, dict)
             else ""
         )
-        helper_result_usable = status == "llm_returned" and result_status == "success"
+        # A model-assisted helper reporting success only proves that the
+        # helper completed its call. Its mathematical value remains a
+        # candidate until a deterministic tool or step verifier commits it.
+        helper_result_usable = False
         solve_state, tool_record = commit_tool_evidence(
             solve_state,
             request_id=str(result.get("request_id") or f"tool_{index}"),
@@ -187,8 +245,72 @@ def _prepare_tool_requests(
     return prepared
 
 
+def _remaining_step_tool_calls(agent: Any, state: Dict[str, Any], step_id: str) -> int:
+    limits = getattr(getattr(agent, "config", None), "max_step_tool_calls", 2)
+    counts = state_value(state, "step_tool_call_counts", {}) or {}
+    used = int(counts.get(step_id, 0) or 0) if isinstance(counts, dict) else 0
+    return max(0, int(limits) - used)
+
+
+def _updated_step_tool_counts(state: Dict[str, Any], step_id: str, increment: int) -> dict[str, int]:
+    counts = dict(state_value(state, "step_tool_call_counts", {}) or {})
+    counts[step_id] = int(counts.get(step_id, 0) or 0) + max(0, int(increment))
+    return counts
+
+
+def _updated_stagnant_rounds(
+    state: Dict[str, Any],
+    step_id: str,
+    results: List[Dict[str, Any]],
+) -> dict[str, int]:
+    rounds = dict(state_value(state, "stagnant_rounds", {}) or {})
+    if not results:
+        return rounds
+    signature = hashlib.sha256(
+        json.dumps(
+            [
+                {
+                    "tool": item.get("tool_name", ""),
+                    "status": item.get("status", ""),
+                    "result": item.get("result", ""),
+                }
+                for item in results
+            ],
+            ensure_ascii=False,
+            sort_keys=True,
+            default=str,
+        ).encode("utf-8")
+    ).hexdigest()
+    previous = rounds.get("__last_signature__", "")
+    rounds[step_id] = int(rounds.get(step_id, 0) or 0) + 1 if signature == previous else 0
+    state_last = signature
+    # The caller stores this separately so the signature survives the node.
+    rounds["__last_signature__"] = state_last
+    return rounds
+
+
 def _model_visible_result(result: Dict[str, Any]) -> Dict[str, Any]:
     return result
+
+
+def _counterexample_from_tool_result(result: Dict[str, Any]) -> str:
+    """Extract only explicit disproof signals; ordinary prose stays evidence."""
+
+    raw = result.get("result")
+    if isinstance(raw, dict):
+        for key in ("counterexample", "counter_example", "falsifying_example"):
+            value = str(raw.get(key) or "").strip()
+            if value:
+                return value
+        if raw.get("valid") is False or str(raw.get("status") or "").casefold() in {
+            "false", "falsified", "counterexample",
+        }:
+            return str(raw.get("message") or raw.get("details") or raw).strip()
+    text = str(raw or result.get("message") or "").strip()
+    lowered = text.casefold()
+    if "counterexample" in lowered or "not monotonic" in lowered or "not decreasing" in lowered:
+        return text
+    return ""
 
 
 def _progress_steps_from_results(
@@ -245,9 +367,9 @@ def _progress_steps_from_results(
                 "result": _result_text(raw_result, result.get("message")),
                 "status": outer_status,
                 "result_status": result_status,
-                "usable": outer_status == "success" or (
-                    outer_status == "llm_returned" and result_status == "success"
-                ),
+                # model-assisted output is evidence/candidate only; it is not
+                # a premise until independently verified.
+                "usable": outer_status == "success",
                 "error_type": str(result.get("error_type") or "").strip(),
                 "error": str(result.get("message") or result.get("error") or "").strip(),
                 "retryable": bool(result.get("retryable", False)),
@@ -272,7 +394,9 @@ def _update_working_memory(
         and (not current_id or str(item.get("step_id") or "") == current_id)
     ]
     derivations = []
-    temporary_conclusions = []
+    established_in_step = []
+    hypothesis = list(memory.get("hypothesis", []) or [])
+    failed_attempt = []
     for item in entries:
         derivation = {
             "round_id": item.get("round_id", item.get("step", 0)),
@@ -287,17 +411,37 @@ def _update_working_memory(
         }
         derivations.append(derivation)
         if derivation["usable"] and str(derivation["result"]).strip():
-            temporary_conclusions.append(
+            established_in_step.append(
                 {
-                    "id": f"T{len(temporary_conclusions) + 1}",
+                    "id": f"T{len(established_in_step) + 1}",
                     "statement": str(derivation["result"]).strip(),
+                    "trust_status": "established_in_step",
+                    "usable_as_premise": True,
+                    "source": derivation.get("tool_name") or "tool",
+                }
+            )
+        elif str(derivation["result"]).strip() or str(derivation["error"]).strip():
+            failed_attempt.append(
+                {
+                    "id": f"F{len(failed_attempt) + 1}",
+                    "statement": str(
+                        derivation["error"] or derivation["result"]
+                    ).strip(),
+                    "trust_status": "failed_attempt",
+                    "usable_as_premise": False,
+                    "source": derivation.get("tool_name") or "tool",
                 }
             )
     memory.update(
         {
             "step_id": current_id,
             "derivations": derivations,
-            "temporary_conclusions": temporary_conclusions,
+            "established_in_step": established_in_step,
+            "hypothesis": hypothesis,
+            "failed_attempt": failed_attempt,
+            # Kept as a local alias for existing traces; the executor uses
+            # the explicit trust_status fields above for new context.
+            "temporary_conclusions": established_in_step,
             "last_update": derivations[-1] if derivations else {},
         }
     )

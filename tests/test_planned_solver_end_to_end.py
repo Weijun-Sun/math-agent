@@ -67,12 +67,12 @@ class _PlannerAndReasoningClient:
                 "[[STEP_BEGIN]]\n[[STEP_ID_BEGIN]]step_1[[STEP_ID_END]]\n"
                 "[[GOAL_BEGIN]]Compute the first bounded counting expression[[GOAL_END]]\n"
                 "[[INPUT_BEGIN]]the bounded counting problem[[INPUT_END]]\n"
-                "[[EXPECTED_OUTPUT_BEGIN]]the explicit first counting expression[[EXPECTED_OUTPUT_END]]\n"
+                "[[EXPECTED_OUTPUT_BEGIN]]a proof or exact mathematical expression[[EXPECTED_OUTPUT_END]][[SUCCESS_CRITERIA_BEGIN]]a justified first counting expression is established[[SUCCESS_CRITERIA_END]]\n"
                 "[[DEPENDENCIES_BEGIN]]none[[DEPENDENCIES_END]]\n[[STEP_END]]\n"
                 "[[STEP_BEGIN]]\n[[STEP_ID_BEGIN]]step_2[[STEP_ID_END]]\n"
                 "[[GOAL_BEGIN]]Evaluate the exact final count[[GOAL_END]]\n"
                 "[[INPUT_BEGIN]]the expression recorded in step_1[[INPUT_END]]\n"
-                "[[EXPECTED_OUTPUT_BEGIN]]the integer 42[[EXPECTED_OUTPUT_END]]\n"
+                "[[EXPECTED_OUTPUT_BEGIN]]a proof or exact mathematical expression[[EXPECTED_OUTPUT_END]][[SUCCESS_CRITERIA_BEGIN]]a justified exact integer is established[[SUCCESS_CRITERIA_END]]\n"
                 "[[DEPENDENCIES_BEGIN]]step_1[[DEPENDENCIES_END]]\n[[STEP_END]]\n"
                 "[[PLAN_END]]"
             )
@@ -120,8 +120,9 @@ def test_planned_loop_keeps_steps_and_reaches_final_answer() -> None:
     client = _PlannerAndReasoningClient()
     solver = OpenAIMathSolver(
         client,
-        AgentConfig(
-            enable_answer_formatter=False,
+            AgentConfig(
+                enable_plan_critic=False,
+                enable_answer_formatter=False,
             enable_verifier=False,
             enable_fallback_reason=False,
             enable_recover=False,

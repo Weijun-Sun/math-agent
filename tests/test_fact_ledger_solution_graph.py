@@ -6,6 +6,7 @@ from math_agent.agent_algorithms.openai_math.nodes.commit_step import commit_ste
 from math_agent.agent_algorithms.openai_math.nodes.format_step import format_step_node
 from math_agent.agent_algorithms.openai_math.nodes.plan import plan_node
 from math_agent.agent_algorithms.openai_math.nodes.verify_step import verify_step_node
+from math_agent.agent_algorithms.openai_math.knowledge_state import record_plan
 from math_agent.agent_algorithms.openai_math.planning.models import StepState, empty_plan_state
 from math_agent.agent_algorithms.openai_math.reasoning.progress_context import (
     build_executor_context,
@@ -92,6 +93,16 @@ def test_candidate_is_not_a_fact_until_step_verification_passes() -> None:
     assert committed["solve_state"]["fact_ledger"] == {}
     artifact = committed["solve_state"]["plan_state"]["artifacts"]["step_1_artifact_1"]
     assert artifact["status"] == "candidate"
+    assert artifact["attempt_id"]
+    attempt_id = artifact["attempt_id"]
+    attempts = committed["solve_state"]["plan_state"]["attempts"]
+    assert attempts[attempt_id]["step_id"] == "step_1"
+    assert attempts[attempt_id]["status"] == "submitted"
+    assert any(
+        node.get("node_type") == "attempt"
+        and node.get("attempt_id") == attempt_id
+        for node in committed["solve_state"]["solution_graph"]["nodes"].values()
+    )
 
     verified = verify_step_node(
         SimpleNamespace(config=SimpleNamespace(enable_step_verifier=False)),
@@ -105,6 +116,10 @@ def test_candidate_is_not_a_fact_until_step_verification_passes() -> None:
     assert fact["input"] == "Original problem conditions"
     assert fact["result"] == "I=7"
     assert fact["source_artifact_id"] == "step_1_artifact_1"
+    assert (
+        verified["solve_state"]["plan_state"]["attempts"][attempt_id]["status"]
+        == "verified"
+    )
     assert verified["solve_state"]["P_solving_steps"] == [
         {
             "step_id": "step_1",
@@ -218,6 +233,11 @@ def test_rejected_candidate_stays_outside_fact_ledger_and_records_failure() -> N
     graph = result["solve_state"]["solution_graph"]
     assert graph["nodes"]["artifact:step_1_artifact_1"]["status"] == "rejected"
     assert any(node.get("node_type") == "failure" for node in graph["nodes"].values())
+    assert any(
+        node.get("node_type") == "attempt"
+        and node.get("status") in {"rejected", "failed"}
+        for node in graph["nodes"].values()
+    )
 
 
 def test_replanning_keeps_verified_facts_and_links_plan_versions() -> None:
@@ -229,13 +249,15 @@ def test_replanning_keeps_verified_facts_and_links_plan_versions() -> None:
     response = (
         "Step 1: GOAL: Compute the exact target T from the verified invariant I | "
         "INPUT: I=7 from the verified fact ledger | "
-        "EXPECTED_OUTPUT: the exact value of T | DEPENDENCIES: none\n......."
+        "EXPECTED_OUTPUT: a proof or exact mathematical expression | SUCCESS_CRITERIA: a justified exact value of T is established | DEPENDENCIES: none\n......."
     )
 
     replanned = plan_node(_PlannerAgent(response), first)
     solve_state = replanned["solve_state"]
 
     assert solve_state["plan_state"]["version"] == 2
+    assert solve_state["plan_state"]["parent_plan_id"] == "plan_v1"
+    assert solve_state["plan_state"]["created_from"] == "replan"
     assert solve_state["fact_ledger"]["step_1_artifact_1"]["result"] == "I=7"
     graph = solve_state["solution_graph"]
     assert graph["active_plan_id"] == "plan_v2"
@@ -251,6 +273,31 @@ def test_replanning_keeps_verified_facts_and_links_plan_versions() -> None:
         and edge["relation"] == "inherited_by"
         for edge in graph["edges"]
     )
+
+
+def test_new_plan_abandons_only_unfinished_steps_in_graph() -> None:
+    graph = record_plan(
+        None,
+        plan_version=1,
+        strategy="first",
+        steps=[
+            StepState(step_id="step_1", status="completed"),
+            StepState(step_id="step_2", status="blocked"),
+        ],
+    )
+    graph = record_plan(
+        graph,
+        plan_version=2,
+        strategy="replacement",
+        steps=[StepState(step_id="step_1", status="pending")],
+        previous_plan_version=1,
+        created_from="replan",
+        creation_reason="step_2 route failed",
+    )
+
+    assert graph["nodes"]["plan_v1:step:step_1"]["status"] == "completed"
+    assert graph["nodes"]["plan_v1:step:step_2"]["status"] == "abandoned"
+    assert graph["nodes"]["plan_v2"]["parent_plan_id"] == "plan_v1"
 
 
 def test_llm_context_projects_verified_facts_but_not_candidate_artifacts() -> None:

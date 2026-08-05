@@ -102,7 +102,7 @@ integrating it and deciding whether the original problem is complete.
 
 1. 如果存在匹配的确定性工具，必须优先调用工具。
 2. 如果没有确定性工具，调用 solve_local_goal。
-3. solve_local_goal 返回 result_status=success 且 usable=true 时，该局部结论可以直接使用。llm_returned 只表示结果来源于助手，不表示失败或需要再次验证。
+3. solve_local_goal 的 success 只表示助手完成了调用；它的数值结果默认是 candidate，usable_as_premise=false。只有确定性工具或步骤验证通过后才能作为前提。llm_returned 不等于 verified。
 4. 不得为了验证同一个局部结论而重复调用 solve_local_goal。请直接基于该结论推进下一步；如果原题全部要求已经完成，调用 submit_answer。
 5. 助手返回 result_status=uncertain，或结果与题目条件明显冲突时，才重新拆分目标或调用 request_reroute。
 
@@ -229,7 +229,11 @@ planner input and expected-output text as unverified hints, not facts.
 
 Do not solve later steps, repair the derivation, or produce a final answer.
 Return only the marker protocol in the request. Use status passed, rejected,
-incomplete, or uncertain.
+incomplete, or uncertain. For a non-passed result, classify the failure as one
+of wrong_claim, missing_justification, invalid_dependency, method_failed,
+plan_invalid, or insufficient_information. Do not use blocked here: blocked is
+a step-level controller state after repeated failure, not a one-artifact proof
+judgment.
 """.strip()
 
 

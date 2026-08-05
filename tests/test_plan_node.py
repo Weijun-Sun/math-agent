@@ -13,12 +13,12 @@ PLAN_RESPONSE = (
     "[[STEP_BEGIN]]\n[[STEP_ID_BEGIN]]step_1[[STEP_ID_END]]\n"
     "[[GOAL_BEGIN]]Establish the counting model[[GOAL_END]]\n"
     "[[INPUT_BEGIN]]ten labeled objects and a committee of three[[INPUT_END]]\n"
-    "[[EXPECTED_OUTPUT_BEGIN]]the explicit expression C(10,3)[[EXPECTED_OUTPUT_END]]\n"
+    "[[EXPECTED_OUTPUT_BEGIN]]a proof or exact mathematical expression[[EXPECTED_OUTPUT_END]][[SUCCESS_CRITERIA_BEGIN]]a justified counting expression is established[[SUCCESS_CRITERIA_END]]\n"
     "[[DEPENDENCIES_BEGIN]]none[[DEPENDENCIES_END]]\n[[STEP_END]]\n"
     "[[STEP_BEGIN]]\n[[STEP_ID_BEGIN]]step_2[[STEP_ID_END]]\n"
     "[[GOAL_BEGIN]]Evaluate the resulting expression[[GOAL_END]]\n"
-    "[[INPUT_BEGIN]]C(10,3)=120[[INPUT_END]]\n"
-    "[[EXPECTED_OUTPUT_BEGIN]]the integer 120[[EXPECTED_OUTPUT_END]]\n"
+    "[[INPUT_BEGIN]]the verified counting expression from step_1[[INPUT_END]]\n"
+    "[[EXPECTED_OUTPUT_BEGIN]]a proof or exact mathematical expression[[EXPECTED_OUTPUT_END]][[SUCCESS_CRITERIA_BEGIN]]a justified exact integer count is established[[SUCCESS_CRITERIA_END]]\n"
     "[[DEPENDENCIES_BEGIN]]step_1[[DEPENDENCIES_END]]\n[[STEP_END]]\n"
     "[[PLAN_END]]"
 )
@@ -83,6 +83,7 @@ def test_plan_node_is_a_model_stage_without_native_tools() -> None:
     assert "tools" not in agent.requests[0]["kwargs"]
     assert "Step N line protocol" in agent.requests[0]["prompt"]
     assert "GOAL, INPUT, EXPECTED_OUTPUT" in agent.requests[0]["prompt"]
+    assert "SUCCESS_CRITERIA" in agent.requests[0]["prompt"]
     assert "Step N text protocol" not in agent.requests[0]["prompt"]
 
 
@@ -99,3 +100,183 @@ def test_reasoning_context_exposes_current_step_only() -> None:
     assert context["P_current_step"]["id"] == "step_1"
     assert context["P_current_step"]["goal"] == "Establish the counting model"
     assert "step_2" not in str(context["P_current_step"])
+
+
+def test_plan_node_regenerates_entire_plan_after_quality_rejection() -> None:
+    invalid = (
+        "Step 1: GOAL: Apply Burnside's lemma | INPUT: a finite action | "
+        "EXPECTED_OUTPUT: a proof or exact mathematical expression | SUCCESS_CRITERIA: the answer is 42 | DEPENDENCIES: none"
+    )
+
+    class _RetryingPlannerAgent(_PlannerAgent):
+        def __init__(self) -> None:
+            super().__init__()
+            self.critic_calls = 0
+
+        def openai_planner_llm(self, prompt, **kwargs):
+            self.requests.append({"prompt": prompt, "kwargs": kwargs})
+            content = invalid if len(self.requests) == 1 else PLAN_RESPONSE
+            return ModelResponse(content=content, finish_reason="stop")
+
+        def openai_plan_critic_llm(self, prompt, **kwargs):
+            self.critic_calls += 1
+            status = "rejected" if self.critic_calls == 1 else "accepted"
+            issue = (
+                "UNVERIFIED_CLAIM | step_1 | The success criterion contains an answer"
+                if status == "rejected"
+                else "none"
+            )
+            return ModelResponse(
+                content=(
+                    f"[[PLAN_CRITIC_STATUS_BEGIN]]{status}[[PLAN_CRITIC_STATUS_END]]\n"
+                    "[[PLAN_CRITIC_ISSUES_BEGIN]]\n"
+                    f"{issue}\n"
+                    "[[PLAN_CRITIC_ISSUES_END]]"
+                ),
+                finish_reason="stop",
+            )
+
+    agent = _RetryingPlannerAgent()
+    result = plan_node(agent, _state())
+    diagnostics = result["solve_state"]["planning_diagnostics"]
+
+    assert result["solve_state"]["plan_status"] == "success"
+    assert len(agent.requests) == 2
+    assert diagnostics["attempts"][0]["accepted"] is False
+    assert diagnostics["attempts"][1]["accepted"] is True
+    assert "Generate a new complete plan from Step 1" in agent.requests[1]["prompt"]
+
+
+def test_plan_critic_rejection_regenerates_before_plan_commit() -> None:
+    broad_plan = (
+        "Step 1: GOAL: Solve the whole problem | INPUT: the original conditions | "
+        "EXPECTED_OUTPUT: a proof | SUCCESS_CRITERIA: every requested conclusion is "
+        "justified | DEPENDENCIES: none | METHOD_HINTS: none"
+    )
+
+    class _CritiquedPlannerAgent(_PlannerAgent):
+        def __init__(self) -> None:
+            super().__init__()
+            self.critic_calls = 0
+
+        def openai_planner_llm(self, prompt, **kwargs):
+            self.requests.append({"prompt": prompt, "kwargs": kwargs})
+            content = broad_plan if len(self.requests) == 1 else PLAN_RESPONSE
+            return ModelResponse(content=content, finish_reason="stop")
+
+        def openai_plan_critic_llm(self, prompt, **kwargs):
+            self.critic_calls += 1
+            if self.critic_calls == 1:
+                content = (
+                    "[[PLAN_CRITIC_STATUS_BEGIN]]rejected[[PLAN_CRITIC_STATUS_END]]\n"
+                    "[[PLAN_CRITIC_ISSUES_BEGIN]]\n"
+                    "STEP_TOO_LARGE | step_1 | The step is the whole problem\n"
+                    "[[PLAN_CRITIC_ISSUES_END]]"
+                )
+            else:
+                content = (
+                    "[[PLAN_CRITIC_STATUS_BEGIN]]accepted[[PLAN_CRITIC_STATUS_END]]\n"
+                    "[[PLAN_CRITIC_ISSUES_BEGIN]]none[[PLAN_CRITIC_ISSUES_END]]"
+                )
+            return ModelResponse(content=content, finish_reason="stop")
+
+    agent = _CritiquedPlannerAgent()
+    result = plan_node(agent, _state())
+    diagnostics = result["solve_state"]["planning_diagnostics"]
+
+    assert result["solve_state"]["plan_status"] == "success"
+    assert len(agent.requests) == 2
+    assert agent.critic_calls == 2
+    assert diagnostics["critic_reviews"][0]["status"] == "repair"
+    assert diagnostics["critic_reviews"][1]["status"] == "accept"
+
+
+def test_plan_critic_repair_scope_protects_valid_prefix() -> None:
+    broad_plan = (
+        "Step 1: GOAL: Establish the counting model | INPUT: the stated objects | "
+        "EXPECTED_OUTPUT: a local counting expression | SUCCESS_CRITERIA: the model is justified | DEPENDENCIES: none\n"
+        "Step 2: GOAL: Solve the whole problem | INPUT: the model from step_1 | "
+        "EXPECTED_OUTPUT: a proof | SUCCESS_CRITERIA: the target is complete | DEPENDENCIES: step_1"
+    )
+
+    class _SuffixRepairPlannerAgent(_PlannerAgent):
+        def __init__(self) -> None:
+            super().__init__()
+            self.critic_calls = 0
+
+        def openai_planner_llm(self, prompt, **kwargs):
+            self.requests.append({"prompt": prompt, "kwargs": kwargs})
+            content = broad_plan if len(self.requests) == 1 else PLAN_RESPONSE
+            return ModelResponse(content=content, finish_reason="stop")
+
+        def openai_plan_critic_llm(self, prompt, **kwargs):
+            self.critic_calls += 1
+            if self.critic_calls == 1:
+                content = (
+                    "[[PLAN_CRITIC_STATUS_BEGIN]]rejected[[PLAN_CRITIC_STATUS_END]]\n"
+                    "[[PLAN_CRITIC_ISSUES_BEGIN]]\n"
+                    "STEP_TOO_LARGE | step_2 | local defect; "
+                    "REPAIR_SCOPE: suffix_from=step_2\n"
+                    "[[PLAN_CRITIC_ISSUES_END]]"
+                )
+            else:
+                content = (
+                    "[[PLAN_CRITIC_STATUS_BEGIN]]accepted[[PLAN_CRITIC_STATUS_END]]\n"
+                    "[[PLAN_CRITIC_ISSUES_BEGIN]]none[[PLAN_CRITIC_ISSUES_END]]"
+                )
+            return ModelResponse(content=content, finish_reason="stop")
+
+    agent = _SuffixRepairPlannerAgent()
+    result = plan_node(agent, _state())
+
+    assert result["solve_state"]["plan_status"] == "success"
+    retry_prompt = agent.requests[1]["prompt"]
+    assert "suffix_from=step_2" in retry_prompt
+    assert "Establish the counting model" in retry_prompt
+
+
+def test_exhausted_critic_rejections_block_plan_instead_of_executing_fallback() -> None:
+    class _BlockingPlannerAgent(_PlannerAgent):
+        def openai_plan_critic_llm(self, prompt, **kwargs):
+            return ModelResponse(
+                content=(
+                    "[[PLAN_CRITIC_STATUS_BEGIN]]rejected[[PLAN_CRITIC_STATUS_END]]\n"
+                    "[[PLAN_CRITIC_ISSUES_BEGIN]]\n"
+                    "STEP_TOO_LARGE | step_1 | The candidate is not local\n"
+                    "[[PLAN_CRITIC_ISSUES_END]]"
+                ),
+                finish_reason="stop",
+            )
+
+    agent = _BlockingPlannerAgent()
+    result = plan_node(agent, _state())
+    solve_state = result["solve_state"]
+
+    assert solve_state["plan_status"] == "blocked"
+    assert solve_state["planning_enabled"] is False
+    assert solve_state["plan_state"]["steps"] == {}
+    assert len(solve_state["planning_diagnostics"]["critic_reviews"]) == 2
+
+
+def test_critic_dependency_objection_is_discarded_when_input_names_dependency() -> None:
+    class _ContradictoryCriticAgent(_PlannerAgent):
+        def openai_plan_critic_llm(self, prompt, **kwargs):
+            return ModelResponse(
+                content=(
+                    "[[PLAN_CRITIC_STATUS_BEGIN]]rejected[[PLAN_CRITIC_STATUS_END]]\n"
+                    "[[PLAN_CRITIC_ISSUES_BEGIN]]\n"
+                    "CODE | step_2 | severity=repairable | ISSUE: dependency gap | "
+                    "TEST: step_2 does not use the verified result of step_1 | "
+                    "REPAIR_SCOPE: step_2 | MINIMAL_REPAIR: name step_1 | "
+                    "BLOCKS_EXECUTION: true\n"
+                    "[[PLAN_CRITIC_ISSUES_END]]"
+                ),
+                finish_reason="stop",
+            )
+
+    result = plan_node(_ContradictoryCriticAgent(), _state())
+
+    assert result["solve_state"]["plan_status"] == "success"
+    review = result["solve_state"]["planning_diagnostics"]["critic_reviews"][0]
+    assert review["status"] == "accept"
+    assert review["discarded_issue_objects"]

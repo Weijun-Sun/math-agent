@@ -22,6 +22,7 @@ from math_agent.agent_algorithms.openai_math.planning.models import (
 )
 from math_agent.schemas.model_response_adapter import ModelResponse, ModelToolCall
 from math_agent.agent_algorithms.openai_math.state import initial_solve_state
+from math_agent.agent_algorithms.openai_math.verification_panel import parse_marked_review
 from math_agent.agent_algorithms.openai_math.workflows.general import _after_select_step as general_after_select_step
 from math_agent.agent_algorithms.openai_math.workflows.proof import _after_select_step as proof_after_select_step
 
@@ -75,14 +76,14 @@ def test_plan_node_commits_valid_plan() -> None:
     [[STEP_ID_BEGIN]]step_1[[STEP_ID_END]]
     [[GOAL_BEGIN]]Establish the premises[[GOAL_END]]
     [[INPUT_BEGIN]]the explicit premises of the claim[[INPUT_END]]
-    [[EXPECTED_OUTPUT_BEGIN]]all premises written as conditions[[EXPECTED_OUTPUT_END]]
+    [[EXPECTED_OUTPUT_BEGIN]]a proof or exact mathematical expression[[EXPECTED_OUTPUT_END]][[SUCCESS_CRITERIA_BEGIN]]all required premises are stated as conditions[[SUCCESS_CRITERIA_END]]
     [[DEPENDENCIES_BEGIN]]none[[DEPENDENCIES_END]]
     [[STEP_END]]
     [[STEP_BEGIN]]
     [[STEP_ID_BEGIN]]step_2[[STEP_ID_END]]
     [[GOAL_BEGIN]]Derive the conclusion[[GOAL_END]]
     [[INPUT_BEGIN]]the premises recorded in step_1[[INPUT_END]]
-    [[EXPECTED_OUTPUT_BEGIN]]the target statement follows[[EXPECTED_OUTPUT_END]]
+    [[EXPECTED_OUTPUT_BEGIN]]a proof or exact mathematical expression[[EXPECTED_OUTPUT_END]][[SUCCESS_CRITERIA_BEGIN]]the target statement is established from accepted premises[[SUCCESS_CRITERIA_END]]
     [[DEPENDENCIES_BEGIN]]step_1[[DEPENDENCIES_END]]
     [[STEP_END]]
     [[PLAN_END]]
@@ -100,8 +101,8 @@ def test_invalid_dependency_cycle_is_rejected() -> None:
     payload = {
         "global_goal": "prove",
         "steps": [
-            {"id": "step_1", "goal": "a", "input": "x", "dependencies": ["step_2"], "success_criteria": ["a"]},
-            {"id": "step_2", "goal": "b", "input": "a", "dependencies": ["step_1"], "success_criteria": ["b"]},
+            {"id": "step_1", "goal": "a", "input": "x", "expected_output": "a proof", "dependencies": ["step_2"], "success_criteria": ["a"]},
+            {"id": "step_2", "goal": "b", "input": "a", "expected_output": "a proof", "dependencies": ["step_1"], "success_criteria": ["b"]},
         ],
     }
 
@@ -158,6 +159,7 @@ def test_plan_accepts_scalar_success_criteria_from_model() -> None:
                 "id": "step_1",
                 "goal": "derive the invariant",
                 "input": "the stated conditions",
+                "expected_output": "an invariant statement",
                 "dependencies": [],
                 "success_criteria": "the invariant is explicit",
             },
@@ -165,6 +167,7 @@ def test_plan_accepts_scalar_success_criteria_from_model() -> None:
                 "id": "step_2",
                 "goal": "use the invariant",
                 "input": "the invariant from step_1",
+                "expected_output": "a proof",
                 "dependencies": "step_1",
                 "success_criteria": "the target follows",
             },
@@ -290,6 +293,8 @@ def test_step_verification_failure_records_ledger_and_requests_replan() -> None:
     first_state = first_result["solve_state"]
 
     assert first_state["step_verification_status"] == "rejected"
+    assert first_state["verification_report"]["reason_type"] == "insufficient_information"
+    assert first_state["verification_report"]["recovery_action"] == "retry_current_step_then_replan_if_repeated"
     assert first_state["replan_requested"] is False
     assert first_state["step_verification_failures"]["s1"] == 1
     assert after_step_verification(agent, first_result) == "select_step"
@@ -303,6 +308,7 @@ def test_step_verification_failure_records_ledger_and_requests_replan() -> None:
     assert solve_state["replan_requested"] is True
     assert solve_state["step_verification_failures"]["s1"] == 2
     assert solve_state["failure_ledger"][0]["step_id"] == "s1"
+    assert solve_state["failure_ledger"][0]["reason_type"] == "insufficient_information"
     assert solve_state["plan_state"]["steps"]["s1"]["status"] == "blocked"
     assert solve_state["plan_state"]["artifacts"]["s1_artifact_1"]["status"] == "rejected"
     assert after_step_verification(agent, second_result) == "plan"
@@ -379,14 +385,14 @@ def test_failed_step_replans_with_new_version_and_failure_context() -> None:
     [[STEP_ID_BEGIN]]step_1[[STEP_ID_END]]
     [[GOAL_BEGIN]]Re-establish the premise with valid evidence[[GOAL_END]]
     [[INPUT_BEGIN]]the unsupported premise and the original claim[[INPUT_END]]
-    [[EXPECTED_OUTPUT_BEGIN]]the premise is supported[[EXPECTED_OUTPUT_END]]
+    [[EXPECTED_OUTPUT_BEGIN]]a proof or exact mathematical expression[[EXPECTED_OUTPUT_END]][[SUCCESS_CRITERIA_BEGIN]]the premise is established with valid support[[SUCCESS_CRITERIA_END]]
     [[DEPENDENCIES_BEGIN]]none[[DEPENDENCIES_END]]
     [[STEP_END]]
     [[STEP_BEGIN]]
     [[STEP_ID_BEGIN]]step_2[[STEP_ID_END]]
     [[GOAL_BEGIN]]Derive the conclusion[[GOAL_END]]
     [[INPUT_BEGIN]]the supported premise from step_1[[INPUT_END]]
-    [[EXPECTED_OUTPUT_BEGIN]]the target follows[[EXPECTED_OUTPUT_END]]
+    [[EXPECTED_OUTPUT_BEGIN]]a proof or exact mathematical expression[[EXPECTED_OUTPUT_END]][[SUCCESS_CRITERIA_BEGIN]]the target is established from the supported premise[[SUCCESS_CRITERIA_END]]
     [[DEPENDENCIES_BEGIN]]step_1[[DEPENDENCIES_END]]
     [[STEP_END]]
     [[PLAN_END]]
@@ -421,6 +427,27 @@ class _RejectingStepVerifier:
         )
 
 
+class _IncompleteStepVerifier:
+    class _Config:
+        enable_step_verifier = True
+        step_verifier_temperature = 0.0
+        step_verifier_max_tokens = 512
+
+    config = _Config()
+
+    def openai_step_verifier_agent(self, prompt, **kwargs):
+        del prompt, kwargs
+        return ModelResponse(
+            content=(
+                "[[REVIEW_STATUS_BEGIN]]incomplete[[REVIEW_STATUS_END]]\n"
+                "[[REVIEW_REASON_TYPE_BEGIN]]missing_justification[[REVIEW_REASON_TYPE_END]]\n"
+                "[[REVIEW_ISSUES_BEGIN]]the lower bound is missing[[REVIEW_ISSUES_END]]\n"
+                "[[REVIEW_HINT_BEGIN]]supply the missing lower bound[[REVIEW_HINT_END]]"
+            ),
+            finish_reason="stop",
+        )
+
+
 class _NonJsonStepVerifier:
     class _Config:
         enable_step_verifier = True
@@ -445,6 +472,54 @@ def test_step_verifier_model_rejection_triggers_replan() -> None:
     assert result["solve_state"]["step_verification_status"] == "rejected"
     assert result["solve_state"]["repair_hint"] == "add the missing derivation"
     assert result["trace"][0]["event_type"] == "step_verification_rejected"
+
+
+def test_incomplete_artifact_stays_out_of_fact_ledger() -> None:
+    committed = commit_step_node(None, _staged_state())
+    result = verify_step_node(_IncompleteStepVerifier(), committed)
+    solve_state = result["solve_state"]
+
+    assert solve_state["step_verification_status"] == "incomplete"
+    assert solve_state["verification_report"]["reason_type"] == "missing_justification"
+    assert solve_state["fact_ledger"] == {}
+    assert solve_state["step_verification_failures"]["s1"] == 1
+    assert solve_state["replan_requested"] is False
+
+
+def test_failure_memory_contains_verified_fact_snapshot() -> None:
+    state = _staged_state()
+    state["solve_state"]["fact_ledger"] = {
+        "F0": {
+            "fact_id": "F0",
+            "step_id": "previous",
+            "status": "verified",
+            "result": "n is a positive integer",
+        },
+        "bad": {"status": "rejected", "result": "do not reuse"},
+    }
+    state["solve_state"]["policy_artifact"]["conclusions"][0]["tool_ids"] = ["missing_tool"]
+    result = verify_step_node(
+        SimpleNamespace(config=SimpleNamespace(enable_step_verifier=False)),
+        commit_step_node(None, state),
+    )
+    failure = result["solve_state"]["failure_ledger"][0]
+
+    assert failure["verified_fact_ids"] == ["F0"]
+    assert failure["verified_facts"] == [
+        {"fact_id": "F0", "step_id": "previous", "statement": "n is a positive integer"}
+    ]
+
+
+def test_review_reason_marker_is_parsed_without_json() -> None:
+    report = parse_marked_review(
+        "[[REVIEW_STATUS_BEGIN]]rejected[[REVIEW_STATUS_END]]\n"
+        "[[REVIEW_REASON_TYPE_BEGIN]]wrong_claim[[REVIEW_REASON_TYPE_END]]\n"
+        "[[REVIEW_ISSUES_BEGIN]]counterexample found[[REVIEW_ISSUES_END]]",
+        {"passed", "rejected", "incomplete", "uncertain"},
+    )
+
+    assert report["protocol_ok"] is True
+    assert report["reason_type"] == "wrong_claim"
 
 
 def test_blocked_step_counts_as_first_failure_before_replanning() -> None:

@@ -62,6 +62,7 @@ def build_proof_workflow(agent: Any):
         {
             "select_step": "select_step",
             "proof_reason": "proof_reason",
+            "proof_finalize": "proof_finalize",
         },
     )
     graph.add_conditional_edges(
@@ -69,6 +70,7 @@ def build_proof_workflow(agent: Any):
         _after_select_step,
         {
             "proof_reason": "proof_reason",
+            "verify_step": "verify_step",
             "verify_complete": "verify_complete",
             "plan": "plan",
         },
@@ -102,6 +104,7 @@ def build_proof_workflow(agent: Any):
         "verify_step",
         lambda state: node_verify_step.after_step_verification(agent, state),
         {
+            "verify_step": "verify_step",
             "select_step": "select_step",
             "verify_complete": "verify_complete",
             "plan": "plan",
@@ -139,10 +142,16 @@ def build_proof_workflow(agent: Any):
             "proof_finalize": "proof_finalize",
         },
     )
-    if agent.config.enable_verifier:
-        graph.add_edge("proof_fallback", "proof_precheck")
-    else:
-        graph.add_edge("proof_fallback", "proof_finalize")
+    graph.add_conditional_edges(
+        "proof_fallback",
+        lambda state: _after_proof_fallback(agent, state),
+        {
+            "proof_precheck": "proof_precheck",
+            "proof_reason": "proof_reason",
+            "plan": "plan",
+            "proof_finalize": "proof_finalize",
+        },
+    )
     graph.add_edge("proof_finalize", END)
     return graph.compile()
 
@@ -151,6 +160,8 @@ def _after_plan(state: OpenAIMathGraphState) -> str:
     solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
     if not isinstance(solve_state, dict):
         return "proof_reason"
+    if str(solve_state.get("plan_status") or "").strip().lower() == "blocked":
+        return "proof_finalize"
     plan = solve_state.get("plan_state", {})
     steps = plan.get("steps", {}) if isinstance(plan, dict) else {}
     return "select_step" if solve_state.get("planning_enabled") and steps else "proof_reason"
@@ -158,12 +169,43 @@ def _after_plan(state: OpenAIMathGraphState) -> str:
 
 def _after_select_step(state: OpenAIMathGraphState) -> str:
     solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
+    if isinstance(solve_state, dict) and str(
+        solve_state.get("verification_transport_status") or ""
+    ).lower() in {"unavailable", "cooldown"} and solve_state.get(
+        "verification_pending_artifact_ids"
+    ):
+        return "verify_step"
     decision = str(solve_state.get("planning_decision", "") or "").strip().lower()
     if decision == "verify_complete":
         return "verify_complete"
     if decision == "replan":
         return "plan"
     return "proof_reason"
+
+
+def _after_proof_fallback(agent: Any, state: OpenAIMathGraphState) -> str:
+    solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
+    if not isinstance(solve_state, dict):
+        return "proof_finalize"
+    if bool(solve_state.get("proof_fallback_parse_failed")):
+        plan = solve_state.get("plan_state", {})
+        steps = plan.get("steps", {}) if isinstance(plan, dict) else {}
+        if any(
+            isinstance(step, dict)
+            and str(step.get("status") or "").lower() in {"active", "pending", "ready"}
+            for step in steps.values()
+        ):
+            return "proof_reason"
+    plan = solve_state.get("plan_state", {})
+    steps = plan.get("steps", {}) if isinstance(plan, dict) else {}
+    if any(
+        isinstance(step, dict)
+        and str(step.get("status") or "").lower() in {"active", "pending", "ready", "verifying"}
+        for step in steps.values()
+    ):
+        # A full-proof fallback must never bypass the staged proof obligations.
+        return "plan"
+    return "proof_precheck" if bool(agent.config.enable_verifier) else "proof_finalize"
 
 
 __all__ = ["build_proof_workflow"]
