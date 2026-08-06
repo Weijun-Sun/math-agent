@@ -91,6 +91,11 @@ Planner rules:
    obligations when useful, but do not choose their proof techniques.
 7. Later INPUT fields must refer to dependency results as "the verified result
    of step_N" and must not predict those results.
+8. Each INPUT must be locally usable: explicitly identify the definitions,
+   variables, bounds, and original conditions needed by that step. Do not use
+   contextless placeholders such as "the original problem" or "the above
+   conditions". Keep dependency results as verified step references rather
+   than copying unverified natural-language history.
 
 Output one line per step using exactly this format:
 
@@ -221,6 +226,9 @@ def build_step_planner_prompt(
         "by vertical bars. Optional proof fields may follow the same labels. "
         "When possible also provide ROOT_OBLIGATION_ID, TASK_TYPE, "
         "ALLOWED_FACT_IDS, OUTPUT_SCHEMA, RISK_TAGS, and VERIFIER_PROFILE. "
+        "Make every INPUT self-contained enough for its local task by naming "
+        "the required definitions, variables, bounds, original conditions, "
+        "and verified dependency results. "
         "Do not use vague task descriptions or output any "
         "other text. Final checklist: start with the first unresolved objective, "
         "not a restatement of given definitions; keep each GOAL atomic; do not "

@@ -118,7 +118,14 @@ _CONTROL_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (
                     },
                     "result": {
                         "type": "string",
-                        "description": "The reusable local conclusion for only the current step, including necessary formulas or conditions.",
+                        "description": (
+                            "The complete reusable result for only the current step. For a proof-like step, "
+                            "include the actual derivation, definitions, case checks, and conclusion needed "
+                            "for independent review; never replace them with a summary such as 'the claim "
+                            "is proved'. For a computation step, include the equations or counting argument "
+                            "required by the current success criteria; a bare value is sufficient only when "
+                            "it is already bound to deterministic evidence available to the verifier."
+                        ),
                     },
                     "status": {
                         "type": "string",

@@ -26,9 +26,13 @@ from .step_planner import (
     validate_step_plan_quality,
 )
 from .plan_critic import (
+    ADVISORY_CODES,
+    BLOCKING_REPAIR_CODES,
+    HARD_REJECT_CODES,
     PLAN_CRITIC_SYSTEM_PROMPT,
     PlanCriticResult,
     build_plan_critic_prompt,
+    normalize_plan_issue_code,
     parse_plan_critic_response,
 )
 
@@ -54,8 +58,12 @@ __all__ = [
     "validate_plan_contract",
     "validate_plan_step",
     "validate_step_plan_quality",
+    "ADVISORY_CODES",
+    "BLOCKING_REPAIR_CODES",
+    "HARD_REJECT_CODES",
     "PLAN_CRITIC_SYSTEM_PROMPT",
     "PlanCriticResult",
     "build_plan_critic_prompt",
+    "normalize_plan_issue_code",
     "parse_plan_critic_response",
 ]

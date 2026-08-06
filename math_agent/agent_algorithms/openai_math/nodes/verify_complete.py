@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.reasoning import progress_context
@@ -37,11 +38,24 @@ def verify_complete_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "repair_hint": "",
     }
     verifier_enabled = bool(getattr(agent.config, "enable_final_verifier", True))
+    final_arbitrations = max(
+        0, int(solve_state.get("final_verification_arbitrations", 0) or 0)
+    )
     if deterministic["valid"] and verifier_enabled and _needs_final_llm_review(plan, solve_state):
         context = progress_context.build_final_verifier_context(
             {**state, "solve_state": solve_state}
         )
+        context["verification_panel_state"] = dict(
+            solve_state.get("final_verification_panel_state", {}) or {}
+        )
+        context["max_verification_arbitrations"] = max(
+            0,
+            int(getattr(agent.config, "max_final_conflict_arbitrations", 1) or 0),
+        )
+        context["used_verification_arbitrations"] = final_arbitrations
         verifier_result = run_verification_panel(agent, context)
+        if bool(verifier_result.get("arbitration_attempted")):
+            final_arbitrations += 1
         verifier_result = {
             **verifier_result,
             "valid": bool(verifier_result.get("valid")),
@@ -79,13 +93,6 @@ def verify_complete_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     if transport_failed:
         protocol_failure_count += 1
         protocol_failures["complete"] = protocol_failure_count
-    elif not deterministic["valid"] and (state_only_blocker or stall_count >= 1):
-        # No state changed and the blocker is an accounting/lifecycle issue.
-        # Do not ask the model to re-solve the problem or create another plan.
-        failures = max(1, failures)
-        status = "blocked"
-        decision = "finalize_unverified"
-        transport_status = "none"
     else:
         protocol_failures.pop("complete", None)
 
@@ -102,6 +109,13 @@ def verify_complete_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             else "finalize_unverified"
         )
         transport_status = "retry" if protocol_failure_count < 2 else "blocked"
+    elif not deterministic["valid"] and (state_only_blocker or stall_count >= 1):
+        # Repeating an unchanged lifecycle/accounting failure cannot improve
+        # the mathematics and must not trigger a fresh plan.
+        failures = max(1, failures)
+        status = "blocked"
+        decision = "finalize_unverified"
+        transport_status = "none"
     elif accepted:
         status = "passed"
         decision = "integrate"
@@ -142,6 +156,8 @@ def verify_complete_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         final_verification_signature=deterministic_signature,
         final_verification_stall_count=stall_count,
         final_verifier_protocol_failures=protocol_failures,
+        final_verification_arbitrations=final_arbitrations,
+        final_verification_panel_state={} if accepted else verifier_result,
         planning_decision=decision,
         verification_report={
             "scope": "complete_plan",
@@ -179,13 +195,24 @@ def after_verify_complete(agent: Any, state: Dict[str, Any]) -> str:
     solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
     status = str((solve_state or {}).get("final_verification_status") or "").lower()
     if status == "passed" and bool((solve_state or {}).get("final_submission_ready")):
-        return "reason"
+        # Final verification already approved the current verified Artifact
+        # frontier. Compile it deterministically instead of asking the main
+        # LLM to submit the same answer again without provenance.
+        return "integrate"
     if str((solve_state or {}).get("final_verifier_transport_status") or "none") == "blocked":
         return "finalize"
     if str((solve_state or {}).get("planning_decision") or "").lower() == "finalize_unverified":
         return "finalize"
     if str((solve_state or {}).get("planning_decision") or "").lower() == "retry_final_verification":
         return "verify_complete"
+    plan_state = dict((solve_state or {}).get("plan_state", {}) or {})
+    used_replans = max(
+        int((solve_state or {}).get("used_replans", 0) or 0),
+        int(plan_state.get("replan_count", 0) or 0),
+    )
+    max_replans = max(0, int((solve_state or {}).get("max_replans", 0) or 0))
+    if max_replans <= 0 or used_replans >= max_replans:
+        return "finalize"
     return "plan"
 
 
@@ -213,7 +240,7 @@ def _needs_final_llm_review(plan: Any, solve_state: Dict[str, Any]) -> bool:
     """Avoid a second LLM judgment when the complete claim is tool-backed."""
 
     if str(solve_state.get("root_goal_status") or "").upper() == "ROOT_GOAL_CLOSED":
-        return False
+        return not _has_usable_root_closure(solve_state)
 
     root_predicate = str(_root_goal_spec(solve_state).get("target_predicate") or "").strip()
     if root_predicate == "coin_process_average":
@@ -252,6 +279,82 @@ def _needs_final_llm_review(plan: Any, solve_state: Dict[str, Any]) -> bool:
     return not (tool_backed and any(
         token in text for token in ("spanning_tree_count", "tau(", "生成树")
     ))
+
+
+def _root_goal_spec(solve_state: Dict[str, Any]) -> dict[str, Any]:
+    root_spec = solve_state.get("root_goal_spec", {}) or {}
+    if isinstance(root_spec, dict) and root_spec:
+        return root_spec
+    parsed = solve_state.get("parsed", {}) or {}
+    if isinstance(parsed, dict):
+        parsed_spec = parsed.get("root_goal_spec", {}) or {}
+        if isinstance(parsed_spec, dict):
+            return parsed_spec
+    return {}
+
+
+def _has_usable_root_closure(solve_state: Dict[str, Any]) -> bool:
+    """Validate the closure monitor's Fact-DAG certificate, not a loose number."""
+
+    closure = solve_state.get("root_goal_closure", {}) or {}
+    if not isinstance(closure, dict):
+        return False
+    if str(closure.get("status") or "").upper() != "ROOT_GOAL_CLOSED":
+        return False
+    if any(str(item).strip() for item in list(closure.get("missing", []) or [])):
+        return False
+
+    fact_ids = [str(item) for item in list(closure.get("fact_ids", []) or []) if str(item)]
+    facts = solve_state.get("fact_ledger", {}) or {}
+    if not fact_ids or not isinstance(facts, dict):
+        return False
+    supporting_facts: list[dict[str, Any]] = []
+    for fact_id in fact_ids:
+        fact = facts.get(fact_id)
+        if (
+            not isinstance(fact, dict)
+            or str(fact.get("status") or "").lower() != "verified"
+            or not bool(fact.get("active", True))
+        ):
+            return False
+        supporting_facts.append(fact)
+
+    if any(str(item).strip() for item in list(solve_state.get("unresolved_obligations", []) or [])):
+        return False
+
+    spec = _root_goal_spec(solve_state)
+    answer_type = str(spec.get("answer_type") or "").strip().casefold()
+    proof_answer = any(
+        token in answer_type for token in ("proof", "proposition", "boolean")
+    )
+    value_answer = any(
+        token in answer_type
+        for token in ("number", "numeric", "integer", "expression", "formula", "value")
+    )
+    if proof_answer and not value_answer:
+        return True
+
+    closure_text = " ".join(
+        [str(closure.get("derived_claim") or "")]
+        + [str(fact.get("statement") or fact.get("result") or "") for fact in supporting_facts]
+    ).strip()
+    return _has_concrete_answer_value(closure_text)
+
+
+def _has_concrete_answer_value(value: str) -> bool:
+    text = str(value or "").strip()
+    if not text:
+        return False
+    marker = r"(?:=|:|\b(?:equals|is)\b)\s*"
+    if re.search(marker + r"[-+]?\d", text, flags=re.IGNORECASE):
+        return True
+    return bool(
+        re.search(
+            marker + r"[A-Za-z0-9_()+\-*/^]+",
+            text,
+            flags=re.IGNORECASE,
+        )
+    )
 
 
 def _deterministic_complete(plan: Any, solve_state: Dict[str, Any]) -> Dict[str, Any]:
@@ -323,7 +426,7 @@ def _deterministic_complete(plan: Any, solve_state: Dict[str, Any]) -> Dict[str,
         item for item in list(solve_state.get("unresolved_obligations", []) or [])
         if str(item).strip()
     ]
-    if open_obligations and not root_closed:
+    if open_obligations:
         issues.append({
             "type": "open_proof_obligations",
             "message": "Proof obligations remain open.",

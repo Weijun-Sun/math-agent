@@ -22,6 +22,9 @@ class AgentConfig:
     # A timeout must not consume the budget needed to use returned evidence.
     max_model_request_failures: int = 2
     max_replans: int = 10
+    # Emergency ceiling for graph execution. Mathematical stopping remains
+    # controlled by the state-level budgets and no-progress rules.
+    graph_recursion_limit: int = 200
     reason_max_tokens: int = REASON_MAX_TOKENS_SINGLE
     # The controller chooses actions; long mathematical work belongs to the
     # local helper and specialist tools.
@@ -30,6 +33,9 @@ class AgentConfig:
     # One initial plan plus one local repair/recheck. Open-ended planner
     # debates are handled as a new route request, never as more repair turns.
     planner_max_attempts: int = 2
+    # Prefer short rolling plans, while allowing moderately complex problems
+    # to express a complete executable route without a forced retry.
+    planner_max_steps: int = 8
     planner_thinking_mode: bool = False
     enable_plan_critic: bool = True
     plan_critic_max_tokens: int = 2048
@@ -80,6 +86,7 @@ class AgentConfig:
     max_step_tool_calls: int = 2
     max_step_independent_methods: int = 1
     max_step_conflict_arbitrations: int = 1
+    max_final_conflict_arbitrations: int = 1
     max_stagnant_rounds: int = 2
 
 

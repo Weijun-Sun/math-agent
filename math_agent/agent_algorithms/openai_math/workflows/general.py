@@ -9,9 +9,9 @@ from ..nodes import context as node_context
 from ..nodes import commit_step as node_commit_step
 from ..nodes import execute as node_execute
 from ..nodes import fallback_reason as node_fallback_reason
-from ..nodes import format_step as node_format_step
 from ..nodes import finalize as node_finalize
 from ..nodes import format_answer as node_format_answer
+from ..nodes import integrate as node_integrate
 from ..nodes import plan as node_plan
 from ..nodes import reason as node_reason
 from ..nodes import select_step as node_select_step
@@ -41,10 +41,10 @@ def build_general_workflow(agent: Any):
     graph.add_node("select_step", _logged_node(agent, "select_step", node_select_step.select_step_node))
     graph.add_node("reason", _logged_node(agent, "reason", node_reason.reason_node))
     graph.add_node("execute", _logged_node(agent, "execute", node_execute.execute_node))
-    graph.add_node("format_step", _logged_node(agent, "format_step", node_format_step.format_step_node))
     graph.add_node("commit_step", _logged_node(agent, "commit_step", node_commit_step.commit_step_node))
     graph.add_node("verify_step", _logged_node(agent, "verify_step", node_verify_step.verify_step_node))
     graph.add_node("verify_complete", _logged_node(agent, "verify_complete", node_verify_complete.verify_complete_node))
+    graph.add_node("integrate", _logged_node(agent, "integrate", node_integrate.integrate_node))
     graph.add_node("verify", _logged_node(agent, "verify", node_verify.verify_node))
     graph.add_node("recover", _logged_node(agent, "recover", node_recover.recover_node))
     graph.add_node("fallback_reason", _logged_node(agent, "fallback_reason", node_fallback_reason.fallback_reason_node))
@@ -83,7 +83,6 @@ def build_general_workflow(agent: Any):
             "reason": "reason",
             "execute": "execute",
             "commit_step": "commit_step",
-            "format_step": "format_step",
             "format_answer": "format_answer",
             "verify": "verify",
             "finalize": "finalize",
@@ -94,14 +93,6 @@ def build_general_workflow(agent: Any):
         },
     )
     graph.add_edge("execute", "reason")
-    graph.add_conditional_edges(
-        "format_step",
-        node_format_step.after_step_format,
-        {
-            "commit_step": "commit_step",
-            "reason": "reason",
-        },
-    )
     graph.add_edge("commit_step", "verify_step")
     graph.add_conditional_edges(
         "verify_step",
@@ -121,12 +112,13 @@ def build_general_workflow(agent: Any):
         "verify_complete",
         lambda state: node_verify_complete.after_verify_complete(agent, state),
         {
-            "reason": "reason",
+            "integrate": "integrate",
             "verify_complete": "verify_complete",
             "plan": "plan",
             "finalize": "finalize",
         },
     )
+    graph.add_edge("integrate", "finalize")
     if agent.config.enable_verifier:
         graph.add_edge("format_answer", "verify")
         graph.add_edge("verify", recover_destination)

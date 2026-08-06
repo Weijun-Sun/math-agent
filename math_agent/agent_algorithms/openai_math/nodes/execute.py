@@ -50,10 +50,17 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         parsed,
     )
     allowed_step_calls = _remaining_step_tool_calls(agent, state, evidence_step_id)
-    results = agent.tool_dispatcher.execute_many(
-        prepared_requests[:allowed_step_calls],
+    executable_candidates, blocked_results = _filter_failed_retries(
+        prepared_requests,
+        state,
+        step_id=evidence_step_id,
+    )
+    executable_requests = executable_candidates[:allowed_step_calls]
+    executed_results = agent.tool_dispatcher.execute_many(
+        executable_requests,
         active_tools=active_tools,
     )
+    results = [*blocked_results, *executed_results]
     model_visible_results = [_model_visible_result(result) for result in results]
     counterexamples = list(state_value(state, "counterexamples", []) or [])
     failed_strategy_entries = list(state_value(state, "failed_strategies", []) or [])
@@ -133,9 +140,13 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         ),
         solve_progress=solve_progress,
         working_memory=working_memory,
-        step_tool_call_counts=_updated_step_tool_counts(state, evidence_step_id, len(results)),
+        step_tool_call_counts=_updated_step_tool_counts(
+            state, evidence_step_id, len(executed_results)
+        ),
         step_tool_budget_exhausted=(
-            _updated_step_tool_counts(state, evidence_step_id, len(results)).get(evidence_step_id, 0)
+            _updated_step_tool_counts(
+                state, evidence_step_id, len(executed_results)
+            ).get(evidence_step_id, 0)
             >= int(getattr(getattr(agent, "config", None), "max_step_tool_calls", 2))
         ),
         stagnant_rounds=_updated_stagnant_rounds(
@@ -179,6 +190,8 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         solve_state, tool_record = commit_tool_evidence(
             solve_state,
             request_id=str(result.get("request_id") or f"tool_{index}"),
+            step_id=evidence_step_id,
+            request_key=_request_key(request),
             source={"type": "tool", "name": result.get("tool_name", "")},
             status=status,
             result=result.get("result"),
@@ -191,7 +204,7 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             error_type=str(result.get("error_type") or ""),
             retryable=bool(result.get("retryable", False)),
             phase="execute",
-            count_tool_call=True,
+            count_tool_call=bool(result.get("executed", True)),
         )
         tool_evidence.append(tool_record)
         solution_graph = record_evidence(
@@ -219,6 +232,7 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                     "results": results,
                     "model_visible_results": model_visible_results,
                     "skipped_duplicate_count": max(0, len(pending_requests) - len(fresh_requests)),
+                    "blocked_failed_retry_count": len(blocked_results),
                     "context": {"solve_progress_count": len(solve_progress)},
                 },
             }
@@ -243,6 +257,74 @@ def _prepare_tool_requests(
         item["arguments"] = arguments
         prepared.append(item)
     return prepared
+
+
+def _request_key(request: Dict[str, Any]) -> str:
+    """Return a stable fingerprint for one concrete tool request."""
+
+    return json.dumps(
+        {
+            "tool_name": str(request.get("tool_name") or "").strip(),
+            "arguments": request.get("arguments", {}),
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+        default=str,
+    )
+
+
+def _filter_failed_retries(
+    requests: List[Dict[str, Any]],
+    state: Dict[str, Any],
+    *,
+    step_id: str,
+) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Block only repeated failures from the same active step."""
+
+    solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
+    records = solve_state.get("tool_evidence", {}) if isinstance(solve_state, dict) else {}
+    attempts: dict[str, list[Dict[str, Any]]] = {}
+    if isinstance(records, dict):
+        for record in records.values():
+            if not isinstance(record, dict):
+                continue
+            if str(record.get("step_id") or "").strip() != str(step_id or "").strip():
+                continue
+            key = str(record.get("request_key") or "").strip()
+            if key and str(record.get("status") or "").strip().lower() == "failed":
+                attempts.setdefault(key, []).append(record)
+
+    executable: List[Dict[str, Any]] = []
+    blocked: List[Dict[str, Any]] = []
+    for request in requests:
+        key = _request_key(request)
+        failures = attempts.get(key, [])
+        has_non_retryable = any(not bool(item.get("retryable")) for item in failures)
+        if not failures or (not has_non_retryable and len(failures) < 2):
+            executable.append(request)
+            continue
+        blocked.append(
+            {
+                "request_id": str(
+                    request.get("id")
+                    or request.get("request_id")
+                    or request.get("tool_name")
+                    or ""
+                ),
+                "tool_name": str(request.get("tool_name") or ""),
+                "status": "failed",
+                "result": None,
+                "message": (
+                    "identical tool request already failed in this step; "
+                    "change the arguments or use a different method"
+                ),
+                "error_type": "duplicate_failed_request",
+                "retryable": False,
+                "request_key": key,
+                "executed": False,
+            }
+        )
+    return executable, blocked
 
 
 def _remaining_step_tool_calls(agent: Any, state: Dict[str, Any], step_id: str) -> int:

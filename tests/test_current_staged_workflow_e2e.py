@@ -117,13 +117,13 @@ def test_current_graph_runs_planner_steps_verify_and_integrate() -> None:
     assert events.count("plan_step_committed") == 2
     assert events.count("step_verification_passed") == 2
     assert "final_verification_passed" in events
-    assert all("submit_answer" not in names for names in client.tool_sets[:-1])
-    assert client.tool_sets[-1] == ["submit_answer"]
+    assert "integration_completed" in events
+    assert all("submit_answer" not in names for names in client.tool_sets)
     assert result["solve_state"]["plan_state"]["steps"]["step_1"]["status"] == "completed"
     assert result["solve_state"]["plan_state"]["steps"]["step_2"]["status"] == "completed"
 
 
-def test_current_graph_reaches_answer_formatter_after_integration() -> None:
+def test_verified_integration_does_not_require_llm_answer_reformatting() -> None:
     solver = OpenAIMathSolver(
         _CurrentStagedClient(),
             AgentConfig(
@@ -139,4 +139,6 @@ def test_current_graph_reaches_answer_formatter_after_integration() -> None:
     result = solver.solve(problem, {"idx": 0, "session_id": "current-staged-formatter"})
 
     assert result["final_response"] == "42"
-    assert any(item["event_type"] == "answer_formatted" for item in result["event_log"])
+    events = [item["event_type"] for item in result["event_log"]]
+    assert "integration_completed" in events
+    assert "answer_formatted" not in events

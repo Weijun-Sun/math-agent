@@ -50,25 +50,41 @@ def run_verification_panel(agent: Any, context: dict[str, Any]) -> dict[str, Any
     positive_status = positive["status"]
     attack_status = adversarial["status"]
     dispute = _has_dispute(positive_status, attack_status, context)
-    budget = context.get("B_budget", {})
-    budget_available = any(
-        _safe_int(budget.get(key), 0) > 0
-        for key in ("reasoning_rounds", "replans", "total_reasoning_rounds")
-    ) if isinstance(budget, dict) else False
+    max_arbitrations = max(
+        0,
+        _safe_int(context.get("max_verification_arbitrations"), 1),
+    )
+    used_arbitrations = max(
+        0,
+        _safe_int(context.get("used_verification_arbitrations"), 0),
+    )
 
     arbitration: dict[str, Any] | None = _reuse_review(previous.get("arbitration"))
+    arbitration_report: dict[str, Any] | None = arbitration
+    arbitration_attempted = False
     if (
         arbitration is None
         and dispute
-        and budget_available
+        and used_arbitrations < max_arbitrations
         and bool(getattr(getattr(agent, "config", None), "enable_verification_arbitrator", True))
+        and callable(getattr(agent, "openai_verification_arbitrator_agent", None))
     ):
-        arbitration = _call_arbitration(agent, context, positive, adversarial)
+        arbitration_attempted = True
+        arbitration_report = _call_arbitration(agent, context, positive, adversarial)
+        arbitration = (
+            arbitration_report
+            if bool(arbitration_report.get("protocol_ok", False))
+            else None
+        )
 
     if arbitration is not None:
         final_status = _arbitrated_status(positive_status, arbitration["status"])
-    elif positive_status == "rejected":
+    elif positive_status == "rejected" and attack_status == "confirmed_flaw":
         final_status = "rejected"
+    elif positive_status == "rejected":
+        # A forward rejection without an independently confirmed flaw is a
+        # dispute, not a unilateral mathematical veto.
+        final_status = "uncertain"
     elif positive_status == "passed" and attack_status == "no_flaw":
         final_status = "passed"
     elif positive_status == "incomplete" and attack_status == "no_flaw":
@@ -87,26 +103,28 @@ def run_verification_panel(agent: Any, context: dict[str, Any]) -> dict[str, Any
         *list(positive.get("issues", [])),
         *list(adversarial.get("issues", [])),
     ]
-    if arbitration:
-        issues.extend(arbitration.get("issues", []))
+    if arbitration_report:
+        issues.extend(arbitration_report.get("issues", []))
     hints = [
         str(item.get("repair_hint") or "").strip()
-        for item in (positive, adversarial, arbitration or {})
+        for item in (positive, adversarial, arbitration_report or {})
         if str(item.get("repair_hint") or "").strip()
     ]
     protocol_ok = bool(positive.get("protocol_ok")) and bool(
         adversarial.get("protocol_ok")
     )
-    if arbitration is not None:
-        protocol_ok = protocol_ok and bool(arbitration.get("protocol_ok"))
+    if arbitration_attempted:
+        protocol_ok = protocol_ok and bool(
+            arbitration_report and arbitration_report.get("protocol_ok")
+        )
     failed_roles = [
-        role for role, report in (("positive", positive), ("adversarial", adversarial), ("arbitration", arbitration))
+        role for role, report in (("positive", positive), ("adversarial", adversarial), ("arbitration", arbitration_report))
         if isinstance(report, dict) and not bool(report.get("protocol_ok", True))
     ]
     error_category = next(
         (
             str(report.get("error_category") or "protocol_error")
-            for report in (positive, adversarial, arbitration or {})
+            for report in (positive, adversarial, arbitration_report or {})
             if isinstance(report, dict) and not bool(report.get("protocol_ok", True))
         ),
         "",
@@ -118,9 +136,11 @@ def run_verification_panel(agent: Any, context: dict[str, Any]) -> dict[str, Any
         "protocol_ok": protocol_ok,
         "dispute": dispute,
         "arbitration_used": arbitration is not None,
+        "arbitration_attempted": arbitration_attempted,
+        "arbitration_succeeded": arbitration is not None,
         "positive": positive,
         "adversarial": adversarial,
-        "arbitration": arbitration,
+        "arbitration": arbitration_report,
         "issues": issues,
         "repair_hint": hints[0] if hints else "",
         "claim_reviews": _merge_claim_reviews(

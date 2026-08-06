@@ -8,7 +8,7 @@ import re
 from typing import Any
 
 PLAN_CRITIC_SYSTEM_PROMPT = r"""
-You are a Plan Critic for mathematical proof-task plans.
+You are a Plan Contract Critic for mathematical task plans.
 
 You are a skeptical reviewer, not a second solver. You do not solve the
 original problem or any plan step. In particular, do not prove a claim,
@@ -22,13 +22,13 @@ the supplied inputs, does it depend only on available earlier results, and is
 its requested artifact locally checkable? Report the defect and its location;
 leave the repair to the Planner.
 
-Treat a result-like sentence as a plan defect when the plan presents it as an
+Treat a result-like sentence as a planning risk when the plan presents it as an
 already-known fact even though it is absent from the original problem and the
 verified facts. You do not need to decide whether that sentence is true: mark
 it UNVERIFIED_CLAIM and leave its mathematical investigation to the Solver.
-Reject a step that merely restates a supplied definition, combines several
-independent obligations, or names a claimed construction as if it were already
-available. These are plan-level observations, not requests to solve the claim.
+Subjective concerns about granularity, executability, or checkability are
+advisory. They must be recorded for the execution and verification stages but
+must not block an otherwise structurally valid plan.
 
 Review the candidate plan against the original problem, verified facts, and
 failure records. Focus on six concerns: root-requirement coverage, step size,
@@ -47,6 +47,25 @@ criteria, and repeated failed methods. Use these codes:
 - STEP_REFINEMENT_REQUIRED: the current task contains multiple independently verifiable obligations.
 - FAILED_STRATEGY_REPLAY: the plan repeats a method explicitly falsified in the failure records.
 - DAG_CYCLE: the dependency graph contains a cycle.
+- FIELD_MISSING: a mandatory step field is absent.
+- FIELD_EMPTY: a mandatory step field is empty.
+- DEPENDENCY_FORMAT: a dependency reference does not use a valid step ID.
+- COUNTEREXAMPLE_FOUND: deterministic evidence directly falsifies the proposed route.
+
+Classification rules:
+- Advisory only: UNVERIFIED_CLAIM, STEP_TOO_LARGE, INVALID_GOAL,
+  OUTPUT_NOT_CHECKABLE, UNEXECUTABLE, and STEP_REFINEMENT_REQUIRED.
+  Emit severity=advisory and BLOCKS_EXECUTION:false.
+- Local blocking repair: MISSING_DEPENDENCY and DEPENDENCY_GAP. These identify
+  an executable-contract defect, not a reason to abandon the whole route.
+- Hard rejection: FIELD_MISSING, FIELD_EMPTY, DEPENDENCY_FORMAT, DAG_CYCLE,
+  INVALID_FACT_SCOPE, a supported ROOT_COVERAGE_GAP, a fact conflict backed by
+  a fact ID, a failed-strategy replay backed by a failure record, or a
+  deterministic counterexample.
+
+If every candidate step addresses a different or unrelated problem, report one
+ROOT_COVERAGE_GAP for the whole plan. INVALID_GOAL is only for an isolated weak
+or oversized local step inside an otherwise relevant plan.
 
 Choose exactly one status:
 - accept: no concrete blocking defect was found; this means executable, not correct.
@@ -68,7 +87,7 @@ Output exactly:
 [[PLAN_CRITIC_ISSUES_BEGIN]]
 none
 or one issue per line as:
-CODE | step_id | severity=repairable or fatal | ISSUE: concise reason | TEST: concrete check | REPAIR_SCOPE: step_id or suffix_from=step_id | MINIMAL_REPAIR: concise repair constraint | BLOCKS_EXECUTION: true
+  CODE | step_id | severity=advisory or repairable or fatal | ISSUE: concise reason | TEST: concrete check | REPAIR_SCOPE: step_id or suffix_from=step_id | MINIMAL_REPAIR: concise repair constraint | BLOCKS_EXECUTION: true or false
 
 For backward compatibility, the compact form CODE | step_id | concise reason
 is also valid. Do not include a proof, answer, replacement formula, or new
@@ -80,12 +99,52 @@ Do not output JSON, Markdown, a proof, a solution, or any other text.
 
 
 HARD_REJECT_CODES = frozenset({
+    "FIELD_MISSING",
+    "FIELD_EMPTY",
+    "DEPENDENCY_FORMAT",
     "CONFLICT_WITH_FACT",
     "ROOT_COVERAGE_GAP",
     "DAG_CYCLE",
     "FAILED_STRATEGY_REPLAY",
     "COUNTEREXAMPLE_FOUND",
+    "INVALID_FACT_SCOPE",
 })
+
+# These findings are useful risk metadata for Solver/Verifier context, but an
+# LLM Critic must not turn them into a planning veto. Structural checks remain
+# deterministic and are intentionally not included here.
+ADVISORY_CODES = frozenset({
+    "UNVERIFIED_CLAIM",
+    "STEP_TOO_LARGE",
+    "INVALID_GOAL",
+    "OUTPUT_NOT_CHECKABLE",
+    "UNEXECUTABLE",
+    "STEP_REFINEMENT_REQUIRED",
+})
+
+BLOCKING_REPAIR_CODES = frozenset({
+    "MISSING_DEPENDENCY",
+    "DEPENDENCY_GAP",
+})
+
+# The deterministic quality gate predates the Critic taxonomy. Normalize its
+# warning names at the orchestration boundary so both sources behave alike.
+STATIC_WARNING_CODE_MAP = {
+    "ANSWER_VALUE_LEAKED": "UNVERIFIED_CLAIM",
+    "RESULT_LEAKED": "UNVERIFIED_CLAIM",
+    "UNVERIFIED_ASSUMPTION": "UNVERIFIED_CLAIM",
+    "BINDING_METHOD_HINT": "UNVERIFIED_CLAIM",
+    "STEP_TOO_LARGE": "STEP_TOO_LARGE",
+    "OUTPUT_SCHEMA_MISSING": "OUTPUT_NOT_CHECKABLE",
+    "ROOT_OBLIGATION_MISSING": "ROOT_COVERAGE_GAP",
+}
+
+
+def normalize_plan_issue_code(value: str) -> str:
+    """Normalize Critic and deterministic quality-gate issue names."""
+
+    code = _normalize_issue_code(value)
+    return STATIC_WARNING_CODE_MAP.get(code, code)
 
 
 @dataclass(frozen=True)
@@ -190,15 +249,16 @@ def parse_plan_critic_response(text: str) -> PlanCriticResult:
     if status in {"repair", "reject"} and not issue_lines:
         return PlanCriticResult("uncertain", [], False, "critic_rejection_without_issue", raw, "", [])
 
-    if raw_status == "rejected":
-        hard_codes = {
-            _normalize_issue_code(line.split("|", 1)[0])
-            for line in issue_lines
-        }
-        if hard_codes.intersection(HARD_REJECT_CODES):
-            status = "reject"
-
     issue_objects = [_parse_issue(line) for line in issue_lines]
+    issue_codes = {issue.code for issue in issue_objects}
+    if issue_objects and issue_codes.issubset(ADVISORY_CODES):
+        # The Critic may be over-conservative or use the legacy "rejected"
+        # spelling. Advisory findings are preserved but never block execution.
+        status = "accept"
+    elif raw_status == "rejected" and issue_codes.intersection(HARD_REJECT_CODES):
+        status = "reject"
+    elif status == "reject" and not issue_codes.intersection(HARD_REJECT_CODES):
+        status = "repair"
     repair_scope = ""
     for issue in issue_objects:
         if issue.repair_scope:
@@ -209,7 +269,7 @@ def parse_plan_critic_response(text: str) -> PlanCriticResult:
 
 def _parse_issue(line: str) -> CritiqueIssue:
     parts = [part.strip() for part in str(line or "").split("|")]
-    code = _normalize_issue_code(parts[0] if parts else "UNKNOWN")
+    code = normalize_plan_issue_code(parts[0] if parts else "UNKNOWN")
     step_id = parts[1] if len(parts) > 1 else ""
     severity = "repairable"
     concrete_issue = parts[2] if len(parts) > 2 else ""
@@ -217,6 +277,18 @@ def _parse_issue(line: str) -> CritiqueIssue:
     repair_scope = ""
     minimal_repair = ""
     blocks_execution = True
+    positional_severity = (
+        parts[2].casefold()
+        if len(parts) > 2 and ":" not in parts[2] and "=" not in parts[2]
+        else ""
+    )
+    if positional_severity in {"advisory", "repairable", "fatal", "warning", "error"}:
+        severity = positional_severity
+        concrete_issue = parts[3] if len(parts) > 3 else ""
+        test = parts[4] if len(parts) > 4 else ""
+        repair_scope = parts[5] if len(parts) > 5 else ""
+        minimal_repair = parts[4] if len(parts) > 4 else ""
+        blocks_execution = positional_severity in {"repairable", "fatal", "error"}
     # A compact legacy line may put prose and the first keyed field in the
     # same segment, e.g. ``reason; REPAIR_SCOPE: suffix_from=step_3``.
     # Parse keyed fragments from the complete line first, then retain the
@@ -264,6 +336,9 @@ def _parse_issue(line: str) -> CritiqueIssue:
     match = re.search(r"suffix_from\s*=\s*([A-Za-z][A-Za-z0-9_.-]*)", repair_scope, re.I)
     if match:
         repair_scope = match.group(1)
+    if code in ADVISORY_CODES:
+        severity = "advisory"
+        blocks_execution = False
     return CritiqueIssue(
         code=code,
         step_id=step_id,
@@ -282,6 +357,7 @@ def _normalize_issue_code(value: str) -> str:
         "MISSING_FACT": "MISSING_DEPENDENCY",
         "PLAN_INVALID": "INVALID_GOAL",
         "STEP_TOO_BROAD": "STEP_TOO_LARGE",
+        "FAILS_STRATEGY_REPLAY": "FAILED_STRATEGY_REPLAY",
     }
     return aliases.get(code, code or "UNKNOWN")
 
@@ -321,10 +397,14 @@ def _compact_failures(value: Any) -> list[dict[str, Any]]:
 
 
 __all__ = [
+    "ADVISORY_CODES",
+    "BLOCKING_REPAIR_CODES",
     "PLAN_CRITIC_SYSTEM_PROMPT",
     "HARD_REJECT_CODES",
+    "STATIC_WARNING_CODE_MAP",
     "CritiqueIssue",
     "PlanCriticResult",
     "build_plan_critic_prompt",
+    "normalize_plan_issue_code",
     "parse_plan_critic_response",
 ]

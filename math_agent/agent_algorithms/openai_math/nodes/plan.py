@@ -22,8 +22,10 @@ from math_agent.agent_algorithms.openai_math.planning.step_planner import (
     validate_plan_contract,
 )
 from math_agent.agent_algorithms.openai_math.planning.plan_critic import (
+    ADVISORY_CODES,
     HARD_REJECT_CODES,
     build_plan_critic_prompt,
+    normalize_plan_issue_code,
     parse_plan_critic_response,
 )
 from math_agent.agent_algorithms.openai_math.knowledge_state import record_plan
@@ -32,9 +34,9 @@ from ..reasoning import progress_context
 from ..state import NodeResult, merge_solve_state
 
 
-# The planner is a short-horizon obligation generator. Longer routes should be
-# expanded after verified facts reduce uncertainty, not predicted up front.
-MAX_PLAN_STEPS = 4
+# The planner should prefer a short horizon, but a relevant executable plan
+# must not be discarded merely because the problem needs a few more stages.
+MAX_PLAN_STEPS = 8
 
 
 def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
@@ -70,13 +72,18 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
     repair_step_ids: list[str] = []
     recheck_issues: list[dict[str, Any]] = []
     critic_blocked = False
-    advisory_plan_issue_codes: set[str] = set()
+    advisory_plan_issue_codes = set(ADVISORY_CODES)
     try:
         prompt = progress_context.build_planner_context(state)
         planner_llm = getattr(agent, "openai_planner_llm", None)
         if planner_llm is None:
             raise AttributeError("planner LLM is not configured")
-        base_prompt = _planner_prompt(prompt)
+        max_plan_steps = max(
+            1,
+            int(getattr(agent.config, "planner_max_steps", MAX_PLAN_STEPS)),
+        )
+        planner_context = _planner_context_payload(prompt)
+        base_prompt = _planner_prompt(prompt, max_steps=max_plan_steps)
         max_attempts = min(2, max(1, int(getattr(agent.config, "planner_max_attempts", 2))))
         request_prompt = base_prompt
         for attempt in range(1, max_attempts + 1):
@@ -99,6 +106,7 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
                     raw_response,
                     problem=str(state.get("problem") or solve_state.get("problem") or ""),
                     mode="repair" if repair_base_payload is not None else "initial",
+                    max_steps=max_plan_steps,
                 )
                 payload = (
                     _merge_local_plan_repair(
@@ -128,9 +136,10 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
                 }
                 static_warnings = list(payload.get("planner_quality_warnings", []) or [])
                 static_warning_codes = {
-                    str(str(warning).split(":", 2)[1] if str(warning).count(":") >= 2 else "")
-                    .strip()
-                    .upper()
+                    normalize_plan_issue_code(
+                        str(warning).split(":", 2)[1]
+                        if str(warning).count(":") >= 2 else ""
+                    )
                     for warning in static_warnings
                 }
                 all_plan_issue_codes = {
@@ -157,10 +166,12 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
                                 *list(critic_review.get("issue_objects", []) or []),
                                 *[
                                     {
-                                        "code": warning.split(":", 2)[1].upper()
-                                        if warning.count(":") >= 2 else "STATIC_PLAN_QUALITY",
+                                        "code": normalize_plan_issue_code(
+                                            warning.split(":", 2)[1]
+                                            if warning.count(":") >= 2 else "STATIC_PLAN_QUALITY"
+                                        ),
                                         "step_id": warning.rsplit(":", 1)[-1],
-                                        "severity": "repairable",
+                                        "severity": "advisory",
                                         "concrete_issue": warning,
                                         "test_or_counterexample": "deterministic planner contract check",
                                         "repair_scope": warning.rsplit(":", 1)[-1],
@@ -184,8 +195,10 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
                                 *list(critic_review.get("issue_objects", []) or []),
                                 *[
                                     {
-                                        "code": warning.split(":", 2)[1].upper()
-                                        if warning.count(":") >= 2 else "STATIC_PLAN_QUALITY",
+                                        "code": normalize_plan_issue_code(
+                                            warning.split(":", 2)[1]
+                                            if warning.count(":") >= 2 else "STATIC_PLAN_QUALITY"
+                                        ),
                                         "step_id": warning.rsplit(":", 1)[-1],
                                         "severity": "fatal",
                                         "concrete_issue": warning,
@@ -289,6 +302,8 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
                     candidate_payload=rejected_payload,
                     repair_step_ids=repair_step_ids,
                     issue_objects=(critic_review or {}).get("issue_objects", []),
+                    planner_context=planner_context,
+                    max_steps=max_plan_steps,
                 )
     except Exception as exc:
         category = str(getattr(exc, "error_category", "") or "").strip()
@@ -715,15 +730,17 @@ def _parse_plan_payload(
     *,
     problem: str = "",
     mode: str = "initial",
+    max_steps: int = MAX_PLAN_STEPS,
 ) -> dict[str, Any]:
     # The planner is intentionally a text protocol. Do not ask the model for
     # JSON or silently accept a JSON-shaped answer as a second contract.
     parsed = parse_step_plan(raw, mode=mode, problem=problem)
     if not parsed.parse_ok or not parsed.steps:
         raise ValueError(f"planner returned an invalid plan protocol: {parsed.parse_error}")
-    if len(parsed.steps) > MAX_PLAN_STEPS:
+    effective_max_steps = max(1, int(max_steps))
+    if len(parsed.steps) > effective_max_steps:
         raise ValueError(
-            f"planner returned {len(parsed.steps)} steps; maximum is {MAX_PLAN_STEPS}"
+            f"planner returned {len(parsed.steps)} steps; maximum is {effective_max_steps}"
         )
     return {
         "global_goal": "",
@@ -853,7 +870,7 @@ def _fallback_plan_payload(state: dict[str, Any]) -> dict[str, Any]:
             {
                 "id": "step_1",
                 "goal": goal,
-                "input": str(state.get("problem") or solve_state.get("problem") or goal).strip(),
+                "input": _fallback_step_input(state),
                 "expected_output": "a complete mathematical solution artifact",
                 "dependencies": [],
                 "success_criteria": ["produce a complete, non-empty mathematical conclusion"],
@@ -861,6 +878,34 @@ def _fallback_plan_payload(state: dict[str, Any]) -> dict[str, Any]:
             }
         ],
     }
+
+
+def _fallback_step_input(state: dict[str, Any]) -> str:
+    """Keep fallback solving self-contained without trusting extraction alone."""
+
+    solve_state = _solve_state(state)
+    parsed = solve_state.get("parsed", {}) or {}
+    if not isinstance(parsed, dict):
+        parsed = {}
+    original = str(state.get("problem") or solve_state.get("problem") or "").strip()
+    conditions = (
+        _string_list(solve_state.get("hard_constraints"))
+        or _string_list(parsed.get("hard_constraints"))
+        or _string_list(parsed.get("conditions"))
+    )[:24]
+    summary_parts = []
+    if conditions:
+        summary_parts.append("Constraints: " + "; ".join(conditions))
+    target = str(parsed.get("target") or "").strip()
+    if target:
+        summary_parts.append("Target: " + target)
+    answer_type = str(parsed.get("answer_type") or "").strip()
+    if answer_type:
+        summary_parts.append("Answer type: " + answer_type)
+    summary = " | ".join(summary_parts)
+    if original and summary:
+        return f"Original problem: {original}\nParsed boundary: {summary}"
+    return original or summary or "Solve the current target from its stated conditions."
 
 
 def _review_candidate_plan(
@@ -917,7 +962,12 @@ def _review_candidate_plan(
             "skipped": False,
         }
     issue_objects = [issue.to_dict() for issue in review.issue_objects]
-    supported_issue_objects = _supported_critic_issues(payload, issue_objects)
+    supported_issue_objects = _supported_critic_issues(
+        payload,
+        issue_objects,
+        verified_facts=solve_state.get("fact_ledger", {}),
+        failures=solve_state.get("failure_ledger", []),
+    )
     status = review.status if review.parse_ok else "uncertain"
     issues = list(review.issues)
     discarded_issues: list[dict[str, Any]] = []
@@ -972,14 +1022,29 @@ def _review_candidate_plan(
 def _supported_critic_issues(
     payload: dict[str, Any],
     issues: list[dict[str, Any]],
+    *,
+    verified_facts: Any = None,
+    failures: Any = None,
 ) -> list[dict[str, Any]]:
-    """Discard dependency objections contradicted by the step contract."""
+    """Keep only Critic findings supported by the supplied plan state."""
 
     steps = {
         str(step.get("id") or step.get("step_id") or ""): step
         for step in list(payload.get("steps", []) or [])
         if isinstance(step, dict)
     }
+    fact_items = verified_facts if isinstance(verified_facts, dict) else {}
+    active_fact_ids = {
+        str(raw.get("fact_id") or fallback_id)
+        for fallback_id, raw in fact_items.items()
+        if isinstance(raw, dict)
+        and str(raw.get("status") or "verified").casefold() == "verified"
+        and bool(raw.get("active", True))
+    }
+    failure_items = [
+        item for item in list(failures or []) if isinstance(item, dict)
+    ]
+    issues = _promote_global_irrelevance(steps, issues)
     supported: list[dict[str, Any]] = []
     for issue in issues:
         step = steps.get(str(issue.get("step_id") or ""))
@@ -1003,17 +1068,128 @@ def _supported_critic_issues(
                 for dependency in dependencies
             ):
                 continue
+        code = str(issue.get("code") or "").upper()
+        evidence_text = " ".join(
+            str(issue.get(key) or "")
+            for key in (
+                "concrete_issue",
+                "test_or_counterexample",
+                "minimal_repair",
+            )
+        ).casefold()
+        if code == "CONFLICT_WITH_FACT":
+            cited_fact = any(
+                re.search(rf"(?<![A-Za-z0-9_.-]){re.escape(fact_id.casefold())}(?![A-Za-z0-9_.-])", evidence_text)
+                for fact_id in active_fact_ids
+            )
+            if not cited_fact:
+                continue
+        if code == "FAILED_STRATEGY_REPLAY":
+            matching_failure = any(
+                _critic_failure_matches_step(failure, evidence_text, step)
+                for failure in failure_items
+            )
+            if not matching_failure:
+                continue
+        if code == "COUNTEREXAMPLE_FOUND":
+            recorded_counterexample = any(
+                str(failure.get("counterexample") or "").strip()
+                and str(failure.get("counterexample") or "").casefold() in evidence_text
+                for failure in failure_items
+            )
+            if not recorded_counterexample:
+                continue
         supported.append(issue)
     return supported
 
 
-def _planner_prompt(context: dict[str, Any]) -> str:
+def _promote_global_irrelevance(
+    steps: dict[str, dict[str, Any]],
+    issues: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Treat an entirely unrelated plan as a supported root coverage failure."""
+
+    markers = (
+        "unrelated to the original problem",
+        "not related to the original problem",
+        "does not address the original problem",
+        "addresses a different problem",
+        "与原题无关",
+        "没有回答原题",
+    )
+    invalid_by_step = {
+        str(issue.get("step_id") or ""): issue
+        for issue in issues
+        if str(issue.get("code") or "").upper() == "INVALID_GOAL"
+        and any(
+            marker in str(issue.get("concrete_issue") or "").casefold()
+            for marker in markers
+        )
+    }
+    if not steps or not set(steps).issubset(invalid_by_step):
+        return issues
+
+    promoted: list[dict[str, Any]] = []
+    for issue in issues:
+        step_id = str(issue.get("step_id") or "")
+        if step_id not in invalid_by_step:
+            promoted.append(issue)
+            continue
+        promoted.append(
+            {
+                **issue,
+                "code": "ROOT_COVERAGE_GAP",
+                "severity": "fatal",
+                "repair_scope": "plan",
+                "blocks_execution": True,
+            }
+        )
+    return promoted
+
+
+def _critic_failure_matches_step(
+    failure: dict[str, Any],
+    evidence_text: str,
+    step: dict[str, Any] | None,
+) -> bool:
+    """Require the cited failed method to also occur in the candidate step."""
+
+    identifiers = [
+        str(failure.get(key) or "").strip().casefold()
+        for key in (
+            "method_fingerprint",
+            "method_family",
+            "method",
+        )
+    ]
+    identifiers = [item for item in identifiers if len(item) >= 3]
+    if not identifiers or not isinstance(step, dict):
+        return False
+    step_text = " ".join(
+        str(step.get(key) or "")
+        for key in (
+            "goal",
+            "input",
+            "method_hints",
+            "method_hypotheses",
+            "success_criteria",
+        )
+    ).casefold()
+    return any(
+        identifier in evidence_text and identifier in step_text
+        for identifier in identifiers
+    )
+
+
+def _planner_context_payload(context: dict[str, Any]) -> dict[str, Any]:
     original = context.get("Q_original", {}) if isinstance(context, dict) else {}
     route = context.get("S_route", {}) if isinstance(context, dict) else {}
     failures = context.get("F_failures", []) if isinstance(context, dict) else []
     failed_methods = context.get("F_failed_strategy_ledger", []) if isinstance(context, dict) else []
-    compact_context = {
+    return {
         "problem": original.get("problem", ""),
+        "subject": route.get("subject", ""),
+        "subfield": route.get("subfield", ""),
         "root_requirements": (
             original.get("root_goal_spec", {}).get("required_obligations", [])
             if isinstance(original.get("root_goal_spec", {}), dict)
@@ -1032,16 +1208,31 @@ def _planner_prompt(context: dict[str, Any]) -> str:
             route.get("tools", []) or route.get("active_tools", []) or []
         ),
     }
+
+
+def _planner_prompt(
+    context: dict[str, Any],
+    *,
+    max_steps: int = MAX_PLAN_STEPS,
+) -> str:
+    compact_context = _planner_context_payload(context)
+    effective_max_steps = max(1, int(max_steps))
     return (
-        "Create a short staged plan for the problem using the Step N line protocol "
-        "defined in the system instruction. "
+        "Create a staged plan with a short horizon for the problem using the "
+        "Step N line protocol defined in the system instruction. "
         "Use only the supplied problem, root requirements, active verified facts, "
         "failed methods, and available capabilities. Do not use hidden history. "
+        "Make every Step INPUT self-contained enough to execute independently: "
+        "name the definitions, variables, bounds, original conditions, and exact "
+        "verified dependency results it needs. Do not write contextless references "
+        "such as 'the original problem' or 'the above conditions'. "
         "Do not output JSON, solve any step, or add explanations. "
         "Treat F_failed_strategy_ledger as a prohibition list: do not repeat a "
         "method family marked forbidden_until_replanned=true. A counterexample "
         "is control feedback, not a premise and not a replacement solution. "
-        "Write 2 to 4 effective Step N lines when planning is needed. Each Step "
+        "Prefer 2 to 4 effective Step N lines when that is sufficient. For a "
+        f"genuinely multi-stage problem, use up to {effective_max_steps} steps "
+        "instead of omitting required obligations or merging unrelated work. Each Step "
         "must be one local obligation and strictly smaller than the root goal. "
         "Write one Step N line containing GOAL, INPUT, EXPECTED_OUTPUT, "
         "SUCCESS_CRITERIA, DEPENDENCIES, TASK_TYPE, OUTPUT_SCHEMA, RISK_TAGS, "
@@ -1065,7 +1256,19 @@ def _planner_retry_prompt(
     candidate_payload: dict[str, Any] | None = None,
     repair_step_ids: list[str] | None = None,
     issue_objects: list[dict[str, Any]] | None = None,
+    planner_context: dict[str, Any] | None = None,
+    max_steps: int = MAX_PLAN_STEPS,
 ) -> str:
+    authoritative_context = json.dumps(
+        planner_context or {},
+        ensure_ascii=False,
+        default=str,
+    )
+    context_suffix = (
+        "\nAuthoritative planner input (use this problem; do not infer a task "
+        "from the rejection text):\n"
+        f"{authoritative_context}"
+    )
     repair_ids = list(dict.fromkeys(
         str(item) for item in (repair_step_ids or []) if str(item).strip()
     ))
@@ -1089,12 +1292,15 @@ def _planner_retry_prompt(
             f"Frozen unaffected contracts:\n{json.dumps((candidate_payload or {}).get('steps', []), ensure_ascii=False, default=str)}\n"
             f"Protocol or contract error, if any: {str(error or 'none')}\n"
             f"Required correction: {planner_quality_feedback(error)}"
+            f"{context_suffix}"
         )
     base = (
         "The previous complete plan was rejected for a hard planning defect. "
         "Generate one materially different complete plan from Step 1. Do not "
         "patch or explain the old plan. Replace the affected route or dependency "
         "structure while preserving only verified facts. "
+        "Prefer 2 to 4 effective steps, but use as many as needed up to "
+        f"{max(1, int(max_steps))} rather than omitting a required obligation. "
         f"Rejection: {str(error or 'invalid planner output')}. "
         f"Required correction: {planner_quality_feedback(error)}"
     )
@@ -1109,7 +1315,7 @@ def _planner_retry_prompt(
             " Keep every unaffected step unchanged and apply only the Critic's "
             "minimal requested modification."
         )
-    return base
+    return base + context_suffix
 
 
 def _step_number(value: Any) -> int:

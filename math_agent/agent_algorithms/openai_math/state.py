@@ -191,6 +191,8 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "stagnant_rounds": {},
         "step_tool_call_counts": {},
         "step_conflict_arbitrations": {},
+        "final_verification_arbitrations": 0,
+        "final_verification_panel_state": {},
         "used_tool_calls": 0,
         "used_reasoning_rounds": 0,
         "model_request_failures": 0,
@@ -509,6 +511,8 @@ def commit_tool_evidence(
     solve_state: Dict[str, Any] | None,
     *,
     request_id: str,
+    step_id: str = "",
+    request_key: str = "",
     source: Dict[str, Any],
     status: str,
     result: Any,
@@ -539,6 +543,8 @@ def commit_tool_evidence(
         retryable=retryable,
     ).to_dict()
     tool_record["phase"] = phase
+    tool_record["step_id"] = str(step_id or "").strip()
+    tool_record["request_key"] = str(request_key or "").strip()
     tool_record["subproblem"] = str(subproblem or "").strip()
     tool_record["usable"] = bool(usable)
     tool_record["result_status"] = str(result_status or "").strip().lower()

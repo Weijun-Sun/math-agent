@@ -72,17 +72,18 @@ def test_plan_critic_parses_structured_issue_fields() -> None:
     issue = review.issue_objects[0]
     assert issue.code == "UNVERIFIED_CLAIM"
     assert issue.step_id == "step_2"
-    assert issue.severity == "fatal"
+    assert review.status == "accept"
+    assert issue.severity == "advisory"
     assert issue.repair_scope == "step_2"
-    assert issue.blocks_execution is True
+    assert issue.blocks_execution is False
 
 
 def test_plan_critic_supports_accept_repair_reject_protocol() -> None:
     repair = parse_plan_critic_response(
         "[[PLAN_CRITIC_STATUS_BEGIN]]repair[[PLAN_CRITIC_STATUS_END]]\n"
         "[[PLAN_CRITIC_ISSUES_BEGIN]]\n"
-        "STEP_TOO_LARGE | step_2 | ISSUE: task is not local | "
-        "REPAIR_SCOPE: step_2 | MINIMAL_REPAIR: split the task\n"
+        "MISSING_DEPENDENCY | step_2 | ISSUE: required input is unavailable | "
+        "REPAIR_SCOPE: step_2 | MINIMAL_REPAIR: declare the dependency\n"
         "[[PLAN_CRITIC_ISSUES_END]]"
     )
     reject = parse_plan_critic_response(
@@ -99,7 +100,7 @@ def test_plan_critic_supports_accept_repair_reject_protocol() -> None:
     assert "accept or repair or reject" in PLAN_CRITIC_SYSTEM_PROMPT
 
 
-def test_parser_preserves_explicit_reject_for_orchestrator_normalization() -> None:
+def test_parser_downgrades_explicit_reject_for_advisory_issue() -> None:
     review = parse_plan_critic_response(
         "[[PLAN_CRITIC_STATUS_BEGIN]]reject[[PLAN_CRITIC_STATUS_END]]\n"
         "[[PLAN_CRITIC_ISSUES_BEGIN]]\n"
@@ -108,5 +109,32 @@ def test_parser_preserves_explicit_reject_for_orchestrator_normalization() -> No
         "[[PLAN_CRITIC_ISSUES_END]]"
     )
 
-    assert review.status == "reject"
+    assert review.status == "accept"
+    assert review.issue_objects[0].severity == "advisory"
     assert review.issue_objects[0].blocks_execution is False
+
+
+def test_parser_preserves_hard_reject_for_deterministic_issue() -> None:
+    review = parse_plan_critic_response(
+        "[[PLAN_CRITIC_STATUS_BEGIN]]rejected[[PLAN_CRITIC_STATUS_END]]\n"
+        "[[PLAN_CRITIC_ISSUES_BEGIN]]\n"
+        "DAG_CYCLE | step_2 | ISSUE: step_1 and step_2 form a cycle\n"
+        "[[PLAN_CRITIC_ISSUES_END]]"
+    )
+
+    assert review.status == "reject"
+    assert review.issue_objects[0].blocks_execution is True
+
+
+def test_parser_reads_unlabelled_positional_critic_fields() -> None:
+    review = parse_plan_critic_response(
+        "[[PLAN_CRITIC_STATUS_BEGIN]]reject[[PLAN_CRITIC_STATUS_END]]\n"
+        "[[PLAN_CRITIC_ISSUES_BEGIN]]\n"
+        "INVALID_GOAL | step_1 | fatal | This step is unrelated to the original problem. | "
+        "Replace the unrelated route. | step_1 |\n"
+        "[[PLAN_CRITIC_ISSUES_END]]"
+    )
+
+    issue = review.issue_objects[0]
+    assert issue.concrete_issue == "This step is unrelated to the original problem."
+    assert issue.repair_scope == "step_1"

@@ -17,3 +17,4 @@ langgraph-sdk==0.4.2
 pydantic==2.13.4
 pydantic-core==2.46.4
 xxhash==3.8.1
+pypdf==6.14.2
