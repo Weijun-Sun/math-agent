@@ -409,6 +409,78 @@ def build_planner_context(
     }
 
 
+def _local_problem_contract(
+    state: dict[str, Any],
+    solve_state: dict[str, Any],
+    step: StepState,
+) -> dict[str, Any]:
+    """Expose a compact boundary and add the original only for weak step inputs."""
+
+    parsed = solve_state.get("parsed", {})
+    parsed = parsed if isinstance(parsed, dict) else {}
+    hard_constraints = list(solve_state.get("hard_constraints", []) or [])
+    if not hard_constraints:
+        hard_constraints = list(parsed.get("hard_constraints", []) or []) or list(
+            parsed.get("conditions", []) or []
+        )
+    contract = {
+        "description": (
+            "Constraint summary for the original problem. Solve only "
+            "P_current_step; verified facts are the only reusable premises."
+        ),
+        "problem_type": _clip(parsed.get("problem_type"), 120),
+        "target_summary": _clip(parsed.get("target"), 1200),
+        "answer_type": _clip(parsed.get("answer_type"), 120),
+        "variables": [
+            _clip(item, 200)
+            for item in list(parsed.get("variables", []) or [])[:16]
+        ],
+        "conditions": [
+            _clip(item, 800)
+            for item in list(parsed.get("conditions", []) or [])[:24]
+        ],
+        "hard_constraints": [
+            _clip(item, 800)
+            for item in hard_constraints[:24]
+        ],
+        "constraint_ledger": _compact_constraint_ledger(
+            solve_state.get("constraint_ledger", [])
+        ),
+    }
+    if _step_needs_original_fallback(step, parsed, hard_constraints):
+        contract["description"] = (
+            "The current Step input is incomplete, so the original statement is "
+            "included only as a recovery boundary. Solve only P_current_step."
+        )
+        contract["problem_fallback"] = _clip(
+            state.get("problem") or solve_state.get("problem"), 5000
+        )
+    return contract
+
+
+def _step_needs_original_fallback(
+    step: StepState,
+    parsed: dict[str, Any],
+    hard_constraints: list[Any],
+) -> bool:
+    input_text = str(step.input or "").strip()
+    lowered = input_text.casefold()
+    placeholders = (
+        "the original problem",
+        "the problem statement",
+        "the above conditions",
+        "原题",
+        "上述条件",
+        "题目条件",
+    )
+    has_boundary = bool(
+        hard_constraints
+        or list(parsed.get("conditions", []) or [])
+        or str(parsed.get("target") or "").strip()
+    )
+    return len(input_text) < 40 or any(item in lowered for item in placeholders) or not has_boundary
+
+
 def build_executor_context(
     state: dict[str, Any],
     *,
@@ -470,13 +542,7 @@ def build_executor_context(
     )
     return {
         "context_type": "executor",
-        "Q_problem": {
-            "description": (
-                "Original problem and parsed requirements. Treat this as the authoritative task definition."
-            ),
-            "problem": _clip(state.get("problem") or solve_state.get("problem"), 7000),
-            "parsed": _compact_parsed_dict(solve_state.get("parsed", {})),
-        },
+        "Q_problem": _local_problem_contract(state, solve_state, step),
         "K_known_conditions": {
             "description": (
                 "Problem conditions and verified conditions obtained from completed steps. "
@@ -569,13 +635,7 @@ def build_verifier_context(
     )
     return {
         "context_type": "verifier",
-        "Q_problem": {
-            "problem": _clip(state.get("problem") or solve_state.get("problem"), 7000),
-            "hard_constraints": [
-                _clip(item, 800)
-                for item in list(solve_state.get("hard_constraints", []) or [])
-            ],
-        },
+        "Q_problem": _local_problem_contract(state, solve_state, step),
         "P_current_step": _trusted_step_contract(step),
         "candidate": _clip_mapping(candidate_payload, max_chars=6000),
         "E_evidence": evidence,
@@ -798,6 +858,28 @@ def _compact_step(step: StepState) -> dict[str, Any]:
     }
 
 
+def _compact_constraint_ledger(value: Any) -> list[dict[str, Any]]:
+    records = value if isinstance(value, list) else []
+    compact: list[dict[str, Any]] = []
+    for item in records[:16]:
+        if not isinstance(item, dict):
+            continue
+        compact.append(
+            {
+                "constraint_id": _clip(item.get("constraint_id"), 80),
+                "kind": _clip(item.get("kind"), 80),
+                "expression": _clip(item.get("expression"), 800),
+                "variables": [
+                    _clip(variable, 80)
+                    for variable in list(item.get("variables", []) or [])[:12]
+                ],
+                "status": _clip(item.get("status"), 40),
+                "source": _clip(item.get("source"), 100),
+            }
+        )
+    return compact
+
+
 def _trusted_step_contract(step: StepState) -> dict[str, Any]:
     """Expose the current step contract without treating it as a verified fact."""
 
@@ -825,12 +907,17 @@ def _trusted_step_contract(step: StepState) -> dict[str, Any]:
         "risk_tags": [_clip(item, 120) for item in step.risk_tags[:16]],
         "verifier_profile": _clip(step.verifier_profile, 100),
         "completion_requirement": (
-            "Return a non-empty, mathematically justified conclusion or proof artifact that directly "
+            "Return a non-empty, mathematically justified result that directly "
             "answers this goal using only the original problem and verified dependency "
             "facts. Expected output defines only the artifact type, and method hints "
             "are optional suggestions rather than requirements. The input and success "
             "criteria define the current step contract; "
-            "they are not facts and must not be promoted to the fact layer."
+            "they are not facts and must not be promoted to the fact layer. For a proof-like "
+            "step, submit the complete proof in step_result.result, including definitions, "
+            "key algebra or logical implications, required cases, and the final inference. "
+            "For a computation step, include every derivation required by success_criteria; "
+            "do not submit only the final value unless deterministic evidence already proves it. "
+            "A one-sentence assertion or summary is not a completed step."
         ),
         "status": _clip(step.status, 60),
         "attempts": int(step.attempts),

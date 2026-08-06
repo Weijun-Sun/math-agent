@@ -188,14 +188,17 @@ class InternChatClient:
             or os.environ.get("OPENAI_BASE_URL")
             or DEFAULT_BASE_URL
         )
+        resolved_timeout = float(os.environ.get("INTERN_TIMEOUT", timeout))
+        resolved_max_retries = int(os.environ.get("INTERN_MAX_RETRIES", max_retries))
 
         self.client = OpenAI(
             api_key=resolved_api_key,
             base_url=resolved_base_url,
-            timeout=timeout,
-            max_retries=max_retries,
+            timeout=resolved_timeout,
+            max_retries=resolved_max_retries,
         )
-        self.max_retries = max(0, int(max_retries))
+        self.max_retries = max(0, int(resolved_max_retries))
+        self.timeout = resolved_timeout
         self.last_request_summary: dict[str, Any] = {}
         self.request_history: list[dict[str, Any]] = []
         self.event_callback = event_callback

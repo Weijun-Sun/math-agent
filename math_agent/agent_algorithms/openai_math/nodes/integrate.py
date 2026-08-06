@@ -143,7 +143,11 @@ def _artifact_to_conclusion(artifact: Any, index: int) -> Dict[str, Any]:
         role = "logical"
     return {
         "conclusion_id": str(getattr(artifact, "artifact_id", "") or f"conclusion_{index}"),
-        "part_id": int(verification.get("part_id") or index),
+        # Step verifiers commonly use part_id=1 for each independently
+        # reviewed local artifact. At final integration those local IDs share
+        # one namespace, so use the verified topological order to avoid
+        # silently dropping later steps as duplicate answer parts.
+        "part_id": index,
         "role": role,
         "conclusion_type": artifact_type,
         "content": content,

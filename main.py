@@ -29,7 +29,7 @@ if hasattr(sys.stderr, "reconfigure"):
 ##读取一个 jsonl 文件，把每一行转换成一个 Python 字典，最后返回一个列表。
 def load_jsonl(path: Path) -> List[Dict]:
     items = []
-    with path.open("r", encoding="utf-8") as file:
+    with path.open("r", encoding="utf-8-sig") as file:
         for line_number, line in enumerate(file):
             if not line.strip():
                 continue

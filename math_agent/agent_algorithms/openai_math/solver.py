@@ -82,7 +82,11 @@ class OpenAIMathSolver:
                 graph_state,
                 # The state-level reasoning budget is the real policy limit;
                 # this is only an emergency graph execution ceiling.
-                config={"recursion_limit": 100},
+                config={
+                    "recursion_limit": int(
+                        getattr(self.config, "graph_recursion_limit", 200)
+                    )
+                },
             )
         except Exception as exc:  # noqa: BLE001 - keep per-item execution resilient.
             final_state = self._graph_error_state(exc, graph_state)

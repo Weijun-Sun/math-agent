@@ -56,12 +56,14 @@ class _ReviewAgent:
         return _response(self.arbitration_status)
 
 
-def _context(budget: int = 3) -> dict:
+def _context(budget: int = 3, arbitration_budget: int = 1) -> dict:
     return {
         "P_current_step": {"id": "step_1", "goal": "derive I"},
         "candidate": {"artifacts": [{"content": "I=7"}]},
         "K_verified_facts": [{"result": "premise"}],
         "B_budget": {"reasoning_rounds": budget},
+        "max_verification_arbitrations": arbitration_budget,
+        "used_verification_arbitrations": 0,
     }
 
 
@@ -94,11 +96,34 @@ def test_reverse_review_conflict_uses_arbitrator() -> None:
 def test_attack_without_arbitration_budget_remains_uncertain() -> None:
     agent = _ReviewAgent("passed", "confirmed_flaw")
 
-    report = run_verification_panel(agent, _context(budget=0))
+    report = run_verification_panel(agent, _context(arbitration_budget=0))
 
     assert report["dispute"] is True
     assert report["arbitration_used"] is False
     assert report["status"] == "uncertain"
+
+
+def test_arbitration_budget_is_independent_from_reasoning_budget() -> None:
+    agent = _ReviewAgent("passed", "suspected_flaw", "attack_invalid")
+
+    report = run_verification_panel(agent, _context(budget=0, arbitration_budget=1))
+
+    assert report["status"] == "passed"
+    assert report["arbitration_attempted"] is True
+    assert report["arbitration_succeeded"] is True
+
+
+def test_failed_arbitration_is_visible_and_not_a_math_rejection() -> None:
+    agent = _ReviewAgent("rejected", "no_flaw", "")
+
+    report = run_verification_panel(agent, _context())
+
+    assert report["status"] == "uncertain"
+    assert report["protocol_ok"] is False
+    assert report["arbitration_attempted"] is True
+    assert report["arbitration_used"] is False
+    assert report["failed_reviewer_roles"] == ["arbitration"]
+    assert report["error_category"] == "protocol_error"
 
 
 def test_incomplete_without_attack_remains_incomplete() -> None:

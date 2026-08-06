@@ -410,8 +410,12 @@ def test_failed_step_replans_with_new_version_and_failure_context() -> None:
 class _RejectingStepVerifier:
     class _Config:
         enable_step_verifier = True
+        enable_adversarial_verifier = True
+        enable_verification_arbitrator = False
         step_verifier_temperature = 0.0
         step_verifier_max_tokens = 512
+        positive_reviewer_max_tokens = 512
+        adversarial_checker_max_tokens = 512
 
     config = _Config()
 
@@ -423,6 +427,13 @@ class _RejectingStepVerifier:
                 "[[REVIEW_ISSUES_BEGIN]]\nmissing criterion\n[[REVIEW_ISSUES_END]]\n"
                 "[[REVIEW_HINT_BEGIN]]\nadd the missing derivation\n[[REVIEW_HINT_END]]"
             ),
+            finish_reason="stop",
+        )
+
+    def openai_adversarial_checker_agent(self, prompt, **kwargs):
+        del prompt, kwargs
+        return ModelResponse(
+            content="[[REVIEW_STATUS_BEGIN]]confirmed_flaw[[REVIEW_STATUS_END]]",
             finish_reason="stop",
         )
 
@@ -446,7 +457,6 @@ class _IncompleteStepVerifier:
             ),
             finish_reason="stop",
         )
-
 
 class _NonJsonStepVerifier:
     class _Config:
@@ -609,6 +619,22 @@ def test_staged_workflow_selectors_route_to_final_verifier() -> None:
     assert proof_after_select_step(state) == "verify_complete"
 
 
+def test_final_verifier_pass_routes_to_deterministic_integration() -> None:
+    from math_agent.agent_algorithms.openai_math.nodes.verify_complete import (
+        after_verify_complete,
+    )
+
+    state = _staged_state()
+    state["solve_state"].update(
+        {
+            "final_verification_status": "passed",
+            "final_submission_ready": True,
+        }
+    )
+
+    assert after_verify_complete(None, state) == "integrate"
+
+
 def test_proof_reason_finalize_path_follows_integrating_state() -> None:
     agent = SimpleNamespace(
         config=SimpleNamespace(
@@ -630,6 +656,49 @@ def test_proof_reason_finalize_path_follows_integrating_state() -> None:
     )
 
     assert after_proof_reason(agent, state) == "proof_finalize"
+
+
+def test_protocol_parse_failure_uses_fallback_before_replanning() -> None:
+    solve_state = initial_solve_state({"max_replans": 10})
+    solve_state.update(
+        {
+            "planning_enabled": True,
+            "current_step_id": "s1",
+            "action_request_error": {"error_code": "PROTOCOL_PARSE_ERROR"},
+            "action_failure_streak": 2,
+            "remaining_budget": {"replans": 10},
+        }
+    )
+    agent = SimpleNamespace(
+        config=SimpleNamespace(
+            enable_fallback_reason=True,
+            max_fallback_calls=1,
+        )
+    )
+
+    assert after_reason(agent, {"solve_state": solve_state}) == "fallback_reason"
+
+
+def test_proof_protocol_parse_failure_uses_fallback_before_replanning() -> None:
+    solve_state = initial_solve_state({"max_replans": 10})
+    solve_state.update(
+        {
+            "planning_enabled": True,
+            "current_step_id": "s1",
+            "action_request_error": {"error_code": "PROTOCOL_PARSE_ERROR"},
+            "action_failure_streak": 2,
+            "remaining_budget": {"replans": 10},
+        }
+    )
+    agent = SimpleNamespace(
+        config=SimpleNamespace(
+            max_reasoning_rounds=5,
+            enable_fallback_reason=True,
+            max_fallback_calls=1,
+        )
+    )
+
+    assert after_proof_reason(agent, {"solve_state": solve_state}) == "proof_fallback"
 
 
 class _ReasonAgent:
@@ -686,4 +755,30 @@ def test_staged_reasoning_uses_executor_context_and_step_model() -> None:
     assert agent.step_calls == 1
     assert '"context_type": "executor"' in agent.step_prompt
     assert result["solve_state"]["policy_action"] == "submit_step_result"
-    assert after_reason(agent, result) == "format_step"
+    assert after_reason(agent, result) == "commit_step"
+
+
+def test_native_proof_submission_bypasses_formatter_and_preserves_raw_text() -> None:
+    state = _staged_state()
+    raw_proof = (
+        "Let Phi be nonnegative. In the first case Phi decreases by 1; "
+        "in the second case Phi also decreases by 1. Therefore the process terminates."
+    )
+    state["solve_state"]["plan_state"]["steps"]["s1"]["task_type"] = "prove"
+    state["solve_state"]["policy_action"] = "submit_step_result"
+    state["solve_state"]["policy_artifact"] = {"conclusions": []}
+    state["solve_state"]["action_request"] = {
+        "action": "submit_step_result",
+        "step_result": {
+            "step_id": "s1",
+            "result": raw_proof,
+            "status": "success",
+        },
+    }
+
+    assert after_reason(SimpleNamespace(config=SimpleNamespace()), state) == "commit_step"
+    assert after_proof_reason(SimpleNamespace(config=SimpleNamespace()), state) == "commit_step"
+
+    committed = commit_step_node(None, state)
+    artifact = committed["solve_state"]["plan_state"]["artifacts"]["s1_artifact_1"]
+    assert artifact["content"] == raw_proof

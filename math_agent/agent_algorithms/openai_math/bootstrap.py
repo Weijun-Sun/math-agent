@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import os
 from typing import Any, Dict, List
 
 from math_agent.agent_algorithms.openai_math.config import AgentConfig
@@ -88,6 +89,12 @@ class OpenAIModelAgent:
 
         self.last_request_summary = request_summary(request)
         self.request_history.append(dict(self.last_request_summary))
+        if os.environ.get("OPENAI_MATH_REQUEST_LOG") == "1":
+            print(
+                f"[llm_request] agent={self.name or 'model'} "
+                f"summary={self.last_request_summary}",
+                flush=True,
+            )
         return normalize_model_response(self.client.chat(**request))
 
     def _explicit_chat_parameters(self) -> set[str]:

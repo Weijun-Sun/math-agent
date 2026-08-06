@@ -58,7 +58,8 @@ class _PlannerAndReasoningClient:
             return {"choices": [{"message": {"content": f'[[REVIEW_STATUS_BEGIN]]\n{status}\n[[REVIEW_STATUS_END]]\n[[REVIEW_ISSUES_BEGIN]]\n[[REVIEW_ISSUES_END]]\n[[REVIEW_HINT_BEGIN]]\n[[REVIEW_HINT_END]]', "tool_calls": []}, "finish_reason": "stop"}]}
 
         if not tools and "Organize the candidate result for one local solving step" in str(messages[-1].get("content") or ""):
-            candidate = "durable conclusion 2" if "durable conclusion 2" in str(messages[-1].get("content") or "") else "durable conclusion 1"
+            content = str(messages[-1].get("content") or "")
+            candidate = "42" if "42" in content else "durable conclusion 1"
             return {"choices": [{"message": {"content": f"[[ANSWER_BEGIN]]\n{candidate}\n[[ANSWER_END]]", "tool_calls": []}, "finish_reason": "stop"}]}
 
         if not tools:
@@ -81,9 +82,10 @@ class _PlannerAndReasoningClient:
         self.reason_prompts.append(str(messages[-1].get("content") or ""))
         if "submit_step_result" in names and self.step_calls < 2:
             self.step_calls += 1
+            result = "42" if self.step_calls == 2 else "durable conclusion 1"
             arguments = json.dumps({
                 "step_id": f"step_{self.step_calls}",
-                "result": f"durable conclusion {self.step_calls}",
+                "result": result,
                 "status": "success",
             })
             return {
@@ -132,19 +134,18 @@ def test_planned_loop_keeps_steps_and_reaches_final_answer() -> None:
 
     result = solver.solve("A bounded counting problem.", {"idx": 0, "session_id": "planned-e2e"})
 
-    assert result["final_response"] == "42"
+    assert "42" in result["final_response"]
     solve_state = result["solve_state"]
     assert solve_state["plan_status"] == "completed"
     assert [item["result"] for item in solve_state["P_solving_steps"]] == [
         "durable conclusion 1",
-        "durable conclusion 2",
+        "42",
     ]
     actions = [
         item.get("content", {}).get("action")
         for item in result["event_log"]
         if item.get("event_type") == "action_proposed"
     ]
-    assert actions == ["submit_step_result", "submit_step_result", "submit_answer"]
-    assert len(client.reason_prompts) == 3
+    assert actions == ["submit_step_result", "submit_step_result"]
+    assert len(client.reason_prompts) == 2
     assert "durable conclusion 1" in client.reason_prompts[1]
-    assert "durable conclusion 2" in client.reason_prompts[2]

@@ -21,6 +21,7 @@ from math_agent.agent_algorithms.openai_math.knowledge_state import (
     record_fact,
     record_failure,
 )
+from ..consistency_check import run_consistency_check
 from ..verification_panel import run_verification_panel
 
 from ..state import (
@@ -78,12 +79,42 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     verifier_context["verification_panel_state"] = dict(
         solve_state.get("verification_panel_state", {}) or {}
     )
+    verifier_context["max_verification_arbitrations"] = max(
+        0,
+        safe_int(getattr(agent.config, "max_step_conflict_arbitrations", 1), 1),
+    )
+    verifier_context["used_verification_arbitrations"] = max(
+        0,
+        safe_int(
+            dict(solve_state.get("step_conflict_arbitrations", {}) or {}).get(step_id),
+            0,
+        ),
+    )
     deterministic = _deterministic_check(
         plan=plan,
         step_id=step_id,
         step=step,
         artifacts=artifacts,
         solve_state=solve_state,
+    )
+    consistency = run_consistency_check(
+        claims=[
+            claim
+            for artifact in artifacts
+            for claim in list(artifact.claims or [])
+            if isinstance(claim, dict)
+        ],
+        fact_ledger=(
+            solve_state.get("fact_ledger", {})
+            if isinstance(solve_state.get("fact_ledger", {}), dict)
+            else {}
+        ),
+        hard_constraints=[
+            str(item)
+            for item in list(solve_state.get("hard_constraints", []) or [])
+            if str(item).strip()
+        ],
+        default_branch_id=str(getattr(step, "branch_id", "") or ""),
     )
 
     verifier_transport_failed = False
@@ -94,7 +125,19 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "issues": [],
         "repair_hint": "",
     }
-    if deterministic["valid"] and _use_deterministic_verifier(step, artifacts, solve_state):
+    if consistency["contradicted"]:
+        llm_result = {
+            "valid": False,
+            "status": "rejected",
+            "reason_type": "wrong_claim",
+            "issues": list(consistency.get("issues", []) or []),
+            "repair_hint": str(
+                (list(consistency.get("issues", []) or [{}])[0]).get("message") or ""
+            ),
+            "verification_type": "consistency_check",
+            "protocol_ok": True,
+        }
+    elif deterministic["valid"] and _use_deterministic_verifier(step, artifacts, solve_state):
         llm_result = {
             "valid": True,
             "status": "passed",
@@ -112,6 +155,10 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             "valid": bool(panel.get("valid")),
             "status": str(panel.get("status") or "uncertain"),
         }
+        if bool(panel.get("arbitration_attempted")):
+            arbitrations = dict(solve_state.get("step_conflict_arbitrations", {}) or {})
+            arbitrations[step_id] = safe_int(arbitrations.get(step_id), 0) + 1
+            solve_state["step_conflict_arbitrations"] = arbitrations
         verifier_transport_failed = not bool(panel.get("protocol_ok", False))
     protocol_failures = dict(solve_state.get("step_verifier_protocol_failures", {}) or {})
     protocol_failure_count = safe_int(protocol_failures.get(step_id), 0)
@@ -143,6 +190,9 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 step_failure_counters=failure_counters,
                 verification_failure_category=failure_category,
                 verification_panel_state=llm_result,
+                step_conflict_arbitrations=dict(
+                    solve_state.get("step_conflict_arbitrations", {}) or {}
+                ),
                 verification_report={
                     "step_id": step_id,
                     "passed": False,
@@ -785,6 +835,7 @@ def after_step_verification(agent: Any, state: Dict[str, Any]) -> str:
             return "verify_complete"
         return "select_step"
     failure_counts = dict(state_value(state, "step_verification_failures", {}) or {})
+    failure_counters = dict(state_value(state, "step_failure_counters", {}) or {})
     verification_report = state_value(state, "verification_report", {}) or {}
     if not isinstance(verification_report, dict):
         verification_report = {}
@@ -797,7 +848,10 @@ def after_step_verification(agent: Any, state: Dict[str, Any]) -> str:
     reason_type = str(verification_report.get("reason_type") or "").lower()
     if (
         safe_int(failure_counts.get(step_id), 0) < 2
-        or not _replan_eligible(reason_type, {})
+        or not _replan_eligible(
+            reason_type,
+            failure_counters.get(step_id, {}) or {},
+        )
     ):
         return "select_step"
     remaining = dict(state_value(state, "remaining_budget", {}) or {})
@@ -1635,6 +1689,27 @@ def _root_goal_closure(
     ] if isinstance(facts, dict) else []
     if not predicate:
         return {"status": "NO_CANDIDATE", "fact_ids": [], "missing": ["root_goal_spec"]}
+
+    generic_predicates = {
+        "value",
+        "answer",
+        "result",
+        "expression",
+        "claim",
+        "proof",
+        "unknown",
+    }
+    if predicate in generic_predicates:
+        # Generic extraction placeholders do not identify the requested
+        # mathematical object. Keep verified progress, but let the remaining
+        # plan and final verifier decide completeness instead of matching a
+        # substring such as "value" inside a local example's "a-values".
+        fact_ids = [fact_id for fact_id, _ in verified]
+        return {
+            "status": "CANDIDATE_NOT_CLOSED" if fact_ids else "NO_CANDIDATE",
+            "fact_ids": fact_ids,
+            "missing": ["specific_root_target_claim"],
+        }
 
     candidate_ids: list[str] = []
     closed_ids: list[str] = []

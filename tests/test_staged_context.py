@@ -120,6 +120,37 @@ def test_executor_context_exposes_only_the_minimal_step_contract() -> None:
     assert context["W_working_memory"]["items"] == []
 
 
+def test_self_contained_local_step_omits_full_original_problem() -> None:
+    unique_original = (
+        "FULL_ORIGINAL_PROBLEM_TEXT_SHOULD_NOT_BE_SENT_TO_LOCAL_REASONING "
+        "with a separate final demand."
+    )
+    state = _state()
+    state["problem"] = unique_original
+    state["solve_state"]["problem"] = unique_original
+    state["solve_state"]["plan_state"]["steps"]["s2"]["input"] = (
+        "For every subset S of the stated bipartite graph, use the verified "
+        "bipartite premise from s1 and derive the required neighborhood bound."
+    )
+
+    executor = build_executor_context(state)
+    verifier = build_verifier_context(state, candidate={"artifact_ids": ["a1"]})
+
+    assert "problem" not in executor["Q_problem"]
+    assert "problem_fallback" not in executor["Q_problem"]
+    assert unique_original not in str(executor)
+    assert unique_original not in str(verifier)
+
+
+def test_incomplete_local_step_keeps_original_as_recovery_boundary() -> None:
+    state = _state()
+    state["solve_state"]["plan_state"]["steps"]["s2"]["input"] = "use the original problem"
+
+    context = build_executor_context(state)
+
+    assert context["Q_problem"]["problem_fallback"] == "Prove the claim."
+
+
 def test_executor_context_does_not_leak_unscoped_facts() -> None:
     state = _state()
     state["solve_state"]["fact_ledger"] = {

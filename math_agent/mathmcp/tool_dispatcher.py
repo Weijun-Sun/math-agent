@@ -729,7 +729,7 @@ class MathToolDispatcher:
                     },
                     "expected_output": {
                         "annotation": "str",
-                        "required": False,
+                        "required": True,
                         "description": (
                             "The exact form and required contents of the local conclusion. For example: "
                             "\"return the bound and its conditions\", \"return the minimum integer with key "

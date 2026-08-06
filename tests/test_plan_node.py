@@ -1,6 +1,10 @@
 from types import SimpleNamespace
 
-from math_agent.agent_algorithms.openai_math.nodes.plan import plan_node
+from math_agent.agent_algorithms.openai_math.nodes.plan import (
+    _parse_plan_payload,
+    _supported_critic_issues,
+    plan_node,
+)
 from math_agent.agent_algorithms.openai_math.nodes.select_step import select_step_node
 from math_agent.agent_algorithms.openai_math.reasoning.progress_context import build_executor_context
 from math_agent.agent_algorithms.openai_math.state import initial_solve_state, merge_solve_state
@@ -84,7 +88,40 @@ def test_plan_node_is_a_model_stage_without_native_tools() -> None:
     assert "Step N line protocol" in agent.requests[0]["prompt"]
     assert "GOAL, INPUT, EXPECTED_OUTPUT" in agent.requests[0]["prompt"]
     assert "SUCCESS_CRITERIA" in agent.requests[0]["prompt"]
+    assert "self-contained" in agent.requests[0]["prompt"]
     assert "Step N text protocol" not in agent.requests[0]["prompt"]
+
+
+def test_plan_parser_allows_seven_relevant_steps_by_default() -> None:
+    raw = "\n".join(
+        f"Step {index}: GOAL: Establish local obligation {index} | "
+        f"INPUT: problem conditions | EXPECTED_OUTPUT: a local fact | "
+        f"SUCCESS_CRITERIA: local obligation {index} is justified | "
+        f"DEPENDENCIES: {'none' if index == 1 else f'step_{index - 1}'}"
+        for index in range(1, 8)
+    )
+
+    payload = _parse_plan_payload(raw, problem="Establish seven local obligations.")
+
+    assert len(payload["steps"]) == 7
+
+
+def test_planner_retry_retains_authoritative_problem_context() -> None:
+    class _ProtocolRetryPlannerAgent(_PlannerAgent):
+        def openai_planner_llm(self, prompt, **kwargs):
+            self.requests.append({"prompt": prompt, "kwargs": kwargs})
+            content = "not a valid plan" if len(self.requests) == 1 else PLAN_RESPONSE
+            return ModelResponse(content=content, finish_reason="stop")
+
+    agent = _ProtocolRetryPlannerAgent()
+    result = plan_node(agent, _state())
+
+    assert result["solve_state"]["plan_status"] == "success"
+    assert len(agent.requests) == 2
+    retry_prompt = agent.requests[1]["prompt"]
+    assert "Authoritative planner input" in retry_prompt
+    assert "Count the objects." in retry_prompt
+    assert '"root_requirements"' in retry_prompt
 
 
 def test_reasoning_context_exposes_current_step_only() -> None:
@@ -102,7 +139,7 @@ def test_reasoning_context_exposes_current_step_only() -> None:
     assert "step_2" not in str(context["P_current_step"])
 
 
-def test_plan_node_regenerates_entire_plan_after_quality_rejection() -> None:
+def test_plan_node_records_unverified_result_without_forcing_replan() -> None:
     invalid = (
         "Step 1: GOAL: Apply Burnside's lemma | INPUT: a finite action | "
         "EXPECTED_OUTPUT: a proof or exact mathematical expression | SUCCESS_CRITERIA: the answer is 42 | DEPENDENCIES: none"
@@ -141,13 +178,15 @@ def test_plan_node_regenerates_entire_plan_after_quality_rejection() -> None:
     diagnostics = result["solve_state"]["planning_diagnostics"]
 
     assert result["solve_state"]["plan_status"] == "success"
-    assert len(agent.requests) == 2
-    assert diagnostics["attempts"][0]["accepted"] is False
-    assert diagnostics["attempts"][1]["accepted"] is True
-    assert "Generate a new complete plan from Step 1" in agent.requests[1]["prompt"]
+    assert len(agent.requests) == 1
+    assert diagnostics["attempts"][0]["accepted"] is True
+    review = diagnostics["critic_reviews"][0]
+    assert review["status"] == "accept"
+    assert review["issue_objects"][0]["code"] == "UNVERIFIED_CLAIM"
+    assert review["issue_objects"][0]["blocks_execution"] is False
 
 
-def test_plan_critic_rejection_regenerates_before_plan_commit() -> None:
+def test_plan_critic_step_size_objection_is_advisory() -> None:
     broad_plan = (
         "Step 1: GOAL: Solve the whole problem | INPUT: the original conditions | "
         "EXPECTED_OUTPUT: a proof | SUCCESS_CRITERIA: every requested conclusion is "
@@ -185,17 +224,17 @@ def test_plan_critic_rejection_regenerates_before_plan_commit() -> None:
     diagnostics = result["solve_state"]["planning_diagnostics"]
 
     assert result["solve_state"]["plan_status"] == "success"
-    assert len(agent.requests) == 2
-    assert agent.critic_calls == 2
-    assert diagnostics["critic_reviews"][0]["status"] == "repair"
-    assert diagnostics["critic_reviews"][1]["status"] == "accept"
+    assert len(agent.requests) == 1
+    assert agent.critic_calls == 1
+    assert diagnostics["critic_reviews"][0]["status"] == "accept"
+    assert diagnostics["critic_reviews"][0]["issue_objects"][0]["severity"] == "advisory"
 
 
 def test_plan_critic_repair_scope_protects_valid_prefix() -> None:
     broad_plan = (
         "Step 1: GOAL: Establish the counting model | INPUT: the stated objects | "
         "EXPECTED_OUTPUT: a local counting expression | SUCCESS_CRITERIA: the model is justified | DEPENDENCIES: none\n"
-        "Step 2: GOAL: Solve the whole problem | INPUT: the model from step_1 | "
+        "Step 2: GOAL: Solve the whole problem | INPUT: an unavailable local result | "
         "EXPECTED_OUTPUT: a proof | SUCCESS_CRITERIA: the target is complete | DEPENDENCIES: step_1"
     )
 
@@ -215,7 +254,7 @@ def test_plan_critic_repair_scope_protects_valid_prefix() -> None:
                 content = (
                     "[[PLAN_CRITIC_STATUS_BEGIN]]rejected[[PLAN_CRITIC_STATUS_END]]\n"
                     "[[PLAN_CRITIC_ISSUES_BEGIN]]\n"
-                    "STEP_TOO_LARGE | step_2 | local defect; "
+                    "MISSING_DEPENDENCY | step_2 | required input is unavailable; "
                     "REPAIR_SCOPE: suffix_from=step_2\n"
                     "[[PLAN_CRITIC_ISSUES_END]]"
                 )
@@ -235,7 +274,7 @@ def test_plan_critic_repair_scope_protects_valid_prefix() -> None:
     assert "Establish the counting model" in retry_prompt
 
 
-def test_exhausted_critic_rejections_block_plan_instead_of_executing_fallback() -> None:
+def test_repeated_advisory_critic_rejection_does_not_block_plan() -> None:
     class _BlockingPlannerAgent(_PlannerAgent):
         def openai_plan_critic_llm(self, prompt, **kwargs):
             return ModelResponse(
@@ -252,10 +291,10 @@ def test_exhausted_critic_rejections_block_plan_instead_of_executing_fallback() 
     result = plan_node(agent, _state())
     solve_state = result["solve_state"]
 
-    assert solve_state["plan_status"] == "blocked"
-    assert solve_state["planning_enabled"] is False
-    assert solve_state["plan_state"]["steps"] == {}
-    assert len(solve_state["planning_diagnostics"]["critic_reviews"]) == 2
+    assert solve_state["plan_status"] == "success"
+    assert solve_state["planning_enabled"] is True
+    assert solve_state["plan_state"]["steps"]
+    assert len(solve_state["planning_diagnostics"]["critic_reviews"]) == 1
 
 
 def test_critic_dependency_objection_is_discarded_when_input_names_dependency() -> None:
@@ -295,7 +334,7 @@ def test_local_repair_response_only_replaces_target_step() -> None:
                     "Step 1: GOAL: Keep the first verified obligation | "
                     "INPUT: the original conditions | EXPECTED_OUTPUT: a local fact | "
                     "SUCCESS_CRITERIA: the fact is justified | DEPENDENCIES: none\n"
-                    "Step 2: GOAL: Solve the whole problem | INPUT: the first obligation | "
+                    "Step 2: GOAL: Solve the whole problem | INPUT: an unavailable local result | "
                     "EXPECTED_OUTPUT: a proof | SUCCESS_CRITERIA: the target is complete | "
                     "DEPENDENCIES: step_1"
                 ), finish_reason="stop")
@@ -309,7 +348,7 @@ def test_local_repair_response_only_replaces_target_step() -> None:
             self.critic_calls += 1
             status = "repair" if self.critic_calls == 1 else "accept"
             issue = (
-                "STEP_TOO_LARGE | step_2 | local defect; REPAIR_SCOPE: step_2"
+                "MISSING_DEPENDENCY | step_2 | local dependency defect; REPAIR_SCOPE: step_2"
                 if status == "repair" else "none"
             )
             return ModelResponse(content=(
@@ -367,3 +406,70 @@ def test_nonblocking_critic_reject_is_downgraded_to_accept() -> None:
     result = plan_node(_NonblockingCritic(), _state())
     assert result["solve_state"]["plan_status"] == "success"
     assert result["solve_state"]["planning_diagnostics"]["critic_reviews"][0]["status"] == "accept"
+
+
+def test_fact_conflict_requires_an_active_fact_citation() -> None:
+    issue = {
+        "code": "CONFLICT_WITH_FACT",
+        "step_id": "step_1",
+        "concrete_issue": "The route may conflict with a previous result",
+        "test_or_counterexample": "inspect the ledger",
+        "blocks_execution": True,
+    }
+    payload = {"steps": [{"id": "step_1", "dependencies": [], "input": "conditions"}]}
+    facts = {
+        "fact_7": {
+            "fact_id": "fact_7",
+            "statement": "n is positive",
+            "status": "verified",
+            "active": True,
+        }
+    }
+
+    assert _supported_critic_issues(
+        payload, [issue], verified_facts=facts, failures=[]
+    ) == []
+
+    cited = {
+        **issue,
+        "test_or_counterexample": "This directly contradicts fact_7",
+    }
+    assert _supported_critic_issues(
+        payload, [cited], verified_facts=facts, failures=[]
+    ) == [cited]
+
+
+def test_failed_strategy_replay_requires_a_recorded_method_fingerprint() -> None:
+    issue = {
+        "code": "FAILED_STRATEGY_REPLAY",
+        "step_id": "step_1",
+        "concrete_issue": "This appears to repeat an old route",
+        "test_or_counterexample": "compare methods",
+        "blocks_execution": True,
+    }
+    payload = {"steps": [{"id": "step_1", "dependencies": [], "input": "conditions"}]}
+    failures = [{"method_fingerprint": "binary_weighted_potential"}]
+
+    assert _supported_critic_issues(
+        payload, [issue], verified_facts={}, failures=failures
+    ) == []
+
+    cited = {
+        **issue,
+        "test_or_counterexample": "reuses binary_weighted_potential",
+    }
+    assert _supported_critic_issues(
+        payload, [cited], verified_facts={}, failures=failures
+    ) == []
+
+    replaying_payload = {
+        "steps": [{
+            "id": "step_1",
+            "dependencies": [],
+            "input": "conditions",
+            "method_hints": ["binary_weighted_potential"],
+        }]
+    }
+    assert _supported_critic_issues(
+        replaying_payload, [cited], verified_facts={}, failures=failures
+    ) == [cited]

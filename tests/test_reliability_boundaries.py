@@ -3,6 +3,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from math_agent.agent_algorithms.openai_math.nodes.commit_step import commit_step_node
+from math_agent.agent_algorithms.openai_math.nodes.finalize import finalize_answer_node
 from math_agent.agent_algorithms.openai_math.nodes.verify_step import verify_step_node
 from math_agent.agent_algorithms.openai_math.planning.models import StepState, empty_plan_state
 from math_agent.agent_algorithms.openai_math.reasoning.progress_context import build_executor_context
@@ -131,3 +132,28 @@ def test_working_memory_exposes_trust_status_and_not_global_facts() -> None:
     assert items["H1"]["usable_as_premise"] is False
     assert items["F1"]["usable_as_premise"] is False
     assert context["K_known_conditions"]["items"] == []
+
+
+def test_unknown_final_answer_clears_submission_readiness() -> None:
+    solve_state = initial_solve_state({"max_reasoning_rounds": 1}, session_id="unknown")
+    solve_state.update(
+        {
+            "verification_status": "passed",
+            "final_verification_status": "passed",
+            "final_submission_ready": True,
+        }
+    )
+    agent = SimpleNamespace(
+        config=SimpleNamespace(enable_answer_formatter=False, enable_verifier=False)
+    )
+
+    result = finalize_answer_node(
+        agent,
+        {"problem": "No answer candidate remains.", "solve_state": solve_state},
+    )
+
+    assert result["final_response"] == "UNKNOWN"
+    assert result["solve_state"]["verification_status"] == "answer_unavailable"
+    assert result["solve_state"]["final_verification_status"] == "answer_unavailable"
+    assert result["solve_state"]["final_submission_ready"] is False
+    assert result["trace"][0]["event_type"] == "answer_unavailable"

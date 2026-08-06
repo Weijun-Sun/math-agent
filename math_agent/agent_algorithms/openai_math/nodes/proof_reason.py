@@ -131,7 +131,12 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     protocol_error = action_error.to_dict() if action_error is not None else {}
     action_failure_streak = (
         safe_int(state_value(state, "action_failure_streak", 0), 0) + 1
-        if protocol_error
+        if protocol_error and not request_error
+        else 0
+    )
+    model_request_failures = (
+        safe_int(solve_state.get("model_request_failures"), 0) + 1
+        if request_error
         else 0
     )
     error_code = str(protocol_error.get("error_code") or "")
@@ -189,6 +194,7 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         conversation_messages=[],
         errors=[protocol_error] if protocol_error else [],
         model_request_error=request_error,
+        model_request_failures=model_request_failures,
     )
     return {
         "solve_state": solve_state,
@@ -215,6 +221,28 @@ def after_proof_reason(agent: Any, state: Dict[str, Any]) -> str:
     remaining_reroutes = safe_int(remaining.get("reroutes"), 0)
     action_error = state_value(state, "action_request_error", {}) or {}
     action = str(state_value(state, "policy_action", "") or "").strip().lower()
+    request_error = str(
+        state_value(state, "model_request_error", "")
+        or state_value(state, "request_error", "")
+        or ""
+    ).strip()
+    request_failures = safe_int(state_value(state, "model_request_failures", 0), 0)
+    max_request_failures = safe_int(
+        state_value(
+            state,
+            "max_model_request_failures",
+            getattr(agent.config, "max_model_request_failures", 2),
+        ),
+        getattr(agent.config, "max_model_request_failures", 2),
+    )
+    if request_error and request_failures < max(1, max_request_failures):
+        return "proof_reason"
+    if request_error and request_failures >= max(1, max_request_failures):
+        if safe_int(state_value(state, "fallback_calls_used", 0), 0) < safe_int(
+            getattr(agent.config, "max_fallback_calls", 1), 1
+        ):
+            return "proof_fallback"
+        return "proof_finalize"
     max_rounds = safe_int(
         state_value(state, "max_reasoning_rounds", getattr(agent.config, "max_reasoning_rounds", 15)),
         getattr(agent.config, "max_reasoning_rounds", 15),
@@ -234,6 +262,15 @@ def after_proof_reason(agent: Any, state: Dict[str, Any]) -> str:
         return "proof_finalize"
 
     if isinstance(action_error, dict) and action_error:
+        if _protocol_failure_exhausted(
+            action_error,
+            safe_int(state_value(state, "action_failure_streak", 0), 0),
+        ):
+            if safe_int(state_value(state, "fallback_calls_used", 0), 0) < safe_int(
+                getattr(agent.config, "max_fallback_calls", 1), 1
+            ):
+                return "proof_fallback"
+            return "proof_finalize"
         if (
             safe_int(state_value(state, "action_failure_streak", 0), 0) >= 2
             and bool(state_value(state, "planning_enabled", False))
@@ -250,7 +287,9 @@ def after_proof_reason(agent: Any, state: Dict[str, Any]) -> str:
         pending = list(state_value(state, "pending_tool_requests", []) or [])
         return "execute" if pending else "proof_recover"
     if action == "submit_step_result":
-        return "format_step" if str(state_value(state, "current_step_id", "") or "").strip() else "proof_recover"
+        # Native step submission is the raw proof artifact. Verify that exact
+        # text instead of allowing the intermediate formatter to compress it.
+        return "commit_step" if str(state_value(state, "current_step_id", "") or "").strip() else "proof_recover"
     if action == "submit_answer":
         if final_submission_ready(state):
             return "proof_finalize"
@@ -271,6 +310,16 @@ def _reroute_has_global_tool(agent: Any, request: Dict[str, Any]) -> bool:
     if not capability:
         return False
     return bool(agent.tool_dispatcher.matching_tool_names([capability], limit=1))
+
+
+def _protocol_failure_exhausted(action_error: Any, failure_streak: int) -> bool:
+    if not isinstance(action_error, dict):
+        return False
+    return (
+        safe_int(failure_streak, 0) >= 2
+        and str(action_error.get("error_code") or "").strip()
+        in {"PROTOCOL_PARSE_ERROR", "INVALID_ACTION", "INVALID_ARGUMENTS"}
+    )
 
 
 def _ensure_helper_tool(agent: Any, active_tools: list[str]) -> list[str]:

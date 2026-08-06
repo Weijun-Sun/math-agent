@@ -9,8 +9,6 @@ from math_agent.agent_algorithms.openai_math.answering import compiler as answer
 from math_agent.agent_algorithms.openai_math.reasoning import action_parser, control_tools, progress_context
 from math_agent.mathmcp import protocol as mathmcp_protocol
 from math_agent.schemas.model_response_adapter import ModelResponse
-from ..planning.models import plan_state_from_dict
-
 from .route import select_active_tools
 from ..state import (
     NodeResult,
@@ -182,7 +180,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     protocol_error = action_error.to_dict() if action_error is not None else {}
     action_failure_streak = (
         safe_int(state_value(state, "action_failure_streak", 0), 0) + 1
-        if protocol_error
+        if protocol_error and not request_error
         else 0
     )
     artifact["action_request"] = action_data
@@ -360,6 +358,17 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
         # it consume the replan gate.
         if bool(state_value(state, "step_tool_budget_exhausted", False)):
             return "recover"
+        if _protocol_failure_exhausted(
+            action_error,
+            safe_int(state_value(state, "action_failure_streak", 0), 0),
+        ):
+            if (
+                bool(getattr(agent.config, "enable_fallback_reason", True))
+                and safe_int(state_value(state, "fallback_calls_used", 0), 0)
+                < safe_int(getattr(agent.config, "max_fallback_calls", 1), 1)
+            ):
+                return "fallback_reason"
+            return "finalize"
         if (
             safe_int(state_value(state, "action_failure_streak", 0), 0) >= 2
             and bool(state_value(state, "planning_enabled", False))
@@ -378,9 +387,10 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
         return "execute" if isinstance(pending, list) and pending else "recover"
     if action == "submit_step_result":
         if bool(str(state_value(state, "current_step_id", "") or "").strip()):
-            if _has_structured_step_submission(state):
-                return "commit_step"
-            return "format_step"
+            # submit_step_result is already a validated native protocol. Keep
+            # its exact mathematical content for verification; an
+            # intermediate formatter must not shorten or rewrite a proof.
+            return "commit_step"
         return "recover"
     if action == "submit_answer":
         return _answer_destination(agent) if final_submission_ready(state) else "recover"
@@ -402,29 +412,14 @@ def _answer_destination(agent: Any) -> str:
     return "finalize"
 
 
-def _has_structured_step_submission(state: Dict[str, Any]) -> bool:
-    """Skip the formatter when the solver already submitted a parseable artifact."""
-
-    request = state_value(state, "action_request", {}) or {}
-    if not isinstance(request, dict):
+def _protocol_failure_exhausted(action_error: Any, failure_streak: int) -> bool:
+    if not isinstance(action_error, dict):
         return False
-    result = request.get("step_result", {})
-    if not isinstance(result, dict) or not str(result.get("result") or "").strip():
-        return False
-    if bool(
-        isinstance(result.get("proof_artifact"), dict)
-        or isinstance(result.get("claims"), list)
-        or result.get("structured_artifact") is True
-    ):
-        return True
-    solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
-    if not isinstance(solve_state, dict):
-        return False
-    plan = plan_state_from_dict(solve_state.get("plan_state"))
-    step = plan.steps.get(str(solve_state.get("current_step_id") or ""))
-    # Numeric/enumerative steps already have a machine-checkable result after
-    # a native submit call; avoid a second LLM request just to add wrappers.
-    return bool(step and str(step.task_type or "").lower() in {"compute", "enumerate", "deterministic_batch"})
+    return (
+        safe_int(failure_streak, 0) >= 2
+        and str(action_error.get("error_code") or "").strip()
+        in {"PROTOCOL_PARSE_ERROR", "INVALID_ACTION", "INVALID_ARGUMENTS"}
+    )
 
 
 def _reroute_has_global_tool(agent: Any, request: Dict[str, Any]) -> bool:
@@ -455,8 +450,25 @@ def _build_reason_prompt(
         rule_context=rule_context,
         active_tools=active_tools,
     )
+    current_step = payload.get("P_current_step", {}) if isinstance(payload, dict) else {}
+    current_task_type = str(
+        current_step.get("task_type", "") if isinstance(current_step, dict) else ""
+    ).strip().lower()
+    proof_like_step = current_task_type in {
+        "prove", "construct", "bound", "counterexample", "classify"
+    }
     if staged_reasoning:
         instruction = "完成当前 plan step 的局部目标，只提交当前步骤可复用的结论。"
+        if proof_like_step:
+            instruction += (
+                "当前是证明型步骤：submit_step_result.result 必须包含可独立审查的完整证明，"
+                "包括定义、关键推导、必要分类和最终结论；不得只提交结论摘要。"
+            )
+        else:
+            instruction += (
+                "submit_step_result.result 必须包含 success_criteria 要求的计算或推导过程；"
+                "除非已有可供验证器读取的确定性证据，否则不得只提交裸答案。"
+            )
     elif integrating:
         instruction = "整合所有已完成步骤和它们的产物，形成并提交原题的完整最终答案。"
     else:
