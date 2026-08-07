@@ -1,10 +1,12 @@
-# Challenge-Cup-2026
+# Challenge Cup 2026 数学推理智能体
 
-面向数学题自动求解的智能体项目。当前比赛主线为 `OpenAI-Math`，通过官方注入的 OpenAI 兼容 Client 完成题意理解、工具增强推理和最终答案输出。
+本项目是面向数学竞赛题的工具增强推理智能体。当前在线算法为
+`OpenAI-Math`，主链由确定性 Harness 管理，LLM 负责提出计划、局部推理和
+候选结果，工具负责可执行计算，最终答案由统一答案整理模块输出。
 
-## 1. 比赛接口
+## 参赛接口
 
-平台入口是 `user_agent.py`，外部调用格式保持不变：
+比赛平台固定从根目录导入 `ReasoningAgent`：
 
 ```python
 from user_agent import ReasoningAgent
@@ -13,192 +15,179 @@ agent = ReasoningAgent(client=official_client)
 result = agent.solve(problem, metadata)
 ```
 
-接口约定：
+入口必须保持以下契约：
 
 ```python
 def __init__(self, client, *args, **kwargs): ...
 def solve(self, problem: str, metadata: dict) -> dict: ...
 ```
 
-- `client` 由评测平台注入，项目不硬编码 API Key。
-- `problem` 是官方提供的原始题目文本。
-- `metadata` 至少包含 `idx`。
-- 返回结果包含 `final_response`、`structured_result` 和 `trace`。
+返回值至少包含非空字符串 `final_response`：
 
-`main.py` 只是本地批量运行器，不是算法核心。
-
-## 2. OpenAI-Math 求解流程
-
-```text
-原始题目
-  -> 题意抽取
-  -> 能力路由
-  -> 上下文装配
-  -> 选择普通题/证明题工作流
-  -> LLM 推理与原生 Tool Call
-  -> MathMCP 校验并执行数学工具
-  -> 返回工具证据
-  -> 继续循环或提交答案
-  -> 答案整理
-  -> 最终输出
+```python
+{
+    "final_response": "最终答案",
+    "trace": [],
+}
 ```
 
-### 题意抽取
+平台注入 `client`，代码不硬编码 API Key，也不读取标准答案或 Judger 数据。
+`metadata` 只作为题目元信息使用，不能依赖题目执行顺序。所有返回内容必须能被
+JSON 序列化，`trace` 中不得写入密钥、令牌或隐私信息。
 
-`nodes/extract.py` 使用特殊标记解析模型输出，提取数学大类、子领域候选、变量和数学对象、明确条件、题目目标、定义域及答案类型。
+## 安装
 
-抽取结果用于后续路由和工作流选择。抽取字段缺失时允许重新请求一次，最多两次。
+建议使用 Python 3.10 或更高版本：
 
-### 能力路由
-
-`nodes/route.py` 根据题意结构选择：
-
-- `subject`
-- `subfield`
-- `methods`
-- `fallback_methods`
-- `rules`
-- `tools`
-
-路由结果只负责装配本题相关能力，不直接执行数学推理。
-
-### 两套工作流
-
-- `workflows/general.py`：计算题、表达式题、级数、积分、矩阵等普通题。
-- `workflows/proof.py`：证明题、构造题和反例题，使用独立的证明推理、证明预检和证明输出流程。
-
-工作流拓扑由 `workflows/__init__.py` 选择，节点业务逻辑放在 `nodes/` 中。
-
-## 3. 推理、工具和接力机制
-
-推理模型优先使用 API 提供的原生 Tool Call。当前已接通的控制工具为：
-
-- `submit_answer`：提交完整最终答案。
-- `request_reroute`：请求重新激活更合适的全局工具。
-- `handoff_to_fallback`：主动把剩余求解交给接力模型。
-
-控制工具由 Host 拦截，不会误交给数学工具执行。模型不应在普通文本中手写工具调用 JSON。
-
-### 动态工具白名单
-
-全局工具库中的工具只有被本题路由激活后才能调用。如果模型请求的工具存在于全局库但不在当前白名单中，系统可以进行一次重路由；如果全局工具库也不存在，则进入 LLM 接力求解。
-
-### LLM 接力兜底
-
-以下情况会触发接力：
-
-1. 模型主动调用 `handoff_to_fallback`。
-2. 请求的工具在全局工具库中不存在。
-3. 工具预算耗尽。
-4. 重路由后仍没有可用工具。
-5. 主循环轮数耗尽且没有可用答案。
-6. 模型输出截断、协议解析失败或动作被拒绝，恢复后仍没有答案。
-
-接力模型接收原题、题意结果、路由信息、有效工具结果、失败反馈和压缩后的上下文，只提供 `submit_answer`，不再请求数学工具。接力完成后仍经过统一答案整理。
-
-## 4. 上下文和预算
-
-上下文不是完整 Trace，而是动态装配的当前求解状态，主要保留原始题目、题意结构和当前目标、当前路由、已有工具结果、最近失败反馈及剩余预算。
-
-默认配置：
-
-| 配置 | 默认值 |
-| --- | ---: |
-| 最大推理轮数 | 5 |
-| 单轮最大数学工具调用数 | 5 |
-| 最大重路由次数 | 1 |
-| 最大接力调用次数 | 1 |
-| 上下文消息数 | 12 |
-| 上下文字符数 | 16000 |
-| 单轮推理输出上限 | 4096 tokens |
-| 验证器 | 默认关闭 |
-
-实际总工具预算由运行时根据最大轮数和单轮工具上限装配。配置定义在 `agent_algorithms/openai_math/config.py`。
-
-## 5. MathMCP 与公共层
-
-`math_agent/mathmcp/` 负责协议和动作执行边界：
-
-- 工具注册、检索和动态白名单
-- Action Request 校验
-- 参数和预算校验
-- 数学工具执行
-- `ToolEvidence` 工具证据记录
-- `MathConclusion` 数学结论记录
-- 统一错误码和事件记录
-
-`math_agent/schemas/` 只存全系统共享、与具体协议无关的数据结构，例如题意、路由、状态、模型响应和最终结果。
-
-`math_agent/math_tools/` 存放 SymPy 封装、数值计算、微积分、级数、傅里叶、矩阵等数学工具。
-
-## 6. 项目结构
-
-```text
-Challenge-Cup-2026/
-├── user_agent.py                    # 比赛统一入口
-├── main.py                          # 本地批量运行器
-├── llm_client.py                    # OpenAI 兼容 Client
-├── math_agent/
-│   ├── agent_algorithms/
-│   │   ├── openai_math/             # 当前比赛主算法
-│   │   │   ├── solver.py             # 算法调度和状态初始化
-│   │   │   ├── bootstrap.py          # Client、工具和模型装配
-│   │   │   ├── workflows/            # 普通题/证明题工作流
-│   │   │   ├── nodes/                # 各节点实现
-│   │   │   ├── reasoning/            # 上下文和原生控制工具
-│   │   │   ├── answering/            # 答案编排
-│   │   │   ├── proof/                # 证明题结构和编排
-│   │   │   ├── prompts.py            # 算法提示词
-│   │   │   └── config.py             # 算法配置
-│   ├── mathmcp/                      # 工具协议和执行边界
-│   ├── math_tools/                   # 数学工具实现
-│   ├── rule_tools/                   # 确定性规则工具
-│   ├── schemas/                      # 公共数据结构
-│   ├── knowledge/                    # 分类、Skill 和知识资源
-│   ├── problem_understanding/        # 公共题意理解能力
-│   └── verification/                 # 验证能力
-├── data/                             # 题目和测试数据
-├── outputs/                          # 本地运行输出，默认不提交
-├── reports/                          # 实验报告和展示材料
-└── requirements.txt                  # Python 依赖
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
-## 7. 本地运行
-
-准备环境变量：
+本地运行需要在项目根目录创建 `.env`，或直接设置环境变量：
 
 ```text
 INTERN_API_KEY=your_api_key
+INTERN_OPENAI_BASE_URL=https://chat.intern-ai.org.cn/api/v1/
+INTERN_MODEL=Intern-S2-Preview-397B
 ```
 
-`.env` 已加入 Git 忽略规则，不应提交密钥。
+`.env` 已被 Git 忽略。比赛平台会注入官方 Client 时，不需要在代码中配置密钥。
 
-运行测试集：
+## 求解架构
+
+当前主流程是：
+
+```text
+Problem
+  -> Extract 条件、变量、硬约束和目标
+  -> Route 能力路由
+  -> Planner 生成候选步骤
+  -> Solve Graph 管理当前 Step、Artifact、Fact 和失败记录
+  -> Controller 选择动作
+  -> Tool Dispatcher 校验并执行工具
+  -> Step Artifact
+  -> 确定性非空和协议检查
+  -> Fact/Working Result
+  -> Root Goal Closure
+  -> Final Candidate
+  -> Answer Formatter
+  -> final_response
+```
+
+Planner 只负责把题目拆成可执行步骤，不直接决定数学事实。当前版本不使用
+Critic LLM 阻断计划，计划只经过确定性结构检查，避免审查器误杀导致
+`UNKNOWN`。中间 Step 结果保留原文，不经过有损格式化；只有最终整体答案经过
+答案整理 LLM。
+
+证明型 Step 走证明工作流，计算、枚举和数值 Step 走通用工作流。所有 Step 都
+携带抽取出的 `conditions` 和 `hard_constraints`。原题的完整文本不作为中间
+局部求解器的主要输入，局部求解器只接收当前 Step、相关条件和已准入的前置事实。
+
+## Solve Graph
+
+求解图由 Harness 维护，是运行时的唯一状态来源：
+
+- 已完成的 Step 和可靠 Fact 在局部回滚时保留。
+- 工具返回首先形成 Artifact，不能因为工具调用成功就直接成为 Fact。
+- 只有当前有效 Artifact 参与当前 Step 的后续处理，旧节点会归档或标记替代。
+- 运行错误不会修改数学事实，也不会直接触发数学重规划。
+- 失败方法、反例和失败原因写入失败记录，后续重规划从最近可靠前缀继续。
+- 连续没有状态进展时停止重复调用，避免死循环。
+
+详细设计见：
+
+- `math_agent/agent_algorithms/openai_math/SOLVE_GRAPH_V1.md`
+- `math_agent/agent_algorithms/openai_math/reasoning/TOOL_TRANSACTION_V1.md`
+- `math_agent/agent_algorithms/openai_math/error_contract/README.md`
+
+## 工具与代码助手
+
+确定性数学工具优先于通用代码助手。`solve_local_goal` 将一个局部任务交给
+Helper LLM；当局部任务需要有限计算时，Helper 在私有上下文中调用
+`solve_code_agent`。
+
+代码助手链路为：
+
+```text
+Main Controller Tool Call
+  -> Code Intent v1
+  -> Code LLM 生成 Python
+  -> Harness 临时目录执行
+  -> stdout 组装 Code Result v1
+  -> Helper 消费结果
+  -> Candidate Artifact
+```
+
+代码助手适合有限枚举、组合计数、子集和状态 DP、图搜索、匹配、网络流、路径、
+连通性、欧拉/哈密顿搜索、图着色、生成树、递推、概率计算、矩阵计算、反例搜索、
+小规模验证以及大整数和符号数值计算等。上述类别是常见示例，不是能力白名单。
+代码助手可以选择合适算法，但不能补造题目条件、数学模型或缺失数据，也不能替代
+一般证明。
+
+代码在临时目录中以 `python -I` 执行，并经过 AST 基础安全检查和超时限制。该机制
+适合比赛内的受控数学计算，不等同于容器或操作系统级强隔离。
+
+## 本地测试
+
+运行全部离线测试：
+
+```powershell
+pytest -q
+python -m compileall -q math_agent
+git diff --check
+```
+
+使用本地批量运行器测试数据集：
 
 ```powershell
 python main.py `
-  --input_file "data\problem_test\intern_s1_eval_verified_core.jsonl" `
-  --output_dir "outputs\openai_math_local" `
-  --max_rounds 5
+  --input_file "data\test\math_kb_8.4.jsonl" `
+  --output_dir "outputs\math_kb_test" `
+  --max_reasoning_rounds 5
 ```
 
-本地默认并发数为 2，可通过环境变量覆盖。输出 JSON 的 `trace` 默认保存完整事件日志，包含模型请求、工具调用、工具结果和诊断信息：
+只测试前五题：
 
 ```powershell
-$env:LOCAL_MAX_CONCURRENCY = "1"
-python main.py --input_file "data\problem_test\intern_s1_eval_verified_core.jsonl" --output_dir "outputs\openai_math_single"
+python main.py --input_file "data\test\math_kb_8.4.jsonl" `
+  --output_dir "outputs\front5" `
+  --only_idx 0 --only_idx 1 --only_idx 2 --only_idx 3 --only_idx 4
 ```
 
-已有非空结果文件会被跳过，适合中断后继续运行。
+只开放 Helper、Code Agent 和控制工具进行链路实验：
 
-## 8. 开发边界
+```powershell
+python main.py --input_file "data\test\math_kb_8.4.jsonl" `
+  --output_dir "outputs\code_helper_test" --code_helper_only `
+  --only_idx 0 --only_idx 1 --only_idx 2 --only_idx 3 --only_idx 4
+```
 
-- `user_agent.py` 只负责比赛入口和算法装配。
-- `main.py` 只负责本地读取、并发、落盘和断点跳过。
-- `workflows/` 只负责节点顺序和条件分支。
-- `nodes/` 负责独立节点业务逻辑。
-- `schemas/` 不放具体算法协议和工具执行逻辑。
-- `mathmcp/` 不承担具体工作流编排。
-- 在线解题只使用 `openai_math`；基线与消融实现统一放在 `experiments/ablation/`，不得反向依赖在线算法。
+每道题的结果和事件日志保存在输出目录中。重点查看：
 
-新增模块时，优先遵循“公共能力下沉、算法逻辑内聚”的原则：多个算法都会复用的能力放公共层，只服务 OpenAI-Math 的流程、提示词和节点逻辑放在 `openai_math/` 内。
+- `final_response` 是否非空且不是 `UNKNOWN`；
+- `action_proposed` 后是否有合法执行或明确的 `action_rejected`；
+- `tools_executed` 是否包含完整参数、事务 ID 和 Artifact ID；
+- 工具成功后是否产生 Artifact 并进入下一轮上下文；
+- `step_completed`、`root_goal_closed` 和 `finalized` 是否按顺序出现。
+
+## 目录说明
+
+```text
+user_agent.py                         比赛固定入口
+main.py                               本地批量运行器
+llm_client.py                         官方 OpenAI 兼容 Client 封装
+math_agent/agent_algorithms/openai_math/ 当前在线算法
+math_agent/mathmcp/                   工具协议、Dispatcher 和代码助手
+math_agent/math_tools/                确定性数学工具
+math_agent/schemas/                   公共结构化数据
+math_agent/knowledge/                 题型分类和 Skill
+tests/                                离线测试
+scripts/                              真实 API 和专项实验脚本
+data/                                 测试数据
+outputs/                              本地运行产物，不提交到仓库
+```
+
+正式平台只要求根目录的 `user_agent.py` 和固定 `ReasoningAgent`/`solve` 接口；其余
+工程模块可以自由调整，但必须使用相对路径，不得依赖本机绝对路径。
