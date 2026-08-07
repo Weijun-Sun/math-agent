@@ -95,14 +95,13 @@ class _CurrentStagedClient:
         }
 
 
-def test_current_graph_runs_planner_steps_verify_and_integrate() -> None:
+def test_current_graph_advances_on_working_facts_without_forcing_review() -> None:
     client = _CurrentStagedClient()
     solver = OpenAIMathSolver(
         client,
             AgentConfig(
                 enable_plan_critic=False,
                 enable_answer_formatter=False,
-            enable_verifier=False,
             enable_fallback_reason=False,
             enable_recover=False,
             max_reasoning_rounds=3,
@@ -116,20 +115,21 @@ def test_current_graph_runs_planner_steps_verify_and_integrate() -> None:
     assert "plan_created" in events
     assert events.count("plan_step_committed") == 2
     assert events.count("step_verification_passed") == 2
-    assert "final_verification_passed" in events
+    assert "step_verification_uncertain" not in events
     assert "integration_completed" in events
     assert all("submit_answer" not in names for names in client.tool_sets)
     assert result["solve_state"]["plan_state"]["steps"]["step_1"]["status"] == "completed"
     assert result["solve_state"]["plan_state"]["steps"]["step_2"]["status"] == "completed"
+    assert len(result["solve_state"]["fact_ledger"]) == 2
+    assert result["solve_state"]["working_fact_ledger"] == {}
 
 
-def test_verified_integration_does_not_require_llm_answer_reformatting() -> None:
+def test_terminal_candidate_is_reformatted_only_at_final_submission() -> None:
     solver = OpenAIMathSolver(
         _CurrentStagedClient(),
             AgentConfig(
                 enable_plan_critic=False,
                 enable_answer_formatter=True,
-            enable_verifier=False,
             enable_fallback_reason=False,
             enable_recover=False,
             max_reasoning_rounds=3,
@@ -141,4 +141,33 @@ def test_verified_integration_does_not_require_llm_answer_reformatting() -> None
     assert result["final_response"] == "42"
     events = [item["event_type"] for item in result["event_log"]]
     assert "integration_completed" in events
-    assert "answer_formatted" not in events
+    assert events.count("answer_formatted") == 1
+    assert result["solve_state"]["answer_formatter_calls_used"] == 1
+
+
+def test_formatter_protocol_failure_preserves_original_terminal_candidate() -> None:
+    class _BrokenFormatterClient(_CurrentStagedClient):
+        def chat(self, messages, tools=None, **kwargs):
+            last = messages[-1]
+            if not (tools or []) and "[[ANSWER_BEGIN]]" in str(last.get("content") or ""):
+                return self._response("formatter response without required markers")
+            return super().chat(messages, tools=tools, **kwargs)
+
+    solver = OpenAIMathSolver(
+        _BrokenFormatterClient(),
+        AgentConfig(
+            enable_plan_critic=False,
+            enable_answer_formatter=True,
+            enable_fallback_reason=False,
+            enable_recover=False,
+            max_reasoning_rounds=3,
+        ),
+    )
+    problem = "A bounded counting problem. " + ("Keep the statement explicit. " * 60)
+    result = solver.solve(problem, {"idx": 0, "session_id": "formatter-failure-fallback"})
+
+    assert result["final_response"] == "42"
+    formatted = result["solve_state"]["compiled_candidates"][0]
+    assert formatted["answer_formatter_attempted"] is True
+    assert formatted["answer_formatter_used"] is False
+    assert formatted["answer_formatter_error"]

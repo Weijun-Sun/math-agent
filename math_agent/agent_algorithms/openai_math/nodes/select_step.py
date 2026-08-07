@@ -11,12 +11,10 @@ from math_agent.agent_algorithms.openai_math.planning.models import (
     plan_state_from_dict,
     plan_state_to_dict,
 )
-from math_agent.agent_algorithms.openai_math.knowledge_state import (
-    mark_step_status,
-    record_attempt,
-)
+from math_agent.agent_algorithms.openai_math.planning.step_routing import classify_step
+from math_agent.agent_algorithms.openai_math.solve_graph import SolveGraphManager
 
-from ..state import NodeResult, merge_solve_state
+from ..state import NodeResult, merge_solve_state, plan_bank_updates
 
 
 def select_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
@@ -26,6 +24,7 @@ def select_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
     solve_state = _solve_state(state)
     plan = plan_state_from_dict(solve_state.get("plan_state"))
     selected = _select_ready_step(plan)
+    step_route = None
 
     if selected is not None:
         selected.status = "active"
@@ -43,22 +42,33 @@ def select_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
             status="active",
         )
         plan.current_step_id = selected.step_id
+        step_route = classify_step(selected)
         decision = "execute_step"
         content = {
             "step_id": selected.step_id,
             "goal": selected.goal,
             "status": selected.status,
             "attempts": selected.attempts,
+            "step_route": step_route.to_dict(),
         }
     elif plan.steps and all(step.status == "completed" for step in plan.steps.values()):
         plan.current_step_id = ""
-        decision = "verify_complete"
-        content = {
-            "step_id": "",
-            "goal": "",
-            "status": "all_steps_completed",
-            "attempts": 0,
-        }
+        if _has_open_required_obligations(solve_state):
+            decision = "replan"
+            content = {
+                "step_id": "",
+                "goal": "",
+                "status": "plan_completed_root_open",
+                "attempts": 0,
+            }
+        else:
+            decision = "verify_complete"
+            content = {
+                "step_id": "",
+                "goal": "",
+                "status": "all_steps_completed",
+                "attempts": 0,
+            }
     else:
         plan.current_step_id = ""
         decision = "replan"
@@ -88,10 +98,19 @@ def select_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         working_memory.pop("method_hints", None)
         working_memory["current_step_id"] = ""
 
-    solution_graph = solve_state.get("solution_graph", {})
+    graph_manager = SolveGraphManager(solve_state.get("solution_graph", {}))
+    solution_graph = graph_manager.reconcile_plan_step_statuses(
+        plan_version=plan.version,
+        statuses={step_id: step.status for step_id, step in plan.steps.items()},
+    )
+    graph_manager = SolveGraphManager(solution_graph)
     if selected is not None:
-        solution_graph = record_attempt(
-            solution_graph,
+        solution_graph = graph_manager.activate_step(
+            plan_version=plan.version,
+            step_id=selected.step_id,
+        )
+        graph_manager = SolveGraphManager(solution_graph)
+        solution_graph = graph_manager.add_attempt(
             attempt_id=selected.current_attempt_id,
             step_id=selected.step_id,
             plan_version=plan.version,
@@ -99,21 +118,28 @@ def select_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
             method=plan.attempts[selected.current_attempt_id].method,
             status="active",
         )
-        solution_graph = mark_step_status(
-            solution_graph,
-            step_id=selected.step_id,
-            plan_version=plan.version,
-            status="active",
-        )
+    graph_signature = SolveGraphManager(solution_graph).signature(
+        failed_method_fingerprints=[
+            str(item.get("claim_fingerprint") or item.get("method_family") or "")
+            for item in list(solve_state.get("failed_strategy_ledger", []) or [])
+            if isinstance(item, dict)
+        ]
+    )
 
+    plan_dict = plan_state_to_dict(plan)
     updated = merge_solve_state(
         solve_state,
         current_phase="step_selected",
-        plan_state=plan_state_to_dict(plan),
+        plan_state=plan_dict,
         current_step_id=plan.current_step_id,
         working_memory=working_memory,
         planning_decision=decision,
+        replan_requested=(decision == "replan"),
         solution_graph=solution_graph,
+        graph_version=int(solution_graph.get("version", 0) or 0),
+        graph_signature=graph_signature,
+        active_step_route=step_route.to_dict() if step_route is not None else {},
+        **plan_bank_updates(solve_state, plan_dict),
     )
     return {
         "solve_state": updated,
@@ -150,6 +176,24 @@ def _new_attempt_id(plan: PlanState, step: StepState) -> str:
     while f"{base}_{suffix}" in plan.attempts:
         suffix += 1
     return f"{base}_{suffix}"
+
+
+def _has_open_required_obligations(solve_state: dict[str, Any]) -> bool:
+    if bool(solve_state.get("root_obligation_closed")):
+        return False
+    root_obligations = list(solve_state.get("root_obligations", []) or [])
+    if root_obligations:
+        return any(
+            isinstance(item, dict)
+            and bool(item.get("required", True))
+            and str(item.get("status") or "open").lower() != "closed"
+            for item in root_obligations
+        )
+    return any(
+        isinstance(item, dict)
+        and str(item.get("status") or "open").lower() != "closed"
+        for item in list(solve_state.get("unresolved_obligations", []) or [])
+    )
 
 
 def _solve_state(state: dict[str, Any]) -> dict[str, Any]:

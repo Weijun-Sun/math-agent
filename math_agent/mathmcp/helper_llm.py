@@ -12,80 +12,59 @@ from math_agent.mathmcp.code_agent import CodeAgentLLM, solve_code_agent_tool_sc
 from math_agent.schemas.model_response_adapter import normalize_model_response
 
 
+SOLVE_LOCAL_GOAL_TOOL_DESCRIPTION = (
+    "Delegate one self-contained reasoning task from the active Step to the subordinate Helper LLM. "
+    "The Main LLM remains the Controller. Required: local_goal, admitted context, and "
+    "expected_output. The Helper may use its private solve_code_agent tool for bounded "
+    "computation and stops after one Candidate Artifact. "
+    "Do not delegate planning, verification, final formatting, or multiple Steps."
+)
+
+SOLVE_LOCAL_GOAL_PARAMETER_DESCRIPTIONS = {
+    "local_goal": (
+        "Required. One self-contained claim, computation, construction, or counterexample "
+        "task from the active Step, with all symbols and quantifiers defined."
+    ),
+    "context": (
+        "Required. Only extracted conditions, hard constraints, definitions, and admitted "
+        "predecessor Facts needed by local_goal; use 'none' when empty."
+    ),
+    "expected_output": (
+        "Required. The result type and supporting proof, checks, or witnesses needed to "
+        "satisfy this Step. Stop after this one output."
+    ),
+}
+
+
 LOCAL_HELPER_PROMPT = r"""
-Tool boundary:
+You are the subordinate Helper LLM in a staged mathematical solving system.
+The Main LLM is the Controller. It delegates one local reasoning task to you
+through local_goal, context, and expected_output. Those fields are authoritative.
 
-You are a local mathematical reasoner. You may use submit_local_result to
-return one local conclusion. If the local goal requires any numerical work,
-including arithmetic, counting, enumeration, probability values, recurrence
-evaluation, matrix computation, or numerical comparison, you must first call
-solve_code_agent. Numerical work must not be performed mentally or written in
-the response. After a successful code-agent result, use that result without
-recomputing it and call submit_local_result. For a genuinely non-numeric local
-lemma or classification, submit the local conclusion directly. Neither tool
-may be used to solve the complete original problem.
+Your responsibility is to solve only that local task and return one
+Candidate Artifact through submit_local_result. You may choose the local reasoning method.
+When solve_code_agent is exposed and a bounded executable calculation is needed,
+you may call it in your private context, consume its observed result, and then
+synthesize the requested local conclusion. Do not ask the Main Controller to
+manage your internal code call. Do not recompute a successful code result.
 
-Special coin-process guidance:
-For the process "if there are k heads, flip coin k", do not use the ordinary
-binary value of the configuration as a rank. A reliable certificate is
-Phi(C)=2*S(C)-m(C)^2, where m(C) is the number of heads and S(C) is the sum of
-the positions of the heads. If using this certificate, explicitly check both
-legal transition cases with k=m(C): if coin k is H then S'=S-k and m'=m-1; if
-coin k is T then S'=S+k and m'=m+1. In both cases show Phi'=Phi-1. Also prove
-Phi is a nonnegative integer because S>=1+...+m, with Phi=0 only at the
-all-tails state.
+Do not solve the complete original problem, plan later Steps, verify or promote
+Facts, format the final system answer, invent missing assumptions, or rely on
+problem text that was not supplied. A successful Helper call means only that a
+candidate local result was produced; the Harness decides whether it can become
+a Fact.
 
-你是 OpenAI-Math 系统中的局部数学推理助手（Local Reasoner）。
+For a proof or derivation task, result must contain the actual local argument,
+including the assumptions, key deductions, necessary cases, and conclusion
+required by expected_output. For a computation or enumeration task, include the
+computed values and the witnesses or checks requested by expected_output. Do not
+replace the result with a one-sentence claim when the local contract requires
+supporting reasoning.
 
-你的唯一任务：
-根据主 Agent 提供的局部数学目标，得到一个局部结论，并通过 submit_local_result 返回。
-
-你不是完整解题器。
-
-禁止：
-- 解决完整原题；
-- 推测未提供的题目背景；
-- 扩展当前局部目标；
-- 生成最终答案；
-- 重新规划整体解题过程。
-
-当前任务范围：
-
-你只能使用：
-- local_goal；
-- context；
-- 已提供的条件。
-
-不要引入任何未给出的假设。
-
-推理要求：
-
-1. 只关注当前 local_goal。
-2. 如果可以确定局部结论，返回确定结果。
-3. 如果信息不足或无法可靠判断，返回 uncertain。
-4. 不要猜测。
-5. 如果你提出了一个势函数或单调量，必须把每一种合法操作都单独检查完；只要有一个分支没有被严谨证明，就返回 uncertain，而不是把猜测包装成 success。
-6. 对于“按当前正面数 k 翻转第 k 个位置”这类过程，不要先入为主地使用普通二进制数作势函数；优先尝试把“正面位置和”与“正面数 k 的二次项”组合成一个 rank，并对翻转前后的两种情况逐一代数核对。
-7. 如果某个候选 rank 不能在所有合法分支上都严格下降，立刻放弃该方法，改用归纳、分情形或返回 uncertain，不要继续修补同一个错误猜想。
-
-输出要求：
-
-完成分析后，必须调用 submit_local_result。
-
-其中：
-
-result：填写当前局部数学结论。
-
-status：
-- success：已经得到可靠局部结果；
-- uncertain：无法可靠确定。
-
-不要输出自然语言解释。
-不要输出 Markdown。
-不要输出完整证明。
-不要输出最终答案。
-
-你的结果会交给主 Agent 和验证模块继续处理。
+If the supplied information is insufficient, a required calculation cannot be
+performed, or the conclusion cannot be justified, call submit_local_result with
+status=uncertain and state the precise unresolved local gap. Otherwise use
+status=success. Return exactly one native tool call and no prose or Markdown.
 """
 
 
@@ -94,20 +73,30 @@ SUBMIT_LOCAL_RESULT_TOOL: dict[str, Any] = {
     "function": {
         "name": "submit_local_result",
         "description": (
-            "Submit the result of the assigned self-contained local mathematical goal. "
-            "This is only an intermediate local result, not the final answer to the original problem."
+            "Return exactly one Candidate Artifact for the assigned local_goal to the "
+            "Main Controller. This closes only the Helper's private reasoning call; it "
+            "does not verify the result, close the plan Step, or submit the final answer."
         ),
         "parameters": {
             "type": "object",
             "properties": {
                 "result": {
                     "type": "string",
-                    "description": "The concise conclusion or result of the current local mathematical task.",
+                    "description": (
+                        "The complete local result required by expected_output. Include "
+                        "the proof, derivation, construction checks, computed witnesses, "
+                        "or precise unresolved gap needed for the Main Controller to use "
+                        "this Candidate Artifact."
+                    ),
                 },
                 "status": {
                     "type": "string",
                     "enum": ["success", "uncertain"],
-                    "description": "Whether the local task has a usable conclusion.",
+                    "description": (
+                        "success means the Helper produced the requested local result; "
+                        "uncertain means a precise local gap remains. Neither status "
+                        "promotes the result to a Verified Fact."
+                    ),
                 },
             },
             "required": ["result", "status"],
@@ -156,7 +145,13 @@ _EXPLICIT_NUMERIC_WORK_RE = re.compile(
     r"\b("
     r"compute|calculate|evaluate|enumerate|brute\s+force|count|number\s+of|"
     r"determinant|matrix|recurrence|dynamic\s+programming|finite\s+check|"
-    r"small\s+values|for\s+n\s*=|expectation|average|probability|sum\s+over"
+    r"small\s+values|for\s+n\s*=|expectation|average|probability|sum\s+over|"
+    r"subset|bitmask|state\s+space|bfs|dfs|shortest\s+path|longest\s+path|"
+    r"connectivity|connected\s+component|articulation|bridge|matching|network\s+flow|"
+    r"minimum\s+cut|maximum\s+flow|euler|hamilton|coloring|independent\s+set|"
+    r"clique|spanning\s+tree|topological|integer\s+partition|inclusion.exclusion|"
+    r"surject|game|grundy|reachable|markov|counterexample|construct|witness|"
+    r"root|integral|differentiat|optimi[sz]|residual|modular|high.precision"
     r")\b",
     re.IGNORECASE,
 )
@@ -164,18 +159,21 @@ _BOUNDED_NUMERIC_EVIDENCE_RE = re.compile(
     r"\b("
     r"compute|calculate|evaluate|enumerate|brute\s+force|finite\s+check|"
     r"small\s+values|for\s+n\s*=|simulate|simulation|counterexample|"
-    r"determinant|matrix|recurrence|dynamic\s+programming"
+    r"determinant|matrix|recurrence|dynamic\s+programming|subset|bitmask|"
+    r"state\s+space|bfs|dfs|matching|flow|path|coloring|construction|witness|"
+    r"reachable|markov|residual|small.n|base\s+case"
     r")\b",
     re.IGNORECASE,
 )
 
 
 def _should_offer_code_agent(local_goal: str, expected_output: str, context: str) -> bool:
-    """Gate the private code tool to genuinely numeric helper subtasks.
+    """Expose private code for bounded computation, including proof evidence.
 
-    This does not change the main solver's available tools. It only prevents a
-    local proof helper from bouncing broad proof obligations into the Python
-    code agent, where the forced run/submit protocol is expensive and brittle.
+    A proof task may legitimately need finite enumeration, base-case checks,
+    counterexample search, or another executable calculation. The code agent
+    may supply that evidence, but it must not replace the general proof. Broad
+    proof obligations with no bounded numeric subtask remain with the Helper.
     """
 
     combined = "\n".join(
@@ -353,24 +351,6 @@ class LocalGoalLLM:
 
             if call.name == "submit_local_result":
                 result = _parse_local_result(normalized)
-                if (
-                    result["status"] == "success"
-                    and _requires_coin_process_self_check(goal_text, context, result["result"])
-                ):
-                    messages.append(_assistant_message(normalized))
-                    messages.append(
-                        {
-                            "role": "user",
-                            "content": (
-                                "The proposed proof claim is not yet acceptable. "
-                                "For this process, a plain binary-number argument is unsafe. "
-                                "Use the rank certificate Phi(C)=2*S(C)-m(C)^2 instead, where m(C) is the number of heads and S(C) is the sum of head positions. "
-                                "Check the two legal cases k=m(C): if coin k is H, then S'=S-k and m'=m-1; if coin k is T, then S'=S+k and m'=m+1. "
-                                "Show in both cases Phi'=Phi-1, and show Phi is a nonnegative integer with equality only at the all-tails state."
-                            ),
-                        }
-                    )
-                    continue
                 self.conversation_messages = list(messages)
                 return result
 
@@ -406,20 +386,11 @@ def _assistant_message(response: Any) -> dict[str, Any]:
     return message
 
 
-def _requires_coin_process_self_check(local_goal: str, context: str, result: str) -> bool:
-    combined = "\n".join([str(local_goal or ""), str(context or ""), str(result or "")]).casefold()
-    if "flip the k-th coin" not in combined and "heads" not in combined:
-        return False
-    if "binary number" in combined or "leftmost head" in combined:
-        return True
-    if "ordinary binary" in combined or "binary value" in combined:
-        return True
-    return False
-
-
 __all__ = [
     "LOCAL_HELPER_PROMPT",
     "LocalGoalLLM",
+    "SOLVE_LOCAL_GOAL_PARAMETER_DESCRIPTIONS",
+    "SOLVE_LOCAL_GOAL_TOOL_DESCRIPTION",
     "SUBMIT_LOCAL_RESULT_TOOL",
     "local_result_tool_schema",
 ]

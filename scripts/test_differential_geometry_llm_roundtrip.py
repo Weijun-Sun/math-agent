@@ -206,7 +206,6 @@ def main() -> int:
                     {"role": "user", "content": case["problem"]},
                 ],
                 tools=tool_schema,
-                tool_choice="required",
                 temperature=0,
                 max_tokens=1024,
             )

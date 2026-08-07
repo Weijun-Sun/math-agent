@@ -44,7 +44,6 @@ class _Agent:
     class _Config:
         helper_only = False
         enable_dynamic_tools = True
-        enable_verifier = False
 
     config = _Config()
     tool_dispatcher = _Dispatcher()

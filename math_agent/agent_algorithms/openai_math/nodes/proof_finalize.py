@@ -15,7 +15,9 @@ def proof_finalize_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     else:
         verified = [item for item in raw if isinstance(item, dict) and item.get("status") == "verified"]
     parsed = state_value(state, "parsed", {}) or {}
-    verification_enabled = bool(agent.config.enable_verifier)
+    # Proof results are admitted by the same deterministic nonempty gate as
+    # other step artifacts. There is no LLM proof-verification mode.
+    verification_enabled = False
     solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
     plan = solve_state.get("plan_state", {}) if isinstance(solve_state, dict) else {}
     plan_steps = plan.get("steps", {}) if isinstance(plan, dict) else {}
@@ -32,7 +34,37 @@ def proof_finalize_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         item for item in list(state_value(state, "proof_submissions", []) or [])
         if isinstance(item, dict)
     ]
-    if verified:
+    formatted_candidates = [
+        item
+        for item in list(state_value(state, "compiled_candidates", []) or [])
+        if isinstance(item, dict) and not bool(item.get("contradicted"))
+    ]
+    formatted_answer = max(
+        (
+            str(item.get("answer") or item.get("content") or "").strip()
+            for item in formatted_candidates
+        ),
+        key=len,
+        default="",
+    )
+    if formatted_answer.upper() in {"UNKNOWN", "NONE", "NULL", "N/A"}:
+        formatted_answer = ""
+    if formatted_answer and staged_submission_ready:
+        candidate = max(
+            formatted_candidates,
+            key=lambda item: len(str(item.get("answer") or item.get("content") or "")),
+        )
+        compiled = dict(candidate.get("compiled_artifact", {}) or {})
+        compiled.update({
+            "answer": formatted_answer,
+            "answer_valid": True,
+            "source": "answer_formatter",
+        })
+        answer = formatted_answer
+        source = "formatted_proof"
+        confidence = 0.5
+        conclusions_count = len(direct_submissions or verified)
+    elif verified:
         compiled = compile_verified_proof(verified, parsed=parsed)
         answer = str(compiled.get("answer") or "").strip() or "UNKNOWN"
         source = "verified_proof" if compiled.get("answer_valid") else "proof_compilation_failed"

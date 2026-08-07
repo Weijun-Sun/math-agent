@@ -39,7 +39,6 @@ class _Agent:
     class _Config:
         helper_only = False
         enable_dynamic_tools = True
-        enable_verifier = False
         enable_recover = False
         enable_answer_formatter = False
         enable_fallback_reason = False

@@ -174,7 +174,6 @@ def run_item(item: dict[str, Any]) -> dict[str, Any]:
     main_first = main_client.chat(
         messages=[{"role": "user", "content": problem}],
         tools=solve_local_schema,
-        tool_choice={"type": "function", "function": {"name": "solve_local_goal"}},
         max_tokens=2048,
     )
     main_call = main_first["choices"][0]["message"]["tool_calls"][0]
@@ -217,7 +216,6 @@ def run_item(item: dict[str, Any]) -> dict[str, Any]:
     main_final = main_client.chat(
         messages=main_messages,
         tools=[{"type": "function", "function": {"name": "submit_final_answer", "description": "submit", "parameters": {"type": "object", "properties": {"final_answer": {"type": "string"}}, "required": ["final_answer"]}}}],
-        tool_choice={"type": "function", "function": {"name": "submit_final_answer"}},
         max_tokens=2048,
     )
     final_args = json.loads(main_final["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"])

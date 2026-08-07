@@ -35,6 +35,7 @@ from .plan_critic import (
     normalize_plan_issue_code,
     parse_plan_critic_response,
 )
+from .step_routing import StepRoute, active_step_route, classify_step
 
 __all__ = [
     "Attempt",
@@ -66,4 +67,7 @@ __all__ = [
     "build_plan_critic_prompt",
     "normalize_plan_issue_code",
     "parse_plan_critic_response",
+    "StepRoute",
+    "active_step_route",
+    "classify_step",
 ]

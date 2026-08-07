@@ -67,7 +67,10 @@ def recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         current_strategy=str(state_value(state, "current_strategy", "") or ""),
         active_hypothesis=str(state_value(state, "active_hypothesis", "") or ""),
     )
-    if not bool(payload["verification_report"].get("passed") if isinstance(payload["verification_report"], dict) else False):
+    if (
+        not bool(payload["verification_report"].get("passed") if isinstance(payload["verification_report"], dict) else False)
+        and not _has_runtime_action_error(state)
+    ):
         solve_state = _record_failed_strategy(
             solve_state,
             strategy=str(state_value(state, "current_strategy", "") or ""),
@@ -103,9 +106,11 @@ def after_recover(agent: Any, state: Dict[str, Any]) -> str:
         return "finalize"
     if bool(state_value(state, "fallback_reason_used", False)):
         return "finalize"
-    if bool(state_value(state, "step_tool_budget_exhausted", False)):
-        return "finalize"
+    # Exhausting helper/tool calls does not exhaust the Controller's ability
+    # to submit a locally reasoned result or report a typed runtime failure.
     if (
+        not bool(state_value(state, "planning_enabled", False))
+        and
         bool(agent.config.enable_fallback_reason)
         and _system_exception_requires_fallback(agent, state)
         and not _has_finalizable_answer(agent, state)
@@ -136,10 +141,25 @@ def _system_exception_requires_fallback(agent: Any, state: Dict[str, Any]) -> bo
     return False
 
 
-def _has_finalizable_answer(agent: Any, state: Dict[str, Any]) -> bool:
-    if bool(agent.config.enable_verifier):
+def _has_runtime_action_error(state: Dict[str, Any]) -> bool:
+    error = state_value(state, "action_request_error", {}) or {}
+    if not isinstance(error, dict):
         return False
+    return str(error.get("error_code") or "").strip() in {
+        "PROTOCOL_PARSE_ERROR",
+        "SCHEMA_VALIDATION_FAILED",
+        "INVALID_ACTION",
+        "ACTION_NOT_ALLOWED",
+        "INVALID_ARGUMENTS",
+        "TOOL_NOT_FOUND",
+        "TOOL_NOT_ACTIVE",
+        "BUDGET_EXHAUSTED",
+        "HARNESS_INVARIANT_VIOLATION",
+    }
 
+
+def _has_finalizable_answer(agent: Any, state: Dict[str, Any]) -> bool:
+    del agent
     candidate_answer = str(state_value(state, "policy_candidate_answer", "") or "").strip()
     if candidate_answer and candidate_answer.upper() != "UNKNOWN":
         return True

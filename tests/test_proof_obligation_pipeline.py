@@ -168,7 +168,7 @@ def test_proof_obligation_plan_and_fact_chain_reaches_final_readiness() -> None:
     assert final["solve_state"]["final_verification_status"] == "passed"
 
 
-def test_open_proof_obligation_cannot_enter_final_submission() -> None:
+def test_nonempty_proof_artifact_is_admitted_with_open_obligation_warning() -> None:
     state = _state()
     state = _complete_step(
         state,
@@ -180,8 +180,10 @@ def test_open_proof_obligation_cannot_enter_final_submission() -> None:
             "unresolved_obligations": ["Handle the second endpoint and preserve the universal quantifier."],
         },
     )
-    assert state["solve_state"]["fact_ledger"] == {}
-    assert state["solve_state"]["step_verification_status"] == "incomplete"
+    assert state["solve_state"]["fact_ledger"]
+    assert state["solve_state"]["step_verification_status"] == "passed"
+    report = state["solve_state"]["verification_report"]
+    assert report["gate"]["warnings"][0]["type"] == "open_proof_obligations"
 
 
 def test_staged_proof_cannot_finalize_from_unverified_fallback_submission() -> None:

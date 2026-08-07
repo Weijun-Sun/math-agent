@@ -120,7 +120,6 @@ def main() -> int:
             lambda: env.openai_reason_llm(
                 "Submit the final answer 2 using the available native tool.",
                 tools=control_tools.control_tool_schemas(["submit_answer"]),
-                tool_choice="required",
                 temperature=config.policy_temperature,
                 max_tokens=config.reason_max_tokens,
             ),
@@ -164,33 +163,14 @@ def main() -> int:
             env.openai_answer_formatter_llm,
         ),
         (
-            "verifier",
-            lambda: env.openai_verifier_agent(
-                "Check this claim only: 2 is even. Return your verification report.",
-                temperature=config.verifier_temperature,
-                max_tokens=1024,
-            ),
-            env.openai_verifier_agent,
-        ),
-        (
             "proof_reasoner",
             lambda: env.openai_proof_reason_llm(
                 "Submit the short proof conclusion that 2 is even using the available native tool.",
                 tools=control_tools.control_tool_schemas(["submit_answer"]),
-                tool_choice="required",
                 temperature=0.0,
                 max_tokens=config.reason_max_tokens,
             ),
             env.openai_proof_reason_llm,
-        ),
-        (
-            "proof_verifier",
-            lambda: env.openai_proof_verifier_agent(
-                "Review the statement: 2 is even. Return a concise verification report.",
-                temperature=0.0,
-                max_tokens=1024,
-            ),
-            env.openai_proof_verifier_agent,
         ),
     ]
 
@@ -207,7 +187,7 @@ def main() -> int:
         "success": sum(item.get("status") == "success" for item in records),
         "failed": sum(item.get("status") == "failed" for item in records),
         "canonical_fields": [
-            "model", "messages", "tools", "tool_choice", "temperature",
+            "model", "messages", "tools", "temperature",
             "top_p", "max_tokens", "n", "stream", "thinking_mode",
         ],
         "records": records,

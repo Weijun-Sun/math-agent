@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.answering import compiler as answer_compiler
+from .format_answer import working_fact_fallback_candidate
 from ..state import NodeResult, record_unknown_cause, route_from_graph_state, state_value
 
 
@@ -46,12 +47,8 @@ def _best_effort_candidate_answer(candidate: Dict[str, Any]) -> str:
 def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     route = route_from_graph_state(state)
     formatter_required = bool(agent.config.enable_answer_formatter)
+    verifier_enabled = False
     solve_state = state_value(state, "solve_state", {}) or {}
-    staged_verified_ready = bool(
-        isinstance(solve_state, dict)
-        and solve_state.get("final_submission_ready") is True
-        and str(solve_state.get("final_verification_status") or "").lower() == "passed"
-    )
     raw_verified_conclusions = state_value(state, "verified_conclusions", {}) or {}
     if isinstance(raw_verified_conclusions, dict):
         verified_conclusions = [
@@ -61,7 +58,6 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             and (
                 not formatter_required
                 or item.get("answer_formatter_used")
-                or staged_verified_ready
             )
         ]
     else:
@@ -72,7 +68,6 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             and (
                 not formatter_required
                 or item.get("answer_formatter_used")
-                or staged_verified_ready
             )
         ]
     if verified_conclusions:
@@ -135,12 +130,18 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             "trace": [finalize_event],
         }
 
-    if not bool(agent.config.enable_verifier):
+    if not verifier_enabled:
         candidates = [
             item
-            for item in list(state_value(state, "compiled_candidates", []) or [])
-            if isinstance(item, dict)
+            for item in [
+                *list(state_value(state, "compiled_candidates", []) or []),
+                *list(state_value(state, "best_available_candidates", []) or []),
+            ]
+            if isinstance(item, dict) and not bool(item.get("contradicted"))
         ]
+        if not candidates:
+            fallback_candidate = working_fact_fallback_candidate(state)
+            candidates = [fallback_candidate] if fallback_candidate else []
         candidate = max(candidates, key=lambda item: len(_best_effort_candidate_answer(item)), default={})
         compiler_artifact = candidate.get("compiled_artifact", {}) if isinstance(candidate, dict) else {}
         if not isinstance(compiler_artifact, dict):
@@ -150,7 +151,14 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             final_answer = _usable_answer(state_value(state, "policy_candidate_answer", "")) or "UNKNOWN"
         answer_available = final_answer != "UNKNOWN"
         format_valid = bool(compiler_artifact.get("answer_valid", False))
-        source = "formatted_answer" if format_valid else "best_effort_answer"
+        is_best_available = str(candidate.get("source") or "") == "step_artifact"
+        source = (
+            "best_available_candidate"
+            if is_best_available
+            else "formatted_answer"
+            if format_valid
+            else "best_effort_answer"
+        )
         if not answer_available:
             source = "answer_unavailable"
         structured_result = {
@@ -173,9 +181,16 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             "metadata": {
                 "finalization_source": source,
                 "verification_status": (
-                    "disabled" if answer_available else "answer_unavailable"
+                    str(candidate.get("review_status") or "uncertain")
+                    if is_best_available and answer_available
+                    else "disabled"
+                    if answer_available
+                    else "answer_unavailable"
                 ),
                 "format_valid": format_valid,
+                "verification_strength": str(
+                    candidate.get("verification_strength") or "unverified"
+                ),
             },
         }
         final_solve_state = _with_answer_availability(
@@ -201,7 +216,11 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                     "content": {
                         "source": structured_result["source"],
                         "verification_status": (
-                            "disabled" if answer_available else "answer_unavailable"
+                            str(candidate.get("review_status") or "uncertain")
+                            if is_best_available and answer_available
+                            else "disabled"
+                            if answer_available
+                            else "answer_unavailable"
                         ),
                         "answer_available": answer_available,
                         "format_valid": format_valid,

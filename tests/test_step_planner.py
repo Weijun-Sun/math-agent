@@ -366,11 +366,11 @@ def test_quality_gate_accepts_atomic_termination_decomposition() -> None:
     assert len(plan.steps) == 4
 
 
-def test_prompt_limits_planner_to_structure_without_method_or_answer() -> None:
-    assert "not a solver" in STEP_PLANNER_SYSTEM_PROMPT
-    assert "do not solve any step" in STEP_PLANNER_SYSTEM_PROMPT
-    assert "Never put" in STEP_PLANNER_SYSTEM_PROMPT
-    assert "one mathematical obligation" in STEP_PLANNER_SYSTEM_PROMPT
+def test_prompt_allows_concrete_candidate_methods_without_promoting_them() -> None:
+    assert "mathematical solution planner" in STEP_PLANNER_SYSTEM_PROMPT
+    assert "candidate formulas" in STEP_PLANNER_SYSTEM_PROMPT
+    assert "not verified facts" in STEP_PLANNER_SYSTEM_PROMPT
+    assert "downstream Solver" in STEP_PLANNER_SYSTEM_PROMPT
 
 
 def test_single_termination_obligation_is_valid() -> None:

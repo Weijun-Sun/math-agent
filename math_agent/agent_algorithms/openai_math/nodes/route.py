@@ -33,7 +33,7 @@ def build_route_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     )
     payload = route_to_dict(route)
     active_tools = route.tools
-    reroute_budget = 1 if agent.config.enable_dynamic_tools or agent.config.enable_verifier else 0
+    reroute_budget = 1 if agent.config.enable_dynamic_tools else 0
     existing_budget = dict(
         (state.get("solve_state", {}) or {}).get("remaining_budget", {}) or {}
     )

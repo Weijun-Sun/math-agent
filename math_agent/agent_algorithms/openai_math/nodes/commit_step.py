@@ -10,12 +10,9 @@ from math_agent.agent_algorithms.openai_math.planning.models import (
     plan_state_from_dict,
     plan_state_to_dict,
 )
-from math_agent.agent_algorithms.openai_math.knowledge_state import (
-    record_artifact,
-    record_attempt,
-)
+from math_agent.agent_algorithms.openai_math.solve_graph import SolveGraphManager
 
-from ..state import NodeResult, merge_solve_state, state_value
+from ..state import NodeResult, merge_solve_state, plan_bank_updates, state_value
 
 
 def commit_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
@@ -149,9 +146,8 @@ def commit_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
                 old.status = "superseded"
 
     artifact_ids: list[str] = []
-    solution_graph = solve_state.get("solution_graph", {})
-    solution_graph = record_attempt(
-        solution_graph,
+    graph_manager = SolveGraphManager(solve_state.get("solution_graph", {}))
+    solution_graph = graph_manager.add_attempt(
         attempt_id=attempt_id,
         step_id=step_id,
         plan_version=plan.version,
@@ -215,9 +211,9 @@ def commit_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         )
         plan.artifacts[artifact_id] = artifact
         artifact_ids.append(artifact_id)
-        solution_graph = record_artifact(
-            solution_graph,
+        solution_graph = graph_manager.add_artifact(
             artifact_id=artifact_id,
+            artifact_uid=artifact_uid,
             step_id=step_id,
             plan_version=plan.version,
             content=artifact.content,
@@ -247,6 +243,11 @@ def commit_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
     step.status = "verifying"
     step.failure_reason = ""
     plan.current_step_id = ""
+    solution_graph = graph_manager.set_step_status(
+        step_id=step_id,
+        plan_version=plan.version,
+        status="verifying",
+    )
 
     # submit_step_result closes the current local problem.  Tool subagents
     # must not carry its private dialogue into verification or the next step.
@@ -260,10 +261,11 @@ def commit_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
             "verification_pending_step_id": step_id,
         }
     )
+    plan_dict = plan_state_to_dict(plan)
     updated = merge_solve_state(
         solve_state,
         current_phase="step_pending_verification",
-        plan_state=plan_state_to_dict(plan),
+        plan_state=plan_dict,
         current_step_id="",
         verification_pending_step_id=step_id,
         verification_pending_artifact_ids=artifact_ids,
@@ -280,6 +282,8 @@ def commit_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         policy_candidates=[],
         conversation_messages=[],
         solution_graph=solution_graph,
+        graph_version=int(solution_graph.get("version", 0) or 0),
+        **plan_bank_updates(solve_state, plan_dict),
     )
     return {
         "solve_state": updated,

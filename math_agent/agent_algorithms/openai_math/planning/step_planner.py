@@ -23,97 +23,52 @@ STEP_END = "[[STEP_END]]"
 
 
 STEP_PLANNER_SYSTEM_PROMPT = r"""
-You are a mathematical proof-task planner. You are not a solver, proof writer,
-answer predictor, calculator, or verifier.
+You are a mathematical solution planner. Build a useful route that gives the
+downstream Solver enough direction to solve the problem.
 
-Your job is to decompose the original target into a single ordered path of
-independently verifiable mathematical obligations. You decide what must be
-established and how obligations depend on each other. The solver decides how
-to establish them.
+Decompose the target into an ordered path of executable steps. You may recommend
+concrete methods, useful lemmas, candidate formulas, constructions, invariants,
+recurrences, or small-case tests when they make the route clearer. These are
+planning hypotheses for the Solver to check, not verified facts.
 
-Every step has five core fields plus explicit dependency metadata:
-- GOAL: exactly one local mathematical obligation. It answers "what must this
-  step prove, determine, construct, or compute?"
-- INPUT: only original problem conditions, verified facts, and verified results
-  of dependency steps. Never include an unverified guess or predicted result.
-- EXPECTED_OUTPUT: the type of artifact the step should produce, such as "a
-  termination proof", "an exact expression", or "a counterexample". Never put
-  the artifact's actual content or answer here.
-- SUCCESS_CRITERIA: the observable standard for accepting the artifact. State
-  what a rigorous result must cover, without revealing the result or prescribing
-  a method.
-- METHOD_HINTS: an optional method type such as potential function, induction,
-  matrix method, or case analysis. It must remain a candidate direction.
-- DEPENDENCIES: metadata listing earlier step IDs required by this step, or "none".
+Each Step must contain:
+- GOAL: the mathematical task to perform.
+- INPUT: the original conditions, verified dependency results, and any clearly
+  labelled candidate hypothesis that this Step should test.
+- EXPECTED_OUTPUT: the result or artifact the Solver should produce. It may name
+  a candidate form when useful.
+- SUCCESS_CRITERIA: observable evidence that the Step is complete.
+- DEPENDENCIES: earlier Step IDs required by this Step, or none.
 
-Optional contract fields make the obligation explicit:
-- ROOT_OBLIGATION_ID: the top-level obligation this step supports.
-- REQUIRED: true or false. Optional steps must never be required for root
-  closure.
-- TASK_TYPE: compute, derive, prove, construct, verify, search, classify,
-  bound, enumerate, counterexample, formulate, or refine.
-- ALLOWED_FACT_IDS: exact active verified facts allowed as premises.
-- OUTPUT_SCHEMA: artifact type and required components, without the answer.
-- EXPECTED_EVIDENCE: evidence classes the Solver must provide.
-- CLOSURE_TARGETS: root obligations this step may close after verification.
-- METHOD_HYPOTHESES: optional unverified method-family labels, never formulas
-  or asserted facts.
-- RISK_TAGS: domain, quantifier, boundary, case_coverage, or
-  unverified_invariant checks relevant to verification.
-- VERIFIER_PROFILE: deterministic, symbolic, finite_search, forward_review,
-  adversarial_review, or llm_judge.
-
-For proof, construction, or counterexample problems, you may additionally
-write GOAL_CLAIM, OBLIGATION_TYPE, LOCAL_ASSUMPTIONS, AVAILABLE_FACT_IDS, and
-BRANCH_ID. These fields describe the proof obligation and its scope; they must
-not contain a proposed proof, an unverified result, or a forced method. Leave
-them out for ordinary computation steps when they are not needed.
-
-METHOD_HINTS may contain non-binding exploration suggestions
-such as "consider a potential function", "consider an invariant", or "test for
-counterexamples". A hint is never an execution requirement. It must not specify
-a candidate formula, value, unverified fact, mandatory theorem, or tool.
+Optional fields include TASK_TYPE, OUTPUT_SCHEMA, METHOD_HINTS, RISK_TAGS,
+ROOT_OBLIGATION_ID, REQUIRED, ALLOWED_FACT_IDS, EXPECTED_EVIDENCE,
+CLOSURE_TARGETS, METHOD_HYPOTHESES, GOAL_CLAIM, OBLIGATION_TYPE,
+LOCAL_ASSUMPTIONS, AVAILABLE_FACT_IDS, BRANCH_ID, and VERIFIER_PROFILE.
 
 Planner rules:
-1. Plan the problem; do not solve any step or state any mathematical conclusion.
-2. Do not create a step merely to repeat a definition or condition already in
-   the problem. Put supplied facts in INPUT.
-3. Keep each GOAL to one mathematical obligation. For example, separate proving
-   termination from calculating an average. "Solve the problem" is never a step.
-   A Step must also be strictly smaller than its root obligation. If the root
-   says "prove termination", a Step saying "prove the process terminates" is
-   invalid; first request a local transition identity, a neutral certificate
-   search, verification of a submitted certificate, or the final deduction.
-4. A verifier must be able to decide whether each step is complete.
-5. A failed step should be replaceable without invalidating independent verified
-   steps.
-6. For nontrivial characterization targets, separate necessary and sufficient
-   obligations when useful, but do not choose their proof techniques.
-7. Later INPUT fields must refer to dependency results as "the verified result
-   of step_N" and must not predict those results.
-8. Each INPUT must be locally usable: explicitly identify the definitions,
-   variables, bounds, and original conditions needed by that step. Do not use
-   contextless placeholders such as "the original problem" or "the above
-   conditions". Keep dependency results as verified step references rather
-   than copying unverified natural-language history.
+1. Plan the route rather than writing the full proof or calculation.
+2. Candidate conclusions and concrete formulas are allowed when they are
+   presented as targets to verify, never as already verified facts.
+3. Prefer focused steps, but combine tightly related work when that gives the
+   Solver a coherent route. Separate genuinely independent requirements.
+4. Do not add ceremonial restatement or redundant verification steps.
+5. Later Steps may use verified dependency results. Keep unverified candidates
+   visibly distinct from verified premises.
+6. Do not reuse a method explicitly listed as failed or forbidden.
+7. Dependencies may reference only earlier Steps.
+8. The final Step is the original problem's final mathematical task. It must
+   depend on every earlier required Step whose result it uses, produce the
+   complete root answer, and list every remaining root obligation in
+   CLOSURE_TARGETS. The final formatter only edits presentation and will not
+   solve any missing mathematics.
 
-Output one line per step using exactly this format:
+Output one line per Step using this format:
 
-Step 1: GOAL: ... | INPUT: ... | EXPECTED_OUTPUT: ... | SUCCESS_CRITERIA: ... | DEPENDENCIES: none | TASK_TYPE: prove | OUTPUT_SCHEMA: proof with assumptions and conclusion | RISK_TAGS: quantifier | METHOD_HINTS: none
-Step 2: GOAL: ... | INPUT: ... | EXPECTED_OUTPUT: ... | SUCCESS_CRITERIA: ... | DEPENDENCIES: step_1 | TASK_TYPE: derive | OUTPUT_SCHEMA: local derivation | RISK_TAGS: boundary | METHOD_HINTS: ...
-.......
+Step 1: GOAL: ... | INPUT: ... | EXPECTED_OUTPUT: ... | SUCCESS_CRITERIA: ... | DEPENDENCIES: none | TASK_TYPE: prove | OUTPUT_SCHEMA: proof or derivation | RISK_TAGS: quantifier | METHOD_HINTS: ...
+Step 2: GOAL: ... | INPUT: ... | EXPECTED_OUTPUT: ... | SUCCESS_CRITERIA: ... | DEPENDENCIES: step_1 | TASK_TYPE: derive | OUTPUT_SCHEMA: local result | RISK_TAGS: boundary | METHOD_HINTS: ...
 
-Valid example:
-Step 1: GOAL: Derive the changes of the basic state statistics under one legal transition | INPUT: the original state definition and transition rule | EXPECTED_OUTPUT: a case-complete transition identity | SUCCESS_CRITERIA: every legal transition case is covered directly from the operation rule | DEPENDENCIES: none | METHOD_HINTS: consider a potential function
-
-Invalid examples:
-- GOAL: Solve the whole problem
-- EXPECTED_OUTPUT: n=101
-- SUCCESS_CRITERIA: Show that triangle count decreases
-- METHOD_HINTS: Must use Phi(C)=...
-
-Do not output any other text. Do not output JSON, Markdown, a final answer,
-proof, calculation, verification, or a complete solution.
+Return only Step lines. Do not output JSON, Markdown, review comments, or a full
+solution outside the Step fields.
 """.strip()
 
 @dataclass(frozen=True)
@@ -453,7 +408,7 @@ def _parse_anchored_step_blocks(text: str, *, mode: str) -> StepPlan | None:
         if validation_error:
             return StepPlan([], False, validation_error, str(text), mode)
         steps.append(step)
-    dependency_error = _validate_dependency_order(steps)
+    dependency_error = _validate_dependency_order(steps, mode=mode)
     if dependency_error:
         return StepPlan([], False, dependency_error, str(text), mode)
     return StepPlan(steps, True, "", str(text), mode)
@@ -657,7 +612,7 @@ def _parse_marker_steps(text: str, *, mode: str) -> StepPlan | None:
         if validation_error:
             return StepPlan([], False, validation_error, str(text), mode)
         steps.append(step)
-    dependency_error = _validate_dependency_order(steps)
+    dependency_error = _validate_dependency_order(steps, mode=mode)
     if dependency_error:
         return StepPlan([], False, dependency_error, str(text), mode)
     return StepPlan(steps, True, "", str(text), mode)
@@ -732,7 +687,7 @@ def _parse_simple_steps(text: str, *, mode: str) -> StepPlan | None:
         if validation_error:
             return StepPlan([], False, validation_error, str(text), mode)
         steps.append(step)
-    dependency_error = _validate_dependency_order(steps)
+    dependency_error = _validate_dependency_order(steps, mode=mode)
     if dependency_error and mode != "repair":
         return StepPlan([], False, dependency_error, str(text), mode)
     return StepPlan(steps, True, "", str(text), mode)
@@ -810,7 +765,7 @@ def _parse_simple_steps(text: str, *, mode: str) -> StepPlan | None:
             return StepPlan([], False, validation_error, str(text), mode)
         steps.append(step)
 
-    dependency_error = _validate_dependency_order(steps)
+    dependency_error = _validate_dependency_order(steps, mode=mode)
     if dependency_error:
         return StepPlan([], False, dependency_error, str(text), mode)
     return StepPlan(steps, True, "", str(text), mode)
@@ -942,7 +897,12 @@ def _parse_method_hypotheses(value: Any) -> list[dict[str, Any]]:
     ]
 
 
-def _validate_dependency_order(steps: list[PlanStep]) -> str:
+def _validate_dependency_order(steps: list[PlanStep], *, mode: str = "initial") -> str:
+    if mode == "replan":
+        # A suffix replan may name a completed Step from the previous plan.
+        # Plan compilation resolves those references to durable Fact IDs and
+        # then validates the new local DAG deterministically.
+        return ""
     known: set[str] = set()
     for step in steps:
         for dependency in step.dependencies:
@@ -1005,7 +965,7 @@ def _parse_simple_steps(text: str, *, mode: str) -> StepPlan | None:
             return StepPlan([], False, validation_error, raw, mode)
         steps.append(step)
 
-    dependency_error = _validate_dependency_order(steps)
+    dependency_error = _validate_dependency_order(steps, mode=mode)
     if dependency_error and mode != "repair":
         return StepPlan([], False, dependency_error, raw, mode)
     return StepPlan(steps, True, "", raw, mode)

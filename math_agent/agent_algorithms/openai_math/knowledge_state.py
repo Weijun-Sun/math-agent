@@ -10,8 +10,12 @@ def empty_solution_graph(problem: str = "") -> dict[str, Any]:
     graph = {
         "version": 1,
         "active_plan_id": "",
+        "active_step_id": "",
         "nodes": {},
         "edges": [],
+        "events": [],
+        "artifact_index": {},
+        "root_obligation_ids": [],
         "_failure_seq": 0,
     }
     if str(problem or "").strip():
@@ -29,8 +33,12 @@ def normalize_solution_graph(value: Any, *, problem: str = "") -> dict[str, Any]
     graph = deepcopy(value) if isinstance(value, dict) else empty_solution_graph()
     graph.setdefault("version", 1)
     graph.setdefault("active_plan_id", "")
+    graph.setdefault("active_step_id", "")
     graph.setdefault("nodes", {})
     graph.setdefault("edges", [])
+    graph.setdefault("events", [])
+    graph.setdefault("artifact_index", {})
+    graph.setdefault("root_obligation_ids", [])
     graph.setdefault("_failure_seq", 0)
     if str(problem or "").strip():
         upsert_node(
@@ -146,6 +154,12 @@ def record_plan(
                 and node.get("status") in {"pending", "ready", "active", "verifying", "blocked"}
             ):
                 node["status"] = "abandoned"
+            if (
+                node.get("node_type") == "proof_obligation"
+                and node.get("plan_version") == int(previous_plan_version)
+                and str(node.get("status") or "").lower() == "open"
+            ):
+                node["status"] = "superseded"
         add_edge(graph, previous_plan_id, plan_id, "replanned_as")
 
     step_ids: list[str] = []
@@ -235,9 +249,15 @@ def record_artifact(
     attempt_id: str = "",
     plan_id: str = "",
     claims: Iterable[Any] = (),
+    artifact_uid: str = "",
 ) -> dict[str, Any]:
     graph = normalize_solution_graph(graph_value)
-    artifact_node = f"artifact:{artifact_id}"
+    normalized_uid = str(artifact_uid or artifact_id).strip()
+    # Keep plan-v1 graph IDs backward compatible. Later plans must use the
+    # globally scoped UID so a local ``step_1_artifact_1`` cannot overwrite
+    # an Artifact retained from an earlier plan.
+    graph_identity = artifact_id if int(plan_version) <= 1 else normalized_uid
+    artifact_node = f"artifact:{graph_identity}"
     step_node = step_node_id(plan_version, step_id)
     upsert_node(
         graph,
@@ -245,6 +265,7 @@ def record_artifact(
         "artifact",
         status=status,
         artifact_id=artifact_id,
+        artifact_uid=normalized_uid,
         step_id=step_id,
         plan_version=int(plan_version),
         content=str(content or ""),
@@ -252,6 +273,7 @@ def record_artifact(
         plan_id=str(plan_id or f"plan_v{int(plan_version)}"),
         claims=[item for item in claims if isinstance(item, dict)],
     )
+    graph.setdefault("artifact_index", {})[normalized_uid] = artifact_node
     if step_node in graph["nodes"]:
         add_edge(graph, step_node, artifact_node, "produced")
     if str(attempt_id or "").strip():
@@ -346,8 +368,14 @@ def record_fact(
         **node_attributes,
     )
     artifact_id = str(fact.get("source_artifact_id") or "").strip()
-    if artifact_id:
-        artifact_node = f"artifact:{artifact_id}"
+    artifact_uid = str(fact.get("source_artifact_uid") or artifact_id).strip()
+    if artifact_uid:
+        artifact_node = str(
+            graph.get("artifact_index", {}).get(artifact_uid)
+            or f"artifact:{artifact_uid}"
+        )
+        if artifact_node not in graph["nodes"] and artifact_id:
+            artifact_node = f"artifact:{artifact_id}"
         if artifact_node in graph["nodes"]:
             graph["nodes"][artifact_node]["status"] = "verified"
             add_edge(graph, artifact_node, fact_node, "verified_as")
@@ -426,10 +454,9 @@ def mark_step_status(
         graph["nodes"][node_id]["status"] = str(status or "")
     obligation_id = proof_obligation_node_id(plan_version, step_id)
     if obligation_id in graph["nodes"]:
+        normalized_status = str(status or "open").lower()
         graph["nodes"][obligation_id]["status"] = (
-            "closed"
-            if str(status or "").lower() == "completed"
-            else str(status or "open")
+            "closed" if normalized_status == "completed" else normalized_status
         )
     return graph
 

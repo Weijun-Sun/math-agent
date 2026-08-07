@@ -146,7 +146,6 @@ def main() -> int:
                     {"role": "user", "content": case["problem"]},
                 ],
                 tools=dispatcher.openai_tools_for_names([name]),
-                tool_choice="required",
                 temperature=0,
                 max_tokens=1024,
             )
@@ -214,7 +213,6 @@ def main() -> int:
                     },
                 ],
                 tools=control_tool_schemas(["submit_answer"]),
-                tool_choice={"type": "function", "function": {"name": "submit_answer"}},
                 temperature=0,
                 max_tokens=1024,
             )

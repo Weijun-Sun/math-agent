@@ -142,13 +142,50 @@ def test_self_contained_local_step_omits_full_original_problem() -> None:
     assert unique_original not in str(verifier)
 
 
-def test_incomplete_local_step_keeps_original_as_recovery_boundary() -> None:
+def test_incomplete_local_step_never_restores_original_problem() -> None:
     state = _state()
     state["solve_state"]["plan_state"]["steps"]["s2"]["input"] = "use the original problem"
 
     context = build_executor_context(state)
 
-    assert context["Q_problem"]["problem_fallback"] == "Prove the claim."
+    assert "problem_fallback" not in context["Q_problem"]
+    assert "Prove the claim." not in str(context)
+
+
+def test_every_step_receives_all_extracted_conditions_without_raw_problem() -> None:
+    state = _state()
+    raw_problem = "UNIQUE RAW ROOT PROBLEM: prove the theorem and compute Z."
+    root_target = "prove the theorem and compute Z"
+    variables = [f"variable_{index}" for index in range(1, 34)]
+    conditions = [f"condition_{index}" for index in range(1, 38)]
+    hard_constraints = [f"hard_constraint_{index}" for index in range(1, 36)]
+    subfields = [f"subfield_{index}" for index in range(1, 9)]
+    state["problem"] = raw_problem
+    state["solve_state"]["problem"] = raw_problem
+    state["solve_state"]["parsed"].update({
+        "target": root_target,
+        "variables": variables,
+        "conditions": conditions,
+        "subfield_candidates": subfields,
+    })
+    state["solve_state"]["hard_constraints"] = hard_constraints
+
+    for step_id in ("s1", "s2", "s3"):
+        context = build_executor_context(state, step_id=step_id)
+        contract = context["Q_problem"]
+        assert contract["variables"] == variables
+        assert contract["conditions"] == conditions
+        assert contract["hard_constraints"] == hard_constraints
+        assert contract["subfield_candidates"] == subfields
+        assert raw_problem not in str(context)
+        assert root_target not in str(contract)
+
+    planner_context = build_planner_context(state)
+    parsed = planner_context["Q_original"]["parsed"]
+    assert parsed["variables"] == variables
+    assert parsed["conditions"] == conditions
+    assert parsed["subfield_candidates"] == subfields
+    assert planner_context["Q_original"]["hard_constraints"] == hard_constraints
 
 
 def test_executor_context_does_not_leak_unscoped_facts() -> None:

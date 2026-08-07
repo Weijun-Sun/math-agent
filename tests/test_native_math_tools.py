@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 from math_agent.agent_algorithms.openai_math.nodes.route import select_active_tools
 from math_agent.agent_algorithms.openai_math.nodes.route import build_fixed_initial_route
-from math_agent.mathmcp.helper_llm import LocalGoalLLM
+from math_agent.mathmcp.helper_llm import LOCAL_HELPER_PROMPT, LocalGoalLLM
 from math_agent.mathmcp.tool_dispatcher import MathToolDispatcher
 from math_agent.agent_algorithms.openai_math.reasoning.control_tools import control_tool_schemas
 from math_agent.schemas import RouteDecision
@@ -218,16 +218,96 @@ def test_local_helper_native_schema_describes_all_required_inputs() -> None:
     dispatcher = MathToolDispatcher(helper_llm=helper)
     tool = dispatcher.openai_tools_for_names(["solve_local_goal"])[0]["function"]
 
+    assert "Main LLM remains the Controller" in tool["description"]
+    assert "subordinate Helper LLM" in tool["description"]
+    assert "private solve_code_agent" in tool["description"]
+    assert "Candidate Artifact" in tool["description"]
     assert tool["parameters"]["required"] == [
         "local_goal",
         "context",
         "expected_output",
     ]
+    assert tool["parameters"]["additionalProperties"] is False
     for name in tool["parameters"]["required"]:
         parameter = tool["parameters"]["properties"][name]
         assert parameter["type"] == "string"
         assert len(parameter["description"]) >= 80
         assert parameter["description"].isascii()
+
+
+def test_local_helper_prompt_is_generic_and_keeps_role_boundaries() -> None:
+    assert "Main LLM is the Controller" in LOCAL_HELPER_PROMPT
+    assert "private context" in LOCAL_HELPER_PROMPT
+    assert "Candidate Artifact" in LOCAL_HELPER_PROMPT
+    assert "complete original problem" in LOCAL_HELPER_PROMPT
+    assert "coin-process" not in LOCAL_HELPER_PROMPT
+    assert "Phi(C)" not in LOCAL_HELPER_PROMPT
+
+
+def test_code_agent_schema_exposes_the_code_intent_contract() -> None:
+    code_agent = SimpleNamespace(solve_code_agent=lambda **kwargs: kwargs)
+    dispatcher = MathToolDispatcher(code_agent_llm=code_agent)
+    tool = dispatcher.openai_tools_for_names(["solve_code_agent"])[0]["function"]
+
+    assert "validated Code Intent" in tool["description"]
+    assert "Harness returns an assembled result" in tool["description"]
+    assert "graph paths/connectivity/matching/flow/coloring" in tool["description"]
+    assert "These examples are not exhaustive" in tool["description"]
+    assert tool["parameters"]["required"] == [
+        "local_goal",
+        "context",
+        "expected_output",
+    ]
+    assert tool["parameters"]["additionalProperties"] is False
+
+
+def test_helper_offers_code_agent_for_bounded_discrete_algorithm_tasks() -> None:
+    class _Client:
+        def __init__(self) -> None:
+            self.tool_names: list[list[str]] = []
+
+        def chat(self, **kwargs):
+            self.tool_names.append(
+                [tool["function"]["name"] for tool in kwargs.get("tools", [])]
+            )
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(
+                            content="",
+                            tool_calls=[
+                                SimpleNamespace(
+                                    id="matching_result",
+                                    type="function",
+                                    function=SimpleNamespace(
+                                        name="submit_local_result",
+                                        arguments=(
+                                            '{"result":"A finite witness was computed.",'
+                                            '"status":"success"}'
+                                        ),
+                                    ),
+                                )
+                            ],
+                        ),
+                        finish_reason="tool_calls",
+                    )
+                ],
+                usage=None,
+            )
+
+    client = _Client()
+    helper = LocalGoalLLM(
+        client,
+        code_agent_llm=SimpleNamespace(solve_code_agent=lambda **kwargs: kwargs),
+    )
+
+    helper.solve_local_goal(
+        local_goal="Find a maximum matching in the supplied finite bipartite graph.",
+        context="The complete vertex and edge lists are supplied.",
+        expected_output="An explicit matching and its exact size.",
+    )
+
+    assert client.tool_names == [["solve_code_agent", "submit_local_result"]]
 
 
 def test_model_assisted_tool_uses_its_own_timeout_contract() -> None:
@@ -353,3 +433,11 @@ def test_control_tools_have_complete_english_native_schemas() -> None:
                 {key: value for key, value in schema.items() if key != "description"},
                 f"{function['name']}.{name}",
             )
+
+    submit_step = next(
+        tool["function"]
+        for tool in tools
+        if tool["function"]["name"] == "submit_step_result"
+    )
+    assert "final planned Step" in submit_step["description"]
+    assert "format and submit the final answer later" in submit_step["description"]

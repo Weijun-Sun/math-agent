@@ -28,7 +28,7 @@ from math_agent.agent_algorithms.openai_math.planning.plan_critic import (
     normalize_plan_issue_code,
     parse_plan_critic_response,
 )
-from math_agent.agent_algorithms.openai_math.knowledge_state import record_plan
+from math_agent.agent_algorithms.openai_math.solve_graph import SolveGraphManager
 
 from ..reasoning import progress_context
 from ..state import NodeResult, merge_solve_state
@@ -100,12 +100,20 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
                     max_tokens=int(agent.config.planner_max_tokens),
                     thinking_mode=bool(getattr(agent.config, "planner_thinking_mode", False)),
                 )
+                if bool(getattr(response, "was_truncated", False)):
+                    raise ValueError("PLAN_RESPONSE_TRUNCATED")
                 attempt_raw_response = str(getattr(response, "content", "") or "")
                 raw_response = attempt_raw_response
                 candidate_payload = _parse_plan_payload(
                     raw_response,
                     problem=str(state.get("problem") or solve_state.get("problem") or ""),
-                    mode="repair" if repair_base_payload is not None else "initial",
+                    mode=(
+                        "repair"
+                        if repair_base_payload is not None
+                        else "replan"
+                        if previous_plan.steps and bool(solve_state.get("replan_requested"))
+                        else "initial"
+                    ),
                     max_steps=max_plan_steps,
                 )
                 payload = (
@@ -124,6 +132,36 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
                         critic_blocked = True
                         rejected_payload = payload
                         raise ValueError("NO_MATERIAL_PLAN_CHANGE")
+                if not bool(getattr(agent.config, "enable_plan_critic", True)):
+                    # Coverage-first planning gate: a parseable candidate with
+                    # at least one non-empty Step is executable. Quality
+                    # warnings remain diagnostic and cannot trigger repair.
+                    critic_review = {
+                        "status": "accept",
+                        "issues": [],
+                        "issue_objects": [],
+                        "repair_scope": "",
+                        "parse_error": "",
+                        "review_mode": "deterministic_nonempty",
+                        "planner_quality_warnings": list(
+                            payload.get("planner_quality_warnings", []) or []
+                        ),
+                    }
+                    critic_reviews.append(critic_review)
+                    planner_attempts.append(
+                        {
+                            "attempt": attempt,
+                            "accepted": True,
+                            "error": "",
+                            "critic_status": "disabled",
+                            "critic_issues": [],
+                            "critic_issue_objects": [],
+                            "review_mode": "deterministic_nonempty",
+                        }
+                    )
+                    parse_error = ""
+                    critic_blocked = False
+                    break
                 critic_review = _review_candidate_plan(
                     agent,
                     state,
@@ -219,9 +257,8 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
                 critic_reviews.append(critic_review)
                 if critic_review["status"] == "deferred":
                     if accepted_plan.steps:
-                        critic_blocked = True
                         payload = None
-                        parse_error = critic_review.get("parse_error", "critic_deferred")
+                    parse_error = critic_review.get("parse_error", "critic_deferred")
                     planner_attempts.append(
                         {
                             "attempt": attempt,
@@ -232,9 +269,11 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
                             "critic_issue_objects": [],
                         }
                     )
-                    if not accepted_plan.steps:
-                        parse_error = ""
-                        critic_blocked = False
+                    # A Critic protocol/runtime failure is not mathematical
+                    # evidence against the candidate plan. Execute a
+                    # structurally valid first plan provisionally, or restore
+                    # the last accepted plan when one already exists.
+                    critic_blocked = False
                     break
                 if critic_review["status"] != "accept":
                     critic_blocked = True
@@ -419,8 +458,12 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         plan,
         has_existing_plan=bool(previous_plan.steps),
     )
-    solution_graph = record_plan(
+    graph_manager = SolveGraphManager(
         solve_state.get("solution_graph"),
+        problem=str(state.get("problem") or solve_state.get("problem") or ""),
+        problem_id=str(state.get("metadata", {}).get("idx") or ""),
+    )
+    solution_graph = graph_manager.compile_plan(
         plan_version=plan.version,
         strategy=plan.strategy.name,
         steps=plan.steps.values(),
@@ -431,6 +474,14 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         parent_plan_id=plan.parent_plan_id,
         created_from=plan.created_from,
         creation_reason=plan.creation_reason,
+    )
+    graph_manager = SolveGraphManager(solution_graph)
+    graph_signature = graph_manager.signature(
+        failed_method_fingerprints=[
+            str(item.get("claim_fingerprint") or item.get("method_family") or "")
+            for item in list(solve_state.get("failed_strategy_ledger", []) or [])
+            if isinstance(item, dict)
+        ]
     )
     plan_dict = plan_state_to_dict(plan)
     critic_accepted = bool(
@@ -443,6 +494,14 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         plan_dict
         if critic_accepted
         else dict(solve_state.get("accepted_plan", {}) or {})
+    )
+    review_mode = str(
+        (critic_reviews[-1] if critic_reviews else {}).get("review_mode")
+        or "llm_critic"
+    )
+    critic_llm_enabled = bool(
+        getattr(agent.config, "enable_plan_critic", False)
+        and getattr(agent, "openai_plan_critic_llm", None) is not None
     )
     solve_state = merge_solve_state(
         solve_state,
@@ -473,6 +532,11 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         plan_version=plan.version,
         plan_status=("blocked" if critic_blocked else "fallback" if fallback_used else "success"),
         solution_graph=solution_graph,
+        graph_version=int(solution_graph.get("version", 0) or 0),
+        graph_signature=graph_signature,
+        graph_invariant_issues=graph_manager.validate(
+            root_closed=bool(solve_state.get("root_obligation_closed"))
+        ),
         current_step_id="",
         action_failure_streak=0,
         planning_diagnostics={
@@ -482,6 +546,8 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
             "raw_response": raw_response,
             "attempts": planner_attempts,
             "critic_reviews": critic_reviews,
+            "review_mode": review_mode,
+            "critic_llm_enabled": critic_llm_enabled,
             "step_count": len(plan.steps),
             "strategy": plan.strategy.name,
             "contract_metrics": planning_metrics,
@@ -502,6 +568,8 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
                     "planner_response_length": len(raw_response),
                     "planner_response_preview": raw_response[:4000],
                     "planner_attempt_count": len(planner_attempts),
+                    "review_mode": review_mode,
+                    "critic_llm_enabled": critic_llm_enabled,
                 },
             }
         ],
@@ -550,6 +618,7 @@ def build_plan_state(
     if not isinstance(raw_steps, list) or not raw_steps:
         raise ValueError("planner must return at least one step")
     existing = plan_state_from_dict(_solve_state(state).get("plan_state"))
+    solve_state = _solve_state(state)
     has_existing_plan = bool(existing.steps)
     version = max(0, int(existing.version)) + 1
     plan_id = f"plan_v{version}"
@@ -573,6 +642,12 @@ def build_plan_state(
         if artifact.status == "verified"
         and artifact.lifecycle_status not in {"archived", "superseded", "revoked"}
     }
+    raw_step_ids = [
+        str(item.get("id") or "").strip()
+        for item in raw_steps
+        if isinstance(item, dict)
+    ]
+    inherited_facts_by_step = _verified_fact_ids_by_step(solve_state, existing)
     steps: dict[str, StepState] = {}
     for index, raw_step in enumerate(raw_steps, start=1):
         if not isinstance(raw_step, dict):
@@ -589,6 +664,20 @@ def build_plan_state(
             raw_step.get("output_schema") or expected_output
         ).strip()
         dependencies = _string_list(raw_step.get("dependencies"))
+        inherited_dependency_fact_ids: list[str] = []
+        if has_existing_plan:
+            earlier_new_step_ids = set(raw_step_ids[: index - 1])
+            retained_dependencies: list[str] = []
+            for dependency in dependencies:
+                inherited = inherited_facts_by_step.get(dependency, [])
+                # A self/later dependency cannot refer to the new local DAG.
+                # If the previous plan verified that Step, deterministically
+                # bind its Fact instead of creating a false cycle.
+                if inherited and dependency not in earlier_new_step_ids:
+                    inherited_dependency_fact_ids.extend(inherited)
+                else:
+                    retained_dependencies.append(dependency)
+            dependencies = retained_dependencies
         success_criteria = _string_list(raw_step.get("success_criteria"))
         required = _parse_bool(raw_step.get("required"), default=True)
         expected_evidence = _string_list(raw_step.get("expected_evidence"))
@@ -606,6 +695,11 @@ def build_plan_state(
         allowed_fact_ids = list(dict.fromkeys([
             *available_fact_ids,
             *_string_list(raw_step.get("allowed_fact_ids")),
+            *inherited_dependency_fact_ids,
+        ]))
+        available_fact_ids = list(dict.fromkeys([
+            *available_fact_ids,
+            *inherited_dependency_fact_ids,
         ]))
         branch_id = str(raw_step.get("branch_id") or "").strip()
         risk_tags = _string_list(raw_step.get("risk_tags"))
@@ -666,16 +760,9 @@ def build_plan_state(
             risk_tags=risk_tags,
             verifier_profile=verifier_profile,
         )
-        prior_step = existing.steps.get(step_id)
-        if prior_step is not None and prior_step.status == "completed":
-            prior_verified = str(prior_step.current_verified_artifact_id or "").strip()
-            if prior_verified in preserved_artifacts:
-                new_step.status = "completed"
-                new_step.current_artifact_id = prior_verified
-                new_step.current_verified_artifact_id = prior_verified
-                new_step.artifact_ids = [prior_verified]
         steps[step_id] = new_step
 
+    _compile_final_step_contract(steps, solve_state)
     _validate_dependencies(steps)
     contract_errors = validate_plan_contract(
         steps.values(),
@@ -742,6 +829,18 @@ def _parse_plan_payload(
         raise ValueError(
             f"planner returned {len(parsed.steps)} steps; maximum is {effective_max_steps}"
         )
+    quality_warnings = list(parsed.quality_warnings)
+    if mode == "replan":
+        # Replan dependencies may intentionally reference a verified Step in
+        # the previous plan. ``build_plan_state`` resolves those references
+        # to Fact IDs and then validates the new local DAG.
+        quality_warnings = [
+            warning
+            for warning in quality_warnings
+            if not str(warning).startswith(
+                ("invalid_dependency:", "dependency_not_earlier:")
+            )
+        ]
     return {
         "global_goal": "",
         "strategy": {"name": "strict_step_plan", "confidence": 0.0},
@@ -772,7 +871,7 @@ def _parse_plan_payload(
             }
             for step in parsed.steps
         ],
-        "planner_quality_warnings": list(parsed.quality_warnings),
+        "planner_quality_warnings": quality_warnings,
     }
 
 
@@ -929,6 +1028,13 @@ def _review_candidate_plan(
         }
 
     solve_state = _solve_state(state)
+    critic_failures = [
+        item
+        for item in list(solve_state.get("failed_strategy_ledger", []) or [])
+        if isinstance(item, dict)
+        and bool(item.get("forbidden_until_replanned"))
+        and str(item.get("counterexample") or "").strip()
+    ]
     prompt = build_plan_critic_prompt(
         problem=str(state.get("problem") or solve_state.get("problem") or ""),
         candidate_plan=payload,
@@ -936,7 +1042,7 @@ def _review_candidate_plan(
         verified_artifacts=plan_state_to_dict(
             plan_state_from_dict(solve_state.get("plan_state"))
         ).get("artifacts", {}),
-        failures=solve_state.get("failure_ledger", []),
+        failures=critic_failures,
         recheck_issues=recheck_issues,
     )
     try:
@@ -949,7 +1055,33 @@ def _review_candidate_plan(
         response_content = getattr(response, "content", "")
         if isinstance(response, dict):
             response_content = response.get("content", response_content)
-        review = parse_plan_critic_response(str(response_content or ""))
+        initial_raw_response = str(response_content or "")
+        if bool(getattr(response, "was_truncated", False)):
+            initial_raw_response = ""
+        review = parse_plan_critic_response(initial_raw_response)
+        protocol_repair_attempted = False
+        if not review.parse_ok:
+            protocol_repair_attempted = True
+            repair_response = critic_llm(
+                _critic_protocol_repair_prompt(
+                    prompt,
+                    initial_raw_response,
+                    review.parse_error,
+                ),
+                temperature=0.0,
+                max_tokens=min(
+                    512,
+                    int(getattr(agent.config, "plan_critic_max_tokens", 2048)),
+                ),
+                thinking_mode=False,
+            )
+            repair_content = getattr(repair_response, "content", "")
+            if isinstance(repair_response, dict):
+                repair_content = repair_response.get("content", repair_content)
+            repair_text = str(repair_content or "")
+            if bool(getattr(repair_response, "was_truncated", False)):
+                repair_text = ""
+            review = parse_plan_critic_response(repair_text)
     except Exception as exc:
         return {
             "status": "deferred",
@@ -960,13 +1092,31 @@ def _review_candidate_plan(
             "raw_response": "",
             "repair_scope": "",
             "skipped": False,
+            "protocol_repair_attempted": bool(
+                locals().get("protocol_repair_attempted", False)
+            ),
+        }
+    if not review.parse_ok:
+        return {
+            "status": "deferred",
+            "issues": [],
+            "issue_objects": [],
+            "discarded_issue_objects": [],
+            "parse_ok": False,
+            "parse_error": review.parse_error,
+            "raw_response": review.raw_response,
+            "initial_raw_response": initial_raw_response,
+            "repair_scope": "",
+            "recheck": bool(recheck_issues),
+            "skipped": False,
+            "protocol_repair_attempted": protocol_repair_attempted,
         }
     issue_objects = [issue.to_dict() for issue in review.issue_objects]
     supported_issue_objects = _supported_critic_issues(
         payload,
         issue_objects,
         verified_facts=solve_state.get("fact_ledger", {}),
-        failures=solve_state.get("failure_ledger", []),
+        failures=critic_failures,
     )
     status = review.status if review.parse_ok else "uncertain"
     issues = list(review.issues)
@@ -1016,7 +1166,26 @@ def _review_candidate_plan(
         "repair_scope": repair_scope,
         "recheck": bool(recheck_issues),
         "skipped": False,
+        "protocol_repair_attempted": protocol_repair_attempted,
     }
+
+
+def _critic_protocol_repair_prompt(
+    original_prompt: str,
+    raw_response: str,
+    parse_error: str,
+) -> str:
+    """Request one bounded Critic protocol repair without changing the plan."""
+
+    return (
+        "Your previous Plan Critic response could not be parsed. Repair only "
+        "the response protocol; do not modify the candidate plan, solve the "
+        "problem, or add a new critique. Return exactly the required "
+        "PLAN_CRITIC_STATUS and PLAN_CRITIC_ISSUES marker blocks.\n"
+        f"Parse error: {parse_error}\n"
+        f"Original review request:\n{original_prompt}\n"
+        f"Previous response:\n{raw_response}"
+    )
 
 
 def _supported_critic_issues(
@@ -1041,6 +1210,13 @@ def _supported_critic_issues(
         and str(raw.get("status") or "verified").casefold() == "verified"
         and bool(raw.get("active", True))
     }
+    deterministic_warning_codes = {
+        normalize_plan_issue_code(
+            str(warning).split(":", 2)[1]
+            if str(warning).count(":") >= 2 else str(warning)
+        )
+        for warning in list(payload.get("planner_quality_warnings", []) or [])
+    }
     failure_items = [
         item for item in list(failures or []) if isinstance(item, dict)
     ]
@@ -1062,6 +1238,14 @@ def _supported_critic_issues(
                 str(item).strip() for item in step.get("dependencies", []) or []
             ]
             input_text = " ".join(str(step.get("input") or "").casefold().split())
+            if any(
+                re.search(
+                    rf"(?<![A-Za-z0-9_.-]){re.escape(fact_id.casefold())}(?![A-Za-z0-9_.-])",
+                    text,
+                )
+                for fact_id in active_fact_ids
+            ):
+                continue
             if dependencies and all(
                 dependency.casefold() in input_text
                 or dependency.casefold().replace("_", " ") in input_text
@@ -1091,6 +1275,12 @@ def _supported_critic_issues(
             )
             if not matching_failure:
                 continue
+        if (
+            code == "ROOT_COVERAGE_GAP"
+            and code not in deterministic_warning_codes
+            and str(issue.get("deterministic_support") or "") != "global_irrelevance"
+        ):
+            continue
         if code == "COUNTEREXAMPLE_FOUND":
             recorded_counterexample = any(
                 str(failure.get("counterexample") or "").strip()
@@ -1142,6 +1332,7 @@ def _promote_global_irrelevance(
                 "severity": "fatal",
                 "repair_scope": "plan",
                 "blocks_execution": True,
+                "deterministic_support": "global_irrelevance",
             }
         )
     return promoted
@@ -1154,6 +1345,11 @@ def _critic_failure_matches_step(
 ) -> bool:
     """Require the cited failed method to also occur in the candidate step."""
 
+    if (
+        not bool(failure.get("forbidden_until_replanned"))
+        or not str(failure.get("counterexample") or "").strip()
+    ):
+        return False
     identifiers = [
         str(failure.get(key) or "").strip().casefold()
         for key in (
@@ -1183,11 +1379,23 @@ def _critic_failure_matches_step(
 
 def _planner_context_payload(context: dict[str, Any]) -> dict[str, Any]:
     original = context.get("Q_original", {}) if isinstance(context, dict) else {}
+    parsed = original.get("parsed", {}) if isinstance(original, dict) else {}
+    parsed = parsed if isinstance(parsed, dict) else {}
     route = context.get("S_route", {}) if isinstance(context, dict) else {}
     failures = context.get("F_failures", []) if isinstance(context, dict) else []
     failed_methods = context.get("F_failed_strategy_ledger", []) if isinstance(context, dict) else []
     return {
         "problem": original.get("problem", ""),
+        "problem_type": parsed.get("problem_type", ""),
+        "subfield_candidates": list(parsed.get("subfield_candidates", []) or []),
+        "variables": list(parsed.get("variables", []) or []),
+        "conditions": list(parsed.get("conditions", []) or []),
+        "hard_constraints": list(
+            parsed.get("hard_constraints", [])
+            or original.get("hard_constraints", [])
+            or []
+        ),
+        "final_target": parsed.get("target", ""),
         "subject": route.get("subject", ""),
         "subfield": route.get("subfield", ""),
         "root_requirements": (
@@ -1218,33 +1426,40 @@ def _planner_prompt(
     compact_context = _planner_context_payload(context)
     effective_max_steps = max(1, int(max_steps))
     return (
-        "Create a staged plan with a short horizon for the problem using the "
+        "Create a staged plan with an executable route for the problem using the "
         "Step N line protocol defined in the system instruction. "
         "Use only the supplied problem, root requirements, active verified facts, "
         "failed methods, and available capabilities. Do not use hidden history. "
-        "Make every Step INPUT self-contained enough to execute independently: "
-        "name the definitions, variables, bounds, original conditions, and exact "
-        "verified dependency results it needs. Do not write contextless references "
-        "such as 'the original problem' or 'the above conditions'. "
-        "Do not output JSON, solve any step, or add explanations. "
+        "Give the Solver enough mathematical direction to make progress. Concrete "
+        "candidate formulas, lemmas, constructions, and methods are allowed, but "
+        "treat them as hypotheses to verify rather than established facts. "
+        "Make every Step INPUT self-contained and usable, and distinguish verified "
+        "facts from candidates. "
+        "Plan progressively: intermediate Steps establish reusable results, while "
+        "the final Step must be the supplied final_target itself and must use the "
+        "required predecessor results to produce the complete mathematical answer. "
+        "The final Step must depend on all earlier required Steps and put all root "
+        "requirements in CLOSURE_TARGETS. No later Integrator or Formatter will solve "
+        "missing mathematics. "
+        "Do not output JSON or add prose outside the Step lines. "
         "Treat F_failed_strategy_ledger as a prohibition list: do not repeat a "
         "method family marked forbidden_until_replanned=true. A counterexample "
         "is control feedback, not a premise and not a replacement solution. "
-        "Prefer 2 to 4 effective Step N lines when that is sufficient. For a "
-        f"genuinely multi-stage problem, use up to {effective_max_steps} steps "
-        "instead of omitting required obligations or merging unrelated work. Each Step "
-        "must be one local obligation and strictly smaller than the root goal. "
+        f"Use between 1 and {effective_max_steps} useful Step N lines. Choose the "
+        "number and granularity that make the route easiest to execute; do not add "
+        "ceremonial restatement or redundant verification steps. "
         "Write one Step N line containing GOAL, INPUT, EXPECTED_OUTPUT, "
         "SUCCESS_CRITERIA, DEPENDENCIES, TASK_TYPE, OUTPUT_SCHEMA, RISK_TAGS, "
+        "CLOSURE_TARGETS, "
         "and optional METHOD_HINTS. "
         "For proof-like problems, optionally include GOAL_CLAIM, OBLIGATION_TYPE, "
         "LOCAL_ASSUMPTIONS, AVAILABLE_FACT_IDS, and BRANCH_ID; these describe "
-        "scope only and must not contain an unverified answer or forced method. "
+        "scope and may include clearly labelled candidate claims. "
         "Use ALLOWED_FACT_IDS for the exact active verified Fact Ledger entries, "
         "ROOT_OBLIGATION_ID to connect the local task to its top-level obligation, "
         "and VERIFIER_PROFILE to describe the appropriate checking mode. "
-        "EXPECTED_OUTPUT names only the artifact type; SUCCESS_CRITERIA states "
-        "only its acceptance standard. Neither may reveal an answer.\n"
+        "EXPECTED_OUTPUT and METHOD_HINTS may describe a candidate target, but only "
+        "execution may promote it to a Working or Verified Fact.\n"
         f"\nPlanner input:\n{json.dumps(compact_context, ensure_ascii=False, default=str)}"
     )
 
@@ -1323,6 +1538,95 @@ def _step_number(value: Any) -> int:
     return int(match.group(1)) if match else 10**9
 
 
+def _compile_final_step_contract(
+    steps: dict[str, StepState],
+    solve_state: dict[str, Any],
+) -> None:
+    """Bind the final planned Step to the extracted root target.
+
+    The planner chooses the mathematical route. The harness makes its final-step
+    responsibility explicit and deterministic: every earlier required Step is a
+    dependency, every required root obligation is a closure target, and the
+    extracted target becomes the final Step's only main problem.
+    """
+
+    if not steps:
+        return
+    ordered = sorted(steps.values(), key=lambda item: _step_number(item.step_id))
+    final_step = ordered[-1]
+    predecessor_ids = [
+        item.step_id for item in ordered[:-1] if bool(item.required)
+    ]
+    final_step.dependencies = list(dict.fromkeys([
+        *final_step.dependencies,
+        *predecessor_ids,
+    ]))
+
+    obligation_ids = _required_root_obligation_ids(solve_state)
+    final_step.closure_targets = list(dict.fromkeys([
+        *final_step.closure_targets,
+        *obligation_ids,
+    ]))
+    if obligation_ids and final_step.root_obligation_id not in set(obligation_ids):
+        final_step.root_obligation_id = obligation_ids[-1]
+
+    parsed = solve_state.get("parsed", {})
+    parsed = parsed if isinstance(parsed, dict) else {}
+    target = str(parsed.get("target") or "").strip()
+    if target and target.casefold() not in {"unknown", "none"}:
+        prior_goal = str(final_step.goal or "").strip()
+        if prior_goal and prior_goal.casefold() != target.casefold():
+            detail = f"Planner route detail for the final target: {prior_goal}"
+            if detail.casefold() not in final_step.input.casefold():
+                final_step.input = f"{final_step.input.rstrip()} {detail}.".strip()
+        final_step.goal = target
+        final_step.goal_claim = target
+
+    if final_step.task_type == "unknown":
+        final_step.task_type = _final_task_type(parsed.get("answer_type"))
+    final_step.expected_output = _append_contract_text(
+        final_step.expected_output,
+        "a complete mathematical answer to the final target",
+    )
+    final_step.success_criteria = list(dict.fromkeys([
+        *final_step.success_criteria,
+        "Directly answer the final Step goal using the required predecessor results.",
+        "Cover every required root obligation without leaving mathematics for the formatter.",
+    ]))
+    final_step.risk_tags = list(dict.fromkeys([
+        *final_step.risk_tags,
+        "final_root_closure",
+    ]))
+
+
+def _required_root_obligation_ids(solve_state: dict[str, Any]) -> list[str]:
+    obligations = solve_state.get("root_obligations", []) or []
+    result = [
+        str(item.get("obligation_id") or item.get("id") or "").strip()
+        for item in obligations
+        if isinstance(item, dict) and bool(item.get("required", True))
+    ]
+    return list(dict.fromkeys(item for item in result if item)) or ["root_1"]
+
+
+def _final_task_type(answer_type: Any) -> str:
+    normalized = str(answer_type or "").strip().lower()
+    return {
+        "proof": "prove",
+        "construction": "construct",
+        "counterexample": "counterexample",
+        "bound": "bound",
+        "classification_or_points": "classify",
+    }.get(normalized, "compute")
+
+
+def _append_contract_text(existing: str, required: str) -> str:
+    text = str(existing or "").strip()
+    if required.casefold() in text.casefold():
+        return text
+    return f"{text}; {required}" if text else required
+
+
 def _validate_dependencies(steps: dict[str, StepState]) -> None:
     for step in steps.values():
         unknown = [dep for dep in step.dependencies if dep not in steps]
@@ -1367,6 +1671,10 @@ def _is_infrastructure_error(error: str) -> bool:
             "request too frequent",
             "-20048",
             "-20014",
+            "protocol_error",
+            "critic_markers_missing",
+            "critic_status_invalid",
+            "critic_rejection_without_issue",
         )
     )
 
@@ -1381,6 +1689,35 @@ def _verified_fact_ids(solve_state: dict[str, Any]) -> set[str]:
         if isinstance(fact, dict)
         and str(fact.get("status") or "").lower() == "verified"
         and bool(fact.get("active", True))
+    }
+
+
+def _verified_fact_ids_by_step(
+    solve_state: dict[str, Any],
+    existing: PlanState,
+) -> dict[str, list[str]]:
+    """Index durable Facts from the verified prefix by their source Step."""
+
+    result: dict[str, list[str]] = {}
+    facts = solve_state.get("fact_ledger", {}) or {}
+    if isinstance(facts, dict):
+        for fact_id, fact in facts.items():
+            if not isinstance(fact, dict):
+                continue
+            if str(fact.get("status") or "").lower() != "verified":
+                continue
+            if not bool(fact.get("active", True)):
+                continue
+            step_id = str(fact.get("step_id") or fact.get("source_step") or "").strip()
+            if step_id:
+                result.setdefault(step_id, []).append(str(fact_id))
+    for step_id, step in existing.steps.items():
+        artifact_id = str(step.current_verified_artifact_id or "").strip()
+        if artifact_id and artifact_id in _verified_fact_ids(solve_state):
+            result.setdefault(str(step_id), []).append(artifact_id)
+    return {
+        step_id: list(dict.fromkeys(fact_ids))
+        for step_id, fact_ids in result.items()
     }
 
 

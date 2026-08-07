@@ -17,7 +17,6 @@ from ..nodes import reason as node_reason
 from ..nodes import select_step as node_select_step
 from ..nodes import recover as node_recover
 from ..nodes import route as node_route
-from ..nodes import verify as node_verify
 from ..nodes import verify_complete as node_verify_complete
 from ..nodes import verify_step as node_verify_step
 from ..state import OpenAIMathGraphState
@@ -45,7 +44,6 @@ def build_general_workflow(agent: Any):
     graph.add_node("verify_step", _logged_node(agent, "verify_step", node_verify_step.verify_step_node))
     graph.add_node("verify_complete", _logged_node(agent, "verify_complete", node_verify_complete.verify_complete_node))
     graph.add_node("integrate", _logged_node(agent, "integrate", node_integrate.integrate_node))
-    graph.add_node("verify", _logged_node(agent, "verify", node_verify.verify_node))
     graph.add_node("recover", _logged_node(agent, "recover", node_recover.recover_node))
     graph.add_node("fallback_reason", _logged_node(agent, "fallback_reason", node_fallback_reason.fallback_reason_node))
     graph.add_node("format_answer", _logged_node(agent, "format_answer", node_format_answer.format_answer_node))
@@ -84,7 +82,6 @@ def build_general_workflow(agent: Any):
             "execute": "execute",
             "commit_step": "commit_step",
             "format_answer": "format_answer",
-            "verify": "verify",
             "finalize": "finalize",
             "reroute": "reroute",
             "fallback_reason": "fallback_reason",
@@ -105,6 +102,7 @@ def build_general_workflow(agent: Any):
             "plan": "plan",
             "verify_step": "verify_step",
             "fallback_reason": "fallback_reason",
+            "format_answer": "format_answer",
             "finalize": "finalize",
         },
     )
@@ -118,12 +116,11 @@ def build_general_workflow(agent: Any):
             "finalize": "finalize",
         },
     )
-    graph.add_edge("integrate", "finalize")
-    if agent.config.enable_verifier:
-        graph.add_edge("format_answer", "verify")
-        graph.add_edge("verify", recover_destination)
+    if agent.config.enable_answer_formatter:
+        graph.add_edge("integrate", "format_answer")
     else:
-        graph.add_edge("format_answer", "finalize")
+        graph.add_edge("integrate", "finalize")
+    graph.add_edge("format_answer", "finalize")
     graph.add_conditional_edges(
         "recover",
         lambda state: node_recover.after_recover(agent, state),
@@ -135,8 +132,6 @@ def build_general_workflow(agent: Any):
     )
     if agent.config.enable_answer_formatter:
         graph.add_edge("fallback_reason", "format_answer")
-    elif agent.config.enable_verifier:
-        graph.add_edge("fallback_reason", "verify")
     else:
         graph.add_edge("fallback_reason", "finalize")
     graph.add_edge("reroute", "context")

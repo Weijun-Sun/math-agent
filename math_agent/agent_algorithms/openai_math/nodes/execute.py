@@ -10,6 +10,7 @@ from math_agent.agent_algorithms.openai_math.planning.models import plan_state_f
 from math_agent.agent_algorithms.openai_math.planning.failure_ledger import record_failed_strategy
 from .route import select_active_tools
 from ..reasoning import conversation
+from ..reasoning import tool_transactions
 from ..state import (
     NodeResult,
     commit_tool_evidence,
@@ -29,6 +30,7 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     if not isinstance(pending_requests, list):
         pending_requests = []
 
+    transaction_state = dict(state.get("solve_state", {}) or {})
     executed_ids = {
         str(item)
         for item in state_value(state, "executed_tool_request_ids", [])
@@ -39,7 +41,7 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         if not isinstance(request, dict):
             continue
         request_id = str(request.get("id") or request.get("request_id") or request.get("tool_name") or "").strip()
-        if not request_id or request_id in executed_ids:
+        if not request_id:
             continue
         fresh_requests.append(request)
         executed_ids.add(request_id)
@@ -49,18 +51,146 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         state,
         parsed,
     )
+    reuse_requests = [
+        request for request in prepared_requests
+        if str(request.get("reuse_transaction_id") or "").strip()
+    ]
+    new_requests = [
+        request for request in prepared_requests
+        if not str(request.get("reuse_transaction_id") or "").strip()
+    ]
     allowed_step_calls = _remaining_step_tool_calls(agent, state, evidence_step_id)
     executable_candidates, blocked_results = _filter_failed_retries(
-        prepared_requests,
+        new_requests,
         state,
         step_id=evidence_step_id,
     )
-    executable_requests = executable_candidates[:allowed_step_calls]
-    executed_results = agent.tool_dispatcher.execute_many(
-        executable_requests,
-        active_tools=active_tools,
+    executable_requests = (
+        executable_candidates
+        if allowed_step_calls is None
+        else executable_candidates[:allowed_step_calls]
     )
-    results = [*blocked_results, *executed_results]
+    budget_blocked_results = [
+        _blocked_tool_result(
+            request,
+            error_code="BUDGET_EXHAUSTED",
+            error_type="step_tool_budget_exhausted",
+            message="the current Step has no remaining real tool calls",
+        )
+        for request in (
+            []
+            if allowed_step_calls is None
+            else executable_candidates[allowed_step_calls:]
+        )
+    ]
+    transaction_map = dict(transaction_state.get("tool_transactions", {}) or {})
+    for request in executable_requests:
+        transaction_id = str(request.get("transaction_id") or "")
+        transaction = transaction_map.get(transaction_id)
+        if isinstance(transaction, dict):
+            transaction_map[transaction_id] = tool_transactions.transition_transaction(
+                transaction,
+                "EXECUTING",
+            )
+    transaction_state["tool_transactions"] = transaction_map
+
+    reuse_results = []
+    for request in reuse_requests:
+        transaction_id = str(request.get("reuse_transaction_id") or "")
+        transaction = transaction_map.get(transaction_id)
+        if isinstance(transaction, dict):
+            reuse_results.append(
+                tool_transactions.transaction_result_for_reuse(
+                    transaction,
+                    request_id=str(request.get("id") or request.get("request_id") or ""),
+                )
+            )
+        else:
+            reuse_results.append(
+                _blocked_tool_result(
+                    request,
+                    error_code="HARNESS_INVARIANT_VIOLATION",
+                    error_type="missing_reuse_transaction",
+                    message="the idempotent transaction cannot be found",
+                )
+            )
+
+    try:
+        dispatcher_results = agent.tool_dispatcher.execute_many(
+            executable_requests,
+            active_tools=active_tools,
+        )
+    except Exception as exc:  # Dispatcher failures must become typed results.
+        dispatcher_results = [
+            _blocked_tool_result(
+                request,
+                error_code="TOOL_EXECUTION_FAILED",
+                error_type="dispatcher_exception",
+                message=f"dispatcher failed: {type(exc).__name__}: {exc}",
+                retryable=True,
+            )
+            for request in executable_requests
+        ]
+    executed_results = _complete_dispatcher_results(
+        executable_requests,
+        dispatcher_results,
+    )
+    results = [
+        *reuse_results,
+        *blocked_results,
+        *budget_blocked_results,
+        *executed_results,
+    ]
+    request_by_id = {
+        str(request.get("id") or request.get("request_id") or ""): request
+        for request in prepared_requests
+        if isinstance(request, dict)
+    }
+    transaction_errors: list[Dict[str, Any]] = []
+    for result in results:
+        request = request_by_id.get(str(result.get("request_id") or ""), {})
+        transaction_id = str(
+            result.get("transaction_id")
+            or request.get("transaction_id")
+            or request.get("reuse_transaction_id")
+            or ""
+        ).strip()
+        result["transaction_id"] = transaction_id
+        if result.get("cached") and result.get("artifact_id"):
+            continue
+        transaction_state, artifact, materialize_error = tool_transactions.materialize_transaction(
+            transaction_state,
+            transaction_id,
+            result,
+        )
+        if artifact:
+            result["artifact_id"] = artifact["artifact_id"]
+        if materialize_error:
+            transaction_errors.append(materialize_error)
+            result["error_code"] = materialize_error.get("error_code", "")
+        transaction = dict(
+            transaction_state.get("tool_transactions", {}) or {}
+        ).get(transaction_id, {})
+        if isinstance(transaction, dict) and str(transaction.get("status") or "") == "FAILED":
+            result["status"] = "failed"
+            result["error_code"] = str(
+                transaction.get("error_code")
+                or result.get("error_code")
+                or _canonical_result_error_code(result)
+            )
+        elif str(result.get("status") or "").lower() == "failed":
+            result["error_code"] = str(
+                result.get("error_code") or _canonical_result_error_code(result)
+            )
+
+    tool_transactions.enforce_tool_transaction_invariants(
+        transaction_state,
+        additional_errors=transaction_errors,
+    )
+    transaction_state["tool_transaction_errors"] = transaction_errors
+    transaction_state["tool_transaction_metrics"] = (
+        tool_transactions.transaction_metrics(transaction_state)
+    )
     model_visible_results = [_model_visible_result(result) for result in results]
     counterexamples = list(state_value(state, "counterexamples", []) or [])
     failed_strategy_entries = list(state_value(state, "failed_strategies", []) or [])
@@ -123,7 +253,7 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     )
 
     solve_state = merge_solve_state(
-        state.get("solve_state", {}),
+        transaction_state,
         current_phase="execute",
         active_tools=active_tools,
         loaded_tools=active_tools,
@@ -141,13 +271,7 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         solve_progress=solve_progress,
         working_memory=working_memory,
         step_tool_call_counts=_updated_step_tool_counts(
-            state, evidence_step_id, len(executed_results)
-        ),
-        step_tool_budget_exhausted=(
-            _updated_step_tool_counts(
-                state, evidence_step_id, len(executed_results)
-            ).get(evidence_step_id, 0)
-            >= int(getattr(getattr(agent, "config", None), "max_step_tool_calls", 2))
+            state, evidence_step_id, len(executable_requests)
         ),
         stagnant_rounds=_updated_stagnant_rounds(
             state, evidence_step_id, model_visible_results
@@ -160,11 +284,6 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     tool_evidence: List[Dict[str, Any]] = []
     plan = plan_state_from_dict(solve_state.get("plan_state"))
     solution_graph = solve_state.get("solution_graph", {})
-    request_by_id = {
-        str(request.get("id") or request.get("request_id") or ""): request
-        for request in prepared_requests
-        if isinstance(request, dict)
-    }
     for index, result in enumerate(model_visible_results, start=1):
         status = str(result.get("status") or "failed").strip().lower()
         request = request_by_id.get(str(result.get("request_id") or ""), {})
@@ -183,10 +302,10 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             if isinstance(raw_result, dict)
             else ""
         )
-        # A model-assisted helper reporting success only proves that the
-        # helper completed its call. Its mathematical value remains a
-        # candidate until a deterministic tool or step verifier commits it.
+        # Stable deterministic tools may provide verified evidence. A
+        # model-assisted helper only produces a candidate Tool Artifact.
         helper_result_usable = False
+        deterministic_evidence = status == "success"
         solve_state, tool_record = commit_tool_evidence(
             solve_state,
             request_id=str(result.get("request_id") or f"tool_{index}"),
@@ -197,14 +316,19 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             result=result.get("result"),
             subproblem=str(subproblem or "").strip(),
             result_type=str(result.get("result_type") or ""),
-            verified=status == "success",
-            usable=status == "success" or helper_result_usable,
+            verified=deterministic_evidence,
+            usable=deterministic_evidence or helper_result_usable,
             result_status=result_status or ("success" if status == "success" else ""),
             error=str(result.get("message") or result.get("error") or ""),
             error_type=str(result.get("error_type") or ""),
             retryable=bool(result.get("retryable", False)),
             phase="execute",
             count_tool_call=bool(result.get("executed", True)),
+            artifact_id=str(result.get("artifact_id") or ""),
+            transaction_id=str(result.get("transaction_id") or ""),
+            idempotency_key=str(request.get("idempotency_key") or ""),
+            tool_call_id=str(request.get("tool_call_id") or result.get("request_id") or ""),
+            error_code=str(result.get("error_code") or ""),
         )
         tool_evidence.append(tool_record)
         solution_graph = record_evidence(
@@ -233,6 +357,18 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                     "model_visible_results": model_visible_results,
                     "skipped_duplicate_count": max(0, len(pending_requests) - len(fresh_requests)),
                     "blocked_failed_retry_count": len(blocked_results),
+                    "reused_transaction_count": len(reuse_results),
+                    "transaction_error_count": len(transaction_errors),
+                    "transactions": [
+                        {
+                            "transaction_id": result.get("transaction_id", ""),
+                            "artifact_id": result.get("artifact_id", ""),
+                            "request_id": result.get("request_id", ""),
+                            "status": result.get("status", ""),
+                            "error_code": result.get("error_code", ""),
+                        }
+                        for result in model_visible_results
+                    ],
                     "context": {"solve_progress_count": len(solve_progress)},
                 },
             }
@@ -322,16 +458,97 @@ def _filter_failed_retries(
                 "retryable": False,
                 "request_key": key,
                 "executed": False,
+                "transaction_id": str(request.get("transaction_id") or ""),
             }
         )
     return executable, blocked
 
 
-def _remaining_step_tool_calls(agent: Any, state: Dict[str, Any], step_id: str) -> int:
-    limits = getattr(getattr(agent, "config", None), "max_step_tool_calls", 2)
+def _blocked_tool_result(
+    request: Dict[str, Any],
+    *,
+    error_code: str,
+    error_type: str,
+    message: str,
+    retryable: bool = False,
+) -> Dict[str, Any]:
+    return {
+        "request_id": str(
+            request.get("id")
+            or request.get("request_id")
+            or request.get("tool_name")
+            or ""
+        ),
+        "tool_name": str(request.get("tool_name") or ""),
+        "status": "failed",
+        "result": None,
+        "message": str(message or "tool request failed"),
+        "error": str(message or "tool request failed"),
+        "error_type": str(error_type or "tool_execution_failed"),
+        "error_code": str(error_code or "TOOL_EXECUTION_FAILED"),
+        "retryable": bool(retryable),
+        "executed": False,
+        "transaction_id": str(request.get("transaction_id") or ""),
+    }
+
+
+def _complete_dispatcher_results(
+    requests: List[Dict[str, Any]],
+    results: Any,
+) -> List[Dict[str, Any]]:
+    """Guarantee one explicit result for every request sent to Dispatcher."""
+
+    result_list = [dict(item) for item in results or [] if isinstance(item, dict)]
+    by_request_id = {
+        str(item.get("request_id") or ""): item
+        for item in result_list
+        if str(item.get("request_id") or "")
+    }
+    completed: List[Dict[str, Any]] = []
+    for request in requests:
+        request_id = str(request.get("id") or request.get("request_id") or "")
+        result = by_request_id.get(request_id)
+        if result is None:
+            result = _blocked_tool_result(
+                request,
+                error_code="TOOL_RESULT_MISSING",
+                error_type="tool_result_missing",
+                message="dispatcher returned no result for a validated request",
+                retryable=True,
+            )
+        else:
+            result.setdefault("executed", True)
+            result.setdefault("transaction_id", str(request.get("transaction_id") or ""))
+        completed.append(result)
+    return completed
+
+
+def _canonical_result_error_code(result: Dict[str, Any]) -> str:
+    explicit = str(result.get("error_code") or "").strip().upper()
+    if explicit:
+        return explicit
+    return {
+        "duplicate_failed_request": "TOOL_DUPLICATE_FAILED_REQUEST",
+        "tool_result_missing": "TOOL_RESULT_MISSING",
+        "step_tool_budget_exhausted": "BUDGET_EXHAUSTED",
+        "tool_not_allowed": "TOOL_NOT_FOUND",
+        "tool_not_active": "TOOL_NOT_ACTIVE",
+        "invalid_arguments": "INVALID_ARGUMENTS",
+        "arguments_must_be_object": "INVALID_ARGUMENTS",
+        "arguments_must_be_json_serializable": "INVALID_ARGUMENTS",
+    }.get(
+        str(result.get("error_type") or "").strip().lower(),
+        "TOOL_EXECUTION_FAILED",
+    )
+
+
+def _remaining_step_tool_calls(agent: Any, state: Dict[str, Any], step_id: str) -> int | None:
+    limits = int(getattr(getattr(agent, "config", None), "max_step_tool_calls", -1))
+    if limits < 0:
+        return None
     counts = state_value(state, "step_tool_call_counts", {}) or {}
     used = int(counts.get(step_id, 0) or 0) if isinstance(counts, dict) else 0
-    return max(0, int(limits) - used)
+    return max(0, limits - used)
 
 
 def _updated_step_tool_counts(state: Dict[str, Any], step_id: str, increment: int) -> dict[str, int]:

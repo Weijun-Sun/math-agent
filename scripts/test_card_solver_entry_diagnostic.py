@@ -28,9 +28,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-model-request-failures", type=int, default=4)
     parser.add_argument("--reason-max-tokens", type=int, default=16000)
     parser.add_argument("--planner-max-tokens", type=int, default=4096)
-    parser.add_argument("--disable-adversarial-verifier", action="store_true")
-    parser.add_argument("--disable-verification-arbitrator", action="store_true")
-    parser.add_argument("--disable-step-verifier", action="store_true")
     return parser.parse_args()
 
 
@@ -81,7 +78,6 @@ def main() -> int:
                 "request_number": request_number,
                 "message_roles": [message.get("role") for message in messages],
                 "tool_names": tool_names,
-                "tool_choice": kwargs.get("tool_choice"),
                 "max_tokens": kwargs.get("max_tokens"),
                 "thinking_mode": kwargs.get("thinking_mode"),
             },
@@ -121,11 +117,7 @@ def main() -> int:
             planner_max_tokens=max(256, args.planner_max_tokens),
             max_model_request_failures=max(1, args.max_model_request_failures),
             enable_fallback_reason=False,
-            enable_verifier=False,
             enable_recover=False,
-            enable_step_verifier=not args.disable_step_verifier,
-            enable_adversarial_verifier=not args.disable_adversarial_verifier,
-            enable_verification_arbitrator=not args.disable_verification_arbitrator,
         ),
     )
     append_event(event_path, {"event": "solve_started", "idx": item.get("idx")})

@@ -65,7 +65,7 @@ def proof_precheck_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 def after_proof_precheck(agent: Any, state: Dict[str, Any]) -> str:
     del agent
     report = state_value(state, "proof_precheck", {}) or {}
-    return "proof_verify" if isinstance(report, dict) and report.get("passed") else "proof_recover"
+    return "integrate" if isinstance(report, dict) and report.get("passed") else "proof_recover"
 
 
 def _substantive_text(value: Any) -> str:

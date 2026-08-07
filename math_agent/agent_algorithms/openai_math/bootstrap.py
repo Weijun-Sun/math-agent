@@ -10,26 +10,17 @@ from math_agent.agent_algorithms.openai_math.config import AgentConfig
 from math_agent.agent_algorithms.openai_math.planning.step_planner import (
     STEP_PLANNER_SYSTEM_PROMPT,
 )
-from math_agent.agent_algorithms.openai_math.planning.plan_critic import (
-    PLAN_CRITIC_SYSTEM_PROMPT,
-)
 from math_agent.agent_algorithms.openai_math.prompts import (
     EXTRACT_PROMPT,
     FINAL_ANSWER_FORMATTER_PROMPT,
-    ADVERSARIAL_CHECKER_PROMPT,
-    POSITIVE_REVIEWER_PROMPT,
     PROOF_REASON_PROMPT,
-    PROOF_VERIFIER_PROMPT,
     REASON_SYSTEM_PROMPT,
     STAGED_REASON_SYSTEM_PROMPT,
-    STEP_VERIFIER_PROMPT,
-    VERIFICATION_ARBITRATOR_PROMPT,
-    VERIFIER_PROMPT,
 )
 from math_agent.mathmcp.code_agent import CodeAgentLLM
 from math_agent.mathmcp.helper_llm import LocalGoalLLM
 from math_agent.mathmcp.tool_executor import MathToolDispatcher
-from math_agent.request_contract import DEFAULT_TOOL_CHOICE, request_summary
+from math_agent.request_contract import request_summary
 from math_agent.schemas.model_response_adapter import ModelResponse, normalize_model_response
 
 
@@ -63,8 +54,6 @@ class OpenAIModelAgent:
         tools = kwargs.get("tools")
         if tools and "tools" not in supported:
             raise TypeError("the configured chat client must support native tools")
-        if tools and "tool_choice" not in supported:
-            raise TypeError("the configured chat client must support native tool_choice")
 
         request: Dict[str, Any] = {
             "messages": messages,
@@ -75,7 +64,6 @@ class OpenAIModelAgent:
             "model",
             "n",
             "tools",
-            "tool_choice",
             "top_p",
             "stream",
             "thinking_mode",
@@ -84,9 +72,6 @@ class OpenAIModelAgent:
                 request[name] = kwargs[name]
         if "request_label" in supported:
             request["request_label"] = self.name
-        if tools:
-            request.setdefault("tool_choice", DEFAULT_TOOL_CHOICE)
-
         self.last_request_summary = request_summary(request)
         self.request_history.append(dict(self.last_request_summary))
         if os.environ.get("OPENAI_MATH_REQUEST_LOG") == "1":
@@ -103,7 +88,6 @@ class OpenAIModelAgent:
             "model",
             "n",
             "tools",
-            "tool_choice",
             "temperature",
             "top_p",
             "max_tokens",
@@ -160,32 +144,11 @@ class OpenAIMathEnvironment:
         self.openai_planner_llm = OpenAIModelAgent(
             client, STEP_PLANNER_SYSTEM_PROMPT, "openai_planner_llm"
         )
-        self.openai_plan_critic_llm = OpenAIModelAgent(
-            client, PLAN_CRITIC_SYSTEM_PROMPT, "openai_plan_critic_llm"
-        )
         self.openai_answer_formatter_llm = OpenAIModelAgent(
             client, FINAL_ANSWER_FORMATTER_PROMPT, "openai_answer_formatter_llm"
         )
-        self.openai_verifier_agent = OpenAIModelAgent(
-            client, VERIFIER_PROMPT, "openai_verifier_agent"
-        )
-        self.openai_step_verifier_agent = OpenAIModelAgent(
-            client, STEP_VERIFIER_PROMPT, "openai_step_verifier_agent"
-        )
-        self.openai_positive_reviewer_agent = OpenAIModelAgent(
-            client, POSITIVE_REVIEWER_PROMPT, "openai_positive_reviewer_agent"
-        )
-        self.openai_adversarial_checker_agent = OpenAIModelAgent(
-            client, ADVERSARIAL_CHECKER_PROMPT, "openai_adversarial_checker_agent"
-        )
-        self.openai_verification_arbitrator_agent = OpenAIModelAgent(
-            client, VERIFICATION_ARBITRATOR_PROMPT, "openai_verification_arbitrator_agent"
-        )
         self.openai_proof_reason_llm = OpenAIModelAgent(
             client, PROOF_REASON_PROMPT, "openai_proof_reason_llm"
-        )
-        self.openai_proof_verifier_agent = OpenAIModelAgent(
-            client, PROOF_VERIFIER_PROMPT, "openai_proof_verifier_agent"
         )
         self.tool_dispatcher = MathToolDispatcher(
             timeout=120.0,
