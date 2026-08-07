@@ -147,7 +147,6 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Skip the staged planning node for an ablation run.",
     )
-    parser.add_argument("--enable_verifier", action="store_true", help="Enable the experimental answer verifier.")
     parser.add_argument(
         "--helper_only",
         action="store_true",
@@ -301,7 +300,6 @@ async def run(args: argparse.Namespace) -> None:##只负责执行
         enable_math_tools=bool(args.enable_math_tools and not args.disable_math_tools),
         enable_routing=True,
         enable_planning=not args.disable_planning,
-        enable_verifier=args.enable_verifier,
         helper_only=args.helper_only,
         code_helper_only=args.code_helper_only,
         **(

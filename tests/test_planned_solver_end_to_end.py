@@ -125,7 +125,6 @@ def test_planned_loop_keeps_steps_and_reaches_final_answer() -> None:
             AgentConfig(
                 enable_plan_critic=False,
                 enable_answer_formatter=False,
-            enable_verifier=False,
             enable_fallback_reason=False,
             enable_recover=False,
             max_reasoning_rounds=10,
@@ -141,6 +140,9 @@ def test_planned_loop_keeps_steps_and_reaches_final_answer() -> None:
         "durable conclusion 1",
         "42",
     ]
+    assert solve_state["best_available_candidates"] == []
+    assert len(solve_state["fact_ledger"]) == 2
+    assert solve_state["working_fact_ledger"] == {}
     actions = [
         item.get("content", {}).get("action")
         for item in result["event_log"]

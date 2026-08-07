@@ -281,7 +281,6 @@ def run_one(
             "model": model,
             "messages": deepcopy(messages),
             "tools": tools,
-            "tool_choice": {"type": "function", "function": {"name": forced_tool}},
             "temperature": 0,
             "max_tokens": reason_max_tokens,
             "stream": False,

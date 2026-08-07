@@ -27,6 +27,8 @@ def proof_recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     if fallback_used:
         decision = "proof_finalize"
     elif (
+        not bool(state_value(state, "planning_enabled", False))
+        and
         bool(agent.config.enable_fallback_reason)
         and _system_exception_requires_fallback(agent, state)
         and not _has_finalizable_proof(agent, state)
@@ -45,7 +47,7 @@ def proof_recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         current_strategy=str(state_value(state, "current_strategy", "") or ""),
         active_hypothesis=str(state_value(state, "active_hypothesis", "") or ""),
     )
-    if decision != "proof_finalize":
+    if decision != "proof_finalize" and not _has_runtime_action_error(state):
         solve_state = _record_failed_strategy(
             solve_state,
             strategy=str(state_value(state, "current_strategy", "") or ""),
@@ -96,6 +98,23 @@ def _system_exception_requires_fallback(agent: Any, state: Dict[str, Any]) -> bo
     return False
 
 
+def _has_runtime_action_error(state: Dict[str, Any]) -> bool:
+    error = state_value(state, "action_request_error", {}) or {}
+    if not isinstance(error, dict):
+        return False
+    return str(error.get("error_code") or "").strip() in {
+        "PROTOCOL_PARSE_ERROR",
+        "SCHEMA_VALIDATION_FAILED",
+        "INVALID_ACTION",
+        "ACTION_NOT_ALLOWED",
+        "INVALID_ARGUMENTS",
+        "TOOL_NOT_FOUND",
+        "TOOL_NOT_ACTIVE",
+        "BUDGET_EXHAUSTED",
+        "HARNESS_INVARIANT_VIOLATION",
+    }
+
+
 def _has_finalizable_proof(agent: Any, state: Dict[str, Any]) -> bool:
     verified = state_value(state, "verified_conclusions", {}) or {}
     verified_items = verified.values() if isinstance(verified, dict) else verified
@@ -104,8 +123,6 @@ def _has_finalizable_proof(agent: Any, state: Dict[str, Any]) -> bool:
         for item in verified_items
     ):
         return True
-    if bool(agent.config.enable_verifier):
-        return False
     submissions = state_value(state, "proof_submissions", []) or []
     return any(
         isinstance(item, dict)

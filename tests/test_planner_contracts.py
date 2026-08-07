@@ -8,6 +8,7 @@ from math_agent.agent_algorithms.openai_math.planning.step_planner import plan_f
 from math_agent.agent_algorithms.openai_math.planning.failure_ledger import record_failed_strategy
 from math_agent.agent_algorithms.openai_math.nodes.extract import (
     _build_root_goal_spec,
+    _heuristic_extract_problem,
     _initial_proof_obligations,
 )
 from math_agent.schemas import ParsedProblem
@@ -125,6 +126,80 @@ def test_plan_state_preserves_allowed_fact_contract() -> None:
 
     assert plan.steps["step_1"].allowed_fact_ids == ["F1"]
     assert plan.steps["step_1"].output_schema == "a local proof"
+
+
+def test_final_step_is_bound_to_root_target_and_required_prefix() -> None:
+    solve_state = initial_solve_state({})
+    solve_state.update(
+        {
+            "problem": "Establish the lemmas, then determine the exact count.",
+            "parsed": {
+                "target": "determine the exact count",
+                "answer_type": "number",
+            },
+            "root_obligations": [
+                {"obligation_id": "root_upper_bound", "required": True},
+                {"obligation_id": "root_construction", "required": True},
+            ],
+        }
+    )
+    state = {"problem": solve_state["problem"], "solve_state": solve_state}
+    plan = build_plan_state(
+        {
+            "steps": [
+                {
+                    "id": "step_1",
+                    "goal": "derive an upper bound",
+                    "input": "the extracted conditions",
+                    "expected_output": "an upper-bound argument",
+                    "output_schema": "bound proof",
+                    "success_criteria": ["the bound is justified"],
+                    "dependencies": [],
+                    "task_type": "bound",
+                },
+                {
+                    "id": "step_2",
+                    "goal": "construct an extremal example",
+                    "input": "the extracted conditions",
+                    "expected_output": "a valid construction",
+                    "output_schema": "construction certificate",
+                    "success_criteria": ["the construction meets every condition"],
+                    "dependencies": [],
+                    "task_type": "construct",
+                },
+                {
+                    "id": "step_3",
+                    "goal": "combine the local results",
+                    "input": "the predecessor results",
+                    "expected_output": "the exact result",
+                    "output_schema": "exact integer with justification",
+                    "success_criteria": ["the local results agree"],
+                    "dependencies": [],
+                    "task_type": "compute",
+                },
+            ]
+        },
+        state=state,
+    )
+
+    final_step = plan.steps["step_3"]
+    assert final_step.goal == "determine the exact count"
+    assert final_step.goal_claim == "determine the exact count"
+    assert final_step.dependencies == ["step_1", "step_2"]
+    assert final_step.closure_targets == ["root_upper_bound", "root_construction"]
+    assert final_step.output_schema == "exact integer with justification"
+    assert "combine the local results" in final_step.input
+    assert "final_root_closure" in final_step.risk_tags
+
+
+def test_heuristic_extraction_keeps_all_conditions_and_variables() -> None:
+    letters = "abcdefghijklmnopqrstuvwxyz"
+    problem = "; ".join(f"{letter} >= 0" for letter in letters)
+
+    parsed = _heuristic_extract_problem(problem)
+
+    assert len(parsed.variables) == len(letters)
+    assert len(parsed.conditions) == len(letters)
 
 
 def test_failed_strategy_records_counterexample_and_forbids_replay() -> None:

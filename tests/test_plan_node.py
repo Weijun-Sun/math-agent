@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+from math_agent.agent_algorithms.openai_math.config import AgentConfig
 from math_agent.agent_algorithms.openai_math.nodes.plan import (
     _parse_plan_payload,
     _supported_critic_issues,
@@ -90,6 +91,40 @@ def test_plan_node_is_a_model_stage_without_native_tools() -> None:
     assert "SUCCESS_CRITERIA" in agent.requests[0]["prompt"]
     assert "self-contained" in agent.requests[0]["prompt"]
     assert "Step N text protocol" not in agent.requests[0]["prompt"]
+
+
+def test_default_coverage_first_planning_skips_critic_and_accepts_nonempty_plan() -> None:
+    response = (
+        "Step 1: GOAL: Test the candidate value | INPUT: the stated conditions | "
+        "EXPECTED_OUTPUT: candidate answer 42 | "
+        "SUCCESS_CRITERIA: verify that the answer is 42 | DEPENDENCIES: none | "
+        "METHOD_HINTS: directly test the candidate formula"
+    )
+
+    class _CoverageFirstAgent(_PlannerAgent):
+        config = AgentConfig()
+
+        def __init__(self) -> None:
+            super().__init__()
+            self.critic_calls = 0
+
+        def openai_planner_llm(self, prompt, **kwargs):
+            self.requests.append({"prompt": prompt, "kwargs": kwargs})
+            return ModelResponse(content=response, finish_reason="stop")
+
+        def openai_plan_critic_llm(self, prompt, **kwargs):
+            self.critic_calls += 1
+            raise AssertionError("Critic LLM must not run in coverage-first mode")
+
+    agent = _CoverageFirstAgent()
+    result = plan_node(agent, _state())
+    review = result["solve_state"]["planning_diagnostics"]["critic_reviews"][0]
+
+    assert result["solve_state"]["plan_status"] == "success"
+    assert agent.critic_calls == 0
+    assert review["review_mode"] == "deterministic_nonempty"
+    assert review["planner_quality_warnings"]
+    assert result["solve_state"]["planning_diagnostics"]["critic_llm_enabled"] is False
 
 
 def test_plan_parser_allows_seven_relevant_steps_by_default() -> None:
@@ -360,7 +395,8 @@ def test_local_repair_response_only_replaces_target_step() -> None:
     result = plan_node(_LocalRepairAgent(), _state())
     steps = result["solve_state"]["plan_state"]["steps"]
     assert steps["step_1"]["goal"] == "Keep the first verified obligation"
-    assert steps["step_2"]["goal"] == "Close the remaining local obligation"
+    assert steps["step_2"]["goal"] == "count"
+    assert "Close the remaining local obligation" in steps["step_2"]["input"]
     assert result["solve_state"]["accepted_plan"]["steps"]["step_1"]["goal"] == (
         "Keep the first verified obligation"
     )
@@ -448,7 +484,11 @@ def test_failed_strategy_replay_requires_a_recorded_method_fingerprint() -> None
         "blocks_execution": True,
     }
     payload = {"steps": [{"id": "step_1", "dependencies": [], "input": "conditions"}]}
-    failures = [{"method_fingerprint": "binary_weighted_potential"}]
+    failures = [{
+        "method_fingerprint": "binary_weighted_potential",
+        "counterexample": "HTH",
+        "forbidden_until_replanned": True,
+    }]
 
     assert _supported_critic_issues(
         payload, [issue], verified_facts={}, failures=failures
@@ -473,3 +513,79 @@ def test_failed_strategy_replay_requires_a_recorded_method_fingerprint() -> None
     assert _supported_critic_issues(
         replaying_payload, [cited], verified_facts={}, failures=failures
     ) == [cited]
+
+
+def test_critic_cannot_call_a_verified_prefix_fact_a_missing_dependency() -> None:
+    issue = {
+        "code": "MISSING_DEPENDENCY",
+        "step_id": "step_1",
+        "concrete_issue": "step_2_artifact_1 is not produced earlier in this plan",
+        "test_or_counterexample": "check step_2_artifact_1",
+        "blocks_execution": True,
+    }
+    payload = {
+        "steps": [{
+            "id": "step_1",
+            "dependencies": [],
+            "input": "Use verified fact step_2_artifact_1",
+        }]
+    }
+    facts = {
+        "step_2_artifact_1": {
+            "fact_id": "step_2_artifact_1",
+            "status": "verified",
+            "active": True,
+        }
+    }
+
+    assert _supported_critic_issues(
+        payload, [issue], verified_facts=facts, failures=[]
+    ) == []
+
+
+def test_unsupported_root_coverage_claim_cannot_block_a_relevant_plan() -> None:
+    issue = {
+        "code": "ROOT_COVERAGE_GAP",
+        "step_id": "step_1",
+        "concrete_issue": "The critic does not see how this reaches the root",
+        "blocks_execution": True,
+    }
+    payload = {
+        "steps": [{
+            "id": "step_1",
+            "goal": "Determine the requested maximum for every n",
+            "dependencies": [],
+            "input": "original conditions",
+        }],
+        "planner_quality_warnings": [],
+    }
+
+    assert _supported_critic_issues(
+        payload, [issue], verified_facts={}, failures=[]
+    ) == []
+
+
+def test_failed_method_without_counterexample_is_not_a_hard_replay_block() -> None:
+    issue = {
+        "code": "FAILED_STRATEGY_REPLAY",
+        "step_id": "step_1",
+        "concrete_issue": "reuses cyclic_construction",
+        "test_or_counterexample": "cyclic_construction",
+        "blocks_execution": True,
+    }
+    payload = {
+        "steps": [{
+            "id": "step_1",
+            "input": "conditions",
+            "method_hints": ["cyclic_construction"],
+        }]
+    }
+    failures = [{
+        "method_family": "cyclic_construction",
+        "counterexample": "",
+        "forbidden_until_replanned": False,
+    }]
+
+    assert _supported_critic_issues(
+        payload, [issue], verified_facts={}, failures=failures
+    ) == []

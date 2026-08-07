@@ -168,11 +168,34 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "unknown_causes": [],
         "context_version": 0,
         "tool_evidence": {},
+        "tool_transactions": {},
+        "tool_transaction_index": {},
+        "tool_transaction_errors": [],
+        "tool_transaction_metrics": {
+            "transaction_count": 0,
+            "successful_count": 0,
+            "failed_count": 0,
+            "materialized_count": 0,
+            "consumed_count": 0,
+            "reuse_count": 0,
+            "real_execution_count": 0,
+            "successful_tool_result_loss": 0,
+            "successful_tool_without_artifact": 0,
+            "unavailable_tool_execution": 0,
+        },
+        "tool_artifacts": {},
         "fact_ledger": {},
+        "working_fact_ledger": {},
         "revoked_fact_ids": [],
         "solution_graph": empty_solution_graph(),
+        "graph_version": 1,
+        "graph_signature": "",
+        "graph_stall_counts": {},
+        "graph_invariant_issues": [],
         "conclusions": {},
         "verified_conclusions": {},
+        "working_conclusions": {},
+        "best_available_candidates": [],
         "failed_conclusions": {},
         "unresolved_conclusions": {},
         "hard_constraints": [],
@@ -183,6 +206,7 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "counterexamples": [],
         "proof_obligations": [],
         "unresolved_obligations": [],
+        "root_obligations": [],
         "root_obligation_closed": False,
         "root_goal_spec": {},
         "root_goal_status": "NO_CANDIDATE",
@@ -420,9 +444,14 @@ def merge_solve_state(solve_state: Dict[str, Any] | None, **updates: Any) -> Dic
     merged = dict(solve_state or {})
     mapping_fields = {
         "tool_evidence",
+        "tool_transactions",
+        "tool_transaction_index",
+        "tool_artifacts",
         "fact_ledger",
+        "working_fact_ledger",
         "conclusions",
         "verified_conclusions",
+        "working_conclusions",
         "failed_conclusions",
         "unresolved_conclusions",
     }
@@ -444,6 +473,25 @@ def merge_solve_state(solve_state: Dict[str, Any] | None, **updates: Any) -> Dic
     merged.setdefault("_tool_seq", 0)
     merged.setdefault("_conclusion_seq", 0)
     return merged
+
+
+def plan_bank_updates(
+    solve_state: Dict[str, Any] | None,
+    plan_state: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Keep execution progress synchronized with the frozen plan contract."""
+
+    current = dict(solve_state or {})
+    plan = dict(plan_state or {})
+    plan_id = str(plan.get("plan_id") or "").strip()
+    if not plan_id:
+        return {}
+    updates: Dict[str, Any] = {}
+    if str(current.get("active_plan_id") or "") == plan_id:
+        updates["active_plan"] = plan
+    if str(current.get("accepted_plan_id") or "") == plan_id:
+        updates["accepted_plan"] = plan
+    return updates
 
 
 def refresh_remaining_budget(solve_state: Dict[str, Any]) -> Dict[str, Any]:
@@ -526,6 +574,11 @@ def commit_tool_evidence(
     retryable: bool = False,
     phase: str = "",
     count_tool_call: bool = False,
+    artifact_id: str = "",
+    transaction_id: str = "",
+    idempotency_key: str = "",
+    tool_call_id: str = "",
+    error_code: str = "",
 ) -> tuple[Dict[str, Any], Dict[str, Any]]:
     updated = merge_solve_state(solve_state)
     sequence = safe_int(updated.get("_tool_seq"), 0) + 1
@@ -548,6 +601,11 @@ def commit_tool_evidence(
     tool_record["subproblem"] = str(subproblem or "").strip()
     tool_record["usable"] = bool(usable)
     tool_record["result_status"] = str(result_status or "").strip().lower()
+    tool_record["artifact_id"] = str(artifact_id or "").strip()
+    tool_record["transaction_id"] = str(transaction_id or "").strip()
+    tool_record["idempotency_key"] = str(idempotency_key or "").strip()
+    tool_record["tool_call_id"] = str(tool_call_id or request_id or "").strip()
+    tool_record["error_code"] = str(error_code or "").strip().upper()
     tool_evidence = dict(updated.get("tool_evidence", {}) or {})
     tool_evidence[tool_record["tool_id"]] = tool_record
     updated["tool_evidence"] = tool_evidence
@@ -656,6 +714,11 @@ def commit_verified_fact(
         "proof_artifact": dict(proof_artifact or {}),
         "status": "verified",
         "trust_status": "verified",
+        "verification_strength": str(
+            verification_record.get("verification_type")
+            or verification_record.get("verification_strength")
+            or "deterministic_nonempty"
+        ).strip(),
         "active": True,
         "usable_as_premise": True,
         "depends_on": list(dict.fromkeys([*dependency_fact_ids, *explicit_dependencies])),
@@ -915,6 +978,7 @@ __all__ = [
     "initial_solve_state",
     "math_state_from_graph_state",
     "merge_solve_state",
+    "plan_bank_updates",
     "emit_runtime_event",
     "set_runtime_event_sink",
     "reset_runtime_event_sink",

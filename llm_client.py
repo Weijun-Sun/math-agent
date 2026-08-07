@@ -22,7 +22,7 @@ from math_agent.request_contract import build_chat_request, request_summary, val
 
 
 DEFAULT_BASE_URL = "https://chat.intern-ai.org.cn/api/v1/"
-DEFAULT_MODEL = "intern-latest"
+DEFAULT_MODEL = "Intern-S2-Preview-397B"
 
 
 def _is_transient_provider_error(exc: Exception) -> bool:
@@ -211,7 +211,6 @@ class InternChatClient:
         model: str | None = None,
         n: int | None = None,
         tools: list[dict[str, Any]] | None = None,
-        tool_choice: Any = None,
         temperature: float | None = None,
         top_p: float | None = None,
         max_tokens: int | None = None,
@@ -235,7 +234,6 @@ class InternChatClient:
             model=model or self.model,
             n=n,
             tools=tools,
-            tool_choice=tool_choice,
             temperature=temperature,
             top_p=top_p,
             max_tokens=max_tokens,

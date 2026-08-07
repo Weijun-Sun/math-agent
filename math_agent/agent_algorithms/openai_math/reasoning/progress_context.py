@@ -140,12 +140,7 @@ def build_message_context(
     active_tools: list[str],
     recent_limit: int = 4,
 ) -> dict[str, Any]:
-    """Build the stable five-part payload for one reasoning request.
-
-    The original problem and current skill remain explicit on every turn. The
-    compact state contains durable facts, while recent interaction is limited
-    to the latest tool steps so it does not become a second full transcript.
-    """
+    """Build the legacy five-part payload for callers that need a global view."""
 
     solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
     if not isinstance(solve_state, dict):
@@ -375,7 +370,7 @@ def build_planner_context(
             "problem": _clip(state.get("problem") or solve_state.get("problem"), 10000),
             "parsed": _compact_parsed_dict(solve_state.get("parsed", {})),
             "hard_constraints": [
-                _clip(item, 800)
+                str(item)
                 for item in list(solve_state.get("hard_constraints", []) or [])
             ],
             "root_goal_spec": dict(solve_state.get("root_goal_spec", {}) or {}),
@@ -414,71 +409,38 @@ def _local_problem_contract(
     solve_state: dict[str, Any],
     step: StepState,
 ) -> dict[str, Any]:
-    """Expose a compact boundary and add the original only for weak step inputs."""
+    """Expose extracted global conditions without exposing the raw root problem."""
 
+    del state, step
     parsed = solve_state.get("parsed", {})
     parsed = parsed if isinstance(parsed, dict) else {}
+    route = solve_state.get("route", {})
+    route = route if isinstance(route, dict) else {}
     hard_constraints = list(solve_state.get("hard_constraints", []) or [])
     if not hard_constraints:
         hard_constraints = list(parsed.get("hard_constraints", []) or []) or list(
             parsed.get("conditions", []) or []
         )
-    contract = {
+    return {
         "description": (
-            "Constraint summary for the original problem. Solve only "
-            "P_current_step; verified facts are the only reusable premises."
+            "Complete extracted condition contract for every Step. The raw original "
+            "problem and its final demand are intentionally absent; solve only "
+            "P_current_step and use admitted dependency facts as reusable premises."
         ),
         "problem_type": _clip(parsed.get("problem_type"), 120),
-        "target_summary": _clip(parsed.get("target"), 1200),
-        "answer_type": _clip(parsed.get("answer_type"), 120),
-        "variables": [
-            _clip(item, 200)
-            for item in list(parsed.get("variables", []) or [])[:16]
+        "subject": _clip(route.get("subject"), 120),
+        "subfield": _clip(route.get("subfield"), 160),
+        "subfield_candidates": [
+            str(item) for item in list(parsed.get("subfield_candidates", []) or [])
         ],
-        "conditions": [
-            _clip(item, 800)
-            for item in list(parsed.get("conditions", []) or [])[:24]
-        ],
-        "hard_constraints": [
-            _clip(item, 800)
-            for item in hard_constraints[:24]
-        ],
+        "domain": _clip(parsed.get("domain"), 120),
+        "variables": [str(item) for item in list(parsed.get("variables", []) or [])],
+        "conditions": [str(item) for item in list(parsed.get("conditions", []) or [])],
+        "hard_constraints": [str(item) for item in hard_constraints],
         "constraint_ledger": _compact_constraint_ledger(
             solve_state.get("constraint_ledger", [])
         ),
     }
-    if _step_needs_original_fallback(step, parsed, hard_constraints):
-        contract["description"] = (
-            "The current Step input is incomplete, so the original statement is "
-            "included only as a recovery boundary. Solve only P_current_step."
-        )
-        contract["problem_fallback"] = _clip(
-            state.get("problem") or solve_state.get("problem"), 5000
-        )
-    return contract
-
-
-def _step_needs_original_fallback(
-    step: StepState,
-    parsed: dict[str, Any],
-    hard_constraints: list[Any],
-) -> bool:
-    input_text = str(step.input or "").strip()
-    lowered = input_text.casefold()
-    placeholders = (
-        "the original problem",
-        "the problem statement",
-        "the above conditions",
-        "原题",
-        "上述条件",
-        "题目条件",
-    )
-    has_boundary = bool(
-        hard_constraints
-        or list(parsed.get("conditions", []) or [])
-        or str(parsed.get("target") or "").strip()
-    )
-    return len(input_text) < 40 or any(item in lowered for item in placeholders) or not has_boundary
 
 
 def build_executor_context(
@@ -503,7 +465,7 @@ def build_executor_context(
         [*step.allowed_fact_ids, *step.available_fact_ids]
     ))
     if not allowed_fact_ids and step.dependencies:
-        allowed_fact_ids = [
+        verified_dependency_ids = [
             str(fact.get("fact_id") or fact_id)
             for fact_id, fact in (solve_state.get("fact_ledger", {}) or {}).items()
             if isinstance(fact, dict)
@@ -511,6 +473,17 @@ def build_executor_context(
             and bool(fact.get("active", True))
             and str(fact.get("step_id") or "") in set(step.dependencies)
         ]
+        working_dependency_ids = [
+            str(fact.get("fact_id") or fact_id)
+            for fact_id, fact in (solve_state.get("working_fact_ledger", {}) or {}).items()
+            if isinstance(fact, dict)
+            and str(fact.get("status") or "").lower() == "working"
+            and bool(fact.get("active", True))
+            and str(fact.get("step_id") or "") in set(step.dependencies)
+        ]
+        allowed_fact_ids = list(
+            dict.fromkeys([*verified_dependency_ids, *working_dependency_ids])
+        )
         if not allowed_fact_ids:
             allowed_fact_ids = [
                 str(artifact.artifact_id)
@@ -545,8 +518,9 @@ def build_executor_context(
         "Q_problem": _local_problem_contract(state, solve_state, step),
         "K_known_conditions": {
             "description": (
-                "Problem conditions and verified conditions obtained from completed steps. "
-                "Use only the listed items as premises; unverified candidates are not conditions."
+                "Problem conditions plus admitted results from completed steps. Verified items are "
+                "high-trust; Working Fact items may be used to continue the active route but remain "
+                "unverified and must not be described as proven."
             ),
             "items": _known_condition_snapshots(
                 solve_state,
@@ -557,8 +531,9 @@ def build_executor_context(
         },
         "P_current_step": {
             "description": (
-                "The only local problem allowed in this reasoning turn. Do not solve future steps "
-                "or submit the final answer."
+                "The only mathematical problem allowed in this reasoning turn. Do not solve future "
+                "steps. If this is the final Step, solve its final target here but submit it through "
+                "submit_step_result so the normal Artifact and closure chain remains intact."
             ),
             **_trusted_step_contract(step),
         },
@@ -756,16 +731,16 @@ def _compact_parsed_dict(value: Any) -> dict[str, Any]:
     return {
         "problem_type": _clip(value.get("problem_type"), 120),
         "subfield_candidates": [
-            _clip(item, 160)
-            for item in list(value.get("subfield_candidates", []) or [])[:5]
+            str(item)
+            for item in list(value.get("subfield_candidates", []) or [])
         ],
         "variables": [
-            _clip(item, 120)
-            for item in list(value.get("variables", []) or [])[:16]
+            str(item)
+            for item in list(value.get("variables", []) or [])
         ],
         "conditions": [
-            _clip(item, 600)
-            for item in list(value.get("conditions", []) or [])[:12]
+            str(item)
+            for item in list(value.get("conditions", []) or [])
         ],
         "target": _clip(value.get("target"), 1200),
         "domain": _clip(value.get("domain"), 120),
@@ -908,7 +883,8 @@ def _trusted_step_contract(step: StepState) -> dict[str, Any]:
         "verifier_profile": _clip(step.verifier_profile, 100),
         "completion_requirement": (
             "Return a non-empty, mathematically justified result that directly "
-            "answers this goal using only the original problem and verified dependency "
+            "answers this goal using only the extracted variables, complete conditions, "
+            "hard constraints, and admitted dependency "
             "facts. Expected output defines only the artifact type, and method hints "
             "are optional suggestions rather than requirements. The input and success "
             "criteria define the current step contract; "
@@ -940,6 +916,11 @@ def _compact_fact(fact: Any) -> dict[str, Any]:
     return {
         "fact_id": _clip(fact.get("fact_id"), 100),
         "step_id": _clip(fact.get("step_id"), 100),
+        "trust_status": _clip(
+            fact.get("trust_status") or fact.get("status"), 40
+        ),
+        "verification_strength": _clip(fact.get("verification_strength"), 80),
+        "usable_as_premise": bool(fact.get("usable_as_premise", True)),
         "goal": _clip(fact.get("goal"), 1200),
         "input": _clip(fact.get("input"), 1600),
         "result": _clip(fact.get("result"), 3000),
@@ -964,14 +945,16 @@ def _compact_fact_ledger(
     *,
     step_ids: set[str] | None = None,
     fact_ids: set[str] | None = None,
+    statuses: set[str] | None = None,
     limit: int = 24,
 ) -> list[dict[str, Any]]:
     records = value.values() if isinstance(value, dict) else value if isinstance(value, list) else []
     facts = []
     for item in records:
+        allowed_statuses = statuses or {"verified"}
         if (
             not isinstance(item, dict)
-            or str(item.get("status") or "").lower() != "verified"
+            or str(item.get("status") or "").lower() not in allowed_statuses
             or not bool(item.get("active", True))
         ):
             continue
@@ -994,10 +977,15 @@ def _known_condition_snapshots(
 ) -> list[dict[str, Any]]:
     """Return verified results in the LLM-facing condition contract."""
 
+    combined_facts = {
+        **dict(solve_state.get("working_fact_ledger", {}) or {}),
+        **dict(solve_state.get("fact_ledger", {}) or {}),
+    }
     facts = _compact_fact_ledger(
-        solve_state.get("fact_ledger", {}),
+        combined_facts,
         limit=limit,
         fact_ids=set(allowed_fact_ids) if allowed_fact_ids is not None else None,
+        statuses={"verified", "working"},
     )
     if facts:
         fact_to_condition = {
@@ -1081,6 +1069,13 @@ def _condition_snapshot(
     return {
         "condition_id": condition_id,
         "statement": str(fact.get("result") or "").strip(),
+        "trust_status": str(
+            fact.get("trust_status") or fact.get("status") or "verified"
+        ).strip(),
+        "verification_strength": str(
+            fact.get("verification_strength") or ""
+        ).strip(),
+        "usable_as_premise": bool(fact.get("usable_as_premise", True)),
         "assumptions": assumptions,
         "scope": scope,
         "depends_on": dependencies,

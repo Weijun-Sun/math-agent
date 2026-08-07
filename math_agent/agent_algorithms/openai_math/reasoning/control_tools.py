@@ -102,42 +102,37 @@ _CONTROL_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (
         "function": {
             "name": "submit_step_result",
             "description": (
-                "Trigger this only after the currently exposed current_step is solved. Commit "
-                "exactly that step by copying its exact step_id. Use success only when the "
-                "step has a reusable local conclusion; use blocked only when the current path "
-                "or prerequisites cannot complete it and a new complete plan is needed. "
-                "Forbidden: a future or completed step, a final answer, multiple steps, or "
-                "the full solution path."
+                "Submit exactly the active Step, then stop working on it. Required: the exact "
+                "step_id, a non-empty result, and status. Use success only when the Step's "
+                "success criteria are met; use blocked only when the current premises or method "
+                "cannot complete it. If this is the final planned Step, result may and should be "
+                "the complete mathematical solution required by that Step; the Harness will "
+                "format and submit the final answer later."
             ),
             "parameters": {
                 "type": "object",
                 "properties": {
                     "step_id": {
                         "type": "string",
-                        "description": "The exact step_id shown in current_step. Never use a future, completed, or guessed step ID.",
+                        "description": "Required. Copy the exact active step_id.",
                     },
                     "result": {
                         "type": "string",
                         "description": (
-                            "The complete reusable result for only the current step. For a proof-like step, "
-                            "include the actual derivation, definitions, case checks, and conclusion needed "
-                            "for independent review; never replace them with a summary such as 'the claim "
-                            "is proved'. For a computation step, include the equations or counting argument "
-                            "required by the current success criteria; a bare value is sufficient only when "
-                            "it is already bound to deterministic evidence available to the verifier."
+                            "Required. Give the complete result demanded by the active Step. Include the "
+                            "proof or calculation needed by its success criteria. A final Step may contain "
+                            "the complete solution, but do not perform final-answer formatting here."
                         ),
                     },
                     "status": {
                         "type": "string",
                         "enum": ["success", "blocked"],
-                        "description": "success means the current step is complete; blocked requests a new complete plan.",
+                        "description": "Required. success completes this Step; blocked reports a precise local impasse.",
                     },
                     "proof_artifact": {
                         "type": "object",
                         "description": (
-                            "Optional structured proof artifact for a proof step. Copy only claims "
-                            "actually established for the current step; unresolved_obligations must "
-                            "list anything still open."
+                            "Optional proof structure. Include only established claims and list any open obligations."
                         ),
                         "properties": {
                             "main_claim": {"type": "string"},

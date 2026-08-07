@@ -72,13 +72,7 @@ def record_failed_strategy(
         "round": int(round_id or 0),
     }
     for index, old in enumerate(result):
-        if (
-            str(old.get("claim_fingerprint") or "") == fingerprint
-            or (
-                str(old.get("method_family") or "") == family
-                and str(old.get("step_id") or "") == record["step_id"]
-            )
-        ):
+        if str(old.get("claim_fingerprint") or "") == fingerprint:
             merged = {**old, **record}
             if not counterexample_text:
                 merged["counterexample"] = str(old.get("counterexample") or "")

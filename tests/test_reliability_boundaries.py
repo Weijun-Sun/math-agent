@@ -8,7 +8,6 @@ from math_agent.agent_algorithms.openai_math.nodes.verify_step import verify_ste
 from math_agent.agent_algorithms.openai_math.planning.models import StepState, empty_plan_state
 from math_agent.agent_algorithms.openai_math.reasoning.progress_context import build_executor_context
 from math_agent.agent_algorithms.openai_math.state import initial_solve_state
-from math_agent.schemas.model_response_adapter import ModelResponse
 
 
 class _PanelAgent:
@@ -23,25 +22,10 @@ class _PanelAgent:
     config = _Config()
 
     def openai_positive_reviewer_agent(self, prompt, **kwargs):
-        del prompt, kwargs
-        return ModelResponse(
-            content=(
-                "[[REVIEW_STATUS_BEGIN]]incomplete[[REVIEW_STATUS_END]]\n"
-                "[[REVIEW_REASON_TYPE_BEGIN]]missing_justification[[REVIEW_REASON_TYPE_END]]\n"
-                "[[CLAIM_REVIEWS_BEGIN]]\n"
-                "c1 | passed | first local identity is established\n"
-                "c2 | incomplete | optimality argument is still missing\n"
-                "[[CLAIM_REVIEWS_END]]"
-            ),
-            finish_reason="stop",
-        )
+        raise AssertionError("deterministic result admission must not call a reviewer")
 
     def openai_adversarial_checker_agent(self, prompt, **kwargs):
-        del prompt, kwargs
-        return ModelResponse(
-            content="[[REVIEW_STATUS_BEGIN]]no_flaw[[REVIEW_STATUS_END]]",
-            finish_reason="stop",
-        )
+        raise AssertionError("deterministic result admission must not call a reviewer")
 
 
 def _state() -> dict:
@@ -97,13 +81,16 @@ def _state() -> dict:
     return {"problem": solve_state["problem"], "solve_state": solve_state}
 
 
-def test_partial_claim_review_commits_only_the_verified_claim() -> None:
+def test_deterministic_gate_admits_all_nonempty_claims_without_reviewers() -> None:
     committed = commit_step_node(None, _state())
     result = verify_step_node(_PanelAgent(), committed)
     solve_state = result["solve_state"]
 
-    assert solve_state["step_verification_status"] == "incomplete"
-    assert list(solve_state["fact_ledger"]) == ["step_1_artifact_1:c1"]
+    assert solve_state["step_verification_status"] == "passed"
+    assert list(solve_state["fact_ledger"]) == [
+        "step_1_artifact_1:c1",
+        "step_1_artifact_1:c2",
+    ]
     fact = solve_state["fact_ledger"]["step_1_artifact_1:c1"]
     assert fact["status"] == "verified"
     assert fact["trust_status"] == "verified"
@@ -111,11 +98,10 @@ def test_partial_claim_review_commits_only_the_verified_claim() -> None:
     claims = solve_state["plan_state"]["artifacts"]["step_1_artifact_1"]["claims"]
     assert {item["claim_id"]: item["status"] for item in claims} == {
         "c1": "verified",
-        "c2": "incomplete",
+        "c2": "verified",
     }
-    assert solve_state["plan_state"]["steps"]["step_1"]["status"] == "pending"
-    assert solve_state["step_failure_counters"]["step_1"]["incomplete_count"] == 1
-    assert solve_state["step_failure_counters"]["step_1"]["route_failure_count"] == 0
+    assert solve_state["plan_state"]["steps"]["step_1"]["status"] == "completed"
+    assert solve_state["step_failure_counters"] == {}
 
 
 def test_working_memory_exposes_trust_status_and_not_global_facts() -> None:

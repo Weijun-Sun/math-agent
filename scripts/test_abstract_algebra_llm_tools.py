@@ -100,7 +100,6 @@ def main() -> int:
                     {"role": "user", "content": case["problem"]},
                 ],
                 tools=dispatcher.openai_tools_for_names([tool_name]),
-                tool_choice="required",
                 max_tokens=1024,
                 temperature=0,
             )

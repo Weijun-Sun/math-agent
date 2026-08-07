@@ -24,8 +24,16 @@ from math_agent.math_tools.tool_catalog import (
 )
 from math_agent.math_tools.tool_manifests import native_tool_for, validate_registry_bindings
 from math_agent.math_tools.basic_common.runtime import run_with_timeout
-from math_agent.mathmcp.code_agent import CodeAgentLLM
-from math_agent.mathmcp.helper_llm import LocalGoalLLM
+from math_agent.mathmcp.code_agent import (
+    CodeAgentLLM,
+    SOLVE_CODE_AGENT_PARAMETER_DESCRIPTIONS,
+    SOLVE_CODE_AGENT_TOOL_DESCRIPTION,
+)
+from math_agent.mathmcp.helper_llm import (
+    LocalGoalLLM,
+    SOLVE_LOCAL_GOAL_PARAMETER_DESCRIPTIONS,
+    SOLVE_LOCAL_GOAL_TOOL_DESCRIPTION,
+)
 
 
 JsonDict = dict[str, Any]
@@ -58,6 +66,7 @@ class ToolExecutionResult:
     evidence: str = ""
     retryable: bool = False
     error_type: str = ""
+    error_code: str = ""
     message: str = ""
     cached: bool = False
     cache_key: str = ""
@@ -73,6 +82,7 @@ class ToolExecutionResult:
             "evidence": self.evidence,
             "retryable": self.retryable,
             "error_type": self.error_type,
+            "error_code": self.error_code,
             "message": self.message,
             "cached": self.cached,
             "cache_key": self.cache_key,
@@ -213,12 +223,10 @@ class MathToolDispatcher:
         # Do not cache failed model-assisted calls. A planner/helper/code
         # agent must be able to make a fresh request after a timeout or an
         # unparsable response; caching that failure would make retry useless.
-        inner_status = (
-            str(normalized_result.get("status") or "").strip().lower()
-            if isinstance(normalized_result, dict)
-            else ""
-        )
-        if spec.reliability != "model_assisted" or inner_status not in {"failed", "uncertain", "blocked"}:
+        # Model-assisted idempotency is scoped by problem/Step/Attempt in the
+        # harness transaction layer. A dispatcher-global cache could leak a
+        # Helper answer across independent solving contexts.
+        if spec.reliability != "model_assisted":
             self._result_cache[cache_key] = deepcopy(execution_result)
         return execution_result
 
@@ -313,10 +321,23 @@ class MathToolDispatcher:
             evidence="",
             retryable=retryable,
             error_type=error_type,
+            error_code=MathToolDispatcher._canonical_error_code(error_type),
             message=message,
             cached=False,
             cache_key=cache_key,
         )
+
+    @staticmethod
+    def _canonical_error_code(error_type: str) -> str:
+        return {
+            "tool_not_allowed": "TOOL_NOT_FOUND",
+            "tool_not_active": "TOOL_NOT_ACTIVE",
+            "tool_is_internal": "ACTION_NOT_ALLOWED",
+            "arguments_must_be_object": "INVALID_ARGUMENTS",
+            "arguments_must_be_json_serializable": "INVALID_ARGUMENTS",
+            "invalid_arguments": "INVALID_ARGUMENTS",
+            "tool_failed_or_timed_out": "TOOL_EXECUTION_FAILED",
+        }.get(str(error_type or "").strip().lower(), "TOOL_EXECUTION_FAILED")
 
     def _select_tools(self, hints: list[str], limit: int) -> list[ToolSpec]:
         hint_text = " ".join(hints).lower()
@@ -693,15 +714,7 @@ class MathToolDispatcher:
             registry["solve_local_goal"] = ToolSpec(
                 name="solve_local_goal",
                 func=helper_llm.solve_local_goal,
-                description=(
-                    "Use an independent math helper to solve one bounded, self-contained "
-                    "local subproblem. The helper has exactly two internal tools: it may "
-                    "call solve_code_agent for all numerical work, then call "
-                    "submit_local_result; or it may submit a genuinely non-numeric local "
-                    "conclusion directly. Provide only the single goal needed at the "
-                    "current stage. Do not pass the full original problem or ask the "
-                    "helper to solve or submit the entire problem."
-                ),
+                description=SOLVE_LOCAL_GOAL_TOOL_DESCRIPTION,
                 tags=("helper_llm", "local_reasoning", "subproblem", "fallback"),
                 domains=("mathematics",),
                 operations=("local_reasoning",),
@@ -709,34 +722,17 @@ class MathToolDispatcher:
                     "local_goal": {
                         "annotation": "str",
                         "required": True,
-                        "description": (
-                            "The one and only local mathematical goal for the helper. It must be "
-                            "self-contained and state all required expressions, variables, domains, "
-                            "conditions, and the specific task. If any numerical work is needed, "
-                            "the helper must delegate that work to its solve_code_agent tool. Do "
-                            "not copy the full original problem or combine multiple consecutive "
-                            "subproblems."
-                        ),
+                        "description": SOLVE_LOCAL_GOAL_PARAMETER_DESCRIPTIONS["local_goal"],
                     },
                     "context": {
                         "annotation": "str",
                         "required": True,
-                        "description": (
-                            "The minimum local background required to solve the local goal. Include only "
-                            "directly relevant known facts, symbol definitions, or prior results. Never copy "
-                            "the full original problem. If no additional background is needed, write \"none\"."
-                        ),
+                        "description": SOLVE_LOCAL_GOAL_PARAMETER_DESCRIPTIONS["context"],
                     },
                     "expected_output": {
                         "annotation": "str",
                         "required": True,
-                        "description": (
-                            "The exact form and required contents of the local conclusion. For example: "
-                            "\"return the bound and its conditions\", \"return the minimum integer with key "
-                            "justification\", or \"return a lemma that can be used in the next step\". "
-                            "For numeric goals, request the numeric value produced by the code tool. Do "
-                            "not request the final answer to the entire problem."
-                        ),
+                        "description": SOLVE_LOCAL_GOAL_PARAMETER_DESCRIPTIONS["expected_output"],
                     },
                 },
                 output_type="local_mathematical_result",
@@ -748,21 +744,7 @@ class MathToolDispatcher:
             registry["solve_code_agent"] = ToolSpec(
                 name="solve_code_agent",
                 func=code_agent_llm.solve_code_agent,
-                description=(
-                    "Use solve_code_agent only as a narrow numeric execution fallback. "
-                    "The main agent must first reduce the current work to one bounded, "
-                    "self-contained numeric target with all data, formulas, ranges, and "
-                    "conditions supplied. A direct specialized deterministic math tool "
-                    "always has priority; do not use this tool when such a tool matches. "
-                    "Use this tool only for an integer or rational value, finite count or "
-                    "enumeration, dynamic-programming or recurrence value, matrix numeric "
-                    "value, graph count, or deterministic numerical check that Python can "
-                    "actually compute. It writes and executes Python and returns the "
-                    "observed local numeric result. It does not choose a model or method, "
-                    "perform proofs, select theorems, derive symbolic formulas, interpret "
-                    "underspecified goals, reason broadly, or solve the complete original "
-                    "problem."
-                ),
+                description=SOLVE_CODE_AGENT_TOOL_DESCRIPTION,
                 tags=("code_agent", "python", "numeric_computation", "fallback"),
                 domains=("mathematics",),
                 operations=("numeric_computation", "finite_enumeration", "exact_count"),
@@ -770,43 +752,22 @@ class MathToolDispatcher:
                     "local_goal": {
                         "annotation": "str",
                         "required": True,
-                        "description": (
-                            "The one local numeric computation to perform. It must be "
-                            "self-contained and include all variables, ranges, formulas, "
-                            "finite sets, matrices, graph definitions, recurrence data, "
-                            "and boundary conditions needed by Python code. State one "
-                            "numeric target only. Do not pass a proof task, a modelling "
-                            "task, an underspecified request, or the full original problem."
-                        ),
+                        "description": SOLVE_CODE_AGENT_PARAMETER_DESCRIPTIONS["local_goal"],
                     },
                     "context": {
                         "annotation": "str",
                         "required": True,
-                        "description": (
-                            "Minimum local background for the numeric computation. Include "
-                            "only definitions and already accepted facts required to run "
-                            "the computation. Do not ask the code agent to infer missing "
-                            "mathematics. If no extra context is needed, write \"none\"."
-                        ),
+                        "description": SOLVE_CODE_AGENT_PARAMETER_DESCRIPTIONS["context"],
                     },
                     "expected_output": {
                         "annotation": "str",
-                        "required": False,
-                        "description": (
-                            "The exact numeric result format required, such as an integer "
-                            "count, rational expectation, determinant, number of spanning "
-                            "trees, or finite enumeration total. It must describe one "
-                            "local result, not the final answer to the original problem."
-                        ),
+                        "required": True,
+                        "description": SOLVE_CODE_AGENT_PARAMETER_DESCRIPTIONS["expected_output"],
                     },
                     "constraints": {
                         "annotation": "str",
                         "required": False,
-                        "description": (
-                            "Optional computational constraints: exact arithmetic, maximum "
-                            "enumeration size, allowed libraries, timeout expectation, or "
-                            "whether approximate numeric output is acceptable."
-                        ),
+                        "description": SOLVE_CODE_AGENT_PARAMETER_DESCRIPTIONS["constraints"],
                     },
                 },
                 output_type="local_numeric_code_result",

@@ -6,7 +6,12 @@ import re
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.answering import compiler as answer_compiler
-from math_agent.agent_algorithms.openai_math.reasoning import action_parser, control_tools, progress_context
+from math_agent.agent_algorithms.openai_math.reasoning import (
+    action_parser,
+    control_tools,
+    progress_context,
+    tool_transactions,
+)
 from math_agent.mathmcp import protocol as mathmcp_protocol
 from math_agent.schemas.model_response_adapter import ModelResponse
 from .route import select_active_tools
@@ -48,8 +53,15 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     planning_enabled = bool(state_value(state, "planning_enabled", False))
     current_step_id = str(state_value(state, "current_step_id", "") or "").strip()
     staged_reasoning = planning_enabled and bool(current_step_id)
+    max_step_tool_calls = int(getattr(agent.config, "max_step_tool_calls", -1))
+    step_tool_counts = state_value(state, "step_tool_call_counts", {}) or {}
+    current_step_tool_calls = (
+        safe_int(step_tool_counts.get(current_step_id), 0)
+        if isinstance(step_tool_counts, dict) and current_step_id
+        else 0
+    )
     step_tool_limited = staged_reasoning and (
-        bool(state_value(state, "step_tool_budget_exhausted", False))
+        (max_step_tool_calls >= 0 and current_step_tool_calls >= max_step_tool_calls)
         or safe_int(
             (state_value(state, "stagnant_rounds", {}) or {}).get(current_step_id), 0
         ) >= int(getattr(agent.config, "max_stagnant_rounds", 2))
@@ -60,6 +72,12 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     )
     final_submission = integrating and final_submission_ready(state)
     active_tools = [] if (final_submission or step_tool_limited) else _ensure_helper_tool(agent, active_tools)
+    active_tools = tool_transactions.allowed_tools_for_state(
+        active_tools,
+        solve_state,
+        available_tools=agent.tool_dispatcher.available_tool_names(),
+        max_step_tool_calls=max_step_tool_calls,
+    )
     solve_state = merge_solve_state(
         solve_state,
         active_tools=active_tools,
@@ -83,6 +101,13 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             rule_context=rule_context,
             active_tools=active_tools,
         )
+    transaction_context = tool_transactions.unconsumed_transaction_context(solve_state)
+    if transaction_context:
+        llm_context["R_tool_transaction_results"] = transaction_context
+        solve_state = tool_transactions.mark_transactions_consumed(
+            solve_state,
+            [str(item.get("transaction_id") or "") for item in transaction_context],
+        )
     prompt = _build_reason_prompt(
         state={**state, "solve_state": solve_state},
         parsed=parsed,
@@ -96,6 +121,9 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     response: ModelResponse | None = None
     request_error = ""
     math_tools: list[Dict[str, Any]] = []
+    request_kwargs: Dict[str, Any] = {}
+    tools: list[Dict[str, Any]] = []
+    reason_llm: Any = None
     deterministic_request = _deterministic_graph_request(state, active_tools)
     if staged_reasoning:
         control_names = ["submit_step_result"]
@@ -104,7 +132,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     else:
         control_names = []
     try:
-        request_kwargs: Dict[str, Any] = {
+        request_kwargs = {
             "temperature": agent.config.policy_temperature,
             "max_tokens": _max_tokens_for_route(agent, route),
             "thinking_mode": bool(getattr(agent.config, "reason_thinking_mode", False)),
@@ -170,14 +198,126 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         session_id=str(solve_state.get("session_id") or state.get("session_id") or ""),
         active_tools=active_tools,
         available_tools=agent.tool_dispatcher.available_tool_names(),
-        remaining_tool_calls=None,
+        remaining_tool_calls=tool_transactions.remaining_tool_calls_for_state(
+            solve_state,
+            max_step_tool_calls=max_step_tool_calls,
+        ),
         allowed_actions=(
             ({"call_tools"} if math_tools else set())
             | set(control_names)
         ),
+        current_step_id=current_step_id,
     )
+    protocol_repair_attempted = False
+    deterministic_artifact_recovery = False
+    initial_protocol_error: Dict[str, Any] = {}
+    if action_error is not None and not request_error and reason_llm is not None:
+        protocol_repair_attempted = True
+        initial_protocol_error = action_error.to_dict()
+        try:
+            repair_kwargs = dict(request_kwargs)
+            repair_kwargs.update(
+                temperature=0.0,
+                max_tokens=min(512, int(request_kwargs.get("max_tokens", 512) or 512)),
+                thinking_mode=False,
+            )
+            repair_response = reason_llm(
+                _protocol_repair_prompt(
+                    initial_protocol_error,
+                    tools,
+                    raw_response=str(artifact.get("raw_response") or ""),
+                ),
+                **repair_kwargs,
+            )
+            repair_artifact = _parse_model_action(repair_response, route)
+            repaired_request, repaired_error = action_parser.parse_action_request(
+                repair_artifact,
+                session_id=str(solve_state.get("session_id") or state.get("session_id") or ""),
+                active_tools=active_tools,
+                available_tools=agent.tool_dispatcher.available_tool_names(),
+                remaining_tool_calls=tool_transactions.remaining_tool_calls_for_state(
+                    solve_state,
+                    max_step_tool_calls=max_step_tool_calls,
+                ),
+                allowed_actions=(
+                    ({"call_tools"} if math_tools else set())
+                    | set(control_names)
+                ),
+                current_step_id=current_step_id,
+            )
+            if repaired_error is None:
+                response = repair_response
+                artifact = repair_artifact
+                action_request = repaired_request
+                action_error = None
+            else:
+                action_error = repaired_error
+        except Exception as exc:  # Keep the original typed protocol failure.
+            initial_protocol_error.setdefault("details", {})["repair_error"] = (
+                f"{type(exc).__name__}: {exc}"
+            )
+    if action_error is not None and current_step_id and not request_error:
+        solve_state, recovered_step_result = (
+            tool_transactions.recover_step_submission_from_latest_artifact(
+                solve_state,
+                step_id=current_step_id,
+            )
+        )
+        if recovered_step_result:
+            recovered_artifact = {
+                "action": "submit_step_result",
+                "action_explicit": True,
+                "parse_ok": True,
+                "raw_response": "",
+                "tool_calls": [],
+                "conclusions": [],
+                "reroute": None,
+                "step_result": recovered_step_result,
+            }
+            recovered_request, recovered_error = action_parser.parse_action_request(
+                recovered_artifact,
+                session_id=str(solve_state.get("session_id") or state.get("session_id") or ""),
+                active_tools=active_tools,
+                available_tools=agent.tool_dispatcher.available_tool_names(),
+                remaining_tool_calls=tool_transactions.remaining_tool_calls_for_state(
+                    solve_state,
+                    max_step_tool_calls=max_step_tool_calls,
+                ),
+                allowed_actions={"submit_step_result"},
+                current_step_id=current_step_id,
+            )
+            if recovered_error is None:
+                artifact = recovered_artifact
+                action_request = recovered_request
+                action_error = None
+                deterministic_artifact_recovery = True
     action_data = action_request.to_dict()
     protocol_error = action_error.to_dict() if action_error is not None else {}
+    pending_requests = [
+        {
+            "id": call.get("request_id"),
+            "tool_call_id": call.get("request_id"),
+            "tool_name": call.get("tool_name"),
+            "arguments": call.get("arguments"),
+        }
+        for call in action_request.tool_calls
+    ] if not protocol_error else []
+    if pending_requests:
+        solve_state, pending_requests, intent_error = tool_transactions.register_tool_intents(
+            solve_state,
+            pending_requests,
+            problem_id=tool_transactions.problem_id_from_state(state),
+            step_id=current_step_id,
+            attempt_id=tool_transactions.current_attempt_id(solve_state, current_step_id),
+            allowed_tools=active_tools,
+            remaining_tool_calls=tool_transactions.remaining_tool_calls_for_state(
+                solve_state,
+                max_step_tool_calls=max_step_tool_calls,
+            ),
+        )
+        if intent_error:
+            protocol_error = intent_error
+            pending_requests = []
     action_failure_streak = (
         safe_int(state_value(state, "action_failure_streak", 0), 0) + 1
         if protocol_error and not request_error
@@ -199,14 +339,6 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         }
     else:
         policy_action = action_request.action if not protocol_error else "stop"
-    pending_requests = [
-        {
-            "id": call.get("request_id"),
-            "tool_name": call.get("tool_name"),
-            "arguments": call.get("arguments"),
-        }
-        for call in action_request.tool_calls
-    ] if not protocol_error else []
     compiler_artifact, _ = answer_compiler.compile_answer(artifact, route, parsed)
     candidate = _candidate_from_artifact(
         artifact,
@@ -266,6 +398,9 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                     "tool_call_count": len(action_data.get("tool_calls", []) or []),
                     "conclusion_count": len(action_data.get("conclusions", []) or []),
                     "error_code": protocol_error.get("error_code", ""),
+                    "protocol_repair_attempted": protocol_repair_attempted,
+                    "deterministic_artifact_recovery": deterministic_artifact_recovery,
+                    "initial_protocol_error": initial_protocol_error,
                     "model": model_response_trace(response),
                     "context": progress_context.diagnostics(reasoning_context),
                     "diagnostics": {
@@ -290,6 +425,13 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
 
     action_error = state_value(state, "action_request_error", {})
     candidates = list(state_value(state, "compiled_candidates", []) or [])
+    has_working_facts = any(
+        isinstance(item, dict)
+        and str(item.get("status") or "").lower() == "working"
+        and bool(item.get("active", True))
+        and str(item.get("statement") or item.get("result") or "").strip()
+        for item in dict(state_value(state, "working_fact_ledger", {}) or {}).values()
+    )
     remaining = dict(state_value(state, "remaining_budget", {}) or {})
     remaining_reroutes = safe_int(remaining.get("reroutes"), 0)
     action = str(state_value(state, "policy_action", "") or "").strip().lower()
@@ -301,6 +443,8 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
     request_failures = safe_int(
         state_value(state, "model_request_failures", 0), 0
     )
+    current_step_id = str(state_value(state, "current_step_id", "") or "").strip()
+    staged_reasoning = bool(state_value(state, "planning_enabled", False)) and bool(current_step_id)
     max_request_failures = safe_int(
         state_value(
             state,
@@ -314,7 +458,11 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
         # route or protocol, not a transient model transport failure.
         return "reason"
     if request_error and request_failures >= max(1, max_request_failures):
+        if has_working_facts:
+            return _answer_destination(agent)
         if (
+            not staged_reasoning
+            and
             bool(agent.config.enable_fallback_reason)
             and safe_int(state_value(state, "fallback_calls_used", 0), 0)
             < safe_int(getattr(agent.config, "max_fallback_calls", 1), 1)
@@ -325,8 +473,6 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
         state_value(state, "max_reasoning_rounds", getattr(agent.config, "max_reasoning_rounds", 15)),
         getattr(agent.config, "max_reasoning_rounds", 15),
     )
-    current_step_id = str(state_value(state, "current_step_id", "") or "").strip()
-    staged_reasoning = bool(state_value(state, "planning_enabled", False)) and bool(current_step_id)
     step_rounds = state_value(state, "step_reasoning_rounds", {}) or {}
     used_rounds = safe_int(
         step_rounds.get(current_step_id), 0
@@ -342,9 +488,11 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
         (max_rounds > 0 and used_rounds >= max_rounds)
         or (total_limit > 0 and total_used >= total_limit)
     ) and not progress_action:
-        if candidates:
+        if candidates or has_working_facts:
             return _answer_destination(agent)
         if (
+            not staged_reasoning
+            and
             bool(agent.config.enable_fallback_reason)
             and safe_int(state_value(state, "fallback_calls_used", 0), 0)
             < safe_int(getattr(agent.config, "max_fallback_calls", 1), 1)
@@ -353,28 +501,13 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
         return "finalize"
 
     if action_error:
-        # A request for a tool after the step budget is exhausted is a
-        # controller/protocol error, not a mathematical failure. Do not let
-        # it consume the replan gate.
-        if bool(state_value(state, "step_tool_budget_exhausted", False)):
-            return "recover"
         if _protocol_failure_exhausted(
             action_error,
             safe_int(state_value(state, "action_failure_streak", 0), 0),
         ):
-            if (
-                bool(getattr(agent.config, "enable_fallback_reason", True))
-                and safe_int(state_value(state, "fallback_calls_used", 0), 0)
-                < safe_int(getattr(agent.config, "max_fallback_calls", 1), 1)
-            ):
-                return "fallback_reason"
-            return "finalize"
-        if (
-            safe_int(state_value(state, "action_failure_streak", 0), 0) >= 2
-            and bool(state_value(state, "planning_enabled", False))
-            and bool(str(state_value(state, "current_step_id", "") or "").strip())
-        ):
-            return "plan"
+            # Runtime protocol failures stop at the active graph frontier.
+            # They may not invoke an unverified whole-problem fallback.
+            return _answer_destination(agent) if has_working_facts else "finalize"
         error_code = str(action_error.get("error_code") or "")
         if error_code == "TOOL_NOT_ACTIVE" and remaining_reroutes > 0:
             return "reroute"
@@ -407,8 +540,6 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
 def _answer_destination(agent: Any) -> str:
     if bool(agent.config.enable_answer_formatter):
         return "format_answer"
-    if bool(agent.config.enable_verifier):
-        return "verify"
     return "finalize"
 
 
@@ -418,7 +549,36 @@ def _protocol_failure_exhausted(action_error: Any, failure_streak: int) -> bool:
     return (
         safe_int(failure_streak, 0) >= 2
         and str(action_error.get("error_code") or "").strip()
-        in {"PROTOCOL_PARSE_ERROR", "INVALID_ACTION", "INVALID_ARGUMENTS"}
+        in {
+            "PROTOCOL_PARSE_ERROR",
+            "SCHEMA_VALIDATION_FAILED",
+            "INVALID_ACTION",
+            "ACTION_NOT_ALLOWED",
+            "INVALID_ARGUMENTS",
+            "TOOL_EVIDENCE_INVALID",
+            "DEPENDENCY_INVALID",
+            "BUDGET_EXHAUSTED",
+        }
+    )
+
+
+def _protocol_repair_prompt(
+    error: Dict[str, Any],
+    tools: list[Dict[str, Any]],
+    *,
+    raw_response: str,
+) -> str:
+    names = [
+        str(item.get("function", {}).get("name") or "")
+        for item in tools
+        if isinstance(item, dict)
+    ]
+    return (
+        "Protocol repair only. Return exactly one native function call and no prose. "
+        f"Allowed function names: {names}. "
+        f"Validation error: {json.dumps(error, ensure_ascii=False, default=str)}. "
+        "Repair the intended call without adding mathematical claims. "
+        f"Truncated prior response: {str(raw_response or '')[:2000]}"
     )
 
 
@@ -473,32 +633,38 @@ def _build_reason_prompt(
         instruction = "整合所有已完成步骤和它们的产物，形成并提交原题的完整最终答案。"
     else:
         instruction = "根据下面的当前求解状态推进当前最关键的未完成目标。"
-    math_tools_available = any(
+    helper_available = "solve_local_goal" in active_tools
+    deterministic_tools_available = any(
         str(name).strip() and str(name).strip() != "solve_local_goal"
         for name in active_tools
     )
     no_math_tool_instruction = (
         "This turn has no usable math tool. Do not request tools; submit the current step result directly. "
-        if staged_reasoning and not math_tools_available
+        if staged_reasoning and not active_tools
         else ""
     )
+    tool_instruction = ""
+    if deterministic_tools_available:
+        tool_instruction += "优先调用本轮直接匹配的确定性工具。"
+    if helper_available:
+        tool_instruction += (
+            "需要局部数学推理或没有直接匹配的确定性工具时，调用本轮已暴露的 "
+            "solve_local_goal；成功的同一结果不要重复调用。"
+        )
     return (
         instruction
         + no_math_tool_instruction
         + (
-            "Context field contract: Q_problem is the original problem and parsed requirements; "
+            "Context field contract: Q_problem contains extracted mathematics metadata, all variables, "
+            "all conditions, and all hard constraints, but never the raw original problem or root demand; "
             "K_known_conditions contains the problem conditions and verified conditions from completed steps; "
             "use only its listed items as premises and do not treat unverified candidates as conditions; "
             "P_current_step is the only subproblem allowed in this turn; "
             "W_working_memory contains intermediate steps already obtained in the current step; reuse these contents in the next turn and do not repeat reasoning or calculations; "
             "R_recent contains only the two most recent tool-progress summaries and identifies the latest update. "
         )
-        + "优先调用本轮直接匹配的确定性工具；"
-        "没有直接匹配的确定性工具，或此前工具失败且无法有效重试时，调用solve_local_goal处理自包含的局部问题。"
-        "读取M_compact.failed_results中的error_type和recommended_action：参数错误时修正参数；工具未激活或不存在时请求重路由；"
-        "tool_failed_or_timed_out时不要原样重复调用，必须把该计算改写成自包含local_goal并调用solve_local_goal。"
-        "M_compact.usable_results中usable=true且result_status=success的助手结论可以直接使用；"
-        "llm_returned仅表示来源于助手，不需要再次调用solve_local_goal验证同一结论。"
+        + tool_instruction
+        + "工具失败时根据本轮返回的 error_code 修正参数或改换当前可用动作，不要原样重复失败请求。"
         "只有当前能力域或工具集合明显错误时才请求重路由；已有充分结论并完成全部要求时才提交答案。"
         "本轮可以调用一个工具，也可以并列调用多个互不依赖的必要工具。\n"
         f"{json.dumps(payload, ensure_ascii=False, default=str)}"
@@ -531,6 +697,14 @@ def _ensure_helper_tool(agent: Any, active_tools: list[str]) -> list[str]:
 
 
 def _parse_model_action(response: ModelResponse, route: Any) -> Dict[str, Any]:
+    if response.was_truncated:
+        artifact = _empty_artifact(
+            route,
+            parse_error="model_response_truncated",
+            raw_response=response.content or "",
+        )
+        artifact["model_response"] = response.to_dict()
+        return artifact
     if response.tool_calls:
         native_control_calls = [
             call for call in response.tool_calls if control_tools.is_control_tool(call.name)

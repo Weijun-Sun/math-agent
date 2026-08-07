@@ -1,4 +1,4 @@
-# OpenAI-Math 证明题工作流：定义证明搜索、工具反馈、预检、独立核验和修复循环。
+# OpenAI-Math 证明题工作流：定义证明搜索、工具反馈、确定性预检和修复循环。
 from __future__ import annotations
 
 from typing import Any
@@ -8,6 +8,7 @@ from langgraph.graph import END, START, StateGraph
 from ..nodes import context as node_context
 from ..nodes import commit_step as node_commit_step
 from ..nodes import execute as node_execute
+from ..nodes import format_answer as node_format_answer
 from ..nodes import integrate as node_integrate
 from ..nodes import plan as node_plan
 from ..nodes import proof_fallback as node_proof_fallback
@@ -15,13 +16,15 @@ from ..nodes import proof_finalize as node_proof_finalize
 from ..nodes import proof_precheck as node_proof_precheck
 from ..nodes import proof_reason as node_proof_reason
 from ..nodes import proof_recover as node_proof_recover
-from ..nodes import proof_verify as node_proof_verify
+from ..nodes import reason as node_reason
+from ..nodes import recover as node_recover
 from ..nodes import select_step as node_select_step
 from ..nodes import verify_complete as node_verify_complete
 from ..nodes import verify_step as node_verify_step
 from ..nodes import route as node_route
 from ..state import OpenAIMathGraphState
 from ..state import normalize_node_result
+from ..planning.step_routing import active_step_route
 
 
 def _logged_node(agent: Any, node_name: str, callback):
@@ -40,15 +43,17 @@ def build_proof_workflow(agent: Any):
     graph.add_node("plan", _logged_node(agent, "plan", node_plan.plan_node))
     graph.add_node("select_step", _logged_node(agent, "select_step", node_select_step.select_step_node))
     graph.add_node("proof_reason", _logged_node(agent, "proof_reason", node_proof_reason.proof_reason_node))
+    graph.add_node("reason", _logged_node(agent, "reason", node_reason.reason_node))
     graph.add_node("execute", _logged_node(agent, "execute", node_execute.execute_node))
     graph.add_node("commit_step", _logged_node(agent, "commit_step", node_commit_step.commit_step_node))
     graph.add_node("verify_step", _logged_node(agent, "verify_step", node_verify_step.verify_step_node))
     graph.add_node("verify_complete", _logged_node(agent, "verify_complete", node_verify_complete.verify_complete_node))
     graph.add_node("integrate", _logged_node(agent, "integrate", node_integrate.integrate_node))
+    graph.add_node("format_answer", _logged_node(agent, "format_answer", node_format_answer.format_answer_node))
     graph.add_node("proof_reroute", _logged_node(agent, "proof_reroute", node_proof_recover.proof_reroute_node))
     graph.add_node("proof_precheck", _logged_node(agent, "proof_precheck", node_proof_precheck.proof_precheck_node))
-    graph.add_node("proof_verify", _logged_node(agent, "proof_verify", node_proof_verify.proof_verify_node))
     graph.add_node("proof_recover", _logged_node(agent, "proof_recover", node_proof_recover.proof_recover_node))
+    graph.add_node("recover", _logged_node(agent, "recover", node_recover.recover_node))
     graph.add_node("proof_fallback", _logged_node(agent, "proof_fallback", node_proof_fallback.proof_fallback_node))
     graph.add_node("proof_finalize", _logged_node(agent, "proof_finalize", node_proof_finalize.proof_finalize_node))
     recover_destination = "proof_recover" if agent.config.enable_recover else "proof_reason"
@@ -70,8 +75,24 @@ def build_proof_workflow(agent: Any):
         _after_select_step,
         {
             "proof_reason": "proof_reason",
+            "reason": "reason",
             "verify_step": "verify_step",
             "verify_complete": "verify_complete",
+            "plan": "plan",
+        },
+    )
+    graph.add_conditional_edges(
+        "reason",
+        lambda state: node_reason.after_reason(agent, state),
+        {
+            "reason": "reason",
+            "execute": "execute",
+            "commit_step": "commit_step",
+            "format_answer": "format_answer",
+            "finalize": "proof_finalize",
+            "reroute": "proof_reroute",
+            "fallback_reason": "proof_fallback",
+            "recover": "recover",
             "plan": "plan",
         },
     )
@@ -86,10 +107,15 @@ def build_proof_workflow(agent: Any):
             "proof_recover": recover_destination,
             "proof_fallback": "proof_fallback",
             "proof_finalize": "proof_finalize",
+            "integrate": "integrate",
             "plan": "plan",
         },
     )
-    graph.add_edge("execute", "proof_reason")
+    graph.add_conditional_edges(
+        "execute",
+        _active_step_reasoner,
+        {"proof_reason": "proof_reason", "reason": "reason"},
+    )
     graph.add_edge("commit_step", "verify_step")
     graph.add_conditional_edges(
         "verify_step",
@@ -113,17 +139,29 @@ def build_proof_workflow(agent: Any):
             "finalize": "proof_finalize",
         },
     )
-    graph.add_edge("integrate", "proof_finalize")
-    graph.add_edge("proof_reroute", "proof_reason")
+    if agent.config.enable_answer_formatter:
+        graph.add_edge("integrate", "format_answer")
+        graph.add_edge("format_answer", "proof_finalize")
+    else:
+        graph.add_edge("integrate", "proof_finalize")
+    graph.add_conditional_edges(
+        "proof_reroute",
+        _active_step_reasoner,
+        {"proof_reason": "proof_reason", "reason": "reason"},
+    )
     graph.add_conditional_edges(
         "proof_precheck",
         lambda state: node_proof_precheck.after_proof_precheck(agent, state),
-        {"proof_verify": "proof_verify", "proof_recover": recover_destination},
+        {"integrate": "integrate", "proof_recover": recover_destination},
     )
     graph.add_conditional_edges(
-        "proof_verify",
-        lambda state: node_proof_verify.after_proof_verify(agent, state),
-        {"proof_finalize": "proof_finalize", "proof_recover": recover_destination},
+        "recover",
+        lambda state: node_recover.after_recover(agent, state),
+        {
+            "reason": "reason",
+            "fallback_reason": "proof_fallback",
+            "finalize": "proof_finalize",
+        },
     )
     graph.add_conditional_edges(
         "proof_recover",
@@ -140,11 +178,11 @@ def build_proof_workflow(agent: Any):
         {
             "proof_precheck": "proof_precheck",
             "proof_reason": "proof_reason",
+            "reason": "reason",
             "plan": "plan",
             "proof_finalize": "proof_finalize",
         },
     )
-    graph.add_edge("integrate", "proof_finalize")
     graph.add_edge("proof_finalize", END)
     return graph.compile()
 
@@ -173,7 +211,15 @@ def _after_select_step(state: OpenAIMathGraphState) -> str:
         return "verify_complete"
     if decision == "replan":
         return "plan"
-    return "proof_reason"
+    return _active_step_reasoner(state)
+
+
+def _active_step_reasoner(state: OpenAIMathGraphState) -> str:
+    solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
+    return active_step_route(
+        solve_state,
+        unknown_reasoner="proof_reason",
+    ).reasoner
 
 
 def _after_proof_fallback(agent: Any, state: OpenAIMathGraphState) -> str:
@@ -188,7 +234,7 @@ def _after_proof_fallback(agent: Any, state: OpenAIMathGraphState) -> str:
             and str(step.get("status") or "").lower() in {"active", "pending", "ready"}
             for step in steps.values()
         ):
-            return "proof_reason"
+            return _active_step_reasoner(state)
     plan = solve_state.get("plan_state", {})
     steps = plan.get("steps", {}) if isinstance(plan, dict) else {}
     if any(
@@ -198,7 +244,7 @@ def _after_proof_fallback(agent: Any, state: OpenAIMathGraphState) -> str:
     ):
         # A full-proof fallback must never bypass the staged proof obligations.
         return "plan"
-    return "proof_precheck" if bool(agent.config.enable_verifier) else "proof_finalize"
+    return "proof_precheck"
 
 
 __all__ = ["build_proof_workflow"]

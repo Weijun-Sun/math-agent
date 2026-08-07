@@ -25,12 +25,12 @@ def integrate_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     plan = plan_state_from_dict(solve_state.get("plan_state"))
     parsed = parsed_problem_from_graph_state(state)
     route = route_from_graph_state(state)
-    verified_artifacts = [
+    admitted_artifacts = [
         artifact
         for artifact in plan.artifacts.values()
-        if str(artifact.status).strip().lower() == "verified"
+        if str(artifact.status).strip().lower() in {"verified", "usable"}
     ]
-    if not verified_artifacts:
+    if not admitted_artifacts:
         failure = {
             "type": "integration_failed",
             "message": "No verified plan artifacts were available for integration.",
@@ -48,7 +48,7 @@ def integrate_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
     conclusions = [
         _artifact_to_conclusion(artifact, index)
-        for index, artifact in enumerate(verified_artifacts, start=1)
+        for index, artifact in enumerate(admitted_artifacts, start=1)
     ]
     compiled_artifact, compiler_event = answer_compiler.compile_from_verified_conclusions(
         problem=state.get("problem", ""),
@@ -84,7 +84,12 @@ def integrate_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     verified_conclusion_map = {
         str(item["conclusion_id"]): item
         for item in conclusions
-        if item.get("conclusion_id")
+        if item.get("conclusion_id") and item.get("status") == "verified"
+    }
+    working_conclusion_map = {
+        str(item["conclusion_id"]): item
+        for item in conclusions
+        if item.get("conclusion_id") and item.get("status") == "working"
     }
     proof_submissions = [
         {
@@ -103,6 +108,7 @@ def integrate_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         planning_decision="integrated",
         replan_requested=False,
         verified_conclusions=verified_conclusion_map,
+        working_conclusions=working_conclusion_map,
         conclusions=verified_conclusion_map,
         compiled_candidates=[candidate],
         policy_candidates=[candidate],
@@ -122,7 +128,12 @@ def integrate_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 "step": "integrate",
                 "event_type": "integration_completed",
                 "content": {
-                    "verified_artifact_count": len(verified_artifacts),
+                    "verified_artifact_count": sum(
+                        1 for item in admitted_artifacts if item.status == "verified"
+                    ),
+                    "working_artifact_count": sum(
+                        1 for item in admitted_artifacts if item.status == "usable"
+                    ),
                     "conclusion_count": len(conclusions),
                     "answer_valid": bool(compiled_artifact.get("answer_valid", False)),
                     "compiler": compiler_event,
@@ -141,6 +152,10 @@ def _artifact_to_conclusion(artifact: Any, index: int) -> Dict[str, Any]:
     role = "computed" if evidence_ids else "inferred"
     if artifact_type == "fact" and not evidence_ids:
         role = "logical"
+    trust_status = (
+        "verified" if str(getattr(artifact, "status", "")).lower() == "verified"
+        else "working"
+    )
     return {
         "conclusion_id": str(getattr(artifact, "artifact_id", "") or f"conclusion_{index}"),
         # Step verifiers commonly use part_id=1 for each independently
@@ -155,7 +170,11 @@ def _artifact_to_conclusion(artifact: Any, index: int) -> Dict[str, Any]:
         "proof": content,
         "tool_ids": evidence_ids,
         "depends_on": deps,
-        "status": "verified",
+        "status": trust_status,
+        "trust_status": trust_status,
+        "verification_strength": (
+            "verified" if trust_status == "verified" else "unverified_working"
+        ),
         "source_step": str(getattr(artifact, "source_step", "") or ""),
         "plan_version": int(getattr(artifact, "plan_version", 0) or 0),
         "answer_formatter_used": False,

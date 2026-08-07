@@ -14,7 +14,13 @@ from math_agent.agent_algorithms.openai_math.reasoning.progress_context import (
     build_planner_context,
 )
 from math_agent.agent_algorithms.openai_math.state import initial_solve_state
-from math_agent.mathmcp.code_agent import CodeAgentLLM
+from math_agent.mathmcp.code_agent import (
+    CODE_INTENT_PROTOCOL_VERSION,
+    CODE_RESULT_PROTOCOL_VERSION,
+    CodeAgentLLM,
+    assemble_code_result,
+    build_code_intent,
+)
 from math_agent.mathmcp.helper_llm import LocalGoalLLM
 
 
@@ -160,6 +166,23 @@ def test_final_answer_formatter_rejects_placeholder_only_output() -> None:
 
     assert parts == {}
     assert error == "placeholder_answer"
+
+
+def test_final_answer_formatter_prompt_requires_complete_solution_preservation() -> None:
+    from math_agent.agent_algorithms.openai_math.answering.final_answer_formatter import build_prompt
+
+    prompt = build_prompt(
+        problem="Prove the bound and determine N.",
+        candidate={
+            "answer": "A derivation followed by N=7.",
+            "policy_artifact": {"conclusions": []},
+        },
+        expected_count=1,
+    )
+
+    assert "完整解答" in prompt
+    assert "关键推导" in prompt
+    assert "不是只抽取最后一个公式" in prompt
 
 
 def test_verified_step_resets_local_context_but_keeps_facts() -> None:
@@ -354,7 +377,7 @@ def _tool_response(name: str, arguments: dict) -> dict:
     }
 
 
-def test_local_proof_goal_does_not_expose_code_agent() -> None:
+def test_pure_local_proof_without_computation_does_not_expose_code_agent() -> None:
     class _Client:
         def __init__(self) -> None:
             self.tool_names: list[list[str]] = []
@@ -382,6 +405,45 @@ def test_local_proof_goal_does_not_expose_code_agent() -> None:
 
     assert result["status"] == "success"
     assert client.tool_names == [["submit_local_result"]]
+
+
+def test_local_proof_with_bounded_computation_exposes_code_agent() -> None:
+    class _Client:
+        def __init__(self) -> None:
+            self.tool_names: list[list[str]] = []
+
+        def chat(self, **kwargs):
+            self.tool_names.append(
+                [tool["function"]["name"] for tool in kwargs.get("tools", [])]
+            )
+            return _tool_response(
+                "submit_local_result",
+                {
+                    "result": (
+                        "The finite base cases were checked; the remaining symbolic "
+                        "induction argument is included in this local proof."
+                    ),
+                    "status": "success",
+                },
+            )
+
+    client = _Client()
+    helper = LocalGoalLLM(
+        client,
+        code_agent_llm=SimpleNamespace(solve_code_agent=lambda **kwargs: kwargs),
+    )
+
+    result = helper.solve_local_goal(
+        local_goal=(
+            "Prove the recurrence claim, using finite enumeration for the base "
+            "cases n=1,...,20 before the induction step."
+        ),
+        context="The recurrence and induction hypothesis are supplied.",
+        expected_output="a proof with exact computed base-case evidence",
+    )
+
+    assert result["status"] == "success"
+    assert client.tool_names == [["solve_code_agent", "submit_local_result"]]
 
 
 def test_code_agent_starts_each_call_without_stale_private_context() -> None:
@@ -422,9 +484,48 @@ def test_code_agent_starts_each_call_without_stale_private_context() -> None:
     )
 
     assert result["status"] == "success"
+    assert result["protocol_version"] == CODE_RESULT_PROTOCOL_VERSION
+    assert result["code_intent"]["protocol_version"] == CODE_INTENT_PROTOCOL_VERSION
+    assert result["purpose"] == "Compute the integer value of 3+4."
+    assert result["result_source"] == "submitted_result"
     assert "STALE PRIOR FAILED MODEL" not in client.seen_message_texts[0]
     assert code_agent.conversation_messages == []
     assert len(code_agent.calls) == 1
+
+
+def test_code_intent_and_result_are_assembled_by_the_harness() -> None:
+    intent = build_code_intent(
+        local_goal="Count the even integers in 1 through 10.",
+        context="The interval is inclusive.",
+        expected_output="one integer count",
+        constraints="exact arithmetic",
+        request_id="request_7",
+    )
+    result = assemble_code_result(
+        intent,
+        {
+            "status": "success",
+            "stdout": '{"result": 5}\n',
+            "stderr": "",
+            "returncode": 0,
+            "code": "print('{\"result\": 5}')",
+        },
+        {
+            "status": "success",
+            "result": "There are five values.",
+            "method": "finite_enumeration",
+            "code_summary": "Counted the valid integers.",
+        },
+    )
+
+    assert intent["protocol_version"] == CODE_INTENT_PROTOCOL_VERSION
+    assert intent["purpose"] == intent["local_goal"]
+    assert intent["stop_condition"]
+    assert result["protocol_version"] == CODE_RESULT_PROTOCOL_VERSION
+    assert result["intent_id"] == intent["intent_id"]
+    assert result["result"] == "5"
+    assert result["result_source"] == "python_stdout"
+    assert result["warning_code"] == "CODE_RESULT_ASSEMBLED_FROM_STDOUT"
 
 
 def test_submitting_step_flushes_tool_agents_before_verification() -> None:
@@ -560,9 +661,12 @@ def test_llm_context_projects_verified_facts_but_not_candidate_artifacts() -> No
 
     assert executor["K_known_conditions"]["items"] == [
         {
-            "condition_id": "K1",
-            "statement": "I=7",
-            "assumptions": ["Original problem conditions"],
+                "condition_id": "K1",
+                "statement": "I=7",
+                "trust_status": "verified",
+                "verification_strength": "deterministic_nonempty",
+                "usable_as_premise": True,
+                "assumptions": ["Original problem conditions"],
             "scope": {
                 "quantifier": "for every case satisfying the stated conditions",
                 "conditions": [],

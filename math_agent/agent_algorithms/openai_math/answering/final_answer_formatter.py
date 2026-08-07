@@ -72,9 +72,14 @@ def build_prompt(
         )
         part_instruction = "多问题必须按照 PART_n 标记逐个填写，不能遗漏、合并或交换小问。"
     return (
-        "你是最终答案整理器，不负责重新解题、纠错或补充推导。\n"
-        "请从已经完成的求解结果中原样找出最终答案，保留公式、区间、条件和小问顺序。\n"
-        "不要输出解释、标题、置信度、验证意见或新的计算过程。\n\n"
+        "The final planned Step must already contain the mathematical answer. "
+        "Only reorganize and format the supplied artifacts; never infer, solve, "
+        "or fill in missing mathematics.\n"
+        "你是最终答案整理器，不负责重新解题、纠错或引入新的数学事实。\n"
+        "请把已经完成的求解结果整理成可直接提交的完整解答，而不是只抽取最后一个公式。\n"
+        "必须保留回答原题所需的关键推导、证明主链、构造及其条件验证、边界情况和最终结论；"
+        "可以删除重复尝试、失败草稿、工具协议文字和无关诊断。\n"
+        "不要输出置信度、审查意见或候选状态，也不要补写来源中不存在的论证。\n\n"
         f"原题：\n{problem}\n\n"
         f"当前编排答案：\n{current_answer}\n\n"
         f"结构化结论：\n{json.dumps(conclusions, ensure_ascii=False, default=str)}\n\n"
