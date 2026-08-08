@@ -4,34 +4,15 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from math_agent.schemas.model_response_adapter import ModelResponse
+from math_agent.schemas.model_response_adapter import (
+    ModelResponse,
+    safe_assistant_history_message,
+)
 
 
 def assistant_message(response: ModelResponse) -> dict[str, Any]:
     content_limit = 600 if response.tool_calls else 1600
-    message: dict[str, Any] = {
-        "role": "assistant",
-        "content": _clip_text(response.content, content_limit),
-    }
-    # Never persist malformed native arguments. Providers commonly reject a
-    # later request if an invalid assistant tool call is replayed verbatim.
-    # The protocol error is recorded in SolveState/event_log; history keeps a
-    # safe assistant observation instead.
-    if response.tool_calls and not any(
-        call.argument_parse_error is not None for call in response.tool_calls
-    ):
-        message["tool_calls"] = [
-            {
-                "id": call.call_id,
-                "type": call.tool_type or "function",
-                "function": {
-                    "name": call.name,
-                    "arguments": call.raw_arguments or json.dumps(call.parsed_arguments, ensure_ascii=False),
-                },
-            }
-            for call in response.tool_calls
-        ]
-    return message
+    return safe_assistant_history_message(response, content_limit=content_limit)
 
 
 def append_turn(

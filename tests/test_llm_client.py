@@ -3,7 +3,9 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import llm_client
-from llm_client import DEFAULT_MODEL, InternChatClient
+import pytest
+
+from llm_client import ClassifiedRequestError, DEFAULT_MODEL, InternChatClient
 
 
 def test_client_defaults_to_latest_397b_model(monkeypatch) -> None:
@@ -63,3 +65,29 @@ def test_client_honors_intern_model_environment_field(monkeypatch) -> None:
     client = InternChatClient(timeout=1, max_retries=0)
 
     assert client.model == "intern-s2-preview"
+
+
+def test_provider_tool_argument_protocol_error_is_not_retried(monkeypatch) -> None:
+    monkeypatch.setenv("INTERN_API_KEY", "test-key")
+    client = InternChatClient(timeout=1, max_retries=4)
+
+    class _RejectingTransport:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def post(self, path, *, cast_to, body):
+            self.calls += 1
+            raise RuntimeError(
+                "Error code: 400 code=-20133 "
+                "messages.tool_calls.function.arguments must be strict JSON"
+            )
+
+    transport = _RejectingTransport()
+    client.client = transport
+
+    with pytest.raises(ClassifiedRequestError) as captured:
+        client.chat([{"role": "user", "content": "hello"}])
+
+    assert captured.value.error_category == "protocol_error"
+    assert captured.value.retryable is False
+    assert transport.calls == 1

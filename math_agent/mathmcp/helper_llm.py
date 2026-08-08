@@ -9,7 +9,10 @@ from typing import Any
 
 from math_agent.request_contract import build_chat_request, request_summary
 from math_agent.mathmcp.code_agent import CodeAgentLLM, solve_code_agent_tool_schema
-from math_agent.schemas.model_response_adapter import normalize_model_response
+from math_agent.schemas.model_response_adapter import (
+    normalize_model_response,
+    safe_assistant_history_message,
+)
 
 
 SOLVE_LOCAL_GOAL_TOOL_DESCRIPTION = (
@@ -276,6 +279,19 @@ class LocalGoalLLM:
             response = self.client.chat(**request)
             normalized = normalize_model_response(response)
             self.conversation_messages = list(messages)
+            if normalized.was_truncated:
+                messages.append(_assistant_message(normalized))
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            "The previous native tool call was truncated and discarded. "
+                            "Call exactly one available tool with shorter, complete "
+                            "strict-JSON arguments."
+                        ),
+                    }
+                )
+                continue
             if len(normalized.tool_calls) != 1:
                 messages.append(_assistant_message(normalized))
                 messages.append(
@@ -365,25 +381,7 @@ class LocalGoalLLM:
 
 
 def _assistant_message(response: Any) -> dict[str, Any]:
-    normalized = normalize_model_response(response)
-    message: dict[str, Any] = {
-        "role": "assistant",
-        "content": str(normalized.content or "")[:1200],
-    }
-    if normalized.tool_calls:
-        message["tool_calls"] = [
-            {
-                "id": call.call_id,
-                "type": call.tool_type or "function",
-                "function": {
-                    "name": call.name,
-                    "arguments": call.raw_arguments
-                    or json.dumps(call.parsed_arguments, ensure_ascii=False),
-                },
-            }
-            for call in normalized.tool_calls
-        ]
-    return message
+    return safe_assistant_history_message(response, content_limit=1200)
 
 
 __all__ = [

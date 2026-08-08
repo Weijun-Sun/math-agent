@@ -58,7 +58,18 @@ def classify_error(exc: Exception) -> str:
         return "rate_limit"
     if any(token in text for token in ("timeout", "timed out", "read timed out")):
         return "timeout"
-    if any(token in text for token in ("protocol", "invalid response", "malformed")):
+    if any(
+        token in text
+        for token in (
+            "-20133",
+            "tool_calls.function.arguments",
+            "function.arguments",
+            "strict json",
+            "protocol",
+            "invalid response",
+            "malformed",
+        )
+    ):
         return "protocol_error"
     return "transport_error"
 

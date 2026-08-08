@@ -152,3 +152,29 @@ def test_validate_chat_request_rejects_unknown_fields_including_tool_choice():
             "stream": False,
         }
     )
+
+
+def test_validate_chat_request_rejects_malformed_historical_tool_arguments():
+    request = {
+        "messages": [
+            {"role": "user", "content": "run code"},
+            {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                    {
+                        "id": "bad-call",
+                        "type": "function",
+                        "function": {
+                            "name": "run_python_code",
+                            "arguments": '{"code": "print(1)',
+                        },
+                    }
+                ],
+            },
+        ],
+        "stream": False,
+    }
+
+    with pytest.raises(ValueError, match="function.arguments must be strict JSON"):
+        validate_chat_request(request)

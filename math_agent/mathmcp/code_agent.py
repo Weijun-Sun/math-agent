@@ -13,7 +13,11 @@ from pathlib import Path
 from typing import Any
 
 from math_agent.request_contract import build_chat_request, request_summary
-from math_agent.schemas.model_response_adapter import ModelResponse, normalize_model_response
+from math_agent.schemas.model_response_adapter import (
+    ModelResponse,
+    normalize_model_response,
+    safe_assistant_history_message,
+)
 
 
 CODE_INTENT_PROTOCOL_VERSION = "code_intent.v1"
@@ -27,7 +31,10 @@ SOLVE_CODE_AGENT_TOOL_DESCRIPTION = (
     "enumeration, combinatorial counting, recurrences and DP, subset/state-space search, "
     "graph paths/connectivity/matching/flow/coloring, finite games, Markov computations, "
     "matrix and polynomial calculations, numerical roots/integration/optimization, "
-    "counterexample search, and small-case verification. These examples are not exhaustive. "
+    "counterexample search, and small-case verification. Suitable algorithms include "
+    "itertools enumeration, Dijkstra, Bellman-Ford, Tarjan, Hopcroft-Karp, Dinic, "
+    "Hierholzer, Kirchhoff, Kruskal, SG functions, matrix exponentiation, generating "
+    "functions, branch-and-bound, and Monte Carlo. These examples are not exhaustive. "
     "The task may return a number, decision, finite witness, or explicit construction. Use a "
     "specialized deterministic tool when one directly matches. Do not delegate proofs, "
     "planning, mathematical modelling, or multiple tasks."
@@ -73,6 +80,17 @@ Common suitable tasks include, but are not limited to:
 - finite games, reachability, termination-state exploration, exact Markov or
   probability computations, counterexample search, small-case verification,
   and small-n extremal exploration.
+
+Common algorithm choices include, but are not limited to:
+- itertools/product/permutations/combinations, exhaustive search, backtracking,
+  subset DP, bitmask DP, branch-and-bound, and constraint search;
+- BFS, DFS, Dijkstra, Bellman-Ford, Tarjan, topological sorting, Hopcroft-Karp,
+  Dinic or Edmonds-Karp, Hierholzer, Kruskal, and Kirchhoff's matrix-tree method;
+- Sprague-Grundy (SG) functions, recurrence DP, matrix exponentiation,
+  inclusion-exclusion, generating functions, and exact rational computation;
+- deterministic small-case checks and counterexample searches, plus Monte Carlo
+  only when approximation is explicitly requested and its seed, sample count,
+  uncertainty, and error estimate are reported.
 
 This list is representative, not a capability whitelist. Other tasks are
 suitable whenever they are bounded, self-contained, executable in the allowed
@@ -263,7 +281,7 @@ class CodeAgentLLM:
         self,
         client: Any,
         *,
-        max_tokens: int = 2048,
+        max_tokens: int = 10000,
         temperature: float = 0.0,
         code_timeout: float = 8.0,
         max_iterations: int = 3,
@@ -356,6 +374,19 @@ class CodeAgentLLM:
                 "request": request_meta,
             }
             call_record["turns"].append(turn_record)
+            if normalized.was_truncated:
+                turn_record["error"] = "model response truncated"
+                messages.append(_assistant_message(normalized))
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            f"The previous call was truncated and discarded. Call {forced_tool} "
+                            "again with shorter, complete strict-JSON arguments."
+                        ),
+                    }
+                )
+                continue
             if len(normalized.tool_calls) != 1:
                 turn_record["error"] = "expected exactly one tool call"
                 messages.append(_assistant_message(normalized))
@@ -668,24 +699,7 @@ def _result_is_supported_by_stdout(result: str, stdout: str) -> bool:
 
 
 def _assistant_message(response: ModelResponse) -> dict[str, Any]:
-    message: dict[str, Any] = {
-        "role": "assistant",
-        "content": str(response.content or "")[:1200],
-    }
-    if response.tool_calls:
-        message["tool_calls"] = [
-            {
-                "id": call.call_id,
-                "type": call.tool_type or "function",
-                "function": {
-                    "name": call.name,
-                    "arguments": call.raw_arguments
-                    or json.dumps(call.parsed_arguments, ensure_ascii=False),
-                },
-            }
-            for call in response.tool_calls
-        ]
-    return message
+    return safe_assistant_history_message(response, content_limit=1200)
 
 
 def _trim_messages(
