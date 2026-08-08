@@ -1,0 +1,24 @@
+{
+  "root": "mathematics",
+  "nodes": [
+    {"id": "general", "parent": "mathematics"},
+    {"id": "abstract-algebra", "parent": "mathematics"},
+    {"id": "advanced-algebra", "parent": "mathematics"},
+    {"id": "advanced-mathematics-topics", "parent": "mathematics"},
+    {"id": "complex-analysis", "parent": "mathematics"},
+    {"id": "differential-geometry", "parent": "mathematics"},
+    {"id": "discrete-mathematics", "parent": "mathematics"},
+    {"id": "functional-analysis", "parent": "mathematics"},
+    {"id": "linear-regression", "parent": "mathematics"},
+    {"id": "mathematical-analysis", "parent": "mathematics"},
+    {"id": "measure-integration", "parent": "mathematics"},
+    {"id": "numerical-analysis", "parent": "mathematics"},
+    {"id": "operations-research", "parent": "mathematics"},
+    {"id": "ordinary-differential-equations", "parent": "mathematics"},
+    {"id": "partial-differential-equations", "parent": "mathematics"},
+    {"id": "probability-theory", "parent": "mathematics"},
+    {"id": "statistical-inference", "parent": "mathematics"},
+    {"id": "stochastic-processes", "parent": "mathematics"},
+    {"id": "topology", "parent": "mathematics"}
+  ]
+}

@@ -1,0 +1,274 @@
+{
+  "name": "advanced_mathematics_topics",
+  "version": "1.1.0",
+  "description": "Solve advanced or cross-disciplinary mathematics problems that do not fit the other 17 competition categories, including convex analysis, variational calculus, nonsmooth optimization, distributions, Sobolev methods, dynamical systems, olympiad Euclidean geometry, adversarial game strategies, and advanced structural arguments. Use only after ruling out a more specific competition Skill and explicitly state the adopted definitions and theorem assumptions.",
+  "subject": "general",
+  "subject_aliases": [
+    "optimization",
+    "inequality",
+    "geometry",
+    "number_theory"
+  ],
+  "competition_categories": [
+    "非基础及进阶课程"
+  ],
+  "activation_level": "competition_category",
+  "subfields": [
+    "advanced_mathematics_topics",
+    "olympiad_euclidean_geometry",
+    "olympiad_game_strategy"
+  ],
+  "tags": [
+    "进阶数学",
+    "convex-analysis",
+    "variational",
+    "nonsmooth",
+    "Sobolev",
+    "distribution",
+    "dynamical-systems",
+    "cross-domain",
+    "olympiad",
+    "euclidean-geometry",
+    "game-strategy"
+  ],
+  "decision_protocol": [
+    "忠实抄录对象、定义域、参数范围、初始或边界条件、目标和答案类型，不补造题设。",
+    "用定义而不是孤立关键词判断主板块；若问题跨域，按决定最终结论的数学结构选主 Skill。",
+    "把目标改写为标准对象或标准方程，并先列出候选方法所需的全部假设。",
+    "非平凡证明先建立2至7个节点的最小引理依赖图并分离战略规划与逐引理核验；每个节点使用唯一 conclusion_id，depends_on 只引用先前节点，final 必须闭合原题。",
+    "选择信息损失最少、验证路径最短的方法；解析推导优先，数值与工具计算作为可复算证据。",
+    "分步推导并记录分支条件、等号条件、唯一性条件以及任何除法、换序、极限交换的合法性。",
+    "至少使用两种独立检查：定义回代、边界/初值、小规模特例、量纲/符号、结构不变量或第二种算法。",
+    "先给可判分的最终结论，再给必要推导；证明题保留关键方向，构造题验证全部约束。"
+  ],
+  "topic_router": [
+    {
+      "topic": "domain-triage",
+      "signals": "unfamiliar structure、advanced topic、multiple conventions",
+      "primary_methods": "列出对象/公理/目标→匹配最近标准理论→声明采用的定义与符号→再推理",
+      "required_conditions": "确认题目未落入其余17类；定义歧义必须条件化"
+    },
+    {
+      "topic": "convex-analysis",
+      "signals": "proper convex、lower semicontinuous、subgradient、conjugate、epigraph",
+      "primary_methods": "检查真凸/下半连续→用上图与次梯度→Fenchel共轭/双共轭",
+      "required_conditions": "扩展实值约定；相对内部与内部区分；次梯度点在有效域"
+    },
+    {
+      "topic": "duality-kkt",
+      "signals": "Lagrangian、dual problem、KKT、Slater、strong duality",
+      "primary_methods": "写原问题与Lagrangian→求对偶函数→核对约束资格→KKT→验证全局性",
+      "required_conditions": "凸性与Slater等条件决定KKT充分性和强对偶；非凸时通常仅必要"
+    },
+    {
+      "topic": "variational",
+      "signals": "functional、first variation、Euler-Lagrange、natural boundary",
+      "primary_methods": "取允许扰动→算一阶变分→积分分部→基本引理→边界/横截条件",
+      "required_conditions": "函数空间、端点是否固定、正则性和允许扰动明确"
+    },
+    {
+      "topic": "nonsmooth",
+      "signals": "subdifferential、proximal、normal cone、Clarke、L1",
+      "primary_methods": "识别凸/非凸次微分→写0∈∂f+N_C最优条件→用prox/对偶",
+      "required_conditions": "所用次微分定义明确；和法则需连续性/相对内部资格"
+    },
+    {
+      "topic": "distributions-sobolev",
+      "signals": "distribution、test function、weak derivative、Sobolev embedding",
+      "primary_methods": "对测试函数定义作用→分部积分移导数→识别弱导数→用嵌入/紧性",
+      "required_conditions": "测试函数空间、开集、p和维数决定嵌入；边界迹需域正则"
+    },
+    {
+      "topic": "dynamical-systems",
+      "signals": "flow、invariant manifold、bifurcation、chaos、Lyapunov exponent",
+      "primary_methods": "求不动点/周期轨→线性化→中心/稳定流形或正规形→参数分岔",
+      "required_conditions": "双曲性、横截性与光滑阶；混沌结论需严格定义"
+    },
+    {
+      "topic": "research-proof",
+      "signals": "prove a novel-looking statement、nonstandard notation、cross-field",
+      "primary_methods": "先做定义展开和极端反例搜索→拆成引理→每步标注来源或自证→独立验证",
+      "required_conditions": "不引用无法核实的定理；必要时给有限条件下结论"
+    },
+    {
+      "topic": "olympiad-euclidean-geometry",
+      "signals": "circumcircle、circumcentre、circumcenter、orthocentre、orthocenter、tangent、外接圆、外心、垂心、相切",
+      "primary_methods": "固定有向角与退化条件→选圆幂/根轴/反演/复数或重心坐标之一→把相切目标改写为角或幂等式→用引理图闭合",
+      "required_conditions": "不得从示意图读取未给出的共线、共圆、顺序或相等关系；每个构造点必须存在且定义唯一"
+    },
+    {
+      "topic": "olympiad-game-strategy",
+      "signals": "two-player game、winning strategy、take turns、双人博弈、获胜策略、临界参数",
+      "primary_methods": "先求小规模必胜/必败态→猜测阈值与配对不变量→分别给先手策略和对手反制→证明策略在每一步均可执行",
+      "required_conditions": "策略必须只依赖当前可见状态，不得预知未来选择；阈值两侧都要证明"
+    }
+  ],
+  "core_invariants": [
+    "先排除可归入其他17类的情况",
+    "所有非常规术语有明确定义",
+    "凸性、闭性、下半连续与适当性分开检查",
+    "KKT各条件和乘子符号齐全",
+    "变分边界项完整",
+    "弱导数符号与测试空间正确",
+    "高级结论能回归有限维/光滑特例",
+    "任何外部定理的假设逐项映射",
+    "引理ID唯一、依赖有向无环、final覆盖原题全部目标"
+  ],
+  "verification_checks": [
+    "逐引理给出 correct/wrong 并给整题 complete/almost/partial/incorrect；只有依赖闭包完整且 final 已验证时才通过",
+    "每个符号有类型，所有引用定理与采用定义相容",
+    "Fenchel-Young不等式、次梯度不等式和共轭回代",
+    "原/对偶可行、互补松弛、原对偶目标相等",
+    "边界项、守恒量、候选极值的二阶变分/凸性",
+    "分段点左右斜率包络，软阈值等prox公式回代",
+    "符号(-1)^k、局部可积性、维数/指数尺度",
+    "相空间维数、谱穿越方向、不变集真不变",
+    "反例、小规模实例、维数/尺度、极限和已知特例",
+    "几何题检查点线圆的存在、退化、角方向和最终相切/共圆条件；博弈题逐步检查策略合法性、终止性与对手任意应对"
+  ],
+  "forbidden_steps": [
+    "不得把“题目难”当作进入本板块的理由。",
+    "不得引用不存在或无法陈述条件的定理。",
+    "不得在非凸问题把KKT当充分条件。",
+    "不得忽略扩展实值函数的+∞与有效域。",
+    "不得用数值现象证明紧性、弱收敛或分岔。",
+    "不得掩盖定义歧义；必须给条件化分支。",
+    "不得从几何示意图读取题设没有给出的关系，也不得给依赖未来对手选择的非因果博弈策略。"
+  ],
+  "answer_contract": [
+    "跟随题目语言作答；中英文混合题默认中文。",
+    "第一段给最终答案；选择题给选项和值，数值题给精确值并按需附近似值。",
+    "每次首次调用定理时说明本题为何满足其关键条件。",
+    "分类讨论必须穷尽且互斥；条件不足时给条件化结论，不臆造缺失信息。",
+    "证明题明确必要性、充分性或双向；反例题同时验证题设与反例破坏的结论。",
+    "JSON 最终字段只放可判分答案，解释与校验放在独立字段，禁止输出 UNKNOWN 或占位语。"
+  ],
+  "reference_routes": {
+    "domain-triage": "references/topic-map.md#domain-triage",
+    "convex-analysis": "references/topic-map.md#convex-analysis",
+    "duality-kkt": "references/topic-map.md#duality-kkt",
+    "variational": "references/topic-map.md#variational",
+    "nonsmooth": "references/topic-map.md#nonsmooth",
+    "distributions-sobolev": "references/topic-map.md#distributions-sobolev",
+    "dynamical-systems": "references/topic-map.md#dynamical-systems",
+    "research-proof": "references/topic-map.md#research-proof",
+    "olympiad-euclidean-geometry": "references/olympiad_proof_methods.md#欧氏几何证明",
+    "olympiad-game-strategy": "references/olympiad_proof_methods.md#双人博弈与临界阈值"
+  },
+  "repository_references": [
+    {
+      "path": "math_agent/skills/cards/advanced_mathematics_topics/SKILL.md",
+      "role": "板块总控流程"
+    },
+    {
+      "path": "math_agent/skills/cards/advanced_mathematics_topics/references/theorem-conditions.md",
+      "role": "定理适用条件和禁区"
+    },
+    {
+      "path": "math_agent/skills/cards/advanced_mathematics_topics/references/verification-and-output.md",
+      "role": "结构校验与输出合同"
+    },
+    {
+      "path": "math_agent/skills/cards/advanced_mathematics_topics/references/olympiad_proof_methods.md",
+      "role": "奥赛欧氏几何与博弈策略的引理图方法卡"
+    },
+    {
+      "path": "math_agent/skills/cards/advanced_mathematics_topics/references/olympiad_evaluation_policy.md",
+      "role": "分层评分、多模态输入与检索防污染策略"
+    },
+    {
+      "path": "data/eval_datasets/olympiad_source_adaptation_manifest.jsonl",
+      "role": "公开奥赛来源的许可、用途与禁止项清单"
+    }
+  ],
+  "upstream_provenance": {
+    "runtime_dependency": false,
+    "sources": [
+      {
+        "title": "Rockafellar, Convex Analysis",
+        "use": "凸共轭、次梯度与对偶"
+      },
+      {
+        "title": "Ekeland & Temam, Convex Analysis and Variational Problems",
+        "use": "变分与进阶优化条件"
+      },
+      {
+        "title": "Brezis, Functional Analysis, Sobolev Spaces and PDEs",
+        "use": "弱导数与Sobolev方法"
+      },
+      {
+        "title": "IMO-Steps",
+        "source_id": "roozbeh-mohit/IMO-Steps",
+        "license": "MIT",
+        "use": "提炼可验证引理、依赖顺序与最终定理闭合结构"
+      },
+      {
+        "title": "FIMO informal proof corpus",
+        "source_id": "liuchengwucn/FIMO:informal",
+        "license": "Apache-2.0",
+        "use": "提炼长证明的局部目标和错误检查模式；不复制题目答案"
+      },
+      {
+        "title": "IMO 2025 official problems and shortlist",
+        "source_id": "imo-official:2025",
+        "use": "欧氏几何与双人博弈路由、题设完整性和证明结构回归"
+      },
+      {
+        "title": "Superhuman Reasoning IMO Bench",
+        "source_id": "google-deepmind/superhuman:imobench",
+        "license": "Apache-2.0 software; CC-BY-4.0 materials",
+        "use": "提炼迭代生成验证修订、分层评分和版本化回归"
+      },
+      {
+        "title": "Tencent IMO-Lemmas",
+        "source_id": "Tencent-IMO/IMO-Lemmas",
+        "license": "Apache-2.0",
+        "use": "提炼战略子目标与形式证明解耦、逐引理验证和局部修复"
+      },
+      {
+        "title": "MathNet",
+        "source_id": "ShadenA/MathNet",
+        "license": "CC-BY-4.0",
+        "use": "提炼多语言多模态输入和结构检索安全门；不作运行时检索"
+      }
+    ]
+  },
+  "intern_s_profile": {
+    "model_family": "Intern-S",
+    "mode": "proof_first",
+    "prompt_profile": "single_active_topic_v1",
+    "prompt_budget_chars": 6500,
+    "max_active_topics": 1,
+    "stage_order": [
+      "theorem_conditions_then_strategic_lemma_plan",
+      "independent_per_lemma_verification",
+      "answer_only_format"
+    ],
+    "tool_protocol": "native_tool_call_or_compact_mathmcp_json",
+    "thinking_policy": {
+      "extract_tool_verify_format": false,
+      "unsupported_proof_or_synthesis": true
+    },
+    "sampling": {
+      "tool_temperature": 0.2,
+      "reasoning_temperature": 0.7,
+      "top_p": 1.0,
+      "top_k": 50,
+      "min_p": 0.0
+    },
+    "recovery": "retain_verified_lemmas_and_retry_only_failed_descendants"
+  },
+  "quality_gates": [
+    "routing: exactly one official competition category and one active topic",
+    "theorem: every invoked theorem has its hypotheses checked in this problem",
+    "boundary: parameters, endpoints, degenerate cases, units, and domains are explicit",
+    "adversarial: search a small case, limiting case, or counterexample before accepting",
+    "independent: recompute with a second method, invariant, substitution, or deterministic tool",
+    "construction: verify every requested property rather than only presenting the object",
+    "proof: cover necessity and sufficiency when the statement is biconditional",
+    "proof_dag: no structured proof is finalizable without a verified final dependency closure",
+    "retrieval: retrieved examples are method hints only and contaminated matches are excluded",
+    "multimodal: missing figures or OCR ambiguity are explicit rather than silently invented",
+    "output: final answer is directly gradable and contains no UNKNOWN placeholder"
+  ]
+}

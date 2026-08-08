@@ -481,25 +481,18 @@ def subject_ids() -> list[str]:
     return [spec.subject for spec in SUBJECT_SPECS]
 
 
+def _discrete_specs() -> tuple[object, ...]:
+    from importlib import import_module
+
+    runtime = import_module("math_agent.skills.discrete-mathematics.runtime")
+    return tuple(runtime._SPECS)
+
+
 def subfield_ids() -> list[str]:
     ids = [spec.subfield for spec in SUBFIELD_SPECS]
-    from math_agent.knowledge.skills.discrete_math import get_spec
+    from math_agent.skills.discrete_math_runtime import get_spec
 
-    for subtype in (
-        "discrete_logic",
-        "discrete_sets_relations",
-        "discrete_number_theory",
-        "combinatorial_counting",
-        "recurrence_generating_functions",
-        "graph_basic",
-        "trees",
-        "matching_flow",
-        "coloring_planarity",
-        "boolean_lattice",
-        "discrete_probability",
-    ):
-        if get_spec(subtype) is not None and subtype not in ids:
-            ids.append(subtype)
+    ids.extend(spec.subtype for spec in (_discrete_specs()) if spec.subtype not in ids and get_spec(spec.subtype) is not None)
     return ids
 
 
@@ -527,25 +520,15 @@ def get_subfield_spec(subfield: str) -> SubfieldSpec | None:
     spec = next((spec for spec in SUBFIELD_SPECS if spec.subfield == subfield), None)
     if spec is not None:
         return spec
-    from math_agent.knowledge.skills.discrete_math import get_spec
+    from math_agent.skills.discrete_math_runtime import get_spec
 
     return get_spec(subfield)
 
 
 def subfields_for_subject(subject: str) -> list[SubfieldSpec]:
     specs = [spec for spec in SUBFIELD_SPECS if spec.subject == subject]
-    from math_agent.knowledge.skills.discrete_math import (
-        DISCRETE_SUBJECTS,
-        get_spec,
-    )
-
-    if subject in DISCRETE_SUBJECTS:
-        specs.extend(
-            get_spec(subfield)
-            for subfield in subfield_ids()
-            if get_spec(subfield) is not None
-            and get_spec(subfield).subject == subject
-        )
+    if subject in {"discrete_math", "combinatorics", "number_theory", "probability_statistics", "abstract_algebra"}:
+        specs.extend(spec for spec in _discrete_specs() if spec.subject == subject)
     return specs
 
 
@@ -558,7 +541,7 @@ def _match_score(pattern: str, text: str) -> int:
 
 
 def classify_subject(text: str) -> str:
-    from math_agent.knowledge.skills.discrete_math import classify, subject_for_subtype
+    from math_agent.skills.discrete_math_runtime import classify, subject_for_subtype
 
     discrete = classify(text)
     if discrete.subtype != "general":
@@ -579,7 +562,7 @@ def classify_subject(text: str) -> str:
 
 
 def classify_subfield(text: str, subject: str | None = None) -> str:
-    from math_agent.knowledge.skills.discrete_math import classify, is_discrete_subject
+    from math_agent.skills.discrete_math_runtime import classify, is_discrete_subject
 
     discrete = classify(text)
     if discrete.subtype != "general" and (subject is None or is_discrete_subject(subject)):
@@ -610,11 +593,6 @@ def normalize_problem_type(value: str) -> str:
 
 
 def normalize_subfield(value: str, subject: str | None = None) -> str:
-    from math_agent.knowledge.skills.discrete_math import get_spec, is_discrete_subject
-
-    discrete_spec = get_spec(value)
-    if discrete_spec is not None and (subject is None or is_discrete_subject(subject)):
-        return discrete_spec.subtype
     text = value.lower()
     candidates = subfields_for_subject(subject) if subject else list(SUBFIELD_SPECS)
     for spec in candidates:
@@ -634,11 +612,6 @@ def methods_for_subject(subject: str) -> list[str]:
 
 
 def methods_for_subfield(subfield: str) -> list[str]:
-    from math_agent.knowledge.skills.discrete_math import get_spec
-
-    discrete_spec = get_spec(subfield)
-    if discrete_spec is not None:
-        return list(discrete_spec.methods)
     spec = get_subfield_spec(subfield)
     return list(spec.methods) if spec else ["direct_reasoning", "algebraic_simplification"]
 
@@ -649,11 +622,6 @@ def tools_for_subject(subject: str) -> list[str]:
 
 
 def tools_for_subfield(subfield: str) -> list[str]:
-    from math_agent.knowledge.skills.discrete_math import get_spec
-
-    discrete_spec = get_spec(subfield)
-    if discrete_spec is not None:
-        return list(discrete_spec.tools)
     spec = get_subfield_spec(subfield)
     return list(spec.tools) if spec else []
 
@@ -664,11 +632,6 @@ def fallback_methods(subject: str) -> list[str]:
 
 
 def fallback_methods_for_subfield(subfield: str) -> list[str]:
-    from math_agent.knowledge.skills.discrete_math import get_spec
-
-    discrete_spec = get_spec(subfield)
-    if discrete_spec is not None:
-        return list(discrete_spec.fallback)
     spec = get_subfield_spec(subfield)
     return list(spec.fallback) if spec else ["direct_reasoning", "case_split"]
 
@@ -679,11 +642,6 @@ def rule_priority_for_subject(subject: str) -> list[str]:
 
 
 def rule_priority_for_subfield(subfield: str) -> list[str]:
-    from math_agent.knowledge.skills.discrete_math import get_spec
-
-    discrete_spec = get_spec(subfield)
-    if discrete_spec is not None:
-        return list(discrete_spec.rule_priority)
     spec = get_subfield_spec(subfield)
     return list(spec.rule_priority) if spec else []
 

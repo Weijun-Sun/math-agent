@@ -104,11 +104,16 @@ class ReasoningAgent:
     def __init__(
         self,
         client: Any,
-        config: AgentConfig | Mapping[str, Any] | None = None,
-        entry_config: _EntryConfig | Mapping[str, Any] | None = None,
-        algorithm: str | None = None,
-        **_: Any,
+        *args: Any,
+        **kwargs: Any,
     ) -> None:
+        # Keep the official ``client, *args, **kwargs`` entry contract while
+        # preserving the project's optional local configuration knobs.
+        config = kwargs.pop("config", args[0] if len(args) > 0 else None)
+        entry_config = kwargs.pop(
+            "entry_config", args[1] if len(args) > 1 else None
+        )
+        algorithm = kwargs.pop("algorithm", args[2] if len(args) > 2 else None)
         self.client = client
         self.config = _as_config(config)
         self.entry_config = self._as_entry_config(entry_config)
@@ -120,7 +125,7 @@ class ReasoningAgent:
         # only delegates to this assembled solver and never reselects one.
         self._solver = _build_solver(self.client, self.config, self.algorithm_spec)
 
-    def solve(self, problem: str, metadata: dict | None = None) -> dict:
+    def solve(self, problem: str, metadata: dict) -> dict:
         runtime_metadata = dict(metadata or {})
         try:
             result = self._solver.solve(problem, runtime_metadata)
