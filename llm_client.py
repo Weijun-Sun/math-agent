@@ -199,21 +199,64 @@ class InternChatClient:
             or os.environ.get("OPENAI_BASE_URL")
             or DEFAULT_BASE_URL
         )
-        resolved_timeout = float(os.environ.get("INTERN_TIMEOUT", timeout))
-        resolved_max_retries = int(os.environ.get("INTERN_MAX_RETRIES", max_retries))
+        resolved_timeout = max(
+            0.1,
+            min(20 * 60, float(os.environ.get("INTERN_TIMEOUT", timeout))),
+        )
+        resolved_max_retries = max(
+            0,
+            min(4, int(os.environ.get("INTERN_MAX_RETRIES", max_retries))),
+        )
 
         self.client = OpenAI(
             api_key=resolved_api_key,
             base_url=resolved_base_url,
             timeout=resolved_timeout,
-            max_retries=resolved_max_retries,
+            # The outer loop below owns the retry count. Disable SDK retries
+            # so max_retries is a real total cap rather than a multiplier.
+            max_retries=0,
         )
-        self.max_retries = max(0, int(resolved_max_retries))
+        self.max_retries = resolved_max_retries
         self.timeout = resolved_timeout
         self.last_request_summary: dict[str, Any] = {}
         self.request_history: list[dict[str, Any]] = []
         self.event_callback = event_callback
         self.request_controller = get_request_controller()
+        self._runtime_guard = threading.local()
+
+    def set_runtime_guard(
+        self,
+        cancel_event: threading.Event | None = None,
+        deadline: float | None = None,
+    ) -> None:
+        """Attach the current problem's cancellation/deadline to this thread."""
+
+        self._runtime_guard.cancel_event = cancel_event
+        self._runtime_guard.deadline = deadline
+
+    def clear_runtime_guard(self) -> None:
+        self._runtime_guard.cancel_event = None
+        self._runtime_guard.deadline = None
+
+    def _remaining_runtime(self) -> float | None:
+        cancel_event = getattr(self._runtime_guard, "cancel_event", None)
+        deadline = getattr(self._runtime_guard, "deadline", None)
+        if cancel_event is not None and cancel_event.is_set():
+            raise ClassifiedRequestError(
+                "timeout",
+                "The current problem was cancelled by its watchdog.",
+                retryable=False,
+            )
+        if deadline is None:
+            return None
+        remaining = float(deadline) - time.monotonic()
+        if remaining <= 0:
+            raise ClassifiedRequestError(
+                "timeout",
+                "The current problem exceeded its runtime deadline.",
+                retryable=False,
+            )
+        return remaining
 
     def chat(
         self,
@@ -252,6 +295,7 @@ class InternChatClient:
             thinking_mode=thinking_mode,
         )
         validate_chat_request(request)
+        self._remaining_runtime()
 
         # ``thinking_mode`` is an Intern-specific top-level request field.
         # Use the SDK's low-level POST method so it is sent directly in the
@@ -270,6 +314,7 @@ class InternChatClient:
         )
         for attempt in range(self.max_retries + 1):
             with self.request_controller.slot():
+                remaining = self._remaining_runtime()
                 cooldown = self.request_controller.wait_for_cooldown()
                 if cooldown:
                     self._emit_event(
@@ -281,8 +326,20 @@ class InternChatClient:
                             **self.request_controller.snapshot(),
                         },
                     )
+                remaining = self._remaining_runtime()
                 try:
-                    response = self.client.post(
+                    request_client = self.client
+                    with_options = getattr(request_client, "with_options", None)
+                    if callable(with_options):
+                        request_client = with_options(
+                            timeout=(
+                                min(self.timeout, remaining)
+                                if remaining is not None
+                                else self.timeout
+                            ),
+                            max_retries=0,
+                        )
+                    response = request_client.post(
                         "/chat/completions",
                         cast_to=ChatCompletion,
                         body=request,
@@ -303,7 +360,11 @@ class InternChatClient:
                     return response
                 except Exception as exc:
                     category = classify_error(exc)
-                    retryable = category in {"rate_limit", "transport_error", "timeout"}
+                    retryable = (
+                        bool(getattr(exc, "retryable"))
+                        if isinstance(exc, ClassifiedRequestError)
+                        else category in {"rate_limit", "transport_error", "timeout"}
+                    )
                     backoff = self.request_controller.record_failure(category, attempt)
                     will_retry = bool(attempt < self.max_retries and retryable)
                     self._emit_event(

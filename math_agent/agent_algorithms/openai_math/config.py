@@ -19,7 +19,8 @@ class AgentConfig:
     # Transport retries are separate from mathematical reasoning rounds.
     # A timeout must not consume the budget needed to use returned evidence.
     max_model_request_failures: int = 2
-    max_replans: int = 10
+    # Counts only rollback plus replacement of the unverified plan suffix.
+    max_replans: int = 8
     # Emergency ceiling for graph execution. Mathematical stopping remains
     # controlled by the state-level budgets and no-progress rules.
     graph_recursion_limit: int = 200
