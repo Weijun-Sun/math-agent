@@ -50,7 +50,19 @@ def result_path(output_dir: Path, item: Dict) -> Path:
 
 ##判断某道题是不是已经处理过了。
 def is_processed(path: Path) -> bool:
-    return path.exists() and path.stat().st_size > 0
+    if not path.exists() or path.stat().st_size <= 0:
+        return False
+    try:
+        with path.open("r", encoding="utf-8") as file:
+            record = json.load(file)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return False
+    if not isinstance(record, dict):
+        return False
+    answer = str(record.get("final_answer") or "").strip().upper()
+    status = str(record.get("status") or "").strip().lower()
+    reason = str(record.get("completion_reason") or "").strip().upper()
+    return bool(answer and answer != "UNKNOWN" and status != "deferred" and reason != "ITEM_TIMEOUT")
 
 
 ##把一道题的运行结果安全地写入 JSON 文件
@@ -257,12 +269,15 @@ async def process_item(
         print(f"[runner] skip idx={item['idx']} because {path} already exists.", flush=True)
         return
 
-    started = time.monotonic()
-    deadline = started + item_timeout_seconds
-    cancel_event = threading.Event()
-    write_event(output_dir, item, "item_started")
-    print(f"[runner] started idx={item['idx']}", flush=True)
     async with semaphore:
+        # Start the item deadline only after this task owns an execution slot.
+        # Tasks are created for the whole batch, so starting the clock before
+        # the semaphore would time out queued items without ever solving them.
+        started = time.monotonic()
+        deadline = started + item_timeout_seconds
+        cancel_event = threading.Event()
+        write_event(output_dir, item, "item_started")
+        print(f"[runner] started idx={item['idx']}", flush=True)
         solve_task = asyncio.create_task(
             asyncio.to_thread(
                 solve_item,
