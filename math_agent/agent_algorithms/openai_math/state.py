@@ -79,7 +79,7 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         metadata.get("max_total_reasoning_rounds"),
         200,
     )
-    max_replans = safe_int(metadata.get("max_replans"), 10)
+    max_replans = max(0, min(8, safe_int(metadata.get("max_replans"), 8)))
     return {
         "protocol_version": mathmcp_protocol.PROTOCOL_VERSION,
         "session_id": session_id or str(metadata.get("session_id") or ""),
