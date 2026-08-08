@@ -42,6 +42,11 @@ class AgentConfig:
     plan_critic_temperature: float = 0.0
     plan_critic_thinking_mode: bool = False
     enable_planning: bool = True
+    # Discovery mode is a structural controller overlay for repeated local
+    # operations with extremal/reachability targets.  It keeps the existing
+    # graph and activates only when the conservative raw-problem gate matches.
+    enable_discovery_mode: bool = True
+    enable_deterministic_discovery_plan: bool = True
     # Early-stage ablation: use a fixed model-assisted capability set instead
     # of spending a model-independent stage on domain/tool routing.
     enable_routing: bool = False

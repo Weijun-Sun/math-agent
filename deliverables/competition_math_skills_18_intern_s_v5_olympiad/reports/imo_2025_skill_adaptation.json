@@ -1,0 +1,146 @@
+{
+  "status": "PASS",
+  "scope": {
+    "official_2025_problem_route_probes": 6,
+    "shortlist_ids": [
+      "C1",
+      "G4",
+      "N7",
+      "N3",
+      "A3",
+      "C8"
+    ],
+    "evaluation_scope": "routing, runtime topic selection, provenance hygiene, proof DAG schema"
+  },
+  "routing": {
+    "correct": 6,
+    "total": 6,
+    "failures": []
+  },
+  "runtime_topic_selection": {
+    "correct": 6,
+    "total": 6,
+    "failures": []
+  },
+  "proof_dependency_contract": {
+    "schema_has_conclusion_id": true,
+    "requires_backward_dependencies": true,
+    "requires_final_closure": true
+  },
+  "provenance": {
+    "runtime_dependency": false,
+    "sources": {
+      "discrete_mathematics": [
+        "离散数学（第4版）",
+        "离散数学及其应用（原书第8版）",
+        "Mathematics for Computer Science",
+        "具体数学：计算机科学基础（第2版）",
+        "大学数学解题法诠释",
+        "FIMO informal proof corpus",
+        "IMO-Steps",
+        "IMO 2025 official problems and shortlist"
+      ],
+      "advanced_mathematics_topics": [
+        "Rockafellar, Convex Analysis",
+        "Ekeland & Temam, Convex Analysis and Variational Problems",
+        "Brezis, Functional Analysis, Sobolev Spaces and PDEs",
+        "IMO-Steps",
+        "FIMO informal proof corpus",
+        "IMO 2025 official problems and shortlist"
+      ]
+    },
+    "failures": []
+  },
+  "details": [
+    {
+      "id": "IMO-2025-P1-ROUTE",
+      "official_shortlist_id": "C1",
+      "subject": "discrete_math",
+      "subfield": "discrete_combinatorial_counting",
+      "competition_category": "离散数学",
+      "loaded_skills": [
+        "discrete_mathematics",
+        "discrete_combinatorial_counting"
+      ],
+      "active_topics": [
+        "discrete_combinatorial_counting",
+        "combinatorial_counting"
+      ]
+    },
+    {
+      "id": "IMO-2025-P2-ROUTE",
+      "official_shortlist_id": "G4",
+      "subject": "geometry",
+      "subfield": "olympiad_euclidean_geometry",
+      "competition_category": "非基础及进阶课程",
+      "loaded_skills": [
+        "advanced_mathematics_topics"
+      ],
+      "active_topics": [
+        "olympiad-euclidean-geometry"
+      ]
+    },
+    {
+      "id": "IMO-2025-P3-ROUTE",
+      "official_shortlist_id": "N7",
+      "subject": "discrete_math",
+      "subfield": "discrete_number_theory_crypto",
+      "competition_category": "离散数学",
+      "loaded_skills": [
+        "discrete_mathematics",
+        "discrete_number_theory_crypto"
+      ],
+      "active_topics": [
+        "discrete_number_theory_crypto",
+        "number_theory_crypto"
+      ]
+    },
+    {
+      "id": "IMO-2025-P4-ROUTE",
+      "official_shortlist_id": "N3",
+      "subject": "discrete_math",
+      "subfield": "discrete_number_theory_crypto",
+      "competition_category": "离散数学",
+      "loaded_skills": [
+        "discrete_mathematics",
+        "discrete_number_theory_crypto"
+      ],
+      "active_topics": [
+        "discrete_number_theory_crypto",
+        "number_theory_crypto"
+      ]
+    },
+    {
+      "id": "IMO-2025-P5-ROUTE",
+      "official_shortlist_id": "A3",
+      "subject": "general",
+      "subfield": "olympiad_game_strategy",
+      "competition_category": "非基础及进阶课程",
+      "loaded_skills": [
+        "advanced_mathematics_topics"
+      ],
+      "active_topics": [
+        "olympiad-game-strategy"
+      ]
+    },
+    {
+      "id": "IMO-2025-P6-ROUTE",
+      "official_shortlist_id": "C8",
+      "subject": "discrete_math",
+      "subfield": "discrete_combinatorial_counting",
+      "competition_category": "离散数学",
+      "loaded_skills": [
+        "discrete_mathematics",
+        "discrete_combinatorial_counting"
+      ],
+      "active_topics": [
+        "discrete_combinatorial_counting",
+        "combinatorial_counting"
+      ]
+    }
+  ],
+  "model_answer_accuracy": {
+    "status": "NOT_MEASURED",
+    "note": "Requires a fixed live Intern-S run and official judging; these six probes contain no gold solutions."
+  }
+}

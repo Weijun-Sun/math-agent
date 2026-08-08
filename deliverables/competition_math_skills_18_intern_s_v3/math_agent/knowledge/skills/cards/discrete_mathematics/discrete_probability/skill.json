@@ -1,0 +1,83 @@
+{
+  "name": "discrete_probability",
+  "version": "1.1.0",
+  "description": "离散数学有限概率专题：组合概率、条件概率、Bayes、离散随机变量、期望方差、指示变量与概率方法。",
+  "subject": "discrete_math",
+  "activation_level": "subfield",
+  "subfields": [
+    "discrete_probability"
+  ],
+  "tags": [
+    "discrete-probability",
+    "conditional-probability",
+    "Bayes",
+    "expectation",
+    "variance"
+  ],
+  "decision_protocol": [
+    "写样本空间、事件和概率质量，先核对等可能性。",
+    "优先补集、事件划分、全概率/Bayes 或指示变量。",
+    "时间演化随机族转随机过程。"
+  ],
+  "topic_router": [
+    {
+      "topic": "discrete_probability",
+      "signals": "有限样本空间、条件概率、离散随机变量、期望方差、概率方法",
+      "primary_methods": "count sample space; condition/partition; indicators; exact fractions"
+    }
+  ],
+  "core_invariants": [
+    "概率总质量为1。",
+    "线性期望不要求独立。",
+    "方差直接可加需要独立或零协方差。"
+  ],
+  "verification_checks": [
+    "检查概率范围、归一化和补事件。",
+    "用另一种计数或小规模枚举复核。"
+  ],
+  "forbidden_steps": [
+    "不要把互斥当独立。",
+    "不要在无放回抽样中默认独立。"
+  ],
+  "answer_contract": [
+    "优先给精确分数，随后说明样本空间或条件化。"
+  ],
+  "reference_routes": {
+    "discrete_probability": "../references/discrete_probability.md"
+  },
+  "intern_s_profile": {
+    "model_family": "Intern-S",
+    "mode": "deterministic_first",
+    "prompt_profile": "single_active_topic_v1",
+    "prompt_budget_chars": 6500,
+    "max_active_topics": 1,
+    "stage_order": [
+      "direct_registered_tool_then_proof",
+      "independent_verification",
+      "answer_only_format"
+    ],
+    "tool_protocol": "native_tool_call_or_compact_mathmcp_json",
+    "thinking_policy": {
+      "extract_tool_verify_format": false,
+      "unsupported_proof_or_synthesis": true
+    },
+    "sampling": {
+      "tool_temperature": 0.2,
+      "reasoning_temperature": 0.7,
+      "top_p": 1.0,
+      "top_k": 50,
+      "min_p": 0.0
+    },
+    "recovery": "retain_verified_facts_and_retry_only_current_goal"
+  },
+  "quality_gates": [
+    "routing: exactly one official competition category and one active topic",
+    "theorem: every invoked theorem has its hypotheses checked in this problem",
+    "boundary: parameters, endpoints, degenerate cases, units, and domains are explicit",
+    "adversarial: search a small case, limiting case, or counterexample before accepting",
+    "independent: recompute with a second method, invariant, substitution, or deterministic tool",
+    "construction: verify every requested property rather than only presenting the object",
+    "proof: cover necessity and sufficiency when the statement is biconditional",
+    "output: final answer is directly gradable and contains no UNKNOWN placeholder"
+  ]
+}

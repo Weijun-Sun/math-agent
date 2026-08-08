@@ -13,6 +13,7 @@ from math_agent.knowledge.skills.discrete_math import (
 )
 from math_agent.schemas import ParsedProblem, RouteDecision
 
+from ..discovery_mode import DISCOVERY_MODE, classify_discovery_problem
 from ..state import (
     NodeResult,
     append_route_history,
@@ -31,6 +32,26 @@ def build_route_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         if routing_enabled
         else build_fixed_initial_route(agent)
     )
+    discovery = classify_discovery_problem(state.get("problem", ""), parsed)
+    discovery_enabled = bool(
+        getattr(agent.config, "enable_discovery_mode", True)
+        and discovery.enabled
+    )
+    if discovery_enabled:
+        # The ordinary route can remain general.  Discovery is an orthogonal
+        # controller mode and must also work while enable_routing=False.
+        active = list(route.tools)
+        for name in ("discover_exact_sequence", "verify_discovery_formula", "solve_code_agent", "solve_local_goal"):
+            if agent.tool_dispatcher.has_available_tool(name) and name not in active:
+                active.append(name)
+        route.tools = active[:8]
+    discovery_profile = {
+        "max_states": discovery.state_budget,
+        "max_transitions": discovery.transition_budget,
+        "require_exact": discovery.exact_arithmetic_required,
+        "small_parameter_limit": discovery.small_parameter_limit,
+        "minimum_hypotheses": discovery.minimum_hypotheses,
+    }
     payload = route_to_dict(route)
     active_tools = route.tools
     reroute_budget = 1 if agent.config.enable_dynamic_tools else 0
@@ -45,6 +66,17 @@ def build_route_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         route=payload,
         loaded_tools=active_tools,
         active_tools=active_tools,
+        problem_mode=DISCOVERY_MODE if discovery_enabled else "direct",
+        discovery_task_kind=discovery.target_family if discovery_enabled else "",
+        discovery_decision=discovery.to_dict(),
+        discovery_profile=discovery_profile,
+        discovery_reasons=list(discovery.reasons),
+        discovery_stage="routing" if discovery_enabled else "inactive",
+        planning_requested=(
+            True
+            if discovery_enabled
+            else bool((state.get("solve_state", {}) or {}).get("planning_requested", False))
+        ),
         max_reroutes=reroute_budget,
         remaining_budget=existing_budget,
         budgets={"reroutes": reroute_budget},
@@ -63,6 +95,9 @@ def build_route_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 "content": {
                     **payload,
                     "routing_enabled": routing_enabled,
+                    "problem_mode": DISCOVERY_MODE if discovery_enabled else "direct",
+                    "discovery_score": discovery.score,
+                    "discovery_reasons": list(discovery.reasons),
                 },
             }
         ],

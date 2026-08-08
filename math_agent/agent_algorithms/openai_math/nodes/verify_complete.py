@@ -2,60 +2,117 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 from typing import Any, Dict
 
+from math_agent.agent_algorithms.openai_math.reasoning import progress_context
 from math_agent.agent_algorithms.openai_math.planning.models import plan_state_from_dict
-from math_agent.agent_algorithms.openai_math.knowledge_state import add_edge
-from math_agent.agent_algorithms.openai_math.solve_graph import SolveGraphManager
+from math_agent.agent_algorithms.openai_math.knowledge_state import (
+    add_edge,
+    normalize_solution_graph,
+    record_failure,
+)
+from ..discovery_mode import DISCOVERY_MODE, discovery_completion_issues
+from ..verification_panel import run_verification_panel
 
 from ..state import NodeResult, merge_solve_state, refresh_remaining_budget
 
 
 def verify_complete_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
-    """Apply the deterministic nonempty gate before answer integration."""
+    """Ask the verifier whether all completed steps collectively answer the problem."""
 
-    del agent
     solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
     if not isinstance(solve_state, dict):
         solve_state = {}
     plan = plan_state_from_dict(solve_state.get("plan_state"))
-    deterministic = _deterministic_complete(plan, solve_state, allow_working=True)
-    deterministic_signature = _verification_signature(plan, deterministic)
-    previous_signature = str(solve_state.get("final_verification_signature") or "")
-    stall_count = int(solve_state.get("final_verification_stall_count", 0) or 0)
-    stall_count = stall_count + 1 if deterministic_signature == previous_signature else 0
-    gate_result = {
-        "valid": bool(deterministic["valid"]),
-        "status": "passed" if deterministic["valid"] else "blocked",
-        "issues": list(deterministic.get("issues", []) or []),
+    deterministic = _deterministic_complete(plan, solve_state)
+    verifier_result = {
+        "valid": True,
+        "protocol_ok": True,
+        "issues": [],
         "repair_hint": "",
-        "verification_type": "deterministic_nonempty",
     }
-    accepted = bool(deterministic["valid"])
-    failures = 0 if accepted else 1
-    if accepted:
+    verifier_enabled = bool(getattr(agent.config, "enable_final_verifier", True))
+    if deterministic["valid"] and verifier_enabled:
+        context = progress_context.build_final_verifier_context(
+            {**state, "solve_state": solve_state}
+        )
+        verifier_result = run_verification_panel(agent, context)
+        verifier_result = {
+            **verifier_result,
+            "valid": bool(verifier_result.get("valid")),
+            "status": str(verifier_result.get("status") or "uncertain"),
+        }
+
+    transport_failed = bool(
+        deterministic["valid"]
+        and verifier_enabled
+        and not verifier_result.get("protocol_ok", False)
+    )
+    protocol_failures = dict(
+        solve_state.get("final_verifier_protocol_failures", {}) or {}
+    )
+    protocol_failure_count = int(protocol_failures.get("complete", 0) or 0)
+    deterministic_discovery_failure = bool(
+        solve_state.get("problem_mode") == DISCOVERY_MODE
+        and not deterministic["valid"]
+    )
+    if deterministic_discovery_failure:
+        status = "incomplete"
+        decision = "replan"
+        failures += 1
+        transport_status = "none"
+        verifier_result = {
+            **verifier_result,
+            "valid": False,
+            "status": "incomplete",
+            "issues": list(deterministic.get("issues", []) or []),
+            "repair_hint": "Close every discovery proof obligation and retain a proved candidate before final submission.",
+        }
+    elif transport_failed:
+        protocol_failure_count += 1
+        protocol_failures["complete"] = protocol_failure_count
+    else:
+        protocol_failures.pop("complete", None)
+
+    accepted = bool(
+        deterministic["valid"]
+        and verifier_result.get("valid")
+        and not transport_failed
+    )
+    failures = int(solve_state.get("final_verification_failures", 0) or 0)
+    if transport_failed:
+        status = "uncertain" if protocol_failure_count < 2 else "blocked"
+        decision = (
+            "retry_final_verification"
+            if protocol_failure_count < 2
+            else "finalize_unverified"
+        )
+        transport_status = "retry" if protocol_failure_count < 2 else "blocked"
+    elif accepted:
         status = "passed"
         decision = "integrate"
+        failures = 0
+        transport_status = "none"
     else:
-        status = "blocked"
-        decision = "finalize_unverified"
+        failures += 1
+        review_status = str(verifier_result.get("status") or "uncertain").strip().lower()
+        if review_status not in {"rejected", "incomplete", "uncertain"}:
+            review_status = "uncertain"
+        status = "blocked" if failures >= 2 else review_status
+        decision = "retry_final_verification" if failures < 2 else "replan"
+        transport_status = "none"
 
-    graph_manager = SolveGraphManager(solve_state.get("solution_graph"))
-    solution_graph = graph_manager.snapshot()
+    solution_graph = normalize_solution_graph(solve_state.get("solution_graph"))
     active_plan_id = str(solution_graph.get("active_plan_id") or "")
     if accepted and active_plan_id in solution_graph.get("nodes", {}):
-        solution_graph = graph_manager.set_plan_status(
-            plan_id=active_plan_id,
-            status="completed",
-        )
+        solution_graph["nodes"][active_plan_id]["status"] = "completed"
     elif not accepted:
-        solution_graph, failure_id = graph_manager.add_failure(
+        solution_graph, failure_id = record_failure(
+            solution_graph,
             step_id="",
             plan_version=plan.version,
-            reason="deterministic final gate failed",
-            issues=list(deterministic.get("issues", []) or []),
+            reason=str(verifier_result.get("repair_hint") or "final verification failed"),
+            issues=list(verifier_result.get("issues", []) or []),
             attempt=failures,
         )
         if active_plan_id:
@@ -65,28 +122,19 @@ def verify_complete_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         solve_state,
         current_phase="final_verification_passed" if accepted else "final_verification_failed",
         final_verification_status=status,
-        final_verifier_transport_status="none",
+        final_verifier_transport_status=transport_status,
         final_submission_ready=accepted,
         final_verification_failures=failures,
-        final_verification_signature=deterministic_signature,
-        final_verification_stall_count=stall_count,
-        final_verifier_protocol_failures={},
-        final_verification_arbitrations=0,
-        final_verification_panel_state={},
+        final_verifier_protocol_failures=protocol_failures,
         planning_decision=decision,
         verification_report={
             "scope": "complete_plan",
             "passed": accepted,
             "deterministic": deterministic,
-            "gate": gate_result,
-            "current_artifact_ids": deterministic.get("current_artifact_ids", []),
-            "historical_artifact_count": deterministic.get("historical_artifact_count", 0),
-            "blockers": list(deterministic.get("issues", []) or []),
-            "state_signature": deterministic_signature,
+            "llm": verifier_result,
         },
-        repair_hint="",
+        repair_hint=str(verifier_result.get("repair_hint") or "").strip(),
         solution_graph=solution_graph,
-        graph_version=int(solution_graph.get("version", 0) or 0),
     )
     updated = refresh_remaining_budget(updated)
     return {
@@ -98,8 +146,9 @@ def verify_complete_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 "passed": accepted,
                 "failure_count": failures,
                 "deterministic": deterministic,
-                "issues": list(deterministic.get("issues", []) or []),
-                "verification_type": "deterministic_nonempty",
+                "issues": list(verifier_result.get("issues", []) or []),
+                "transport_failed": transport_failed,
+                "review_panel": verifier_result,
             },
         }],
     }
@@ -110,111 +159,28 @@ def after_verify_complete(agent: Any, state: Dict[str, Any]) -> str:
     solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
     status = str((solve_state or {}).get("final_verification_status") or "").lower()
     if status == "passed" and bool((solve_state or {}).get("final_submission_ready")):
-        # Final verification already approved the current verified Artifact
-        # frontier. Compile it deterministically instead of asking the main
-        # LLM to submit the same answer again without provenance.
-        return "integrate"
+        return "reason"
     if str((solve_state or {}).get("final_verifier_transport_status") or "none") == "blocked":
-        return "finalize"
-    if str((solve_state or {}).get("planning_decision") or "").lower() == "finalize_unverified":
         return "finalize"
     if str((solve_state or {}).get("planning_decision") or "").lower() == "retry_final_verification":
         return "verify_complete"
-    plan_state = dict((solve_state or {}).get("plan_state", {}) or {})
-    used_replans = max(
-        int((solve_state or {}).get("used_replans", 0) or 0),
-        int(plan_state.get("replan_count", 0) or 0),
-    )
-    max_replans = max(0, int((solve_state or {}).get("max_replans", 0) or 0))
-    if max_replans <= 0 or used_replans >= max_replans:
-        return "finalize"
     return "plan"
 
 
-def _verification_signature(plan: Any, deterministic: Dict[str, Any]) -> str:
-    payload = {
-        "plan_id": str(plan.plan_id or ""),
-        "plan_version": int(plan.version or 0),
-        "current_artifact_ids": list(deterministic.get("current_artifact_ids", []) or []),
-        "issues": [
-            {
-                "type": item.get("type", ""),
-                "step_id": item.get("step_id", ""),
-                "artifact_id": item.get("artifact_id", ""),
-            }
-            for item in deterministic.get("issues", [])
-            if isinstance(item, dict)
-        ],
-    }
-    return hashlib.sha256(
-        json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
-    ).hexdigest()
-
-
-def _deterministic_complete(
-    plan: Any,
-    solve_state: Dict[str, Any],
-    *,
-    allow_working: bool = False,
-) -> Dict[str, Any]:
-    """Check only lifecycle integrity and the presence of usable content."""
-
-    del solve_state, allow_working
+def _deterministic_complete(plan: Any, solve_state: Dict[str, Any]) -> Dict[str, Any]:
     issues: list[Dict[str, str]] = []
-    current_artifacts: list[Any] = []
-    current_artifact_ids: list[str] = []
     if not plan.steps:
         issues.append({"type": "missing_plan", "message": "No staged plan is available."})
-    if any(step.status not in {"completed", "abandoned"} for step in plan.steps.values()):
+    if plan.steps and any(step.status != "completed" for step in plan.steps.values()):
         issues.append({"type": "incomplete_plan", "message": "Not all plan steps are completed."})
-    for step_id, step in plan.steps.items():
-        if step.status == "abandoned":
-            continue
-        selected_id = str(
-            step.current_artifact_id or step.current_verified_artifact_id or ""
-        ).strip()
-        selected = plan.artifacts.get(selected_id) if selected_id else None
-        admitted_statuses = {"verified", "usable"}
-        if not (
-            selected is not None
-            and selected.source_step == step_id
-            and selected.status in admitted_statuses
-            and selected.lifecycle_status not in {"archived", "superseded", "revoked"}
-        ):
-            candidates = [
-                artifact
-                for artifact in plan.artifacts.values()
-                if artifact.source_step == step_id
-                and artifact.status in admitted_statuses
-                and artifact.lifecycle_status not in {"archived", "superseded", "revoked"}
-            ]
-            selected = candidates[-1] if candidates else None
-        if selected is None:
-            issues.append({
-                "type": "missing_usable_artifact",
-                "message": f"Step {step_id} has no current usable artifact.",
-                "step_id": step_id,
-            })
-            continue
-        content = str(selected.content or "").strip()
-        if not content or content.upper() in {"UNKNOWN", "NONE", "NULL", "N/A"}:
-            issues.append({
-                "type": "empty_artifact",
-                "message": f"Step {step_id} has no nonempty result.",
-                "step_id": step_id,
-                "artifact_id": selected.artifact_id,
-            })
-            continue
-        current_artifacts.append(selected)
-        current_artifact_ids.append(selected.artifact_id)
-    if plan.steps and not current_artifacts:
-        issues.append({"type": "empty_result_set", "message": "No usable step result is available."})
-    return {
-        "valid": not issues,
-        "issues": issues,
-        "current_artifact_ids": current_artifact_ids,
-        "historical_artifact_count": max(0, len(plan.artifacts) - len(current_artifacts)),
-    }
+    if not solve_state.get("P_solving_steps"):
+        issues.append({"type": "missing_solving_steps", "message": "No verified solving steps are recorded."})
+    if plan.steps and not solve_state.get("fact_ledger"):
+        issues.append({"type": "missing_fact_ledger", "message": "No verified facts are recorded."})
+    if any(artifact.status != "verified" for artifact in plan.artifacts.values()):
+        issues.append({"type": "unverified_artifact", "message": "A plan artifact is not verified."})
+    issues.extend(discovery_completion_issues(solve_state))
+    return {"valid": not issues, "issues": issues}
 
 
 __all__ = ["after_verify_complete", "verify_complete_node"]

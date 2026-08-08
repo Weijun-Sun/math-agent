@@ -1,0 +1,190 @@
+{
+  "name": "statistical_inference",
+  "version": "1.1.0",
+  "description": "Solve statistical inference problems on sampling distributions, sufficiency, point estimation, maximum likelihood, confidence intervals, hypothesis tests, likelihood ratios, asymptotics, and Bayesian inference. Use when observed data are used to learn an unknown parameter or choose between statistical hypotheses.",
+  "subject": "probability_statistics",
+  "subject_aliases": [],
+  "competition_categories": [
+    "统计推断"
+  ],
+  "activation_level": "competition_category",
+  "subfields": [
+    "statistical_inference"
+  ],
+  "tags": [
+    "统计推断",
+    "estimation",
+    "MLE",
+    "confidence-interval",
+    "hypothesis-test",
+    "likelihood",
+    "Bayesian"
+  ],
+  "decision_protocol": [
+    "忠实抄录对象、定义域、参数范围、初始或边界条件、目标和答案类型，不补造题设。",
+    "用定义而不是孤立关键词判断主板块；若问题跨域，按决定最终结论的数学结构选主 Skill。",
+    "把目标改写为标准对象或标准方程，并先列出候选方法所需的全部假设。",
+    "选择信息损失最少、验证路径最短的方法；解析推导优先，数值与工具计算作为可复算证据。",
+    "分步推导并记录分支条件、等号条件、唯一性条件以及任何除法、换序、极限交换的合法性。",
+    "至少使用两种独立检查：定义回代、边界/初值、小规模特例、量纲/符号、结构不变量或第二种算法。",
+    "先给可判分的最终结论，再给必要推导；证明题保留关键方向，构造题验证全部约束。"
+  ],
+  "topic_router": [
+    {
+      "topic": "sampling-sufficiency",
+      "signals": "sufficient、complete statistic、factorization、ancillary",
+      "primary_methods": "写联合密度/pmf→因子分解找统计量→按定义判充分/完备",
+      "required_conditions": "支撑集是否依参数决定因子分解形式；完备性要求对所有参数"
+    },
+    {
+      "topic": "point-estimation",
+      "signals": "method of moments、maximum likelihood、score",
+      "primary_methods": "写参数空间和likelihood→取log→求内部临界点并检查边界/不可微点",
+      "required_conditions": "样本机制与支撑集正确；MLE在重参数下不变但需处理多值"
+    },
+    {
+      "topic": "estimator-quality",
+      "signals": "unbiased、MSE、consistent、efficient、UMVU、Fisher information",
+      "primary_methods": "算偏差/方差/MSE→用LLN或概率界证一致→用信息界或充分完备统计量判最优",
+      "required_conditions": "Cramér-Rao正则性、参数可微性和支撑独立；Lehmann-Scheffé需完全充分"
+    },
+    {
+      "topic": "confidence-intervals",
+      "signals": "confidence interval、pivot、coverage、sample size",
+      "primary_methods": "构造分布不含参数的枢轴量→写概率事件→按参数单调性反解",
+      "required_conditions": "区分已知/未知方差、单侧/双侧及精确/渐近区间"
+    },
+    {
+      "topic": "hypothesis-tests",
+      "signals": "null/alternative、p-value、type I/II、power、critical region",
+      "primary_methods": "定H0/H1→选统计量和拒绝域→校准size→算p值/功效",
+      "required_conditions": "单侧双侧事前确定；复合H0的size取上确界；p值不是H0概率"
+    },
+    {
+      "topic": "np-lrt",
+      "signals": "most powerful、likelihood ratio、UMP、GLRT",
+      "primary_methods": "简单对简单按LR排序；复合问题找单调似然比或构造广义LR",
+      "required_conditions": "NP仅直接给简单假设；随机化用于离散边界精确size"
+    },
+    {
+      "topic": "asymptotics",
+      "signals": "asymptotic normal、delta method、Wald、score test",
+      "primary_methods": "确定一致估计→Taylor/CLT→Delta/Slutsky→标准化统计量",
+      "required_conditions": "可识别、真值内点、信息正定与正则性；边界/奇异模型另论"
+    },
+    {
+      "topic": "bayesian",
+      "signals": "prior、posterior、conjugate、Bayes estimator、credible interval",
+      "primary_methods": "prior×likelihood→识别核并归一化→按损失取后验决策→预测积分",
+      "required_conditions": "先验必须适当或证明后验适当；可信区间不等同频率覆盖"
+    }
+  ],
+  "core_invariants": [
+    "likelihood基于样本而参数是变量",
+    "候选估计量位于参数空间",
+    "MSE分解正确",
+    "置信区间覆盖概率的随机性对象正确",
+    "检验size在H0下控制",
+    "p值方向与备择一致",
+    "渐近标准化尺度与信息矩阵正确",
+    "后验和预测分布归一化"
+  ],
+  "verification_checks": [
+    "统计量分布可复算，条件分布不含参数",
+    "候选在参数空间，比较边界似然，score期望条件核对",
+    "MSE=Var+bias²，极限和参数范围一致",
+    "端点顺序、置信水平、尺度和覆盖事件方向",
+    "拒绝域方向与备择一致，H0下错误率≤α",
+    "阈值由H0分布校准，LR方向不倒置",
+    "√n尺度、信息矩阵方向和自由度正确",
+    "后验归一、超参数更新、后验预测积分为1"
+  ],
+  "forbidden_steps": [
+    "不得把似然当作参数上的概率密度。",
+    "不得只解score=0而忽略参数边界和全局最大。",
+    "不得把置信度解释为固定参数落入已观测区间的概率。",
+    "不得把p值解释为H0为真的概率。",
+    "不得将NP简单假设结论无条件推广到复合假设。",
+    "不得在非正则模型照搬常规渐近卡方/正态。"
+  ],
+  "answer_contract": [
+    "跟随题目语言作答；中英文混合题默认中文。",
+    "第一段给最终答案；选择题给选项和值，数值题给精确值并按需附近似值。",
+    "每次首次调用定理时说明本题为何满足其关键条件。",
+    "分类讨论必须穷尽且互斥；条件不足时给条件化结论，不臆造缺失信息。",
+    "证明题明确必要性、充分性或双向；反例题同时验证题设与反例破坏的结论。",
+    "JSON 最终字段只放可判分答案，解释与校验放在独立字段，禁止输出 UNKNOWN 或占位语。"
+  ],
+  "reference_routes": {
+    "sampling-sufficiency": "references/topic-map.md#sampling-sufficiency",
+    "point-estimation": "references/topic-map.md#point-estimation",
+    "estimator-quality": "references/topic-map.md#estimator-quality",
+    "confidence-intervals": "references/topic-map.md#confidence-intervals",
+    "hypothesis-tests": "references/topic-map.md#hypothesis-tests",
+    "np-lrt": "references/topic-map.md#np-lrt",
+    "asymptotics": "references/topic-map.md#asymptotics",
+    "bayesian": "references/topic-map.md#bayesian"
+  },
+  "repository_references": [
+    {
+      "path": "math_agent/knowledge/skills/cards/statistical_inference/SKILL.md",
+      "role": "板块总控流程"
+    },
+    {
+      "path": "math_agent/knowledge/skills/cards/statistical_inference/references/theorem-conditions.md",
+      "role": "定理适用条件和禁区"
+    },
+    {
+      "path": "math_agent/knowledge/skills/cards/statistical_inference/references/verification-and-output.md",
+      "role": "结构校验与输出合同"
+    }
+  ],
+  "upstream_provenance": {
+    "runtime_dependency": false,
+    "sources": [
+      {
+        "title": "Casella & Berger, Statistical Inference",
+        "use": "估计、区间、检验与渐近主线"
+      },
+      {
+        "title": "Lehmann & Romano, Testing Statistical Hypotheses",
+        "use": "NP、UMP与检验条件交叉校验"
+      }
+    ]
+  },
+  "intern_s_profile": {
+    "model_family": "Intern-S",
+    "mode": "hybrid",
+    "prompt_profile": "single_active_topic_v1",
+    "prompt_budget_chars": 6500,
+    "max_active_topics": 1,
+    "stage_order": [
+      "structure_then_tool_or_deep_reason",
+      "independent_verification",
+      "answer_only_format"
+    ],
+    "tool_protocol": "native_tool_call_or_compact_mathmcp_json",
+    "thinking_policy": {
+      "extract_tool_verify_format": false,
+      "unsupported_proof_or_synthesis": true
+    },
+    "sampling": {
+      "tool_temperature": 0.2,
+      "reasoning_temperature": 0.7,
+      "top_p": 1.0,
+      "top_k": 50,
+      "min_p": 0.0
+    },
+    "recovery": "retain_verified_facts_and_retry_only_current_goal"
+  },
+  "quality_gates": [
+    "routing: exactly one official competition category and one active topic",
+    "theorem: every invoked theorem has its hypotheses checked in this problem",
+    "boundary: parameters, endpoints, degenerate cases, units, and domains are explicit",
+    "adversarial: search a small case, limiting case, or counterexample before accepting",
+    "independent: recompute with a second method, invariant, substitution, or deterministic tool",
+    "construction: verify every requested property rather than only presenting the object",
+    "proof: cover necessity and sufficiency when the statement is biconditional",
+    "output: final answer is directly gradable and contains no UNKNOWN placeholder"
+  ]
+}

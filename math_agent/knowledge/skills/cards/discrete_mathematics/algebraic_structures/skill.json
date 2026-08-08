@@ -1,0 +1,83 @@
+{
+  "name": "discrete_algebraic_structures",
+  "version": "1.1.0",
+  "description": "离散数学初等代数系统专题：有限二元运算表、半群、幺半群、群、Abel 群和基础同态。",
+  "subject": "discrete_math",
+  "activation_level": "subfield",
+  "subfields": [
+    "discrete_algebraic_structures"
+  ],
+  "tags": [
+    "algebraic-system",
+    "operation-table",
+    "semigroup",
+    "monoid",
+    "finite-group"
+  ],
+  "decision_protocol": [
+    "按封闭、结合、单位元、双侧逆元、交换顺序检查。",
+    "表的快速必要条件只用于排除，结合律仍需完整验证或结构证明。",
+    "进阶理想、商结构和域扩张转抽象代数。"
+  ],
+  "topic_router": [
+    {
+      "topic": "algebraic_structures",
+      "signals": "运算表、单位元、逆元、半群、幺半群、有限群",
+      "primary_methods": "finite table enumeration; identity/inverse; homomorphism invariants"
+    }
+  ],
+  "core_invariants": [
+    "群不要求交换。",
+    "单位元和逆元均需双侧。",
+    "同构必须是双射同态。"
+  ],
+  "verification_checks": [
+    "检查全部表项和三元组。",
+    "保留违反公理的具体见证。"
+  ],
+  "forbidden_steps": [
+    "不要由运算表对称推出结合律。",
+    "不要把同态自动当同构。"
+  ],
+  "answer_contract": [
+    "分类结论列出每项公理结果，失败时给见证。"
+  ],
+  "reference_routes": {
+    "discrete_algebraic_structures": "../references/algebraic_structures.md"
+  },
+  "intern_s_profile": {
+    "model_family": "Intern-S",
+    "mode": "deterministic_first",
+    "prompt_profile": "single_active_topic_v1",
+    "prompt_budget_chars": 6500,
+    "max_active_topics": 1,
+    "stage_order": [
+      "direct_registered_tool_then_proof",
+      "independent_verification",
+      "answer_only_format"
+    ],
+    "tool_protocol": "native_tool_call_or_compact_mathmcp_json",
+    "thinking_policy": {
+      "extract_tool_verify_format": false,
+      "unsupported_proof_or_synthesis": true
+    },
+    "sampling": {
+      "tool_temperature": 0.2,
+      "reasoning_temperature": 0.7,
+      "top_p": 1.0,
+      "top_k": 50,
+      "min_p": 0.0
+    },
+    "recovery": "retain_verified_facts_and_retry_only_current_goal"
+  },
+  "quality_gates": [
+    "routing: exactly one official competition category and one active topic",
+    "theorem: every invoked theorem has its hypotheses checked in this problem",
+    "boundary: parameters, endpoints, degenerate cases, units, and domains are explicit",
+    "adversarial: search a small case, limiting case, or counterexample before accepting",
+    "independent: recompute with a second method, invariant, substitution, or deterministic tool",
+    "construction: verify every requested property rather than only presenting the object",
+    "proof: cover necessity and sufficiency when the statement is biconditional",
+    "output: final answer is directly gradable and contains no UNKNOWN placeholder"
+  ]
+}

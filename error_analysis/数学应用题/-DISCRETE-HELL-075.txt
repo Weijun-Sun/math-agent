@@ -1,0 +1,57 @@
+========================================================
+ Part 1: 运行摘要 (Executive Summary)
+========================================================
+错题 ID        : DISCRETE-HELL-075
+所属科目大类  : 数学应用题
+题目来源      : OlympiadBench
+标准答案 (Gold): ['$P_{\\downarrow}=\\sin ^{2} \\frac{\\Omega t}{2}$ , $P_{\\uparrow}=\\cos ^{2} \\frac{\\Omega t}{2}$']
+模型预测 (Pred): 设体系在 $t=0$ 时全部处于自旋向上态，即 $P_{\uparrow}(0)=1,\;P_{\downarrow}(0)=0$。在共振条件下（交变磁场频率等于拉莫尔频率），采用旋转波近似后，两能级的概率幅满足
+$$
+\frac{d c_{\uparrow}}{dt}=-i\frac{\Omega}{2}c_{\downarrow},\qquad
+\frac{d c_{\downarrow}}{dt}=-i\frac{\Omega}{2}c_{\uparrow},
+$$
+其中 $\Omega=\gamma B_1$ 为 Rabi 频率。由此得到 $c_{\uparrow}(t)$ 的二阶常系数齐次方程
+$$
+\frac{d^2 c_{\uparrow}}{dt^2}+\frac{\Omega^2}{4}c_{\uparrow}=0,
+$$
+其解为 $c_{\uparrow}(t)=\cos\frac{\Omega t}{2}$（利用 $c_{\uparrow}(0)=1,\;\dot c_{\uparrow}(0)=0$），进而
+$$
+c_{\downarrow}(t)=-i\sin\frac{\Omega t}{2}.
+$$
+因此分数占据率（概率）为
+$$
+\boxed{P_{\uparrow}(t)=|c_{\uparrow}(t)|^2=\cos^2\frac{\Omega t}{2}=\frac{1+\cos(\Omega t)}{2}},
+$$
+$$
+\boxed{P_{\downarrow}(t)=|c_{\downarrow}(t)|^2=\sin^2\frac{\Omega t}{2}=\frac{1-\cos(\Omega t)}{2}}.
+$$
+
+**图像特征**：在同一张 $P$–$t$ 图上，$P_{\uparrow}(t)$ 与 $P_{\downarrow}(t)$ 是两条相位相反、周期均为 $T=2\pi/\Omega$ 的余弦型曲线。$P_{\uparrow}(t)$ 从 $1$ 开始，在 $t=\pi/\Omega$ 时降到 $0$，在 $t=2\pi/\Omega$ 时回到 $1$；$P_{\downarrow}(t)$ 从 $0$ 开始，在 $t=\pi/\Omega$ 时升到 $1$，在 $t=2\pi/\Omega$ 时回到 $0$。任意时刻都有 $P_{\uparrow}(t)+P_{\downarrow}(t)=1$。这种随时间交替变化的占据率即为 Rabi 振荡。
+答案提取来源  : formatted_answer
+验证结论      : 验证未通过
+★ 首个失败原因 : 答案提取或文本格式差异 (Match Type: text)
+流经工作流节点: entry -> input -> extract -> workflow_select -> route -> context -> reason_0 -> recover -> reason_1 -> recover -> reason_2 -> recover -> reason_3 -> format_answer -> finalize
+工具调用结果  : 无工具调用
+
+========================================================
+ Part 2: 完整调试数据 (Full Debug Trace)
+========================================================
+【原题完整内容】:
+3.  Under the application of magnetic field described above, determine the fractional population of each spin up $P_{\uparrow}=N_{\uparrow} / N$ and spin down $P_{\downarrow}=N_{\downarrow} / N$ as a function of time. Plot $P_{\uparrow}(t)$ and $P_{\downarrow}(t)$ on the same graph vs. time $t$. The alternating spin up and spin down population as a function of time is called Rabi oscillation.
+
+【Step-by-Step 轨迹明细】:
+  - [entry]: {"algorithm": "openai_math", "version": "1.0", "target": "math_agent.agent_algorithms.openai_math.solver:OpenAIMathSolver"}
+  - [input]: {"idx": "DISCRETE-HELL-075", "problem": "3.  Under the application of magnetic field described above, determine the fractional population of each spin up $P_{\\uparrow}=N_{\\uparrow} / N$ and spin down $P_{\\downarrow}=N_{\\downarrow} / N$ as a function of time. Plot $P_{\\uparrow}(t)$ and $P_{\\downarrow}(t)$ on the same graph vs. time $t$. The alternating spin up and spin down population as a function of time is called Rabi oscillation."}
+  - [extract]: {"problem_type": "常微分方程", "subfield_candidates": ["常微分方程初值问题", "含时微分方程组"], "variables": ["t", "P_{\\uparrow}(t)", "P_{\\downarrow}(t)", "N_{\\uparrow}", "N_{\\downarrow}", "N"], "conditions": ["P_{\\uparrow}=N_{\\uparrow} / N", "P_{\\downarrow}=N_{\\downarrow} / N", "Under the application of magnetic field described above"], "target": "确定自旋向上和自旋向下的分数占据率随时间变化的函数 P_{\\uparrow}(t) 和 P_{\\downarrow}(t)\n在同一张图上绘制 P_{\\uparrow}(t) 和 P_{\\downarrow}(t) 随时间 t 变化的图像", "domain": "real", "answer_type": "multiple", "model": {"finish_reason": "stop", "content_length": 604, "tool_call_count": 0, "argument_error_count": 0, "usage": {"prompt_tokens": 2695, "completion_tokens": 255, "total_tokens": 2950}, "request_count": 1}, "parse_ok": true, "fallback_used": false, "parse_error": "", "parsed_fields": ["answer_type", "conditions", "domain", "problem_type", "subfield_candidates", "target", "variables"], "missing_fields": [], "attempt_count": 1, "retry_used": false, "retry_reason": ""}
+  - [workflow_select]: {"workflow": "general"}
+  - [route]: {"subject": "ordinary_differential_equations", "subfield": "general", "methods": ["direct_reasoning", "algebraic_simplification"], "fallback_methods": ["direct_reasoning", "case_split"], "rules": ["elementary_calculus"], "tools": ["trapezoidal_rule", "solve_ode_equation", "solve_constant_coefficient_ode", "simpson_rule", "rule_elementary_calculus", "solve_equation_expr", "t_confidence_interval", "runge_kutta_4"]}
+  - [context]: {"applicable_rules": ["elementary_calculus"], "forbidden_step_count": 3}
+  - [reason_0]: {"round": 0, "action": "stop", "tool_call_count": 0, "conclusion_count": 0, "error_code": "PROTOCOL_PARSE_ERROR", "model": {"finish_reason": "length", "content_length": 15552, "tool_call_count": 0, "argument_error_count": 0, "usage": {"prompt_tokens": 3015, "completion_tokens": 4096, "total_tokens": 7111}}, "context": {"recent_tool_result_count": 0}}
+  - [recover]: {"action": "stop", "round": 1, "repair_hint": "", "pending_tool_count": 0, "verification_passed": false, "budgets": {"tool_calls": 5, "reasoning_rounds": 4, "reroutes": 1}}
+  - [reason_1]: {"round": 1, "action": "stop", "tool_call_count": 0, "conclusion_count": 0, "error_code": "PROTOCOL_PARSE_ERROR", "model": {"finish_reason": "length", "content_length": 14450, "tool_call_count": 0, "argument_error_count": 0, "usage": {"prompt_tokens": 3802, "completion_tokens": 4096, "total_tokens": 7898}}, "context": {"recent_tool_result_count": 0}}
+  - [recover]: {"action": "stop", "round": 2, "repair_hint": "", "pending_tool_count": 0, "verification_passed": false, "budgets": {"tool_calls": 5, "reasoning_rounds": 3, "reroutes": 1}}
+  - [reason_2]: {"round": 2, "action": "stop", "tool_call_count": 0, "conclusion_count": 0, "error_code": "PROTOCOL_PARSE_ERROR", "model": {"finish_reason": "length", "content_length": 14173, "tool_call_count": 0, "argument_error_count": 0, "usage": {"prompt_tokens": 4674, "completion_tokens": 4096, "total_tokens": 8770}}, "context": {"recent_tool_result_count": 0}}
+  - [recover]: {"action": "stop", "round": 3, "repair_hint": "", "pending_tool_count": 0, "verification_passed": false, "budgets": {"tool_calls": 5, "reasoning_rounds": 2, "reroutes": 1}}
+  - [reason_3]: {"round": 3, "action": "submit_answer", "tool_call_count": 0, "conclusion_count": 1, "error_code": "", "model": {"finish_reason": "tool_calls", "content_length": 2, "tool_call_count": 1, "argument_error_count": 0, "usage": {"prompt_tokens": 5471, "completion_tokens": 2684, "total_tokens": 8155}}, "context": {"recent_tool_result_count": 0}}
+  - [format_answer]: {"round": 3, "candidate_id": 0, "source": "reason", "success": false, "part_count": 1, "answer": "UNKNOWN", "parse_error": "answer_formatter_response_truncated", "model": {"finish_reason": "length", "content_length": 8667, "tool_call_count": 0, "argument_error_count": 0, "usage": {"prompt_tokens": 2446, "completion_tokens": 2048, "total_tokens": 4494}}}
+  - [finalize]: {"source": "formatted_answer", "verification_status": "disabled", "answer_available": true, "format_valid": true}

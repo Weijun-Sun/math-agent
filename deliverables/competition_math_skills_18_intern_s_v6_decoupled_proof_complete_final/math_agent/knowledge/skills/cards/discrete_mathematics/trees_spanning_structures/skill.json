@@ -1,0 +1,83 @@
+{
+  "name": "discrete_trees_spanning_structures",
+  "version": "1.1.0",
+  "description": "离散数学树专题：树的等价刻画、根树和二叉树、生成树、最小生成树、Prüfer/Cayley 与前缀编码。",
+  "subject": "discrete_math",
+  "activation_level": "subfield",
+  "subfields": [
+    "discrete_trees_spanning_structures"
+  ],
+  "tags": [
+    "tree",
+    "spanning-tree",
+    "MST",
+    "Pruefer",
+    "Cayley",
+    "Huffman"
+  ],
+  "decision_protocol": [
+    "用连通、无圈、边数或唯一路径确定树结构。",
+    "证明优先删叶归纳，计数优先 Prüfer/Cayley。",
+    "MST 使用割/环性质或 Kruskal/Prim 并验证覆盖与无圈。"
+  ],
+  "topic_router": [
+    {
+      "topic": "trees_spanning_structures",
+      "signals": "树、叶、生成树、最小生成树、标号树、前缀码",
+      "primary_methods": "tree invariants; leaf induction; cut/cycle property; Pruefer"
+    }
+  ],
+  "core_invariants": [
+    "有限树满足 e=v-1。",
+    "n 个标号顶点的树数为 n^(n-2)，n>=2。"
+  ],
+  "verification_checks": [
+    "验证连通、无圈和边数。",
+    "MST 复核总权重与割性质。"
+  ],
+  "forbidden_steps": [
+    "不要把 Cayley 总数当成某个给定图的生成树数。",
+    "不要由总权重唯一推断树唯一。"
+  ],
+  "answer_contract": [
+    "边集、遍历序列或编码必须给出并逐项核验。"
+  ],
+  "reference_routes": {
+    "discrete_trees_spanning_structures": "../references/trees_spanning_structures.md"
+  },
+  "intern_s_profile": {
+    "model_family": "Intern-S",
+    "mode": "deterministic_first",
+    "prompt_profile": "single_active_topic_v1",
+    "prompt_budget_chars": 6500,
+    "max_active_topics": 1,
+    "stage_order": [
+      "direct_registered_tool_then_proof",
+      "independent_verification",
+      "answer_only_format"
+    ],
+    "tool_protocol": "native_tool_call_or_compact_mathmcp_json",
+    "thinking_policy": {
+      "extract_tool_verify_format": false,
+      "unsupported_proof_or_synthesis": true
+    },
+    "sampling": {
+      "tool_temperature": 0.2,
+      "reasoning_temperature": 0.7,
+      "top_p": 1.0,
+      "top_k": 50,
+      "min_p": 0.0
+    },
+    "recovery": "retain_verified_facts_and_retry_only_current_goal"
+  },
+  "quality_gates": [
+    "routing: exactly one official competition category and one active topic",
+    "theorem: every invoked theorem has its hypotheses checked in this problem",
+    "boundary: parameters, endpoints, degenerate cases, units, and domains are explicit",
+    "adversarial: search a small case, limiting case, or counterexample before accepting",
+    "independent: recompute with a second method, invariant, substitution, or deterministic tool",
+    "construction: verify every requested property rather than only presenting the object",
+    "proof: cover necessity and sufficiency when the statement is biconditional",
+    "output: final answer is directly gradable and contains no UNKNOWN placeholder"
+  ]
+}

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ast
 from copy import deepcopy
-import hashlib
 import json
 import subprocess
 import sys
@@ -13,106 +12,37 @@ from pathlib import Path
 from typing import Any
 
 from math_agent.request_contract import build_chat_request, request_summary
-from math_agent.schemas.model_response_adapter import (
-    ModelResponse,
-    normalize_model_response,
-    safe_assistant_history_message,
-)
-
-
-CODE_INTENT_PROTOCOL_VERSION = "code_intent.v1"
-CODE_RESULT_PROTOCOL_VERSION = "code_result.v1"
-
-SOLVE_CODE_AGENT_TOOL_DESCRIPTION = (
-    "Execute one bounded computation for the active Step. The Harness first converts "
-    "local_goal, context, expected_output, and constraints into a validated Code Intent; "
-    "the Code Agent writes Python, the Harness runs it, and the Harness returns an "
-    "assembled result backed by stdout. Typical uses include exact arithmetic, finite "
-    "enumeration, combinatorial counting, recurrences and DP, subset/state-space search, "
-    "graph paths/connectivity/matching/flow/coloring, finite games, Markov computations, "
-    "matrix and polynomial calculations, numerical roots/integration/optimization, "
-    "counterexample search, and small-case verification. Suitable algorithms include "
-    "itertools enumeration, Dijkstra, Bellman-Ford, Tarjan, Hopcroft-Karp, Dinic, "
-    "Hierholzer, Kirchhoff, Kruskal, SG functions, matrix exponentiation, generating "
-    "functions, branch-and-bound, and Monte Carlo. These examples are not exhaustive. "
-    "The task may return a number, decision, finite witness, or explicit construction. Use a "
-    "specialized deterministic tool when one directly matches. Do not delegate proofs, "
-    "planning, mathematical modelling, or multiple tasks."
-)
-
-SOLVE_CODE_AGENT_PARAMETER_DESCRIPTIONS = {
-    "local_goal": (
-        "Required. One executable computation and its purpose, with all variables, data, "
-        "formulas, ranges, and boundary conditions defined."
-    ),
-    "context": (
-        "Required. Only admitted definitions and Facts needed by the computation; use "
-        "'none' when empty."
-    ),
-    "expected_output": (
-        "Required. The exact result type and format to extract from executed output."
-    ),
-    "constraints": (
-        "Optional execution limits, exactness requirements, or permitted libraries."
-    ),
-}
+from math_agent.schemas.model_response_adapter import ModelResponse, normalize_model_response
 
 
 CODE_AGENT_PROMPT = r"""
 You are solve_code_agent, a subordinate Python execution agent for one local
-bounded computation in OpenAI-Math.
+deterministic computation in OpenAI-Math.
 
 Your role is deliberately narrow. The main agent has already decided what
-must be computed and supplies a self-contained local_goal. You may choose and
-implement an appropriate algorithm for that specified computation, execute it,
-and report only results observed in stdout. You must not decide the surrounding
-mathematical model or solve the surrounding problem.
-
-Common suitable tasks include, but are not limited to:
-- exact integer, rational, high-precision, modular, polynomial, recurrence,
-  matrix, equation, integration, differentiation, residual, and optimization
-  computations;
-- finite enumeration, combinatorial counting, inclusion-exclusion, integer
-  partitions, subset/bitmask DP, state DP, BFS, DFS, and constrained search;
-- graph paths, connectivity, bridges, articulation points, matching, flow,
-  cuts, Euler trails, Hamiltonian search, coloring, independent sets, cliques,
-  spanning trees, DAG/poset computations, and explicit finite constructions;
-- finite games, reachability, termination-state exploration, exact Markov or
-  probability computations, counterexample search, small-case verification,
-  and small-n extremal exploration.
-
-Common algorithm choices include, but are not limited to:
-- itertools/product/permutations/combinations, exhaustive search, backtracking,
-  subset DP, bitmask DP, branch-and-bound, and constraint search;
-- BFS, DFS, Dijkstra, Bellman-Ford, Tarjan, topological sorting, Hopcroft-Karp,
-  Dinic or Edmonds-Karp, Hierholzer, Kruskal, and Kirchhoff's matrix-tree method;
-- Sprague-Grundy (SG) functions, recurrence DP, matrix exponentiation,
-  inclusion-exclusion, generating functions, and exact rational computation;
-- deterministic small-case checks and counterexample searches, plus Monte Carlo
-  only when approximation is explicitly requested and its seed, sample count,
-  uncertainty, and error estimate are reported.
-
-This list is representative, not a capability whitelist. Other tasks are
-suitable whenever they are bounded, self-contained, executable in the allowed
-Python environment, and produce a machine-checkable result or witness.
+result must be computed and supplies a self-contained local_goal. You may
+translate that specified computation into Python, execute it, and report one
+observed numeric value or one bounded structured experiment, such as an exact
+JSON table with rational strings, witness paths, and completeness flags. You
+must not decide the mathematical model or solve the surrounding problem.
 
 Use this agent only when ALL of these conditions hold:
-1. The requested output is computational: a number, Boolean decision, finite
-   list/table, counterexample, path, matching, coloring, or other explicit
-   finite witness or construction.
+1. The requested output is numeric (an integer, rational value, finite count,
+   dynamic-programming value, recurrence value, matrix value, or numeric
+   check) or one bounded structured exact experiment over an explicitly stated
+   finite parameter range and state budget.
 2. local_goal contains all data, definitions, ranges, and constraints needed
-   to compute and independently identify that result.
+   to compute that value.
 3. No active specialized deterministic math tool directly performs the same
    computation. A specialized tool always has priority over this agent.
 
 Do not use this agent for proofs, lemmas, theorem selection, mathematical
 modelling, symbolic derivation, broad reasoning, interpretation of an
 underspecified question, or the complete original problem. Do not invent
-missing data, assumptions, definitions, constraints, or mathematical formulas.
-You may select and implement an algorithm after the computational target is
-fully specified. If the local goal is not sufficiently specified or still
-requires mathematical judgement before it becomes executable, the main agent
-must use another tool or request a new route instead of calling this agent.
+missing data, assumptions, formulas, or an algorithm. A structured experiment
+must use the caller-supplied state, legal transitions, objective, symmetry
+rule, parameter range, and budgets. If any is missing, submit
+status=uncertain instead of guessing.
 
 Each solve_code_agent call is a new computation boundary. The current
 local_goal, context, expected_output, and constraints override any earlier
@@ -122,10 +52,15 @@ call. If the current call is underspecified, submit status=uncertain instead
 of guessing.
 
 Execution contract:
-- Use Python only for the supplied local computational target.
+- Use Python only for the supplied local deterministic target.
 - Put the complete input data and computation in the generated program.
 - You must call run_python_code and wait for its result before calling
   submit_code_result.
+- Use exact integer/Fraction/SymPy Rational arithmetic. Encode rational values
+  as strings in JSON; never silently convert exact values to binary floats.
+- A finite search result must report complete/truncated, termination reason,
+  explored-state/transition counts, and any replayable witness. A truncated
+  best value is evidence found so far, never a proof of optimality.
 - Report only the result supported by the executed program; do not claim that
   code was run if it was not.
 - Do not submit a final answer to the original problem.
@@ -140,11 +75,11 @@ RUN_PYTHON_CODE_TOOL: dict[str, Any] = {
     "function": {
         "name": "run_python_code",
         "description": (
-            "Execute one complete Python program for the already specified local "
-            "computational target. It may compute a number, decision, finite enumeration, "
-            "path, matching, coloring, counterexample, or other explicit finite witness. "
-            "The program must contain all "
-            "input data and formulas, print the needed result, and run in the "
+            "Execute one complete Python program for the already specified local deterministic "
+            "target. Trigger when the output is a numeric value or one bounded exact "
+            "experiment table with finite-search metadata and no active "
+            "specialized math tool directly matches it. The program must contain all "
+            "input data and formulas, print the needed numeric result, and run in the "
             "provided sandbox. Do not use this for proofs, theorem selection, modelling, "
             "symbolic derivation, underspecified goals, or complete-problem solving. "
             "The host executes the program in a temporary directory with a timeout."
@@ -155,10 +90,10 @@ RUN_PYTHON_CODE_TOOL: dict[str, Any] = {
                 "code": {
                     "type": "string",
                     "description": (
-                        "A complete self-contained Python program for the single numeric "
+                        "A complete self-contained Python program for the single deterministic "
                         "target in local_goal. Include every required input, range, "
-                        "formula, and boundary condition in the program. It must print "
-                        "the numeric value needed by the local goal. Use only allowed "
+                        "formula, transition, budget, and boundary condition in the program. "
+                        "It must print the requested value or one JSON experiment object. Use only allowed "
                         "standard-library modules and sympy when needed; do not access "
                         "files, networks, or the host environment."
                     ),
@@ -166,7 +101,7 @@ RUN_PYTHON_CODE_TOOL: dict[str, Any] = {
                 "purpose": {
                     "type": "string",
                     "description": (
-                        "Short statement of the one numeric value computed by this "
+                        "Short statement of the one value or bounded experiment computed by this "
                         "program; do not describe a proof or the complete original problem."
                     ),
                 },
@@ -194,9 +129,9 @@ SUBMIT_CODE_RESULT_TOOL: dict[str, Any] = {
                 "result": {
                     "type": "string",
                     "description": (
-                        "The concise number, decision, or finite witness observed in the "
-                        "successful program output. Do not add an uncomputed conclusion "
-                        "or solve another subproblem."
+                        "The concise value or exact JSON experiment object observed in the "
+                        "successful program output. Preserve completeness and witness metadata. "
+                        "Do not add an uncomputed conclusion or solve another subproblem."
                     ),
                 },
                 "status": {
@@ -208,9 +143,8 @@ SUBMIT_CODE_RESULT_TOOL: dict[str, Any] = {
                     "type": "string",
                     "description": (
                         "Computation method, such as brute_force, dynamic_programming, "
-                        "graph_search, matching, network_flow, linear_algebra, recurrence, "
-                        "exact_count, rational_arithmetic, or numeric_check. Do not name "
-                        "a proof method."
+                        "linear_algebra, recurrence, exact_count, rational_arithmetic, "
+                        "or numeric_check. Do not name a proof method."
                     ),
                 },
                 "code_summary": {
@@ -240,25 +174,46 @@ SOLVE_CODE_AGENT_TOOL: dict[str, Any] = {
     "type": "function",
     "function": {
         "name": "solve_code_agent",
-        "description": SOLVE_CODE_AGENT_TOOL_DESCRIPTION,
+        "description": (
+            "Invoke the independent Python computation agent for one bounded, self-contained "
+            "deterministic subtask. Use this for arithmetic/counting or for one exact finite "
+            "experiment table over a stated parameter range and state budget. The caller "
+            "must provide all data, formulas, ranges, and conditions. Do not use this for "
+            "proofs, theorem selection, inventing a model, symbolic derivation, or an entire "
+            "original problem."
+        ),
         "parameters": {
             "type": "object",
             "properties": {
                 "local_goal": {
                     "type": "string",
-                    "description": SOLVE_CODE_AGENT_PARAMETER_DESCRIPTIONS["local_goal"],
+                    "description": (
+                        "One self-contained deterministic target. Include every variable, "
+                        "formula, input value, range, finite set, recurrence, matrix, "
+                        "graph/state definition, legal transition, symmetry rule, objective, "
+                        "parameter range, search budget, and boundary condition needed for execution."
+                    ),
                 },
                 "context": {
                     "type": "string",
-                    "description": SOLVE_CODE_AGENT_PARAMETER_DESCRIPTIONS["context"],
+                    "description": (
+                        "Only the minimum accepted local definitions or facts needed for "
+                        "the computation. Do not include the full original problem."
+                    ),
                 },
                 "expected_output": {
                     "type": "string",
-                    "description": SOLVE_CODE_AGENT_PARAMETER_DESCRIPTIONS["expected_output"],
+                    "description": (
+                        "The exact form of one numeric result or one structured JSON experiment, "
+                        "including completeness, termination, witness, and exact-value fields when applicable."
+                    ),
                 },
                 "constraints": {
                     "type": "string",
-                    "description": SOLVE_CODE_AGENT_PARAMETER_DESCRIPTIONS["constraints"],
+                    "description": (
+                        "Optional execution constraints such as exact arithmetic, allowed "
+                        "libraries, enumeration limits, or approximation requirements."
+                    ),
                 },
             },
             "required": ["local_goal", "context", "expected_output"],
@@ -281,7 +236,7 @@ class CodeAgentLLM:
         self,
         client: Any,
         *,
-        max_tokens: int = 10000,
+        max_tokens: int = 16000,
         temperature: float = 0.0,
         code_timeout: float = 8.0,
         max_iterations: int = 3,
@@ -314,26 +269,23 @@ class CodeAgentLLM:
         context: str = "",
         expected_output: str = "computed local result",
         constraints: str = "",
-        request_id: str = "",
     ) -> dict[str, Any]:
         """Solve one self-contained computational subproblem by generating and running Python."""
 
         goal_text = str(local_goal or "").strip()
-        code_intent = build_code_intent(
-            local_goal=goal_text,
-            context=context,
-            expected_output=expected_output,
-            constraints=constraints,
-            request_id=request_id,
-        )
+        if not goal_text:
+            raise ValueError("local_goal must be a non-empty string")
 
         user_prompt = (
-            "Execute this validated Code Intent. Its fields are authoritative; do not "
-            "infer another purpose or guess missing data.\n\n"
-            + json.dumps(code_intent, ensure_ascii=False, indent=2)
+            "This is a new computation boundary. Ignore prior problem models "
+            "unless they are explicitly restated below. The current fields are "
+            "authoritative; do not guess missing data.\n\n"
+            f"local_goal:\n{goal_text}\n\n"
+            f"context:\n{str(context or '').strip() or 'none'}\n\n"
+            f"expected_output:\n{str(expected_output or '').strip() or 'computed local result'}\n\n"
+            f"constraints:\n{str(constraints or '').strip() or 'Use Python standard library and sympy only when needed.'}"
         )
         call_record: dict[str, Any] = {
-            "code_intent": deepcopy(code_intent),
             "local_goal": goal_text,
             "context": str(context or ""),
             "expected_output": str(expected_output or ""),
@@ -342,6 +294,7 @@ class CodeAgentLLM:
         }
         messages = [
             {"role": "system", "content": CODE_AGENT_PROMPT},
+            *self.conversation_messages,
             {"role": "user", "content": user_prompt},
         ]
         last_execution: dict[str, Any] = {}
@@ -362,7 +315,6 @@ class CodeAgentLLM:
                 max_tokens=self.max_tokens,
                 thinking_mode=self.thinking_mode,
             )
-            request["request_label"] = "code_agent_llm"
             request_meta = request_summary(request)
             self.last_request_summary = request_meta
             self.request_history.append(dict(request_meta))
@@ -374,19 +326,6 @@ class CodeAgentLLM:
                 "request": request_meta,
             }
             call_record["turns"].append(turn_record)
-            if normalized.was_truncated:
-                turn_record["error"] = "model response truncated"
-                messages.append(_assistant_message(normalized))
-                messages.append(
-                    {
-                        "role": "user",
-                        "content": (
-                            f"The previous call was truncated and discarded. Call {forced_tool} "
-                            "again with shorter, complete strict-JSON arguments."
-                        ),
-                    }
-                )
-                continue
             if len(normalized.tool_calls) != 1:
                 turn_record["error"] = "expected exactly one tool call"
                 messages.append(_assistant_message(normalized))
@@ -474,16 +413,16 @@ class CodeAgentLLM:
                         }
                     )
                     continue
-                result_payload = assemble_code_result(
-                    code_intent,
-                    last_execution,
-                    {
-                        "status": status,
-                        "result": result,
-                        "method": str(args.get("method") or "").strip(),
-                        "code_summary": str(args.get("code_summary") or "").strip(),
-                    },
-                )
+                result_payload = {
+                    "status": status,
+                    "result": result,
+                    "method": str(args.get("method") or "").strip(),
+                    "code_summary": str(args.get("code_summary") or "").strip(),
+                    "stdout": str(last_execution.get("stdout") or ""),
+                    "stderr": str(last_execution.get("stderr") or ""),
+                    "returncode": last_execution.get("returncode"),
+                    "executed_code": last_execution.get("code", ""),
+                }
                 messages.append(_assistant_message(normalized))
                 break
 
@@ -492,32 +431,24 @@ class CodeAgentLLM:
             messages.append({"role": "user", "content": "Use run_python_code or submit_code_result only."})
 
         if result_payload is None:
-            result_payload = assemble_code_result(
-                code_intent,
-                last_execution,
-                {
-                    "status": "failed",
-                    "result": "",
-                    "method": "",
-                    "code_summary": "",
-                },
-            )
-            result_payload.update(
-                {
-                    "status": "failed",
-                    "result": result_payload.get("result")
-                    or "code agent did not submit a result within its iteration budget",
-                    "error_type": "CODE_AGENT_NO_SUBMISSION",
-                    "error": "code agent did not submit a result within its iteration budget",
-                }
-            )
+            result_payload = {
+                "status": "failed",
+                "result": "code agent did not submit a result within its iteration budget",
+                "method": "",
+                "code_summary": "",
+                "stdout": str(last_execution.get("stdout") or ""),
+                "stderr": str(last_execution.get("stderr") or ""),
+                "returncode": last_execution.get("returncode"),
+                "executed_code": last_execution.get("code", ""),
+            }
 
         call_record["result"] = result_payload
         self.calls.append(call_record)
-        # Each call is an independent computation boundary. Keep audit records
-        # in self.calls, but do not let prior failed repairs inflate or bias the
-        # next code-agent prompt.
-        self.conversation_messages = []
+        self.conversation_messages = _trim_messages(
+            messages[1:],
+            max_messages=12,
+            max_chars=self.max_context_chars,
+        )
         return result_payload
 
     def context_snapshot(self) -> dict[str, Any]:
@@ -584,122 +515,25 @@ def execute_python_code(code: str, *, timeout: float = 8.0) -> dict[str, Any]:
     }
 
 
-def build_code_intent(
-    *,
-    local_goal: str,
-    context: str = "",
-    expected_output: str,
-    constraints: str = "",
-    request_id: str = "",
-) -> dict[str, Any]:
-    """Parse a tool request into the deterministic contract sent to CodeAgentLLM."""
-
-    goal = str(local_goal or "").strip()
-    output = str(expected_output or "").strip()
-    if not goal:
-        raise ValueError("local_goal must be a non-empty executable computation")
-    if not output:
-        raise ValueError("expected_output must state the required result type")
-    payload = {
-        "protocol_version": CODE_INTENT_PROTOCOL_VERSION,
-        "request_id": str(request_id or "").strip(),
-        "purpose": goal,
-        "local_goal": goal,
-        "context": str(context or "").strip() or "none",
-        "expected_output": output,
-        "constraints": str(constraints or "").strip()
-        or "Use Python standard library and sympy only when needed.",
-        "stop_condition": "Return one result backed by one successful Python execution.",
-    }
-    canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    payload["intent_id"] = "code_intent_" + hashlib.sha256(
-        canonical.encode("utf-8")
-    ).hexdigest()[:16]
-    return payload
-
-
-def assemble_code_result(
-    code_intent: dict[str, Any],
-    execution: dict[str, Any],
-    submission: dict[str, Any],
-) -> dict[str, Any]:
-    """Assemble the Code Agent response from validated intent and host execution."""
-
-    stdout = str(execution.get("stdout") or "")
-    submitted = str(submission.get("result") or "").strip()
-    supported = _result_is_supported_by_stdout(submitted, stdout)
-    observed = _extract_observed_result(stdout)
-    execution_ok = (
-        str(execution.get("status") or "").lower() == "success"
-        and execution.get("returncode") == 0
-        and bool(observed)
-    )
-    status = str(submission.get("status") or "").strip().lower()
-    if status not in {"success", "failed", "uncertain"}:
-        status = "uncertain"
-    if not execution_ok:
-        status = "failed"
-
-    result = submitted if supported else observed
-    payload = {
-        "protocol_version": CODE_RESULT_PROTOCOL_VERSION,
-        "intent_id": str(code_intent.get("intent_id") or ""),
-        "purpose": str(code_intent.get("purpose") or ""),
-        "status": status,
-        "result": result,
-        "method": str(submission.get("method") or "").strip(),
-        "code_summary": str(submission.get("code_summary") or "").strip(),
-        "stdout": stdout,
-        "stderr": str(execution.get("stderr") or ""),
-        "returncode": execution.get("returncode"),
-        "executed_code": execution.get("code", ""),
-        "request_id": str(code_intent.get("request_id") or ""),
-        "execution_evidence": "stdout:" + stdout[-4000:],
-        "result_source": "submitted_result" if supported else "python_stdout",
-        "code_intent": deepcopy(code_intent),
-    }
-    if execution_ok and submitted and not supported:
-        payload["warning_code"] = "CODE_RESULT_ASSEMBLED_FROM_STDOUT"
-        payload["submitted_result"] = submitted
-    if not execution_ok:
-        payload["error_type"] = "CODE_EXECUTION_RESULT_UNAVAILABLE"
-        payload["error"] = "successful Python output did not contain a usable result"
-    return payload
-
-
-def _extract_observed_result(stdout: str) -> str:
-    lines = [line.strip() for line in str(stdout or "").splitlines() if line.strip()]
-    if not lines:
-        return ""
-    last = lines[-1]
-    try:
-        value = json.loads(last)
-    except (TypeError, ValueError, json.JSONDecodeError):
-        return last
-    if isinstance(value, dict) and "result" in value:
-        value = value["result"]
-    if isinstance(value, (dict, list)):
-        return json.dumps(value, ensure_ascii=False, sort_keys=True)
-    return str(value)
-
-
-def _result_is_supported_by_stdout(result: str, stdout: str) -> bool:
-    """Require the submitted scalar to be observable in the executed output."""
-
-    candidate = " ".join(str(result or "").split()).strip()
-    observed = " ".join(str(stdout or "").split()).strip()
-    if not candidate or not observed:
-        return False
-    if candidate in observed:
-        return True
-    # Numeric submissions may include thousands separators while programs do
-    # not, so compare their normalized textual forms as a narrow fallback.
-    normalized = candidate.replace(",", "")
-    return bool(normalized and normalized in observed.replace(",", ""))
-
-
 def _assistant_message(response: ModelResponse) -> dict[str, Any]:
-    return safe_assistant_history_message(response, content_limit=1200)
+    message: dict[str, Any] = {
+        "role": "assistant",
+        "content": str(response.content or "")[:1200],
+    }
+    if response.tool_calls:
+        message["tool_calls"] = [
+            {
+                "id": call.call_id,
+                "type": call.tool_type or "function",
+                "function": {
+                    "name": call.name,
+                    "arguments": call.raw_arguments
+                    or json.dumps(call.parsed_arguments, ensure_ascii=False),
+                },
+            }
+            for call in response.tool_calls
+        ]
+    return message
 
 
 def _trim_messages(
@@ -776,17 +610,11 @@ def _safety_check(code: str) -> str:
 
 
 __all__ = [
-    "CODE_INTENT_PROTOCOL_VERSION",
-    "CODE_RESULT_PROTOCOL_VERSION",
     "CODE_AGENT_PROMPT",
     "CodeAgentLLM",
     "RUN_PYTHON_CODE_TOOL",
     "SOLVE_CODE_AGENT_TOOL",
     "SUBMIT_CODE_RESULT_TOOL",
-    "SOLVE_CODE_AGENT_PARAMETER_DESCRIPTIONS",
-    "SOLVE_CODE_AGENT_TOOL_DESCRIPTION",
-    "assemble_code_result",
-    "build_code_intent",
     "execute_python_code",
     "run_python_code_tool_schema",
     "solve_code_agent_tool_schema",

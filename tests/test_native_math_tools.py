@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import inspect
+import types
 from types import SimpleNamespace
+from typing import Union
 
 from math_agent.agent_algorithms.openai_math.nodes.route import select_active_tools
 from math_agent.agent_algorithms.openai_math.nodes.route import build_fixed_initial_route
@@ -9,11 +11,20 @@ from math_agent.mathmcp.helper_llm import LOCAL_HELPER_PROMPT, LocalGoalLLM
 from math_agent.mathmcp.tool_dispatcher import MathToolDispatcher
 from math_agent.agent_algorithms.openai_math.reasoning.control_tools import control_tool_schemas
 from math_agent.schemas import RouteDecision
-from math_agent.math_tools.tool_catalog import function_tool_contract
+from math_agent.math_tools.tool_catalog import function_tool_contract, native_parameter_schema
 from math_agent.math_tools.tool_manifests import SUBJECT_PACKAGES, load_tool_manifests
 
 
 JSON_TYPES = {"array", "boolean", "integer", "null", "number", "object", "string"}
+
+
+def test_native_parameter_schema_handles_typing_union_without_union_type(monkeypatch) -> None:
+    annotation = Union[int, str]
+    monkeypatch.delattr(types, "UnionType", raising=False)
+
+    assert native_parameter_schema(annotation) == {
+        "anyOf": [{"type": "integer"}, {"type": "string"}]
+    }
 
 
 def test_subject_manifests_are_complete_and_drive_native_tools() -> None:

@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0",
+  "status": "source_volume_sufficient_authoring_and_screening_pending",
+  "generated_on": "2026-08-04",
+  "contains_problem_text": false,
+  "policy": {
+    "role": "mother_problem_sources_only",
+    "direct_public_problem_copy": false,
+    "requires_substantive_transformation": true,
+    "requires_independent_gold": true,
+    "requires_contamination_review": true,
+    "requires_model_screening": true
+  },
+  "manifests": [
+    {
+      "group": "advanced_a",
+      "logical_path": "tmp/testset_v1_sources/Advanced-A/source_manifest.json",
+      "sha256": "079b7082804a330ff8b7889a0a494b661a354a155db8b3a18930fd8b336451d3",
+      "official_source_count": 11,
+      "selected_pdf_count": 121,
+      "selected_pages": 940,
+      "selected_bytes": 31995352,
+      "selected_exact_duplicate_groups": 0,
+      "coverage": {
+        "numerical_analysis": {"units": 215, "count_kind": "verified_top_level"},
+        "ordinary_differential_equations": {"units": 323, "count_kind": "conservative_lower_bound"},
+        "partial_differential_equations": {"units": 358, "count_kind": "deduplicated_verified_top_level"}
+      }
+    },
+    {
+      "group": "advanced_b",
+      "logical_path": "tmp/testset_v1_sources/Advanced-B/source_manifest.json",
+      "sha256": "323afb0ce30a3c22d5ff083e51f252ba9fd024877c7f14854181cf20325cb3bf",
+      "official_source_count": 80,
+      "selected_exact_duplicate_groups": 0,
+      "coverage": {
+        "measure_integration": {"units": 192, "count_kind": "verified_or_conservative", "uncounted_scan_records": 3},
+        "functional_analysis": {"units": 110, "count_kind": "verified_or_conservative", "uncounted_scan_records": 0},
+        "complex_analysis": {"units": 300, "count_kind": "verified_or_conservative", "uncounted_scan_records": 5},
+        "differential_geometry": {"units": 134, "count_kind": "verified_or_conservative", "uncounted_scan_records": 0},
+        "mathematical_analysis": {"units": 36, "count_kind": "verified_or_conservative", "uncounted_scan_records": 0},
+        "topology": {"units": 119, "count_kind": "verified_or_conservative", "uncounted_scan_records": 0}
+      }
+    },
+    {
+      "group": "advanced_c",
+      "logical_path": "tmp/testset_v1_sources/Advanced-C/manifest.json",
+      "sha256": "9fe45783d80292b88717f7c76d204f9ad20a4af2ea71fba4a7136dcf2f578201",
+      "official_source_count": 13,
+      "selected_pdf_count": 236,
+      "selected_pages": 1205,
+      "selected_exact_duplicate_groups": 0,
+      "coverage": {
+        "stochastic_processes": {"units": 153, "count_kind": "verified_top_level"},
+        "probability_theory": {"units": 111, "count_kind": "verified_top_level"},
+        "statistical_inference": {"units": 111, "count_kind": "verified_or_mixed_tag"},
+        "linear_regression": {"units": 40, "count_kind": "atomic_lower_bound_manual_split_required"},
+        "operations_research": {"units": 144, "count_kind": "verified_top_level"},
+        "abstract_algebra": {"units": 80, "count_kind": "lower_bound_manual_reservation_required"},
+        "advanced_algebra": {"units": 80, "count_kind": "lower_bound_manual_tagging_required"},
+        "advanced_mathematics_topics": {"units": 90, "count_kind": "verified_tagged_with_official_solutions"}
+      },
+      "cross_eligible": {
+        "differential_geometry": {
+          "units": 30,
+          "from": "Harvard DG-tagged advanced pool",
+          "reservation_rule": "A unit may be allocated to exactly one final module."
+        }
+      }
+    }
+  ],
+  "independent_document_inventory": {
+    "logical_path": "tmp/testset_v1_advanced_inventory/summary.json",
+    "sha256": "4641bdc232bbcc044820969d9e1ff85eab9c13819a3f34a953877bf085aab929",
+    "pdf_count": 1033,
+    "pages": 10851,
+    "bytes": 295793595,
+    "parse_errors": 0,
+    "exact_duplicate_groups": 4,
+    "exact_duplicate_members": 8,
+    "duplicate_note": "The four duplicates are alias copies of MIT 18.102 solution PDFs in the full extracted course tree; selected source manifests contain no exact duplicate files.",
+    "text_scan": "disabled_in_final_metadata_pass_after_full-text extraction proved too slow; source manifests provide audited problem counts"
+  },
+  "license_summary": {
+    "mit_ocw": "CC BY-NC-SA 4.0; attribution and share-alike obligations apply to direct adaptations.",
+    "other_university_archives": "No explicit redistribution license was found; use only as internal conceptual mother sources and do not redistribute statements verbatim.",
+    "release_rule": "Final released items must be independently authored and must pass source-specific rights review."
+  },
+  "coverage_conclusion": {
+    "source_volume_gap_closed": true,
+    "final_item_count": 0,
+    "frontier_hard_verified_count": 0,
+    "explanation": "Every module now has enough raw source volume when combined with the structured seed pool and conservative cross-eligible reservations. No raw source item is counted as a final question."
+  }
+}

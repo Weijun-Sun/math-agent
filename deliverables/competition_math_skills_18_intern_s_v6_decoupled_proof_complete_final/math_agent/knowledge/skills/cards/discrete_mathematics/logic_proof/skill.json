@@ -1,0 +1,85 @@
+{
+  "name": "discrete_logic_proof",
+  "version": "1.1.0",
+  "description": "离散数学逻辑与证明专题：命题逻辑、一阶逻辑、范式、可满足性、量词、归纳与常用证明方法。",
+  "subject": "discrete_math",
+  "activation_level": "subfield",
+  "subfields": [
+    "discrete_logic_proof"
+  ],
+  "tags": [
+    "logic",
+    "proof",
+    "induction",
+    "CNF",
+    "DNF",
+    "predicate"
+  ],
+  "decision_protocol": [
+    "先写论域、量词和待证命题的精确逻辑形式。",
+    "有限命题公式优先等值变换，并用真值表或反模型终检。",
+    "从直接、逆否、反证、分类、归纳、强归纳和结构归纳中选最短合法证明。"
+  ],
+  "topic_router": [
+    {
+      "topic": "logic_and_proof",
+      "signals": "量词、范式、重言式、推理有效性、归纳、反证",
+      "primary_methods": "formalization; equivalence; truth table; proof templates"
+    }
+  ],
+  "core_invariants": [
+    "逆否命题与原蕴含等价，逆命题不保证等价。",
+    "否定量词时交换全称/存在并否定谓词。",
+    "归纳证明必须包含基例、归纳假设和归纳步。"
+  ],
+  "verification_checks": [
+    "检查自由变量与量词辖域。",
+    "用真值表、反模型或最小反例独立复核。"
+  ],
+  "forbidden_steps": [
+    "不要用有限试验代替全称证明。",
+    "不要漏证充要条件的任一方向。"
+  ],
+  "answer_contract": [
+    "先给真假或结论，再给逻辑变换或完整证明。",
+    "反例必须满足全部题设。"
+  ],
+  "reference_routes": {
+    "discrete_logic_proof": "../references/logic_proof.md"
+  },
+  "intern_s_profile": {
+    "model_family": "Intern-S",
+    "mode": "deterministic_first",
+    "prompt_profile": "single_active_topic_v1",
+    "prompt_budget_chars": 6500,
+    "max_active_topics": 1,
+    "stage_order": [
+      "direct_registered_tool_then_proof",
+      "independent_verification",
+      "answer_only_format"
+    ],
+    "tool_protocol": "native_tool_call_or_compact_mathmcp_json",
+    "thinking_policy": {
+      "extract_tool_verify_format": false,
+      "unsupported_proof_or_synthesis": true
+    },
+    "sampling": {
+      "tool_temperature": 0.2,
+      "reasoning_temperature": 0.7,
+      "top_p": 1.0,
+      "top_k": 50,
+      "min_p": 0.0
+    },
+    "recovery": "retain_verified_facts_and_retry_only_current_goal"
+  },
+  "quality_gates": [
+    "routing: exactly one official competition category and one active topic",
+    "theorem: every invoked theorem has its hypotheses checked in this problem",
+    "boundary: parameters, endpoints, degenerate cases, units, and domains are explicit",
+    "adversarial: search a small case, limiting case, or counterexample before accepting",
+    "independent: recompute with a second method, invariant, substitution, or deterministic tool",
+    "construction: verify every requested property rather than only presenting the object",
+    "proof: cover necessity and sufficiency when the statement is biconditional",
+    "output: final answer is directly gradable and contains no UNKNOWN placeholder"
+  ]
+}

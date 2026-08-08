@@ -1,0 +1,82 @@
+{
+  "name": "discrete_boolean_lattices",
+  "version": "1.1.0",
+  "description": "离散数学格与布尔代数专题：Hasse 图、上下界、格、补元、分配性、布尔函数与范式。",
+  "subject": "discrete_math",
+  "activation_level": "subfield",
+  "subfields": [
+    "discrete_boolean_lattices"
+  ],
+  "tags": [
+    "lattice",
+    "partial-order",
+    "Boolean-algebra",
+    "switching-function",
+    "normal-form"
+  ],
+  "decision_protocol": [
+    "由偏序确定覆盖关系、meet 与 join。",
+    "逐对检查格性质，再检查有界、补元和分配性。",
+    "布尔函数用恒等式化简，并以真值表终检。"
+  ],
+  "topic_router": [
+    {
+      "topic": "boolean_lattices",
+      "signals": "Hasse、上下确界、格、补元、布尔函数、卡诺图",
+      "primary_methods": "order diagram; meet/join; Boolean identities; truth table"
+    }
+  ],
+  "core_invariants": [
+    "任意元素对均有 meet 与 join 才是格。",
+    "布尔代数是有补分配有界格。"
+  ],
+  "verification_checks": [
+    "有限结构逐对枚举。",
+    "化简式与原式逐行比较真值。"
+  ],
+  "forbidden_steps": [
+    "不要把极小元当最小元。",
+    "不要由有补直接推出分配。"
+  ],
+  "answer_contract": [
+    "给 Hasse 关系、表或标准公式，并说明判据。"
+  ],
+  "reference_routes": {
+    "discrete_boolean_lattices": "../references/boolean_lattices.md"
+  },
+  "intern_s_profile": {
+    "model_family": "Intern-S",
+    "mode": "deterministic_first",
+    "prompt_profile": "single_active_topic_v1",
+    "prompt_budget_chars": 6500,
+    "max_active_topics": 1,
+    "stage_order": [
+      "direct_registered_tool_then_proof",
+      "independent_verification",
+      "answer_only_format"
+    ],
+    "tool_protocol": "native_tool_call_or_compact_mathmcp_json",
+    "thinking_policy": {
+      "extract_tool_verify_format": false,
+      "unsupported_proof_or_synthesis": true
+    },
+    "sampling": {
+      "tool_temperature": 0.2,
+      "reasoning_temperature": 0.7,
+      "top_p": 1.0,
+      "top_k": 50,
+      "min_p": 0.0
+    },
+    "recovery": "retain_verified_facts_and_retry_only_current_goal"
+  },
+  "quality_gates": [
+    "routing: exactly one official competition category and one active topic",
+    "theorem: every invoked theorem has its hypotheses checked in this problem",
+    "boundary: parameters, endpoints, degenerate cases, units, and domains are explicit",
+    "adversarial: search a small case, limiting case, or counterexample before accepting",
+    "independent: recompute with a second method, invariant, substitution, or deterministic tool",
+    "construction: verify every requested property rather than only presenting the object",
+    "proof: cover necessity and sufficiency when the statement is biconditional",
+    "output: final answer is directly gradable and contains no UNKNOWN placeholder"
+  ]
+}

@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Testset 1.0 source registry",
+  "type": "object",
+  "required": ["schema_version", "policy", "sources"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "policy": {
+      "type": "object",
+      "required": ["allocation_path", "copy_external_problem_text", "default_usage"],
+      "properties": {
+        "allocation_path": {"type": "string"},
+        "copy_external_problem_text": {"const": false},
+        "default_usage": {"const": "inventory_only"},
+        "unknown_module_policy": {"const": "unmapped"}
+      },
+      "additionalProperties": true
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "source_id", "title", "source_kind", "official_url", "retrieval",
+          "licenses", "usage_policy", "contamination", "assets", "module_mapping"
+        ],
+        "properties": {
+          "source_id": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+          "title": {"type": "string", "minLength": 2},
+          "source_kind": {"type": "string"},
+          "official_url": {"type": ["string", "null"]},
+          "retrieval": {
+            "type": "object",
+            "required": ["kind", "expected_subdir"],
+            "properties": {
+              "kind": {"enum": ["git", "huggingface_git", "local_snapshot"]},
+              "expected_subdir": {"type": "string"},
+              "repository_url": {"type": ["string", "null"]},
+              "pinned_revision": {"type": ["string", "null"]}
+            },
+            "additionalProperties": true
+          },
+          "licenses": {
+            "type": "object",
+            "required": ["code", "data"],
+            "properties": {
+              "code": {"$ref": "#/$defs/license"},
+              "data": {"$ref": "#/$defs/license"}
+            },
+            "additionalProperties": false
+          },
+          "usage_policy": {
+            "type": "object",
+            "required": [
+              "role", "runtime_dependency", "allow_repo_statement_copy",
+              "allow_direct_redistribution", "requires_substantive_transformation"
+            ],
+            "properties": {
+              "role": {"enum": ["mother_problem_seed", "internal_seed_pool", "comparison_only"]},
+              "runtime_dependency": {"const": false},
+              "allow_repo_statement_copy": {"const": false},
+              "allow_direct_redistribution": {"const": false},
+              "requires_substantive_transformation": {"const": true}
+            },
+            "additionalProperties": true
+          },
+          "contamination": {
+            "type": "object",
+            "required": ["risk", "reason"],
+            "properties": {
+              "risk": {"enum": ["low", "medium", "high", "mixed"]},
+              "reason": {"type": "string"}
+            }
+          },
+          "assets": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["asset_id", "path_glob", "format", "fields"],
+              "properties": {
+                "asset_id": {"type": "string"},
+                "path_glob": {"type": "string"},
+                "format": {"enum": ["json", "jsonl"]},
+                "expected_sha256": {"type": ["string", "null"]},
+                "fields": {
+                  "type": "object",
+                  "required": ["labels"],
+                  "properties": {
+                    "problem": {"type": "array", "items": {"type": "string"}},
+                    "answer": {"type": "array", "items": {"type": "string"}},
+                    "solution": {"type": "array", "items": {"type": "string"}},
+                    "labels": {"type": "array", "items": {"type": "string"}},
+                    "difficulty": {"type": "array", "items": {"type": "string"}},
+                    "variants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["name", "problem"],
+                        "properties": {
+                          "name": {"type": "string"},
+                          "problem": {"type": "string"},
+                          "answer": {"type": ["string", "null"]},
+                          "solution": {"type": ["string", "null"]}
+                        }
+                      }
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "module_mapping": {
+            "type": "object",
+            "required": ["strategy", "rules"],
+            "properties": {
+              "strategy": {"enum": ["rules_then_unmapped", "exact_module_name_then_rules"]},
+              "rules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["match", "value", "status"],
+                  "properties": {
+                    "match": {"enum": ["equals", "contains"]},
+                    "value": {"type": "string"},
+                    "status": {"enum": ["exact", "manual_review", "excluded"]},
+                    "target": {"type": ["string", "null"]}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "license": {
+      "type": "object",
+      "required": ["status", "spdx", "evidence_locator"],
+      "properties": {
+        "status": {"enum": ["declared", "permission_only", "unverified", "mixed", "not_applicable"]},
+        "spdx": {"type": ["string", "null"]},
+        "evidence_locator": {"type": ["string", "null"]},
+        "scope_note": {"type": "string"}
+      }
+    }
+  }
+}

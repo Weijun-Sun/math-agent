@@ -1,0 +1,54 @@
+{"id":"ROUTE-DM-001","category":"离散数学","language":"zh","implicit":false,"problem":"用容斥原理计算1到100中至少能被2或3整除的整数个数。"}
+{"id":"ROUTE-DM-002","category":"离散数学","language":"en","implicit":false,"problem":"Use the pigeonhole principle to prove that two of 13 people were born in the same month."}
+{"id":"ROUTE-DM-003","category":"离散数学","language":"zh","implicit":true,"problem":"在图论中证明每棵有n个顶点的树恰有n-1条边。"}
+{"id":"ROUTE-NA-001","category":"数值分析","language":"zh","implicit":false,"problem":"分析Newton迭代求方程根的局部收敛阶，并给出停止准则。"}
+{"id":"ROUTE-NA-002","category":"数值分析","language":"en","implicit":false,"problem":"Determine the order and absolute-stability interval of this Runge-Kutta method."}
+{"id":"ROUTE-NA-003","category":"数值分析","language":"zh","implicit":true,"problem":"用复合Simpson公式近似积分并严格估计截断误差。"}
+{"id":"ROUTE-MI-001","category":"测度积分","language":"zh","implicit":false,"problem":"证明给定集合族是σ代数，并构造其上的测度。"}
+{"id":"ROUTE-MI-002","category":"测度积分","language":"en","implicit":false,"problem":"Use the Lebesgue dominated convergence theorem to interchange the limit and integral."}
+{"id":"ROUTE-MI-003","category":"测度积分","language":"zh","implicit":true,"problem":"利用Radon-Nikodym定理求绝对连续测度的密度。"}
+{"id":"ROUTE-DG-001","category":"微分几何","language":"zh","implicit":false,"problem":"计算空间曲线的Frenet标架、曲率和挠率。"}
+{"id":"ROUTE-DG-002","category":"微分几何","language":"en","implicit":false,"problem":"Compute the first fundamental form and Gaussian curvature of the surface."}
+{"id":"ROUTE-DG-003","category":"微分几何","language":"zh","implicit":true,"problem":"用Gauss-Bonnet定理求闭曲面的Euler示性数。"}
+{"id":"ROUTE-PR-001","category":"概率论","language":"zh","implicit":false,"problem":"利用条件概率和Bayes公式计算检测为阳性后的患病概率。"}
+{"id":"ROUTE-PR-002","category":"概率论","language":"en","implicit":false,"problem":"Find the joint distribution, covariance, and expectation of these random variables."}
+{"id":"ROUTE-PR-003","category":"概率论","language":"zh","implicit":true,"problem":"用中心极限定理近似独立同分布随机变量之和的尾概率。"}
+{"id":"ROUTE-AA-001","category":"抽象代数","language":"zh","implicit":false,"problem":"利用Sylow定理判断阶为15的群是否必为循环群。"}
+{"id":"ROUTE-AA-002","category":"抽象代数","language":"en","implicit":false,"problem":"Determine the kernel and image of the group homomorphism and identify the quotient group."}
+{"id":"ROUTE-AA-003","category":"抽象代数","language":"zh","implicit":true,"problem":"构造含有p的n次方个元素的有限域并描述其乘法群。"}
+{"id":"ROUTE-SP-001","category":"随机过程","language":"zh","implicit":false,"problem":"求Poisson过程中第n次到达时刻的分布。"}
+{"id":"ROUTE-SP-002","category":"随机过程","language":"en","implicit":false,"problem":"Find the stationary distribution and mean hitting time of this Markov chain."}
+{"id":"ROUTE-SP-003","category":"随机过程","language":"zh","implicit":true,"problem":"验证B_t平方减t是鞅并讨论停时下的可选停止条件。"}
+{"id":"ROUTE-CA-001","category":"复分析","language":"zh","implicit":false,"problem":"使用留数定理计算给定围道积分。"}
+{"id":"ROUTE-CA-002","category":"复分析","language":"en","implicit":false,"problem":"Find the Laurent expansion and classify the pole of this holomorphic function."}
+{"id":"ROUTE-CA-003","category":"复分析","language":"zh","implicit":true,"problem":"构造把单位圆盘共形映到上半平面的Möbius变换。"}
+{"id":"ROUTE-ODE-001","category":"常微分方程","language":"zh","implicit":false,"problem":"求二阶常微分方程初值问题的唯一解。"}
+{"id":"ROUTE-ODE-002","category":"常微分方程","language":"en","implicit":false,"problem":"Use the Wronskian and variation of parameters to solve the ODE."}
+{"id":"ROUTE-ODE-003","category":"常微分方程","language":"zh","implicit":true,"problem":"求Sturm-Liouville边值问题的特征值和特征函数。"}
+{"id":"ROUTE-SI-001","category":"统计推断","language":"zh","implicit":false,"problem":"求参数的最大似然估计并计算Fisher information。"}
+{"id":"ROUTE-SI-002","category":"统计推断","language":"en","implicit":false,"problem":"Construct a 95 percent confidence interval and a likelihood-ratio hypothesis test."}
+{"id":"ROUTE-SI-003","category":"统计推断","language":"zh","implicit":true,"problem":"给定共轭先验，求参数的后验分布和Bayes估计。"}
+{"id":"ROUTE-FA-001","category":"泛函分析","language":"zh","implicit":false,"problem":"用Hahn-Banach定理延拓Banach空间子空间上的有界线性泛函。"}
+{"id":"ROUTE-FA-002","category":"泛函分析","language":"en","implicit":false,"problem":"Prove that this compact operator has only finite-multiplicity nonzero spectrum."}
+{"id":"ROUTE-FA-003","category":"泛函分析","language":"zh","implicit":true,"problem":"利用闭图定理证明两个Banach空间之间的线性算子有界。"}
+{"id":"ROUTE-LR-001","category":"线性回归","language":"zh","implicit":false,"problem":"计算多元线性回归的OLS估计、标准误和置信区间。"}
+{"id":"ROUTE-LR-002","category":"线性回归","language":"en","implicit":false,"problem":"Complete the ANOVA table and perform the partial F test for nested regression models."}
+{"id":"ROUTE-LR-003","category":"线性回归","language":"zh","implicit":true,"problem":"根据帽子矩阵、学生化残差和Cook's distance判断影响点。"}
+{"id":"ROUTE-PDE-001","category":"偏微分方程","language":"zh","implicit":false,"problem":"用分离变量和Fourier级数求热方程初边值问题。"}
+{"id":"ROUTE-PDE-002","category":"偏微分方程","language":"en","implicit":false,"problem":"Prove uniqueness for the wave equation by an energy estimate."}
+{"id":"ROUTE-PDE-003","category":"偏微分方程","language":"zh","implicit":true,"problem":"求Poisson方程Dirichlet问题的Green函数表示。"}
+{"id":"ROUTE-ADV-001","category":"非基础及进阶课程","language":"zh","implicit":false,"problem":"计算真凸下半连续函数的Fenchel凸共轭和次梯度。"}
+{"id":"ROUTE-ADV-002","category":"非基础及进阶课程","language":"en","implicit":false,"problem":"Derive the Euler-Lagrange functional equation and the natural boundary condition in this calculus of variations problem."}
+{"id":"ROUTE-ADV-003","category":"非基础及进阶课程","language":"zh","implicit":true,"problem":"利用Sobolev嵌入控制弱解的连续性。"}
+{"id":"ROUTE-LA-001","category":"高等代数","language":"zh","implicit":false,"problem":"求矩阵的特征值、最小多项式和Jordan标准形。"}
+{"id":"ROUTE-LA-002","category":"高等代数","language":"en","implicit":false,"problem":"Determine the rank and solve the parameter-dependent linear system."}
+{"id":"ROUTE-LA-003","category":"高等代数","language":"zh","implicit":true,"problem":"用Sylvester惯性定律把实二次型化为合同标准形。"}
+{"id":"ROUTE-OR-001","category":"运筹学","language":"zh","implicit":false,"problem":"建立线性规划模型并用单纯形和对偶价格证明最优。"}
+{"id":"ROUTE-OR-002","category":"运筹学","language":"en","implicit":false,"problem":"Find a maximum flow and exhibit a minimum cut of equal capacity."}
+{"id":"ROUTE-OR-003","category":"运筹学","language":"zh","implicit":true,"problem":"用动态规划写出多阶段库存决策的Bellman递推。"}
+{"id":"ROUTE-MA-001","category":"数学分析","language":"zh","implicit":false,"problem":"用ε-δ定义证明函数极限并讨论一致连续性。"}
+{"id":"ROUTE-MA-002","category":"数学分析","language":"en","implicit":false,"problem":"Determine pointwise versus uniform convergence and justify termwise differentiation."}
+{"id":"ROUTE-MA-003","category":"数学分析","language":"zh","implicit":true,"problem":"利用Taylor展开和中值定理证明不等式并估计余项。"}
+{"id":"ROUTE-TO-001","category":"拓扑学","language":"zh","implicit":false,"problem":"证明该连续双射是同胚，并指出紧致与Hausdorff条件的作用。"}
+{"id":"ROUTE-TO-002","category":"拓扑学","language":"en","implicit":false,"problem":"Compute the fundamental group using the Seifert-van Kampen theorem."}
+{"id":"ROUTE-TO-003","category":"拓扑学","language":"zh","implicit":true,"problem":"判断商拓扑是否Hausdorff并构造相应覆盖空间。"}

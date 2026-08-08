@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Paired Intern-S1 discrete mathematics A/B predictions",
+  "type": "object",
+  "required": [
+    "idx",
+    "baseline_output",
+    "skill_output"
+  ],
+  "properties": {
+    "idx": {
+      "type": "string",
+      "description": "Must match an idx in discrete_mathematics_course_coverage.jsonl."
+    },
+    "baseline_output": {
+      "type": "string",
+      "description": "Intern-S1 output with discrete-mathematics skills disabled."
+    },
+    "skill_output": {
+      "type": "string",
+      "description": "Intern-S1 output with the umbrella and routed specialist card enabled."
+    }
+  },
+  "additionalProperties": true
+}

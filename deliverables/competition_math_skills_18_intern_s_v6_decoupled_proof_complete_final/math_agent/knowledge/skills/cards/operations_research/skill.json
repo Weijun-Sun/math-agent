@@ -1,0 +1,201 @@
+{
+  "name": "operations_research",
+  "version": "1.1.0",
+  "description": "Solve operations research problems involving linear programming, simplex and duality, transportation and assignment, network flows, integer and zero-one optimization, dynamic programming, queueing, inventory, decision analysis, and game models. Use when a decision, resource allocation, network, or stochastic service system must be formulated and optimized under constraints.",
+  "subject": "operations_research",
+  "subject_aliases": [
+    "optimization"
+  ],
+  "competition_categories": [
+    "运筹学"
+  ],
+  "activation_level": "competition_category",
+  "subfields": [
+    "operations_research"
+  ],
+  "tags": [
+    "运筹学",
+    "linear-programming",
+    "simplex",
+    "duality",
+    "network-flow",
+    "integer-programming",
+    "dynamic-programming",
+    "queueing"
+  ],
+  "decision_protocol": [
+    "忠实抄录对象、定义域、参数范围、初始或边界条件、目标和答案类型，不补造题设。",
+    "用定义而不是孤立关键词判断主板块；若问题跨域，按决定最终结论的数学结构选主 Skill。",
+    "把目标改写为标准对象或标准方程，并先列出候选方法所需的全部假设。",
+    "选择信息损失最少、验证路径最短的方法；解析推导优先，数值与工具计算作为可复算证据。",
+    "分步推导并记录分支条件、等号条件、唯一性条件以及任何除法、换序、极限交换的合法性。",
+    "至少使用两种独立检查：定义回代、边界/初值、小规模特例、量纲/符号、结构不变量或第二种算法。",
+    "先给可判分的最终结论，再给必要推导；证明题保留关键方向，构造题验证全部约束。"
+  ],
+  "topic_router": [
+    {
+      "topic": "modeling",
+      "signals": "formulate model、resource allocation、schedule、capacity",
+      "primary_methods": "定义变量及单位→写目标→逐条翻译约束→变量域→检查遗漏/重复",
+      "required_conditions": "线性、整数、网络或随机假设必须与业务语义一致"
+    },
+    {
+      "topic": "linear-programming",
+      "signals": "linear program、simplex、basic feasible solution、reduced cost",
+      "primary_methods": "标准化→找基可行解→枢轴改善→最优/无界/不可行判定",
+      "required_conditions": "变量符号、等式/不等式方向、退化和人工变量处理明确"
+    },
+    {
+      "topic": "duality",
+      "signals": "dual price、complementary slackness、shadow price、sensitivity",
+      "primary_methods": "按规范写对偶→弱/强对偶→互补松弛求解→允许范围灵敏度",
+      "required_conditions": "原问题方向与变量符号决定对偶约束；强对偶需存在有限最优"
+    },
+    {
+      "topic": "transport-assignment",
+      "signals": "transportation table、assignment、Hungarian、supply demand",
+      "primary_methods": "平衡供需→构造初始基→位势/闭回路改进；指派用Hungarian",
+      "required_conditions": "不平衡需虚拟点；禁运边需显式处理；退化基补零变量"
+    },
+    {
+      "topic": "networks",
+      "signals": "shortest path、maximum flow、minimum cut、min-cost flow",
+      "primary_methods": "按边权/容量选Dijkstra/Bellman-Ford/增广路/势；保存前驱与割",
+      "required_conditions": "Dijkstra需非负边权；流守恒与容量；负环决定无界/最短路不存在"
+    },
+    {
+      "topic": "integer-programming",
+      "signals": "integer、binary、branch and bound、cutting plane、knapsack",
+      "primary_methods": "先LP松弛取界→分支/割平面→维护 incumbent 与界→证明最优",
+      "required_conditions": "大M要有有效有限界；逻辑约束方向正确；整数性不可由四舍五入保证"
+    },
+    {
+      "topic": "dynamic-programming",
+      "signals": "Bellman equation、stage、state、policy、shortest path recursion",
+      "primary_methods": "定义状态/决策/转移/成本→写Bellman递推→边界→回溯策略",
+      "required_conditions": "状态包含未来所需全部信息；最优性原理和阶段结构成立"
+    },
+    {
+      "topic": "queueing-inventory",
+      "signals": "M/M/1、arrival rate、service rate、Little's law、EOQ、newsvendor",
+      "primary_methods": "识别到达/服务/容量→稳态平衡→性能量；库存写订购/持有/缺货成本",
+      "required_conditions": "M/M/1稳态需λ<μ；Little定律需稳定长期平均；EOQ参数假设明确"
+    },
+    {
+      "topic": "decision-games",
+      "signals": "expected utility、decision tree、minimax、zero-sum game",
+      "primary_methods": "列状态/行动/收益→期望效用/后验更新→支配策略→混合策略LP",
+      "required_conditions": "概率和效用尺度明确；零和与一般和博弈区分"
+    }
+  ],
+  "core_invariants": [
+    "变量单位与目标量纲一致",
+    "每个候选解满足原约束和变量域",
+    "LP原对偶目标界方向正确",
+    "网络流满足容量与节点守恒",
+    "整数解未由简单四舍五入产生",
+    "DP状态足以决定未来",
+    "排队稳态满足负荷条件",
+    "最优结果带可复核证书或界"
+  ],
+  "verification_checks": [
+    "量纲、可行样例、极端场景和每条约束方向",
+    "原始可行性、约化成本符号、目标单调改善",
+    "原对偶目标相等、每对互补变量乘积为0",
+    "行列供需总量、基变量数m+n-1、总成本复算",
+    "路径边连续、流守恒、最大流值等于最小割容量",
+    "解满足整数与原约束，上下界闭合",
+    "小规模枚举、边界状态和策略回代",
+    "概率归一、利用率<1、L=λW量纲一致、成本曲线边界合理",
+    "混合概率归一、鞍点上下值一致"
+  ],
+  "forbidden_steps": [
+    "不得在建模时遗漏变量域和单位。",
+    "不得用局部可行改进声称全局最优。",
+    "不得对含负边图使用Dijkstra。",
+    "不得把LP松弛解直接四舍五入为整数最优。",
+    "不得使用没有有效上界的大M。",
+    "不得在λ≥μ时套M/M/1稳态公式。"
+  ],
+  "answer_contract": [
+    "跟随题目语言作答；中英文混合题默认中文。",
+    "第一段给最终答案；选择题给选项和值，数值题给精确值并按需附近似值。",
+    "每次首次调用定理时说明本题为何满足其关键条件。",
+    "分类讨论必须穷尽且互斥；条件不足时给条件化结论，不臆造缺失信息。",
+    "证明题明确必要性、充分性或双向；反例题同时验证题设与反例破坏的结论。",
+    "JSON 最终字段只放可判分答案，解释与校验放在独立字段，禁止输出 UNKNOWN 或占位语。"
+  ],
+  "reference_routes": {
+    "modeling": "references/topic-map.md#modeling",
+    "linear-programming": "references/topic-map.md#linear-programming",
+    "duality": "references/topic-map.md#duality",
+    "transport-assignment": "references/topic-map.md#transport-assignment",
+    "networks": "references/topic-map.md#networks",
+    "integer-programming": "references/topic-map.md#integer-programming",
+    "dynamic-programming": "references/topic-map.md#dynamic-programming",
+    "queueing-inventory": "references/topic-map.md#queueing-inventory",
+    "decision-games": "references/topic-map.md#decision-games"
+  },
+  "repository_references": [
+    {
+      "path": "math_agent/knowledge/skills/cards/operations_research/SKILL.md",
+      "role": "板块总控流程"
+    },
+    {
+      "path": "math_agent/knowledge/skills/cards/operations_research/references/theorem-conditions.md",
+      "role": "定理适用条件和禁区"
+    },
+    {
+      "path": "math_agent/knowledge/skills/cards/operations_research/references/verification-and-output.md",
+      "role": "结构校验与输出合同"
+    }
+  ],
+  "upstream_provenance": {
+    "runtime_dependency": false,
+    "sources": [
+      {
+        "title": "Hillier & Lieberman, Introduction to Operations Research",
+        "use": "LP、网络、整数、排队与库存主线"
+      },
+      {
+        "title": "Ahuja, Magnanti & Orlin, Network Flows",
+        "use": "网络优化算法与最优性证书"
+      }
+    ]
+  },
+  "intern_s_profile": {
+    "model_family": "Intern-S",
+    "mode": "deterministic_first",
+    "prompt_profile": "single_active_topic_v1",
+    "prompt_budget_chars": 6500,
+    "max_active_topics": 1,
+    "stage_order": [
+      "direct_registered_tool_then_proof",
+      "independent_verification",
+      "answer_only_format"
+    ],
+    "tool_protocol": "native_tool_call_or_compact_mathmcp_json",
+    "thinking_policy": {
+      "extract_tool_verify_format": false,
+      "unsupported_proof_or_synthesis": true
+    },
+    "sampling": {
+      "tool_temperature": 0.2,
+      "reasoning_temperature": 0.7,
+      "top_p": 1.0,
+      "top_k": 50,
+      "min_p": 0.0
+    },
+    "recovery": "retain_verified_facts_and_retry_only_current_goal"
+  },
+  "quality_gates": [
+    "routing: exactly one official competition category and one active topic",
+    "theorem: every invoked theorem has its hypotheses checked in this problem",
+    "boundary: parameters, endpoints, degenerate cases, units, and domains are explicit",
+    "adversarial: search a small case, limiting case, or counterexample before accepting",
+    "independent: recompute with a second method, invariant, substitution, or deterministic tool",
+    "construction: verify every requested property rather than only presenting the object",
+    "proof: cover necessity and sufficiency when the statement is biconditional",
+    "output: final answer is directly gradable and contains no UNKNOWN placeholder"
+  ]
+}

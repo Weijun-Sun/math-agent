@@ -1,0 +1,42 @@
+{
+  "dataset": "Intern-S Math Agent Hard Testset 1.0",
+  "status": "allocation_frozen",
+  "target_total": 2000,
+  "source_distribution": {
+    "profile_id": "xh-202627-112-v1",
+    "profile_path": "data/eval_datasets/testset_v1/contest_distribution.json",
+    "canonical_counts_sha256": "d50a414744389c3d4fc76b03f260136d420b9d6bb5f4ee37de2a25f1a07412b8",
+    "total": 112,
+    "evidence": "User-supplied contest distribution table; the official challenge PDF independently confirms 112 questions across 18 subfields."
+  },
+  "allocation_method": {
+    "name": "Hamilton largest remainder",
+    "formula": "exact_quota = 2000 * contest_count / 112",
+    "remainder_seats": 10,
+    "tie_break": [
+      "larger fractional remainder first",
+      "larger original contest_count first",
+      "earlier fixed contest order first"
+    ]
+  },
+  "allocations": [
+    {"order": 1, "module": "离散数学", "module_slug": "discrete_mathematics", "contest_count": 24, "contest_share": "3/14", "target_count": 429},
+    {"order": 2, "module": "数值分析", "module_slug": "numerical_analysis", "contest_count": 13, "contest_share": "13/112", "target_count": 232},
+    {"order": 3, "module": "测度积分", "module_slug": "measure_integration", "contest_count": 11, "contest_share": "11/112", "target_count": 196},
+    {"order": 4, "module": "微分几何", "module_slug": "differential_geometry", "contest_count": 9, "contest_share": "9/112", "target_count": 161},
+    {"order": 5, "module": "概率论", "module_slug": "probability_theory", "contest_count": 8, "contest_share": "1/14", "target_count": 143},
+    {"order": 6, "module": "抽象代数", "module_slug": "abstract_algebra", "contest_count": 8, "contest_share": "1/14", "target_count": 143},
+    {"order": 7, "module": "随机过程", "module_slug": "stochastic_processes", "contest_count": 7, "contest_share": "1/16", "target_count": 125},
+    {"order": 8, "module": "复分析", "module_slug": "complex_analysis", "contest_count": 7, "contest_share": "1/16", "target_count": 125},
+    {"order": 9, "module": "常微分方程", "module_slug": "ordinary_differential_equations", "contest_count": 5, "contest_share": "5/112", "target_count": 89},
+    {"order": 10, "module": "统计推断", "module_slug": "statistical_inference", "contest_count": 4, "contest_share": "1/28", "target_count": 71},
+    {"order": 11, "module": "泛函分析", "module_slug": "functional_analysis", "contest_count": 4, "contest_share": "1/28", "target_count": 71},
+    {"order": 12, "module": "线性回归", "module_slug": "linear_regression", "contest_count": 3, "contest_share": "3/112", "target_count": 54},
+    {"order": 13, "module": "偏微分方程", "module_slug": "partial_differential_equations", "contest_count": 3, "contest_share": "3/112", "target_count": 53},
+    {"order": 14, "module": "非基础及进阶课程", "module_slug": "advanced_mathematics_topics", "contest_count": 2, "contest_share": "1/56", "target_count": 36},
+    {"order": 15, "module": "高等代数", "module_slug": "advanced_algebra", "contest_count": 1, "contest_share": "1/112", "target_count": 18},
+    {"order": 16, "module": "运筹学", "module_slug": "operations_research", "contest_count": 1, "contest_share": "1/112", "target_count": 18},
+    {"order": 17, "module": "数学分析", "module_slug": "mathematical_analysis", "contest_count": 1, "contest_share": "1/112", "target_count": 18},
+    {"order": 18, "module": "拓扑学", "module_slug": "topology", "contest_count": 1, "contest_share": "1/112", "target_count": 18}
+  ]
+}

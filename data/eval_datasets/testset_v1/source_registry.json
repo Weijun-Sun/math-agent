@@ -1,0 +1,271 @@
+{
+  "$schema": "source_registry.schema.json",
+  "schema_version": "1.0",
+  "policy": {
+    "allocation_path": "data/eval_datasets/testset_v1/allocation.json",
+    "unknown_module_policy": "unmapped",
+    "copy_external_problem_text": false,
+    "default_usage": "inventory_only",
+    "public_problem_policy": "Public records are mother-problem seeds only. Final items require substantive transformation, independent gold verification, contamination review, and model screening."
+  },
+  "sources": [
+    {
+      "source_id": "ugmathbench_hf",
+      "title": "UGMathBench data snapshot",
+      "source_kind": "benchmark_dataset",
+      "official_url": "https://huggingface.co/datasets/UGMathBench/ugmathbench",
+      "retrieval": {
+        "kind": "huggingface_git",
+        "repository_url": "https://huggingface.co/datasets/UGMathBench/ugmathbench",
+        "expected_subdir": "UGMathBench_hf",
+        "pinned_revision": "8ab16f0c131a9b3b52195e64175cb5a8f3881bbf"
+      },
+      "licenses": {
+        "code": {"status": "not_applicable", "spdx": null, "evidence_locator": null},
+        "data": {
+          "status": "declared",
+          "spdx": "GPL-3.0-only",
+          "evidence_locator": "README.md dataset-card metadata",
+          "scope_note": "The dataset card declares GPL-3.0; underlying problem-source rights were not independently re-licensed by this project."
+        }
+      },
+      "usage_policy": {
+        "role": "mother_problem_seed",
+        "runtime_dependency": false,
+        "allow_repo_statement_copy": false,
+        "allow_direct_redistribution": false,
+        "requires_substantive_transformation": true
+      },
+      "contamination": {
+        "risk": "high",
+        "reason": "Public undergraduate benchmark with randomized variants and published evaluation use."
+      },
+      "assets": [
+        {
+          "asset_id": "subjects",
+          "path_glob": "data/*.json",
+          "format": "json",
+          "expected_sha256": null,
+          "fields": {
+            "labels": ["subject", "topic", "subtopic"],
+            "difficulty": ["level"],
+            "variants": [
+              {"name": "v1", "problem": "problem_v1", "answer": "answer_v1", "solution": null},
+              {"name": "v2", "problem": "problem_v2", "answer": "answer_v2", "solution": null},
+              {"name": "v3", "problem": "problem_v3", "answer": "answer_v3", "solution": null}
+            ]
+          }
+        }
+      ],
+      "module_mapping": {
+        "strategy": "rules_then_unmapped",
+        "rules": [
+          {"match": "equals", "value": "Abstract algebra", "status": "exact", "target": "abstract_algebra"},
+          {"match": "equals", "value": "Abstract_algebra", "status": "exact", "target": "abstract_algebra"},
+          {"match": "equals", "value": "Complex analysis", "status": "exact", "target": "complex_analysis"},
+          {"match": "equals", "value": "Complex_analysis", "status": "exact", "target": "complex_analysis"},
+          {"match": "equals", "value": "Probability", "status": "exact", "target": "probability_theory"},
+          {"match": "equals", "value": "Linear algebra", "status": "exact", "target": "advanced_algebra"},
+          {"match": "equals", "value": "Linear_algebra", "status": "exact", "target": "advanced_algebra"},
+          {"match": "equals", "value": "Combinatorics", "status": "exact", "target": "discrete_mathematics"},
+          {"match": "equals", "value": "Number theory", "status": "exact", "target": "discrete_mathematics"},
+          {"match": "equals", "value": "Number_theory", "status": "exact", "target": "discrete_mathematics"},
+          {"match": "equals", "value": "Set theory and logic", "status": "exact", "target": "discrete_mathematics"},
+          {"match": "equals", "value": "Set_theory_and_logic", "status": "exact", "target": "discrete_mathematics"},
+          {"match": "contains", "value": "Linear regression", "status": "exact", "target": "linear_regression"},
+          {"match": "equals", "value": "Statistics", "status": "exact", "target": "statistical_inference"},
+          {"match": "contains", "value": "Differential equations", "status": "manual_review", "target": null},
+          {"match": "contains", "value": "Calculus", "status": "manual_review", "target": null},
+          {"match": "contains", "value": "Geometry", "status": "manual_review", "target": null},
+          {"match": "equals", "value": "Algebra", "status": "manual_review", "target": null}
+        ]
+      }
+    },
+    {
+      "source_id": "omni_math",
+      "title": "Omni-MATH",
+      "source_kind": "benchmark_dataset",
+      "official_url": "https://github.com/KbsdJames/Omni-MATH",
+      "retrieval": {
+        "kind": "git",
+        "repository_url": "https://github.com/KbsdJames/Omni-MATH.git",
+        "expected_subdir": "Omni-MATH",
+        "pinned_revision": "23be225c8e268df51990f6c5c1448f34d3b56911"
+      },
+      "licenses": {
+        "code": {
+          "status": "unverified",
+          "spdx": null,
+          "evidence_locator": "GitHub repository root",
+          "scope_note": "No repository-root LICENSE was found in the pinned snapshot."
+        },
+        "data": {
+          "status": "declared",
+          "spdx": "Apache-2.0",
+          "evidence_locator": "https://huggingface.co/datasets/KbsdJames/Omni-MATH",
+          "scope_note": "The Hugging Face card declares Apache-2.0; underlying contest statements still receive conservative transform-only treatment."
+        }
+      },
+      "usage_policy": {
+        "role": "mother_problem_seed",
+        "runtime_dependency": false,
+        "allow_repo_statement_copy": false,
+        "allow_direct_redistribution": false,
+        "requires_substantive_transformation": true
+      },
+      "contamination": {
+        "risk": "high",
+        "reason": "Public Olympiad benchmark built from well-known contest sources and used in model evaluation."
+      },
+      "assets": [
+        {
+          "asset_id": "main",
+          "path_glob": "Omni-Math.jsonl",
+          "format": "jsonl",
+          "expected_sha256": null,
+          "fields": {
+            "problem": ["problem"],
+            "answer": ["answer"],
+            "solution": ["solution"],
+            "labels": ["domain"],
+            "difficulty": ["difficulty"]
+          }
+        }
+      ],
+      "module_mapping": {
+        "strategy": "rules_then_unmapped",
+        "rules": [
+          {"match": "contains", "value": "Discrete Mathematics", "status": "exact", "target": "discrete_mathematics"},
+          {"match": "contains", "value": "Number Theory", "status": "exact", "target": "discrete_mathematics"},
+          {"match": "contains", "value": "Combinatorics", "status": "exact", "target": "discrete_mathematics"},
+          {"match": "contains", "value": "Abstract Algebra", "status": "exact", "target": "abstract_algebra"},
+          {"match": "contains", "value": "Linear Algebra", "status": "exact", "target": "advanced_algebra"},
+          {"match": "contains", "value": "Complex Analysis", "status": "exact", "target": "complex_analysis"},
+          {"match": "contains", "value": "Probability", "status": "exact", "target": "probability_theory"},
+          {"match": "contains", "value": "Statistics", "status": "manual_review", "target": null},
+          {"match": "contains", "value": "Geometry", "status": "manual_review", "target": null},
+          {"match": "contains", "value": "Algebra", "status": "manual_review", "target": null}
+        ]
+      }
+    },
+    {
+      "source_id": "putnambench_informal",
+      "title": "PutnamBench informal statements",
+      "source_kind": "formalization_benchmark",
+      "official_url": "https://github.com/trishullab/PutnamBench",
+      "retrieval": {
+        "kind": "git",
+        "repository_url": "https://github.com/trishullab/PutnamBench.git",
+        "expected_subdir": "PutnamBench",
+        "pinned_revision": "dfb0a47a1c1ec3a10f2a9acfdf41a2043920f33c"
+      },
+      "licenses": {
+        "code": {
+          "status": "mixed",
+          "spdx": null,
+          "evidence_locator": "README.md and language-specific LICENSE files",
+          "scope_note": "Lean/Isabelle are Apache-2.0 and Coq is MIT in the pinned repository."
+        },
+        "data": {
+          "status": "permission_only",
+          "spdx": null,
+          "evidence_locator": "README.md",
+          "scope_note": "README says informal statements are available with MAA permission; no open data license is inferred."
+        }
+      },
+      "usage_policy": {
+        "role": "mother_problem_seed",
+        "runtime_dependency": false,
+        "allow_repo_statement_copy": false,
+        "allow_direct_redistribution": false,
+        "requires_substantive_transformation": true
+      },
+      "contamination": {
+        "risk": "high",
+        "reason": "Putnam problems are famous public competition material and widely reproduced."
+      },
+      "assets": [
+        {
+          "asset_id": "informal",
+          "path_glob": "informal/putnam.json",
+          "format": "json",
+          "expected_sha256": null,
+          "fields": {
+            "problem": ["informal_statement"],
+            "answer": [],
+            "solution": ["informal_solution"],
+            "labels": ["tags"],
+            "difficulty": [],
+            "missing_sentinels": {"solution": ["None."]}
+          }
+        }
+      ],
+      "module_mapping": {
+        "strategy": "rules_then_unmapped",
+        "rules": [
+          {"match": "equals", "value": "number_theory", "status": "exact", "target": "discrete_mathematics"},
+          {"match": "equals", "value": "combinatorics", "status": "exact", "target": "discrete_mathematics"},
+          {"match": "equals", "value": "set_theory", "status": "exact", "target": "discrete_mathematics"},
+          {"match": "equals", "value": "abstract_algebra", "status": "exact", "target": "abstract_algebra"},
+          {"match": "equals", "value": "linear_algebra", "status": "exact", "target": "advanced_algebra"},
+          {"match": "equals", "value": "probability", "status": "exact", "target": "probability_theory"},
+          {"match": "equals", "value": "analysis", "status": "manual_review", "target": null},
+          {"match": "equals", "value": "algebra", "status": "manual_review", "target": null},
+          {"match": "equals", "value": "geometry", "status": "manual_review", "target": null}
+        ]
+      }
+    },
+    {
+      "source_id": "intern_s_qmatrix",
+      "title": "Internal Intern-S1 18-category Q-matrix snapshot",
+      "source_kind": "internal_compilation",
+      "official_url": null,
+      "retrieval": {
+        "kind": "local_snapshot",
+        "repository_url": null,
+        "expected_subdir": "Internal-QMatrix",
+        "pinned_revision": null
+      },
+      "licenses": {
+        "code": {"status": "not_applicable", "spdx": null, "evidence_locator": null},
+        "data": {
+          "status": "mixed",
+          "spdx": null,
+          "evidence_locator": "Per-record source field",
+          "scope_note": "The compilation mixes public benchmarks and local records; every final derivative requires per-source review."
+        }
+      },
+      "usage_policy": {
+        "role": "internal_seed_pool",
+        "runtime_dependency": false,
+        "allow_repo_statement_copy": false,
+        "allow_direct_redistribution": false,
+        "requires_substantive_transformation": true
+      },
+      "contamination": {
+        "risk": "mixed",
+        "reason": "Most rows derive from public benchmarks; mapped labels include known category errors."
+      },
+      "assets": [
+        {
+          "asset_id": "main",
+          "path_glob": "Intern_S1_Math_QMatrix_Set.jsonl",
+          "format": "jsonl",
+          "expected_sha256": "439e828129ddbe311671d3eb5071cb37e38177c8e4147222748b68b35ca80551",
+          "fields": {
+            "problem": ["problem"],
+            "answer": ["answer"],
+            "solution": ["solution"],
+            "labels": ["subject", "subfield", "source"],
+            "difficulty": ["verification_tier"],
+            "quality": ["evaluation_eligible", "is_independent", "verification_tier", "language", "problem_type"]
+          }
+        }
+      ],
+      "module_mapping": {
+        "strategy": "exact_module_name_then_rules",
+        "rules": []
+      }
+    }
+  ]
+}

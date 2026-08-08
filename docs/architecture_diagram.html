@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DRT-Math 2.0 架构图</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --accent-blue: #38bdf8;
+            --accent-purple: #c084fc;
+            --accent-green: #4ade80;
+            --accent-orange: #fb923c;
+            --text-main: #f8fafc;
+            --text-sub: #94a3b8;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 40px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 1000px;
+            width: 100%;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            font-weight: 800;
+            background: linear-gradient(to right, var(--accent-blue), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: var(--text-sub);
+            font-size: 16px;
+        }
+
+        .layer {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+            position: relative;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+        }
+
+        .layer-title {
+            font-size: 14px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 16px;
+        }
+
+        .box {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 16px;
+            transition: all 0.3s ease;
+        }
+
+        .box:hover {
+            border-color: var(--accent-blue);
+            transform: translateY(-2px);
+        }
+
+        .box-title {
+            font-weight: 700;
+            font-size: 16px;
+            margin-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .tag {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+
+        .tag-blue { background: rgba(56, 189, 248, 0.15); color: var(--accent-blue); }
+        .tag-purple { background: rgba(192, 132, 252, 0.15); color: var(--accent-purple); }
+        .tag-green { background: rgba(74, 222, 128, 0.15); color: var(--accent-green); }
+        .tag-orange { background: rgba(251, 146, 60, 0.15); color: var(--accent-orange); }
+
+        .box-desc {
+            font-size: 13px;
+            color: var(--text-sub);
+            line-height: 1.5;
+        }
+
+        .arrow-down {
+            text-align: center;
+            color: var(--accent-blue);
+            font-size: 24px;
+            margin: -12px 0 12px 0;
+        }
+
+        .badge-core {
+            border-left: 4px solid var(--accent-purple);
+        }
+
+        .badge-verify {
+            border-left: 4px solid var(--accent-green);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>DRT-Math 2.0 终极多智能体推理架构</h1>
+            <p>基于 100% Intern-S1 底座 · 融合 Danus 事实图谱与 Lean 4 双轨硬核验证</p>
+        </div>
+
+        <!-- Layer 1 -->
+        <div class="layer">
+            <div class="layer-title" style="color: var(--accent-blue);">
+                <span>01</span> 智能路由分流层 (Smart Router)
+            </div>
+            <div class="grid-2">
+                <div class="box">
+                    <div class="box-title">计算/求解题分支 <span class="tag tag-blue">SymPy 沙箱</span></div>
+                    <div class="box-desc">数值计算、方程求解。直接调用 Python/SymPy 代数工具执行，确保 100% 求解精准度。</div>
+                </div>
+                <div class="box">
+                    <div class="box-title">高阶学术证明题分支 <span class="tag tag-purple">Danus 引擎</span></div>
+                    <div class="box-desc">拓扑学、微分几何、抽象代数等纯证明题。进入 Danus 事实图谱推理引擎处理。</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="arrow-down">↓</div>
+
+        <!-- Layer 2 -->
+        <div class="layer badge-core">
+            <div class="layer-title" style="color: var(--accent-purple);">
+                <span>02</span> Danus 事实图谱核心引擎 (全 Intern-S1 角色隔离驱动)
+            </div>
+            <div class="grid-3">
+                <div class="box">
+                    <div class="box-title">Main Agent (主帅) <span class="tag tag-purple">Prompt-A</span></div>
+                    <div class="box-desc">负责全局策略与大目标拆解。<b>无写入权限</b>，杜绝主帅直接凭空臆造证明答案。</div>
+                </div>
+                <div class="box">
+                    <div class="box-title">Worker (推理蜂群) <span class="tag tag-purple">Prompt-B</span></div>
+                    <div class="box-desc">采用“步步为营”策略，每次只向系统提交一个原子级 Claim。只允许加载已验证事实。</div>
+                </div>
+                <div class="box">
+                    <div class="box-title">Fact-Graph (事实图谱) <span class="tag tag-orange">DAG 存储</span></div>
+                    <div class="box-desc">系统唯一真理源。只有通过 Verifier 检验的结论才会被当作节点写入图谱。</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="arrow-down">↓</div>
+
+        <!-- Layer 3 -->
+        <div class="layer badge-verify">
+            <div class="layer-title" style="color: var(--accent-green);">
+                <span>03</span> 双轨冷启动验证网关 (Dual-Track Verifier)
+            </div>
+            <div class="grid-2">
+                <div class="box">
+                    <div class="box-title">轨一：Lean 4 硬核静态校验 <span class="tag tag-green">Lean 4 Sandbox</span></div>
+                    <div class="box-desc">Intern-S1 尝试将 Claim 翻译为 Lean 4 代码并调用本地编译器。<b>0 Error 通过则直接写入图谱</b>；报错则静默触发轨二。</div>
+                </div>
+                <div class="box">
+                    <div class="box-title">轨二：对抗式反例验证 <span class="tag tag-orange">Prompt-D (零记忆)</span></div>
+                    <div class="box-desc">Intern-S1 扮演无状态刁钻审稿人，拼命寻找推导逻辑漏洞或反例。<b>攻击失败即判定通过</b>；攻击成功则携带反例驳回重推。</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="arrow-down">↓</div>
+
+        <!-- Layer 4 -->
+        <div class="layer">
+            <div class="layer-title" style="color: var(--accent-blue);">
+                <span>04</span> 结果生成与盲测保分层 (Adaptive Output)
+            </div>
+            <div class="grid-2">
+                <div class="box">
+                    <div class="box-title">基本盘输出 (CoT) <span class="tag tag-blue">100% 盲测保分</span></div>
+                    <div class="box-desc">输出格式化、严密清晰的自然语言思维链与最终答案，确保在统一盲测集判卷中拿稳基本分。</div>
+                </div>
+                <div class="box">
+                    <div class="box-title">溢出分输出 (Lean 4) <span class="tag tag-green">特等奖杀手锏</span></div>
+                    <div class="box-desc">若轨一成功通过编译，在 JSON 报文中额外附加机器可验证的 Lean 4 代码包，展示硬核技术实力。</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

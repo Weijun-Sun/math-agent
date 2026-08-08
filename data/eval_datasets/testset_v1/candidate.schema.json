@@ -1,0 +1,238 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Testset 1.0 private authored candidate",
+  "type": "object",
+  "required": [
+    "candidate_id",
+    "family_id",
+    "candidate_status",
+    "problem",
+    "module",
+    "module_slug",
+    "subfield",
+    "problem_type",
+    "answer_kind",
+    "language",
+    "answer",
+    "solution",
+    "rubric",
+    "sources",
+    "transformation",
+    "verification",
+    "contamination",
+    "reviews",
+    "model_screen"
+  ],
+  "properties": {
+    "candidate_id": {"type": "string", "pattern": "^C-[A-Z0-9]{10,}$"},
+    "family_id": {"type": "string", "minLength": 12},
+    "candidate_status": {
+      "enum": ["draft", "gold_pending", "screening", "final", "retired"]
+    },
+    "problem": {"type": "string", "minLength": 40},
+    "module": {"type": "string", "minLength": 2},
+    "module_slug": {"type": "string", "minLength": 3},
+    "subfield": {"type": "string", "minLength": 2},
+    "problem_type": {
+      "enum": ["numeric", "symbolic", "proof", "construction", "classification", "counterexample", "mixed"]
+    },
+    "answer_kind": {
+      "enum": ["integer", "rational", "real", "complex", "expression", "set", "matrix", "distribution", "proof", "construction", "mixed"]
+    },
+    "language": {"enum": ["zh", "en", "mixed"]},
+    "answer": {
+      "anyOf": [
+        {"type": "string", "minLength": 1, "pattern": "\\S"},
+        {"type": "number"},
+        {"type": "boolean"},
+        {"type": "array", "minItems": 1},
+        {"type": "object", "minProperties": 1}
+      ]
+    },
+    "solution": {"type": "string", "minLength": 80, "pattern": "\\S"},
+    "authoring_slot": {
+      "type": "object",
+      "required": ["slot_id", "queue_record_sha256", "source_locator_hash"],
+      "properties": {
+        "slot_id": {"type": "string", "pattern": "^AQ-[0-9]{4}$"},
+        "queue_record_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "source_locator_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      },
+      "additionalProperties": false
+    },
+    "rubric": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["criterion", "points", "required"],
+        "properties": {
+          "criterion": {"type": "string", "minLength": 5, "pattern": "\\S"},
+          "points": {"type": "number", "exclusiveMinimum": 0},
+          "required": {"type": "boolean"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "answer_equivalence": {"type": "object"},
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "source_id", "record_locator_hash", "license_status",
+          "contamination_risk", "usage"
+        ],
+        "properties": {
+          "source_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "record_locator_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "license_status": {
+            "enum": ["declared", "permission_only", "unverified", "mixed", "internal"]
+          },
+          "contamination_risk": {"enum": ["low", "medium", "high", "mixed"]},
+          "usage": {"const": "mother_problem_only"}
+        },
+        "additionalProperties": true
+      }
+    },
+    "transformation": {
+      "type": "object",
+      "required": ["mechanisms", "description", "is_substantive", "number_only_change"],
+      "properties": {
+        "mechanisms": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "complete_classification", "converse_or_necessity", "optimal_constant",
+              "parameter_phase_transition", "cross_theorem_coupling", "boundary_or_degenerate_case",
+              "counterexample_and_repair", "certificate_required", "local_global_transition",
+              "stability_or_error_analysis", "adversarial_condition_change"
+            ]
+          }
+        },
+        "description": {"type": "string", "minLength": 40},
+        "is_substantive": {"const": true},
+        "number_only_change": {"const": false}
+      },
+      "additionalProperties": true
+    },
+    "verification": {
+      "type": "object",
+      "required": ["status", "independent_derivations", "artifact_hashes"],
+      "properties": {
+        "status": {"enum": ["pending", "single_checked", "double_checked", "rejected"]},
+        "independent_derivations": {"type": "integer", "minimum": 0},
+        "deterministic_check": {"type": ["string", "null"]},
+        "artifact_hashes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        }
+      },
+      "additionalProperties": true
+    },
+    "contamination": {
+      "type": "object",
+      "required": ["status", "scanned_corpora", "reviewed_clusters"],
+      "properties": {
+        "status": {"enum": ["pending", "clear", "known_public_template", "rejected"]},
+        "scanned_corpora": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1, "pattern": "\\S"}
+        },
+        "artifact_hashes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        },
+        "reviewed_clusters": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "reviews": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["reviewer_id", "blind", "verdict", "review_hash"],
+        "properties": {
+          "reviewer_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "blind": {"const": true},
+          "verdict": {"enum": ["pass", "revise", "reject"]},
+          "review_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        },
+        "additionalProperties": true
+      }
+    },
+    "model_screen": {
+      "type": "object",
+      "required": ["status", "runs"],
+      "properties": {
+        "status": {"enum": ["not_run", "running", "frontier_hard", "ultra_hard", "rejected"]},
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "mode", "model_id", "attempt_id", "candidate_problem_sha256",
+              "run_config_hash", "request_hash", "response_hash", "outcome",
+              "run_evidence_hash"
+            ],
+            "properties": {
+              "mode": {"enum": ["raw_no_skill", "end_to_end", "oracle_route", "strong_gpt_control"]},
+              "model_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "attempt_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+              "candidate_problem_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+              "run_config_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+              "request_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+              "response_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+              "run_evidence_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+              "outcome": {
+                "enum": [
+                  "pass", "mathematical_failure", "routing_causal_failure", "protocol_failure",
+                  "extraction_failure", "scorer_false_negative", "tool_or_verifier_failure",
+                  "infra_failure", "invalid_item", "unresolved_causal"
+                ]
+              }
+            },
+            "additionalProperties": true
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"candidate_status": {"const": "final"}}},
+      "then": {
+        "required": ["authoring_slot"],
+        "properties": {
+          "verification": {
+            "properties": {
+              "status": {"const": "double_checked"},
+              "independent_derivations": {"minimum": 2},
+              "artifact_hashes": {"minItems": 2}
+            }
+          },
+          "contamination": {
+            "required": ["artifact_hashes"],
+            "properties": {
+              "status": {"const": "clear"},
+              "artifact_hashes": {"minItems": 1}
+            }
+          },
+          "reviews": {"minItems": 2},
+          "model_screen": {
+            "properties": {
+              "status": {"enum": ["frontier_hard", "ultra_hard"]},
+              "runs": {"minItems": 12, "maxItems": 12}
+            }
+          }
+        }
+      }
+    }
+  ],
+  "additionalProperties": true
+}

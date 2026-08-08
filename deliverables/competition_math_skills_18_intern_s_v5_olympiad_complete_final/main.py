@@ -1,0 +1,161 @@
+import argparse
+import asyncio
+import json
+import os
+from pathlib import Path
+from typing import Dict, List
+
+from llm_client import InternChatClient
+from user_agent import AgentConfig, ReasoningAgent
+
+
+LOCAL_MAX_CONCURRENCY = int(os.environ.get("LOCAL_MAX_CONCURRENCY", "2"))
+
+
+##读取一个 jsonl 文件，把每一行转换成一个 Python 字典，最后返回一个列表。
+def load_jsonl(path: Path) -> List[Dict]:
+    items = []
+    with path.open("r", encoding="utf-8") as file:
+        for line_number, line in enumerate(file):
+            if not line.strip():
+                continue
+            item = json.loads(line)
+            item.setdefault("idx", line_number)
+            items.append(item)
+    return items
+
+
+##根据题目的 idx，生成这道题对应的输出文件路径。
+def result_path(output_dir: Path, item: Dict) -> Path:
+    return output_dir / f"{item['idx']}.json"
+
+
+##判断某道题是不是已经处理过了。
+def is_processed(path: Path) -> bool:
+    return path.exists() and path.stat().st_size > 0
+
+
+##把一道题的运行结果安全地写入 JSON 文件
+def write_json(path: Path, record: Dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_suffix(path.suffix + ".tmp")
+    with tmp_path.open("w", encoding="utf-8") as file:
+        json.dump(record, file, ensure_ascii=False, indent=2)
+        file.write("\n")
+    tmp_path.replace(path)
+
+
+##本地调试输出只保留从完整 EventLog 渲染出的精简 Trace。
+def build_output_record(item: Dict, agent_result: Dict) -> Dict:
+    trace = agent_result.get("trace", [])
+    final_answer = str(agent_result.get("final_response") or "").strip() or "UNKNOWN"
+    return {
+        "trace": {
+            "final_answer": final_answer,
+            "events": trace if isinstance(trace, list) else [trace],
+        }
+    }
+
+
+##让 main.py 可以从命令行接收参数。
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Competition sample reasoning agent.")
+    parser.add_argument("--input_file", required=True, help="Path to input JSONL.")
+    parser.add_argument("--output_dir", required=True, help="Directory for per-problem JSON outputs.")
+    parser.add_argument("--disable_rules", action="store_true", help="Disable deterministic rule/tool solvers.")
+    parser.add_argument("--disable_skills", action="store_true", help="Disable runtime Skill injection for a formal A/B baseline.")
+    parser.add_argument("--enable_verifier", action="store_true", help="Enable the experimental answer verifier.")
+    parser.add_argument("--policy_sample_times", type=int, default=3, help="Number of policy candidates for enhanced runs.")
+    return parser.parse_args()
+
+
+##让智能体解一道题，并把解题结果整理成标准输出格式。
+def solve_item(agent: ReasoningAgent, item: Dict) -> Dict:
+    result = agent.solve(
+        problem=item["problem"],
+        metadata={"idx": item["idx"]},
+    )
+    return build_output_record(item, result)
+
+
+##异步处理一道题：检查是否已经跑过，没跑过就调用智能体解题，然后把结果写成 JSON 文件。
+async def process_item(
+    agent: ReasoningAgent,
+    item: Dict,
+    output_dir: Path,
+    semaphore: asyncio.Semaphore,
+) -> None:
+    path = result_path(output_dir, item)
+    if is_processed(path):
+        print(f"Skip idx={item['idx']} because {path} already exists.")
+        return
+
+    async with semaphore:
+        try:
+            record = await asyncio.to_thread(solve_item, agent, item)
+        except Exception as exc:  # noqa: BLE001 - keep one output file per input item.
+            record = {
+                "trace": {
+                    "final_answer": "UNKNOWN",
+                    "events": [
+                        {
+                            "step": "runner",
+                            "event_type": "runner_failed",
+                            "content": {
+                                "idx": item["idx"],
+                                "error_type": type(exc).__name__,
+                                "message": str(exc),
+                            },
+                        },
+                    ],
+                }
+            }
+        await asyncio.to_thread(write_json, path, record)
+        print(f"Finished idx={item['idx']}")
+
+
+##读取题目文件，创建模型 client，创建智能体，然后并发处理所有题目，最后把结果保存到输出目录。
+##这是一个异步函数。
+async def run(args: argparse.Namespace) -> None:##只负责执行
+    input_path = Path(args.input_file)
+    output_dir = Path(args.output_dir)
+
+    items = load_jsonl(input_path)
+
+    client = InternChatClient()
+    config = AgentConfig(
+        policy_sample_times=max(1, args.policy_sample_times),
+        enable_rules=not args.disable_rules,
+        enable_skills=not args.disable_skills,
+        enable_verifier=args.enable_verifier,
+    )
+    agent = ReasoningAgent(client=client, config=config)
+    semaphore = asyncio.Semaphore(LOCAL_MAX_CONCURRENCY)
+
+    print(f"Loaded {len(items)} items. Max concurrency: {LOCAL_MAX_CONCURRENCY}.")
+    tasks = [process_item(agent, item, output_dir, semaphore) for item in items]
+    await asyncio.gather(*tasks)
+    print(f"Saved outputs to {output_dir}")
+
+
+def main() -> None:
+    asyncio.run(run(parse_args()))
+
+
+if __name__ == "__main__":
+    main()
+
+
+# ##本地评测 runner，用来模拟官方平台调用我们的 ReasoningAgent.solve()，批量读取题目、调用智能体解题、把每道题的结果保存成 JSON 文件。
+# 也就是说，main.py 本身不是智能体的核心算法，它更像是一个“执行器
+
+# 1. 从命令行读取参数
+# 2. 读取输入 JSONL 题目文件
+# 3. 创建 InternChatClient
+# 4. 创建 ReasoningAgent
+# 5. 对每道题调用 agent.solve(problem, metadata)
+# 6. 检查 final_response 是否合格
+# 7. 把每道题结果保存到 output_dir/{idx}.json
+# 8. 如果某题报错，就保存 error 记录，不让整个程序崩掉
+# 9. 支持并发处理多道题
+# 10. 已经处理过的题会跳过

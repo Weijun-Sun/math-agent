@@ -1,0 +1,86 @@
+{
+  "name": "discrete_combinatorial_counting",
+  "version": "1.1.0",
+  "description": "离散数学组合计数专题：加乘原理、排列组合、鸽巢、容斥、错排、多重集、圆排列、双计数和组合证明。",
+  "subject": "discrete_math",
+  "subject_aliases": [
+    "combinatorics"
+  ],
+  "activation_level": "subfield",
+  "subfields": [
+    "discrete_combinatorial_counting",
+    "combinatorial_counting"
+  ],
+  "tags": [
+    "counting",
+    "permutation",
+    "combination",
+    "pigeonhole",
+    "inclusion-exclusion"
+  ],
+  "decision_protocol": [
+    "明确对象是否有序、可重复、可辨识以及对称等价。",
+    "按互斥分类、连续选择、补集、容斥、双射或双计数选主线。",
+    "写出每个因子、除数或交集层级的组合含义。"
+  ],
+  "topic_router": [
+    {
+      "topic": "combinatorial_counting",
+      "signals": "选法、排列、组合、至少、错排、容斥、鸽巢",
+      "primary_methods": "sum/product; symmetry quotient; inclusion-exclusion; bijection"
+    }
+  ],
+  "core_invariants": [
+    "计数答案为非负整数且不超过无约束总数。",
+    "容斥按交集阶数交替符号。"
+  ],
+  "verification_checks": [
+    "用小规模枚举或递推复核。",
+    "检查顺序、重复和旋转/反射约定。"
+  ],
+  "forbidden_steps": [
+    "不要在未说明对称群作用时随意除以阶乘。",
+    "不要把交集层级和恰好出现次数混淆。"
+  ],
+  "answer_contract": [
+    "先给精确整数，再解释对象编码和计数因子。"
+  ],
+  "reference_routes": {
+    "discrete_combinatorial_counting": "../references/combinatorial_counting.md"
+  },
+  "intern_s_profile": {
+    "model_family": "Intern-S",
+    "mode": "deterministic_first",
+    "prompt_profile": "single_active_topic_v1",
+    "prompt_budget_chars": 6500,
+    "max_active_topics": 1,
+    "stage_order": [
+      "direct_registered_tool_then_proof",
+      "independent_verification",
+      "answer_only_format"
+    ],
+    "tool_protocol": "native_tool_call_or_compact_mathmcp_json",
+    "thinking_policy": {
+      "extract_tool_verify_format": false,
+      "unsupported_proof_or_synthesis": true
+    },
+    "sampling": {
+      "tool_temperature": 0.2,
+      "reasoning_temperature": 0.7,
+      "top_p": 1.0,
+      "top_k": 50,
+      "min_p": 0.0
+    },
+    "recovery": "retain_verified_facts_and_retry_only_current_goal"
+  },
+  "quality_gates": [
+    "routing: exactly one official competition category and one active topic",
+    "theorem: every invoked theorem has its hypotheses checked in this problem",
+    "boundary: parameters, endpoints, degenerate cases, units, and domains are explicit",
+    "adversarial: search a small case, limiting case, or counterexample before accepting",
+    "independent: recompute with a second method, invariant, substitution, or deterministic tool",
+    "construction: verify every requested property rather than only presenting the object",
+    "proof: cover necessity and sufficiency when the statement is biconditional",
+    "output: final answer is directly gradable and contains no UNKNOWN placeholder"
+  ]
+}

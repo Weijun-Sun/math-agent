@@ -1,0 +1,43 @@
+{
+  "profile_id": "xh-202627-112-v1",
+  "status": "frozen",
+  "total": 112,
+  "category_count": 18,
+  "canonical_counts_sha256": "d50a414744389c3d4fc76b03f260136d420b9d6bb5f4ee37de2a25f1a07412b8",
+  "evidence": [
+    {
+      "kind": "user_supplied_distribution_screenshot",
+      "observed_on": "2026-08-04",
+      "sha256": "3a667e0006fa60804311ad941b622047a19abdf34ec6af10d3386c969c932ad9",
+      "bytes": 55886,
+      "claim": "The table gives the per-category counts used below."
+    },
+    {
+      "kind": "official_challenge_pdf",
+      "title": "XH-202627_基于Intern-S1的数学智能体设计与推理创新.pdf",
+      "sha256": "ece081cd4a0c4f496943b3e3c7d79716d8ffd1d9a6249e11bb3ed5c4a39902d7",
+      "bytes": 331222,
+      "claim": "The brief independently confirms 112 questions across 18 mathematical subfields; it does not publish the per-category counts."
+    }
+  ],
+  "categories": [
+    {"order": 1, "module": "离散数学", "module_slug": "discrete_mathematics", "count": 24},
+    {"order": 2, "module": "数值分析", "module_slug": "numerical_analysis", "count": 13},
+    {"order": 3, "module": "测度积分", "module_slug": "measure_integration", "count": 11},
+    {"order": 4, "module": "微分几何", "module_slug": "differential_geometry", "count": 9},
+    {"order": 5, "module": "概率论", "module_slug": "probability_theory", "count": 8},
+    {"order": 6, "module": "抽象代数", "module_slug": "abstract_algebra", "count": 8},
+    {"order": 7, "module": "随机过程", "module_slug": "stochastic_processes", "count": 7},
+    {"order": 8, "module": "复分析", "module_slug": "complex_analysis", "count": 7},
+    {"order": 9, "module": "常微分方程", "module_slug": "ordinary_differential_equations", "count": 5},
+    {"order": 10, "module": "统计推断", "module_slug": "statistical_inference", "count": 4},
+    {"order": 11, "module": "泛函分析", "module_slug": "functional_analysis", "count": 4},
+    {"order": 12, "module": "线性回归", "module_slug": "linear_regression", "count": 3},
+    {"order": 13, "module": "偏微分方程", "module_slug": "partial_differential_equations", "count": 3},
+    {"order": 14, "module": "非基础及进阶课程", "module_slug": "advanced_mathematics_topics", "count": 2},
+    {"order": 15, "module": "高等代数", "module_slug": "advanced_algebra", "count": 1},
+    {"order": 16, "module": "运筹学", "module_slug": "operations_research", "count": 1},
+    {"order": 17, "module": "数学分析", "module_slug": "mathematical_analysis", "count": 1},
+    {"order": 18, "module": "拓扑学", "module_slug": "topology", "count": 1}
+  ]
+}

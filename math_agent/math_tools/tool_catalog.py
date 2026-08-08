@@ -17,6 +17,7 @@ MATH_TOOL_MODULES = (
     "math_agent.math_tools.basic_common.equation_tools",
     "math_agent.math_tools.basic_common.rule_tools",
     "math_agent.math_tools.discrete_mathematics.discrete_tools",
+    "math_agent.math_tools.discrete_mathematics.discovery_tools",
     "math_agent.math_tools.discrete_mathematics.rule_tools",
     "math_agent.math_tools.numerical_analysis.numeric_tools",
     "math_agent.math_tools.measure_integration.measure_tools",
@@ -50,6 +51,7 @@ MODULE_PREFIXES = {
     "math_agent.math_tools.basic_common.equation_tools": "equation",
     "math_agent.math_tools.basic_common.rule_tools": "common_rule",
     "math_agent.math_tools.discrete_mathematics.discrete_tools": "discrete",
+    "math_agent.math_tools.discrete_mathematics.discovery_tools": "discovery",
     "math_agent.math_tools.discrete_mathematics.rule_tools": "discrete_rule",
     "math_agent.math_tools.numerical_analysis.numeric_tools": "numerical",
     "math_agent.math_tools.measure_integration.measure_tools": "measure",
@@ -83,6 +85,7 @@ MODULE_DOMAINS = {
     "math_agent.math_tools.basic_common.equation_tools": ("basic common tools", "equations", "algebra"),
     "math_agent.math_tools.basic_common.rule_tools": ("basic common tools", "deterministic rules"),
     "math_agent.math_tools.discrete_mathematics.discrete_tools": ("discrete mathematics",),
+    "math_agent.math_tools.discrete_mathematics.discovery_tools": ("discrete mathematics", "exact sequence discovery"),
     "math_agent.math_tools.discrete_mathematics.rule_tools": ("discrete mathematics", "deterministic rules"),
     "math_agent.math_tools.numerical_analysis.numeric_tools": ("numerical analysis",),
     "math_agent.math_tools.measure_integration.measure_tools": ("measure theory and integration",),
@@ -523,7 +526,8 @@ def _schema_for_annotation(annotation: Any, default: Any = inspect._empty) -> di
     origin = get_origin(annotation)
     args = get_args(annotation)
 
-    if origin in {types.UnionType, getattr(types, "UnionType", object)} or (
+    union_type = getattr(types, "UnionType", None)
+    if (union_type is not None and origin is union_type) or (
         origin is not None and str(origin) == "typing.Union"
     ):
         options = [_schema_for_annotation(item) for item in args]

@@ -1,0 +1,654 @@
+{
+  "status": "PASS",
+  "scope": {
+    "questions": 180,
+    "gold_rows": 180,
+    "modules": 18,
+    "difficulty": "hell",
+    "part_question_files": [
+      "analysis_questions.jsonl",
+      "applied_questions.jsonl",
+      "probability_questions.jsonl",
+      "theory_questions.jsonl"
+    ],
+    "part_gold_files": [
+      "analysis_gold.jsonl",
+      "applied_gold.jsonl",
+      "probability_gold.jsonl",
+      "theory_gold.jsonl"
+    ]
+  },
+  "coverage": {
+    "per_module": {
+      "离散数学": 10,
+      "数值分析": 10,
+      "测度积分": 10,
+      "微分几何": 10,
+      "概率论": 10,
+      "抽象代数": 10,
+      "随机过程": 10,
+      "复分析": 10,
+      "常微分方程": 10,
+      "统计推断": 10,
+      "泛函分析": 10,
+      "线性回归": 10,
+      "偏微分方程": 10,
+      "非基础及进阶课程": 10,
+      "高等代数": 10,
+      "运筹学": 10,
+      "数学分析": 10,
+      "拓扑学": 10
+    },
+    "english_per_module": {
+      "离散数学": 5,
+      "数值分析": 3,
+      "测度积分": 4,
+      "微分几何": 3,
+      "概率论": 4,
+      "抽象代数": 5,
+      "随机过程": 4,
+      "复分析": 3,
+      "常微分方程": 3,
+      "统计推断": 5,
+      "泛函分析": 3,
+      "线性回归": 5,
+      "偏微分方程": 3,
+      "非基础及进阶课程": 5,
+      "高等代数": 5,
+      "运筹学": 3,
+      "数学分析": 3,
+      "拓扑学": 5
+    }
+  },
+  "integrity": {
+    "question_ids_unique": true,
+    "gold_ids_unique": true,
+    "id_sets_match": true,
+    "exact_duplicate_pairs": [],
+    "near_duplicate_pairs": [],
+    "answer_leakage_ids": [],
+    "failures": []
+  },
+  "baseline_router": {
+    "correct": 87,
+    "total": 180,
+    "accuracy": 0.483333,
+    "errors": [
+      {
+        "id": "HELL180-DM-05",
+        "expected": "离散数学",
+        "actual": "非基础及进阶课程",
+        "subject": "general"
+      },
+      {
+        "id": "HELL180-DM-09",
+        "expected": "离散数学",
+        "actual": "非基础及进阶课程",
+        "subject": "general"
+      },
+      {
+        "id": "HELL180-NA-03",
+        "expected": "数值分析",
+        "actual": "高等代数",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-NA-05",
+        "expected": "数值分析",
+        "actual": "离散数学",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-NA-07",
+        "expected": "数值分析",
+        "actual": "离散数学",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-NA-10",
+        "expected": "数值分析",
+        "actual": "统计推断",
+        "subject": "linear_algebra"
+      },
+      {
+        "id": "HELL180-MI-02",
+        "expected": "测度积分",
+        "actual": "数学分析",
+        "subject": "calculus"
+      },
+      {
+        "id": "HELL180-MI-03",
+        "expected": "测度积分",
+        "actual": "数学分析",
+        "subject": "calculus"
+      },
+      {
+        "id": "HELL180-MI-04",
+        "expected": "测度积分",
+        "actual": "离散数学",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-MI-05",
+        "expected": "测度积分",
+        "actual": "随机过程",
+        "subject": "probability_statistics"
+      },
+      {
+        "id": "HELL180-MI-06",
+        "expected": "测度积分",
+        "actual": "高等代数",
+        "subject": "general"
+      },
+      {
+        "id": "HELL180-MI-09",
+        "expected": "测度积分",
+        "actual": "数学分析",
+        "subject": "calculus"
+      },
+      {
+        "id": "HELL180-DG-04",
+        "expected": "微分几何",
+        "actual": "复分析",
+        "subject": "complex_analysis"
+      },
+      {
+        "id": "HELL180-DG-06",
+        "expected": "微分几何",
+        "actual": "非基础及进阶课程",
+        "subject": "general"
+      },
+      {
+        "id": "HELL180-DG-07",
+        "expected": "微分几何",
+        "actual": "数学分析",
+        "subject": "calculus"
+      },
+      {
+        "id": "HELL180-DG-08",
+        "expected": "微分几何",
+        "actual": "非基础及进阶课程",
+        "subject": "geometry"
+      },
+      {
+        "id": "HELL180-PR-02",
+        "expected": "概率论",
+        "actual": "离散数学",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-PR-06",
+        "expected": "概率论",
+        "actual": "非基础及进阶课程",
+        "subject": "general"
+      },
+      {
+        "id": "HELL180-PR-07",
+        "expected": "概率论",
+        "actual": "非基础及进阶课程",
+        "subject": "general"
+      },
+      {
+        "id": "HELL180-PR-09",
+        "expected": "概率论",
+        "actual": "非基础及进阶课程",
+        "subject": "general"
+      },
+      {
+        "id": "HELL180-PR-10",
+        "expected": "概率论",
+        "actual": "非基础及进阶课程",
+        "subject": "general"
+      },
+      {
+        "id": "HELL180-AA-01",
+        "expected": "抽象代数",
+        "actual": "概率论",
+        "subject": "probability_statistics"
+      },
+      {
+        "id": "HELL180-AA-02",
+        "expected": "抽象代数",
+        "actual": "离散数学",
+        "subject": "number_theory"
+      },
+      {
+        "id": "HELL180-AA-04",
+        "expected": "抽象代数",
+        "actual": "离散数学",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-AA-06",
+        "expected": "抽象代数",
+        "actual": "高等代数",
+        "subject": "linear_algebra"
+      },
+      {
+        "id": "HELL180-AA-08",
+        "expected": "抽象代数",
+        "actual": "数学分析",
+        "subject": "calculus"
+      },
+      {
+        "id": "HELL180-AA-09",
+        "expected": "抽象代数",
+        "actual": "高等代数",
+        "subject": "abstract_algebra"
+      },
+      {
+        "id": "HELL180-SP-01",
+        "expected": "随机过程",
+        "actual": "概率论",
+        "subject": "probability_statistics"
+      },
+      {
+        "id": "HELL180-SP-06",
+        "expected": "随机过程",
+        "actual": "概率论",
+        "subject": "probability_statistics"
+      },
+      {
+        "id": "HELL180-SP-07",
+        "expected": "随机过程",
+        "actual": "数学分析",
+        "subject": "calculus"
+      },
+      {
+        "id": "HELL180-SP-08",
+        "expected": "随机过程",
+        "actual": "概率论",
+        "subject": "probability_statistics"
+      },
+      {
+        "id": "HELL180-SP-09",
+        "expected": "随机过程",
+        "actual": "概率论",
+        "subject": "probability_statistics"
+      },
+      {
+        "id": "HELL180-CA-02",
+        "expected": "复分析",
+        "actual": "数学分析",
+        "subject": "inequality"
+      },
+      {
+        "id": "HELL180-CA-09",
+        "expected": "复分析",
+        "actual": "数学分析",
+        "subject": "calculus"
+      },
+      {
+        "id": "HELL180-ODE-02",
+        "expected": "常微分方程",
+        "actual": "离散数学",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-ODE-03",
+        "expected": "常微分方程",
+        "actual": "泛函分析",
+        "subject": "functional_analysis"
+      },
+      {
+        "id": "HELL180-ODE-04",
+        "expected": "常微分方程",
+        "actual": "非基础及进阶课程",
+        "subject": "general"
+      },
+      {
+        "id": "HELL180-ODE-05",
+        "expected": "常微分方程",
+        "actual": "离散数学",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-ODE-06",
+        "expected": "常微分方程",
+        "actual": "高等代数",
+        "subject": "linear_algebra"
+      },
+      {
+        "id": "HELL180-ODE-08",
+        "expected": "常微分方程",
+        "actual": "复分析",
+        "subject": "complex_analysis"
+      },
+      {
+        "id": "HELL180-ODE-09",
+        "expected": "常微分方程",
+        "actual": "高等代数",
+        "subject": "linear_algebra"
+      },
+      {
+        "id": "HELL180-ODE-10",
+        "expected": "常微分方程",
+        "actual": "离散数学",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-SI-03",
+        "expected": "统计推断",
+        "actual": "概率论",
+        "subject": "probability_statistics"
+      },
+      {
+        "id": "HELL180-SI-04",
+        "expected": "统计推断",
+        "actual": "概率论",
+        "subject": "probability_statistics"
+      },
+      {
+        "id": "HELL180-SI-06",
+        "expected": "统计推断",
+        "actual": "概率论",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-SI-07",
+        "expected": "统计推断",
+        "actual": "概率论",
+        "subject": "probability_statistics"
+      },
+      {
+        "id": "HELL180-SI-10",
+        "expected": "统计推断",
+        "actual": "概率论",
+        "subject": "probability_statistics"
+      },
+      {
+        "id": "HELL180-FA-02",
+        "expected": "泛函分析",
+        "actual": "拓扑学",
+        "subject": "topology"
+      },
+      {
+        "id": "HELL180-FA-04",
+        "expected": "泛函分析",
+        "actual": "高等代数",
+        "subject": "linear_algebra"
+      },
+      {
+        "id": "HELL180-FA-06",
+        "expected": "泛函分析",
+        "actual": "测度积分",
+        "subject": "real_analysis"
+      },
+      {
+        "id": "HELL180-FA-07",
+        "expected": "泛函分析",
+        "actual": "拓扑学",
+        "subject": "topology"
+      },
+      {
+        "id": "HELL180-FA-09",
+        "expected": "泛函分析",
+        "actual": "高等代数",
+        "subject": "functional_analysis"
+      },
+      {
+        "id": "HELL180-LR-01",
+        "expected": "线性回归",
+        "actual": "统计推断",
+        "subject": "linear_algebra"
+      },
+      {
+        "id": "HELL180-LR-02",
+        "expected": "线性回归",
+        "actual": "概率论",
+        "subject": "probability_statistics"
+      },
+      {
+        "id": "HELL180-LR-03",
+        "expected": "线性回归",
+        "actual": "概率论",
+        "subject": "probability_statistics"
+      },
+      {
+        "id": "HELL180-LR-04",
+        "expected": "线性回归",
+        "actual": "数学分析",
+        "subject": "calculus"
+      },
+      {
+        "id": "HELL180-LR-06",
+        "expected": "线性回归",
+        "actual": "高等代数",
+        "subject": "probability_statistics"
+      },
+      {
+        "id": "HELL180-LR-07",
+        "expected": "线性回归",
+        "actual": "概率论",
+        "subject": "probability_statistics"
+      },
+      {
+        "id": "HELL180-LR-09",
+        "expected": "线性回归",
+        "actual": "高等代数",
+        "subject": "linear_algebra"
+      },
+      {
+        "id": "HELL180-PDE-01",
+        "expected": "偏微分方程",
+        "actual": "概率论",
+        "subject": "probability_statistics"
+      },
+      {
+        "id": "HELL180-PDE-02",
+        "expected": "偏微分方程",
+        "actual": "数学分析",
+        "subject": "calculus"
+      },
+      {
+        "id": "HELL180-PDE-03",
+        "expected": "偏微分方程",
+        "actual": "泛函分析",
+        "subject": "functional_analysis"
+      },
+      {
+        "id": "HELL180-PDE-04",
+        "expected": "偏微分方程",
+        "actual": "非基础及进阶课程",
+        "subject": "geometry"
+      },
+      {
+        "id": "HELL180-PDE-05",
+        "expected": "偏微分方程",
+        "actual": "高等代数",
+        "subject": "linear_algebra"
+      },
+      {
+        "id": "HELL180-PDE-06",
+        "expected": "偏微分方程",
+        "actual": "拓扑学",
+        "subject": "topology"
+      },
+      {
+        "id": "HELL180-PDE-07",
+        "expected": "偏微分方程",
+        "actual": "高等代数",
+        "subject": "linear_algebra"
+      },
+      {
+        "id": "HELL180-PDE-08",
+        "expected": "偏微分方程",
+        "actual": "拓扑学",
+        "subject": "topology"
+      },
+      {
+        "id": "HELL180-PDE-10",
+        "expected": "偏微分方程",
+        "actual": "测度积分",
+        "subject": "calculus"
+      },
+      {
+        "id": "HELL180-ADV-01",
+        "expected": "非基础及进阶课程",
+        "actual": "数学分析",
+        "subject": "calculus"
+      },
+      {
+        "id": "HELL180-ADV-02",
+        "expected": "非基础及进阶课程",
+        "actual": "数学分析",
+        "subject": "calculus"
+      },
+      {
+        "id": "HELL180-ADV-04",
+        "expected": "非基础及进阶课程",
+        "actual": "泛函分析",
+        "subject": "linear_algebra"
+      },
+      {
+        "id": "HELL180-ADV-05",
+        "expected": "非基础及进阶课程",
+        "actual": "数学分析",
+        "subject": "calculus"
+      },
+      {
+        "id": "HELL180-ADV-06",
+        "expected": "非基础及进阶课程",
+        "actual": "微分几何",
+        "subject": "differential_geometry"
+      },
+      {
+        "id": "HELL180-ADV-07",
+        "expected": "非基础及进阶课程",
+        "actual": "数学分析",
+        "subject": "calculus"
+      },
+      {
+        "id": "HELL180-ADV-08",
+        "expected": "非基础及进阶课程",
+        "actual": "数学分析",
+        "subject": "calculus"
+      },
+      {
+        "id": "HELL180-ADV-10",
+        "expected": "非基础及进阶课程",
+        "actual": "泛函分析",
+        "subject": "functional_analysis"
+      },
+      {
+        "id": "HELL180-LA-03",
+        "expected": "高等代数",
+        "actual": "泛函分析",
+        "subject": "functional_analysis"
+      },
+      {
+        "id": "HELL180-LA-10",
+        "expected": "高等代数",
+        "actual": "泛函分析",
+        "subject": "functional_analysis"
+      },
+      {
+        "id": "HELL180-OR-03",
+        "expected": "运筹学",
+        "actual": "高等代数",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-OR-04",
+        "expected": "运筹学",
+        "actual": "离散数学",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-OR-05",
+        "expected": "运筹学",
+        "actual": "高等代数",
+        "subject": "calculus"
+      },
+      {
+        "id": "HELL180-OR-07",
+        "expected": "运筹学",
+        "actual": "非基础及进阶课程",
+        "subject": "general"
+      },
+      {
+        "id": "HELL180-OR-09",
+        "expected": "运筹学",
+        "actual": "高等代数",
+        "subject": "ordinary_differential_equations"
+      },
+      {
+        "id": "HELL180-OR-10",
+        "expected": "运筹学",
+        "actual": "统计推断",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-MA-03",
+        "expected": "数学分析",
+        "actual": "离散数学",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-MA-04",
+        "expected": "数学分析",
+        "actual": "离散数学",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-MA-07",
+        "expected": "数学分析",
+        "actual": "离散数学",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-MA-08",
+        "expected": "数学分析",
+        "actual": "离散数学",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-TOP-02",
+        "expected": "拓扑学",
+        "actual": "离散数学",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-TOP-03",
+        "expected": "拓扑学",
+        "actual": "离散数学",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-TOP-05",
+        "expected": "拓扑学",
+        "actual": "抽象代数",
+        "subject": "abstract_algebra"
+      },
+      {
+        "id": "HELL180-TOP-07",
+        "expected": "拓扑学",
+        "actual": "离散数学",
+        "subject": "discrete_math"
+      },
+      {
+        "id": "HELL180-TOP-10",
+        "expected": "拓扑学",
+        "actual": "高等代数",
+        "subject": "linear_algebra"
+      }
+    ],
+    "gate": "diagnostic_only"
+  },
+  "outputs": {
+    "blind_questions": "C:\\Users\\zyy20\\Desktop\\Challenge-Cup-2026\\data\\eval_datasets\\hardest_180_questions_blind.jsonl",
+    "labeled_questions": "C:\\Users\\zyy20\\Desktop\\Challenge-Cup-2026\\data\\eval_datasets\\hardest_180_questions_labeled.jsonl",
+    "manifest": "C:\\Users\\zyy20\\Desktop\\Challenge-Cup-2026\\data\\eval_datasets\\hardest_180_manifest.jsonl",
+    "judge_gold": "C:\\Users\\zyy20\\Desktop\\Challenge-Cup-2026\\data\\eval_datasets\\hardest_180_gold.jsonl",
+    "sha256": {
+      "hardest_180_questions_blind.jsonl": "97A593566F305522CBAD00174DC9E8774B7A083E17E5827236CC09316D3D9EFC",
+      "hardest_180_questions_labeled.jsonl": "540EE7A71A181F14EE3AEE91076C4547A2C8F4CC0E7E392B3262442F47598204",
+      "hardest_180_manifest.jsonl": "E9703797B5A26C05608041717D3FDF5B69F5848F2600C6DB38601992D244A3BE",
+      "hardest_180_gold.jsonl": "3EA98E60EFA805EA443993A787887938D63615A1630FD858BE908450FE9CE70F"
+    }
+  },
+  "model_answer_accuracy": {
+    "status": "NOT_MEASURED",
+    "note": "Run the blind file only; keep manifest and judge gold outside the model context."
+  }
+}

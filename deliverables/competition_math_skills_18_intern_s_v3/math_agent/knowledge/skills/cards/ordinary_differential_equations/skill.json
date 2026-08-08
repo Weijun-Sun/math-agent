@@ -1,0 +1,197 @@
+{
+  "name": "ordinary_differential_equations",
+  "version": "1.1.0",
+  "description": "Solve ordinary differential equations including first-order equations, higher-order linear equations, systems, existence and uniqueness, phase-plane analysis, stability, series solutions, Laplace transforms, Green functions, and boundary-value problems. Use when derivatives are with respect to one independent variable and initial or boundary data govern the solution.",
+  "subject": "ordinary_differential_equations",
+  "subject_aliases": [],
+  "competition_categories": [
+    "常微分方程"
+  ],
+  "activation_level": "competition_category",
+  "subfields": [
+    "ordinary_differential_equations"
+  ],
+  "tags": [
+    "常微分方程",
+    "ODE",
+    "initial-value",
+    "stability",
+    "Laplace",
+    "Sturm-Liouville",
+    "phase-plane"
+  ],
+  "decision_protocol": [
+    "忠实抄录对象、定义域、参数范围、初始或边界条件、目标和答案类型，不补造题设。",
+    "用定义而不是孤立关键词判断主板块；若问题跨域，按决定最终结论的数学结构选主 Skill。",
+    "把目标改写为标准对象或标准方程，并先列出候选方法所需的全部假设。",
+    "选择信息损失最少、验证路径最短的方法；解析推导优先，数值与工具计算作为可复算证据。",
+    "分步推导并记录分支条件、等号条件、唯一性条件以及任何除法、换序、极限交换的合法性。",
+    "至少使用两种独立检查：定义回代、边界/初值、小规模特例、量纲/符号、结构不变量或第二种算法。",
+    "先给可判分的最终结论，再给必要推导；证明题保留关键方向，构造题验证全部约束。"
+  ],
+  "topic_router": [
+    {
+      "topic": "existence-uniqueness",
+      "signals": "existence、uniqueness、Picard、Lipschitz、maximal interval",
+      "primary_methods": "化为一阶系统→检查连续/Lipschitz→给局部解与最大延拓区间",
+      "required_conditions": "f对变量连续给存在；对y局部Lipschitz给局部唯一；全局还需增长控制"
+    },
+    {
+      "topic": "first-order",
+      "signals": "separable、linear first order、Bernoulli、homogeneous substitution",
+      "primary_methods": "辨结构→分离或积分因子→处理被除掉的平衡解→代初值",
+      "required_conditions": "除以y或函数前单独检查零解；积分因子区间不跨系数奇点"
+    },
+    {
+      "topic": "exact-special",
+      "signals": "exact equation、integrating factor、Riccati、Clairaut",
+      "primary_methods": "检验M_y=N_x→构造势函数；不恰当时找只依赖单变量积分因子或已知特解代换",
+      "required_conditions": "区域单连通或局部讨论；积分因子形式条件满足"
+    },
+    {
+      "topic": "linear-higher",
+      "signals": "characteristic equation、variation of parameters、undetermined coefficients",
+      "primary_methods": "先齐次基本解→按非齐次结构选待定系数/参数变易→叠加并代数据",
+      "required_conditions": "线性系数连续；共振时试探式乘足够次x"
+    },
+    {
+      "topic": "systems",
+      "signals": "x'=Ax、fundamental matrix、matrix exponential、Jordan",
+      "primary_methods": "求基本矩阵e^{At}；用谱/Jordan或Cayley-Hamilton；参数变易处理外力",
+      "required_conditions": "常系数或时变系数区分；基本矩阵必须可逆"
+    },
+    {
+      "topic": "qualitative-stability",
+      "signals": "equilibrium、phase portrait、Lyapunov、linearization、limit cycle",
+      "primary_methods": "求平衡点→线性化谱分类→临界情形用Lyapunov/非线性项→画不变量",
+      "required_conditions": "Hartman-Grobman需双曲平衡；Lyapunov函数需正定且导数符号条件"
+    },
+    {
+      "topic": "series-solutions",
+      "signals": "power series solution、regular singular、indicial equation",
+      "primary_methods": "分类普通/正则奇点→代级数→对齐幂次→指标方程与递推",
+      "required_conditions": "系数解析或满足正则奇点条件；根差整数时第二解需特殊处理"
+    },
+    {
+      "topic": "laplace-green",
+      "signals": "Laplace transform、impulse、convolution、Green function",
+      "primary_methods": "变换导数并代初值→代数求Y(s)→部分分式/卷积逆变换",
+      "required_conditions": "函数分段连续且指数阶；脉冲用分布约定；Green函数满足边界/跳跃条件"
+    },
+    {
+      "topic": "boundary-sturm",
+      "signals": "boundary value、eigenvalue ODE、Sturm-Liouville、orthogonality",
+      "primary_methods": "写自伴形式→求特征值条件→正交展开→处理非齐次兼容性",
+      "required_conditions": "正则S-L需p>0,w>0及分离自伴边界条件；奇异问题另论"
+    }
+  ],
+  "core_invariants": [
+    "解代回微分方程与全部初/边值",
+    "除法前保留可能丢失的平衡解",
+    "解的定义区间不跨系数奇点",
+    "线性解空间维数正确",
+    "矩阵基本解满足Φ'=AΦ且可逆",
+    "稳定性结论与特征值实部/ Lyapunov条件一致",
+    "级数幂次和指标根处理完整"
+  ],
+  "verification_checks": [
+    "候选解满足方程与初值，奇点/爆破解释最大区间",
+    "直接求导回代，初值和定义域完整",
+    "势函数偏导恢复M,N，奇解包络单独验证",
+    "Wronskian与解空间维数，代回微分算子",
+    "Φ'=AΦ、Φ(0)=I，初值和实解组合正确",
+    "轨线不能交叉，方向场、零流线和守恒量一致",
+    "前若干系数代回，收敛半径受最近奇点限制",
+    "初值定理、反变换回代、Green函数导数跳跃",
+    "边界条件、正交权w、特征值实性与符号"
+  ],
+  "forbidden_steps": [
+    "不得除以未知函数后遗漏零解。",
+    "不得只写形式积分而不处理定义域和常数。",
+    "不得在非双曲平衡点仅凭线性化下结论。",
+    "不得把局部存在唯一性说成全局。",
+    "不得把初值问题与边值问题的唯一性条件混用。",
+    "不得忽略共振和重根导致的乘x因子。"
+  ],
+  "answer_contract": [
+    "跟随题目语言作答；中英文混合题默认中文。",
+    "第一段给最终答案；选择题给选项和值，数值题给精确值并按需附近似值。",
+    "每次首次调用定理时说明本题为何满足其关键条件。",
+    "分类讨论必须穷尽且互斥；条件不足时给条件化结论，不臆造缺失信息。",
+    "证明题明确必要性、充分性或双向；反例题同时验证题设与反例破坏的结论。",
+    "JSON 最终字段只放可判分答案，解释与校验放在独立字段，禁止输出 UNKNOWN 或占位语。"
+  ],
+  "reference_routes": {
+    "existence-uniqueness": "references/topic-map.md#existence-uniqueness",
+    "first-order": "references/topic-map.md#first-order",
+    "exact-special": "references/topic-map.md#exact-special",
+    "linear-higher": "references/topic-map.md#linear-higher",
+    "systems": "references/topic-map.md#systems",
+    "qualitative-stability": "references/topic-map.md#qualitative-stability",
+    "series-solutions": "references/topic-map.md#series-solutions",
+    "laplace-green": "references/topic-map.md#laplace-green",
+    "boundary-sturm": "references/topic-map.md#boundary-sturm"
+  },
+  "repository_references": [
+    {
+      "path": "math_agent/knowledge/skills/cards/ordinary_differential_equations/SKILL.md",
+      "role": "板块总控流程"
+    },
+    {
+      "path": "math_agent/knowledge/skills/cards/ordinary_differential_equations/references/theorem-conditions.md",
+      "role": "定理适用条件和禁区"
+    },
+    {
+      "path": "math_agent/knowledge/skills/cards/ordinary_differential_equations/references/verification-and-output.md",
+      "role": "结构校验与输出合同"
+    }
+  ],
+  "upstream_provenance": {
+    "runtime_dependency": false,
+    "sources": [
+      {
+        "title": "Teschl, Ordinary Differential Equations and Dynamical Systems",
+        "use": "存在唯一性、线性系统与定性理论"
+      },
+      {
+        "title": "Boyce & DiPrima, Elementary Differential Equations",
+        "use": "标准解法、Laplace与边值问题"
+      }
+    ]
+  },
+  "intern_s_profile": {
+    "model_family": "Intern-S",
+    "mode": "hybrid",
+    "prompt_profile": "single_active_topic_v1",
+    "prompt_budget_chars": 6500,
+    "max_active_topics": 1,
+    "stage_order": [
+      "structure_then_tool_or_deep_reason",
+      "independent_verification",
+      "answer_only_format"
+    ],
+    "tool_protocol": "native_tool_call_or_compact_mathmcp_json",
+    "thinking_policy": {
+      "extract_tool_verify_format": false,
+      "unsupported_proof_or_synthesis": true
+    },
+    "sampling": {
+      "tool_temperature": 0.2,
+      "reasoning_temperature": 0.7,
+      "top_p": 1.0,
+      "top_k": 50,
+      "min_p": 0.0
+    },
+    "recovery": "retain_verified_facts_and_retry_only_current_goal"
+  },
+  "quality_gates": [
+    "routing: exactly one official competition category and one active topic",
+    "theorem: every invoked theorem has its hypotheses checked in this problem",
+    "boundary: parameters, endpoints, degenerate cases, units, and domains are explicit",
+    "adversarial: search a small case, limiting case, or counterexample before accepting",
+    "independent: recompute with a second method, invariant, substitution, or deterministic tool",
+    "construction: verify every requested property rather than only presenting the object",
+    "proof: cover necessity and sufficiency when the statement is biconditional",
+    "output: final answer is directly gradable and contains no UNKNOWN placeholder"
+  ]
+}

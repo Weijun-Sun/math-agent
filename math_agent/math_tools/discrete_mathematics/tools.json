@@ -30,40 +30,6 @@
     {
       "type": "function",
       "function": {
-        "name": "graph_spanning_tree_count",
-        "description": "Return an exact Matrix-Tree report for K_n with deleted edges. The function is deterministic and returns matrices and consistency checks needed by a verifier, rather than only the final determinant. Returns: adjacency matrix, degrees, Laplacian, principal minor, consistency checks, and exact spanning-tree count. Domain: discrete mathematics. Conditions: vertex_count is positive and removed edges use distinct 1-based vertex pairs.",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "vertex_count": {
-              "type": "integer",
-              "minimum": 1,
-              "description": "The positive number of labeled vertices in K_n."
-            },
-            "removed_edge": {
-              "type": "array",
-              "items": {"type": "integer"},
-              "description": "Optional single 1-based edge [u, v] to delete."
-            },
-            "removed_edges": {
-              "type": "array",
-              "items": {
-                "type": "array",
-                "items": {"type": "integer"},
-                "minItems": 2,
-                "maxItems": 2
-              },
-              "description": "Optional list of 1-based edges [[u, v], ...] to delete."
-            }
-          },
-          "required": ["vertex_count"],
-          "additionalProperties": false
-        }
-      }
-    },
-    {
-      "type": "function",
-      "function": {
         "name": "combination_count",
         "description": "Use when the exact number of unordered selections of k distinct objects from n objects is required. Do not manually evaluate the binomial coefficient before calling this tool. Returns: The integer binomial coefficient C(n,k). Domain: discrete mathematics. Conditions: n is a non-negative integer and k is an integer with 0 <= k <= n.",
         "parameters": {
@@ -666,21 +632,120 @@
           "additionalProperties": false
         }
       }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "discover_exact_sequence",
+        "description": "Generate finite-range conjectures from an explicitly supplied exact sequence. Every result is labelled as experimental and must not be treated as a universal proof. Passing all supplied terms is not a universal proof. Returns: A structured finite-range evidence object with exact terms, candidate formulas, fit and holdout counts, diagnostics, and universal_proof=false. Conditions: values must contain exact integers or rational strings, start_index must be an integer, all search limits must be non-negative or positive as documented, and floating-point values are not allowed.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "values": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {"type": "integer"},
+                  {"type": "string"}
+                ]
+              },
+              "description": "Exact integer or rational sequence terms; rational strings such as \"33/16\" are accepted and floating-point values are rejected."
+            },
+            "start_index": {
+              "type": "integer",
+              "description": "Integer index assigned to the first supplied term."
+            },
+            "max_difference_order": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Maximum exact finite-difference order to inspect."
+            },
+            "max_ratio_degree": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Maximum total degree for an adjacent rational-ratio fit."
+            },
+            "min_validation_terms": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Minimum number of holdout terms not needed to fit a candidate."
+            },
+            "enable_sympy_guess": {
+              "type": "boolean",
+              "description": "Whether to add candidates from SymPy's exact sequence guesser."
+            }
+          },
+          "required": ["values"],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "verify_discovery_formula",
+        "description": "Test one explicit symbolic sequence formula on supplied exact terms and return the first exact counterexample. Passing all supplied terms is finite-range evidence, not proof. Passing every supplied term remains finite evidence. Returns: A structured verification report with tested bounds, pass or rejection status, first exact counterexample, and universal_proof=false. Conditions: values must be exact integers or rational strings, formula must be SymPy-compatible in index_symbol, and index_symbol must be a valid identifier.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "values": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {"type": "integer"},
+                  {"type": "string"}
+                ]
+              },
+              "description": "Exact integer or rational sequence terms; use rational strings instead of floating-point approximations."
+            },
+            "formula": {
+              "type": "string",
+              "description": "SymPy-compatible expression in the stated index symbol."
+            },
+            "start_index": {
+              "type": "integer",
+              "description": "Integer index assigned to the first supplied term."
+            },
+            "index_symbol": {
+              "type": "string",
+              "description": "Valid symbol name used by formula, normally n."
+            }
+          },
+          "required": ["values", "formula"],
+          "additionalProperties": false
+        }
+      }
     }
   ],
   "contracts": {
-    "graph_spanning_tree_count": {
+    "discover_exact_sequence": {
       "binding": {
-        "module": "math_agent.math_tools.discrete_mathematics.discrete_tools",
-        "callable": "graph_spanning_tree_count"
+        "module": "math_agent.math_tools.discrete_mathematics.discovery_tools",
+        "callable": "discover_exact_sequence"
       },
       "exposure": "reasoning",
       "conditions": [
-        "vertex_count is positive and removed edges use distinct 1-based vertex pairs."
+        "values must contain exact integers or rational strings, start_index must be an integer, all search limits must be non-negative or positive as documented, and floating-point values are not allowed.",
+        "Passing all supplied terms is not a universal proof."
       ],
       "returns": {
         "type": "json_serializable",
-        "description": "A complete exact Matrix-Tree report including the spanning-tree count."
+        "description": "A finite-range evidence object with exact terms, candidate formulas, holdout metadata, diagnostics, and universal_proof=false."
+      }
+    },
+    "verify_discovery_formula": {
+      "binding": {
+        "module": "math_agent.math_tools.discrete_mathematics.discovery_tools",
+        "callable": "verify_discovery_formula"
+      },
+      "exposure": "reasoning",
+      "conditions": [
+        "values must be exact integers or rational strings, formula must be SymPy-compatible in index_symbol, and index_symbol must be a valid identifier.",
+        "Passing every supplied term remains finite evidence."
+      ],
+      "returns": {
+        "type": "json_serializable",
+        "description": "A finite-range formula check with the first exact counterexample when present and universal_proof=false."
       }
     },
     "cayley_tree_count": {
