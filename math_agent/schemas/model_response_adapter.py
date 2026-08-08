@@ -206,6 +206,51 @@ def normalize_model_response(response: Any) -> ModelResponse:
     raise TypeError(f"Unsupported model response type: {type(response).__name__}")
 
 
+def safe_assistant_history_message(
+    response: Any,
+    *,
+    content_limit: int = 1200,
+) -> dict[str, Any]:
+    """Serialize a model turn without replaying malformed native tool calls."""
+
+    normalized = normalize_model_response(response)
+    message: dict[str, Any] = {
+        "role": "assistant",
+        "content": str(normalized.content or "")[: max(0, int(content_limit))],
+    }
+    discard_tool_calls = normalized.was_truncated or normalized.has_argument_errors
+    serialized_calls: list[dict[str, Any]] = []
+    if normalized.tool_calls and not discard_tool_calls:
+        for call in normalized.tool_calls:
+            raw_arguments = call.raw_arguments or json.dumps(
+                call.parsed_arguments,
+                ensure_ascii=False,
+            )
+            try:
+                parsed_arguments = json.loads(raw_arguments)
+                if not isinstance(parsed_arguments, dict):
+                    raise ValueError("Tool arguments must be a JSON object")
+            except (json.JSONDecodeError, TypeError, ValueError):
+                discard_tool_calls = True
+                serialized_calls = []
+                break
+            serialized_calls.append(
+                {
+                    "id": call.call_id,
+                    "type": call.tool_type or "function",
+                    "function": {
+                        "name": call.name,
+                        "arguments": raw_arguments,
+                    },
+                }
+            )
+    if serialized_calls and not discard_tool_calls:
+        message["tool_calls"] = serialized_calls
+    elif normalized.tool_calls and not str(message["content"]).strip():
+        message["content"] = "A malformed or truncated native tool call was discarded."
+    return message
+
+
 __all__ = [
     "ModelResponse",
     "ModelToolCall",
@@ -213,4 +258,5 @@ __all__ = [
     "normalize_chat_completion",
     "normalize_chat_completion_dict",
     "normalize_model_response",
+    "safe_assistant_history_message",
 ]

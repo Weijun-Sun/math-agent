@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 
@@ -18,6 +19,15 @@ REQUEST_FIELD_DESCRIPTIONS: dict[str, str] = {
 }
 
 NATIVE_REQUEST_FIELDS = frozenset(REQUEST_FIELD_DESCRIPTIONS)
+
+
+class RequestContractError(ValueError):
+    """A deterministic provider-request protocol violation."""
+
+    error_category = "protocol_error"
+    retryable = False
+
+
 def build_chat_request(
     messages: list[dict[str, Any]],
     *,
@@ -46,7 +56,7 @@ def build_chat_request(
         "thinking_mode": None if thinking_mode is None else bool(thinking_mode),
     }
     request.update({key: value for key, value in optional_values.items() if value is not None})
-    return request
+    return validate_chat_request(request)
 
 
 def validate_chat_request(request: dict[str, Any]) -> dict[str, Any]:
@@ -59,9 +69,43 @@ def validate_chat_request(request: dict[str, Any]) -> dict[str, Any]:
         raise ValueError(f"unsupported chat request fields: {unknown}")
     if not isinstance(request.get("messages"), list) or not request["messages"]:
         raise ValueError("chat request requires a non-empty messages list")
+    _validate_message_tool_arguments(request["messages"])
     if request.get("stream") is not False:
         raise ValueError("the solver transport requires stream=false")
     return request
+
+
+def _validate_message_tool_arguments(messages: list[Any]) -> None:
+    """Reject malformed historical Tool Calls before they reach the provider."""
+
+    for message_index, message in enumerate(messages):
+        if not isinstance(message, dict):
+            raise TypeError(f"messages[{message_index}] must be a dictionary")
+        tool_calls = message.get("tool_calls")
+        if tool_calls is None:
+            continue
+        if not isinstance(tool_calls, list):
+            raise TypeError(f"messages[{message_index}].tool_calls must be a list")
+        for call_index, call in enumerate(tool_calls):
+            path = f"messages[{message_index}].tool_calls[{call_index}]"
+            if not isinstance(call, dict):
+                raise TypeError(f"{path} must be a dictionary")
+            function = call.get("function")
+            if not isinstance(function, dict):
+                raise TypeError(f"{path}.function must be a dictionary")
+            arguments = function.get("arguments")
+            if not isinstance(arguments, str):
+                raise TypeError(f"{path}.function.arguments must be a JSON string")
+            try:
+                parsed_arguments = json.loads(arguments)
+            except json.JSONDecodeError as exc:
+                raise RequestContractError(
+                    f"{path}.function.arguments must be strict JSON: {exc.msg}"
+                ) from exc
+            if not isinstance(parsed_arguments, dict):
+                raise RequestContractError(
+                    f"{path}.function.arguments must encode a JSON object"
+                )
 
 
 def request_summary(request: dict[str, Any]) -> dict[str, Any]:
@@ -94,6 +138,7 @@ def request_summary(request: dict[str, Any]) -> dict[str, Any]:
 __all__ = [
     "NATIVE_REQUEST_FIELDS",
     "REQUEST_FIELD_DESCRIPTIONS",
+    "RequestContractError",
     "build_chat_request",
     "validate_chat_request",
     "request_summary",

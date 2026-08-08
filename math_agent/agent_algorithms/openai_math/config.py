@@ -45,7 +45,7 @@ class AgentConfig:
     # of spending a model-independent stage on domain/tool routing.
     enable_routing: bool = False
     helper_max_tokens: int = 50000
-    code_agent_max_tokens: int = 2048
+    code_agent_max_tokens: int = 10000
     code_agent_timeout: float = 30.0
     extractor_max_tokens: int = EXTRACTOR_MAX_TOKENS
     extractor_max_attempts: int = 2

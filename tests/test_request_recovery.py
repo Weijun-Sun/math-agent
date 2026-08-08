@@ -8,6 +8,14 @@ def test_rate_limit_is_not_a_math_error() -> None:
     assert classify_error(RuntimeError("provider error -20048 request too frequent")) == "rate_limit"
 
 
+def test_invalid_provider_tool_arguments_are_protocol_errors() -> None:
+    error = RuntimeError(
+        "Error code: 400 code=-20133 messages.tool_calls.function.arguments must be strict JSON"
+    )
+
+    assert classify_error(error) == "protocol_error"
+
+
 def test_matrix_tree_tool_returns_checked_exact_result() -> None:
     report = graph_spanning_tree_count(
         6,
