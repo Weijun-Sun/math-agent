@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from math_agent.knowledge.skills.discrete_math import classify, load_references
+from math_agent.skills.discrete_math_runtime import classify, load_references
 from math_agent.knowledge.taxonomy import subjects
 
 

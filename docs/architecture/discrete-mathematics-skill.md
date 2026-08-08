@@ -2,7 +2,7 @@
 
 ## 1. 文档目的
 
-本文档记录项目中新增和完善的 `solve-discrete-mathematics` Skill，包括：
+本文档记录项目中的 `discrete-mathematics` Skill，包括：
 
 - Skill 的设计目标和总体原则；
 - 离散数学问题分类和任务类型识别；
@@ -26,7 +26,7 @@
 因此，本项目采用一个总 Skill：
 
 ```text
-solve-discrete-mathematics
+discrete-mathematics
 ```
 
 Skill 内部通过以下信息区分问题：
@@ -51,7 +51,7 @@ math_agent/
 ├── knowledge/
 │   ├── skills/
 │   │   ├── discrete_math.py
-│   │   └── solve-discrete-mathematics/
+│   │   └── discrete-mathematics/
 │   │       ├── SKILL.md
 │   │       ├── agents/
 │   │       │   └── openai.yaml
@@ -144,7 +144,7 @@ math_agent/
 - 显示名称：`Discrete Mathematics Solver`；
 - 简短描述：`Classify and solve discrete math problems`；
 - 默认调用提示；
-- 支持通过 `$solve-discrete-mathematics` 显式调用。
+- 通过 `math_agent/skills/discrete-mathematics/SKILL.md` 按需加载。
 
 ## 5. 分类器设计
 
@@ -309,7 +309,7 @@ math_agent/agent_algorithms/openai_math/nodes/route.py
   "subject": "discrete_math",
   "subfield": "matching_flow",
   "task_type": "prove",
-  "skill_name": "solve-discrete-mathematics",
+  "skill_name": "discrete-mathematics",
   "reference_files": [
     "proof-methods.md",
     "matching-flow.md"
@@ -443,7 +443,7 @@ skill_review_required: bool
 运行：
 
 ```powershell
-py math_agent\knowledge\skills\solve-discrete-mathematics\scripts\check_skill.py
+py math_agent\skills\discrete-mathematics\scripts\check_skill.py
 ```
 
 结果：
@@ -473,7 +473,7 @@ OK: 7 discrete-math routing cases
 
 ```powershell
 py C:\Users\chj\.codex\skills\.system\skill-creator\scripts\quick_validate.py `
-  math_agent\knowledge\skills\solve-discrete-mathematics
+  math_agent\skills\discrete-mathematics
 ```
 
 结果：

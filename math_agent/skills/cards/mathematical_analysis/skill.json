@@ -1,0 +1,217 @@
+{
+  "name": "mathematical_analysis",
+  "version": "1.1.0",
+  "description": "Solve rigorous mathematical analysis problems on real numbers, sequences, limits, continuity, differentiation, Taylor expansions, Riemann and improper integrals, numerical and function series, uniform convergence, multivariable calculus, implicit functions, and multiple or line integrals. Use when epsilon-delta reasoning, convergence, differentiability, integration, or compactness controls the result.",
+  "subject": "calculus",
+  "subject_aliases": [
+    "inequality"
+  ],
+  "competition_categories": [
+    "数学分析"
+  ],
+  "activation_level": "competition_category",
+  "subfields": [
+    "limits_continuity",
+    "derivatives_extrema",
+    "integrals_methods",
+    "series_convergence"
+  ],
+  "tags": [
+    "数学分析",
+    "limits",
+    "continuity",
+    "derivatives",
+    "Taylor",
+    "Riemann-integral",
+    "series",
+    "uniform-convergence",
+    "multivariable"
+  ],
+  "decision_protocol": [
+    "忠实抄录对象、定义域、参数范围、初始或边界条件、目标和答案类型，不补造题设。",
+    "用定义而不是孤立关键词判断主板块；若问题跨域，按决定最终结论的数学结构选主 Skill。",
+    "把目标改写为标准对象或标准方程，并先列出候选方法所需的全部假设。",
+    "选择信息损失最少、验证路径最短的方法；解析推导优先，数值与工具计算作为可复算证据。",
+    "分步推导并记录分支条件、等号条件、唯一性条件以及任何除法、换序、极限交换的合法性。",
+    "至少使用两种独立检查：定义回代、边界/初值、小规模特例、量纲/符号、结构不变量或第二种算法。",
+    "先给可判分的最终结论，再给必要推导；证明题保留关键方向，构造题验证全部约束。"
+  ],
+  "topic_router": [
+    {
+      "topic": "real-sequences",
+      "signals": "supremum、Cauchy sequence、limsup、Bolzano-Weierstrass",
+      "primary_methods": "按ε-N或单调有界/子列/上确界证明→处理limsup/liminf",
+      "required_conditions": "所在空间完备；单调有界方向和界存在"
+    },
+    {
+      "topic": "limits-continuity",
+      "signals": "epsilon-delta、continuity、uniform continuity、Heine",
+      "primary_methods": "先定定义域与聚点→ε-δ/序列判据→紧致上用Heine-Cantor",
+      "required_conditions": "单点连续与一致连续量词顺序不同；复合/逆函数需额外条件"
+    },
+    {
+      "topic": "differentiation",
+      "signals": "derivative、mean value theorem、Taylor、monotonicity、extremum",
+      "primary_methods": "验证连续/可微区间→选Rolle/Lagrange/Cauchy→Taylor余项→符号或界",
+      "required_conditions": "闭区间连续、开区间可微；Taylor余项所需高阶正则性"
+    },
+    {
+      "topic": "riemann-integration",
+      "signals": "Riemann integrable、Darboux、bounded variation、Stieltjes",
+      "primary_methods": "用上下和/振幅判可积→分割逼近→分部积分或变量代换",
+      "required_conditions": "Riemann可积函数有界；Stieltjes积分对f连续、α单调/BV等版本"
+    },
+    {
+      "topic": "improper-parameter",
+      "signals": "improper integral、uniform convergence in parameter、differentiate under integral",
+      "primary_methods": "拆奇点/无穷端→比较/Dirichlet/Abel→建立参数上一致控制→换序",
+      "required_conditions": "每个端点独立收敛；换微分/积分需统一控制或相应定理"
+    },
+    {
+      "topic": "numeric-series",
+      "signals": "series、ratio/root test、comparison、alternating、absolute",
+      "primary_methods": "先检验通项→正项用比较/比根/积分→一般项判绝对或Dirichlet/Abel",
+      "required_conditions": "比值/根判别极限为1时无结论；交错误差需单调趋零"
+    },
+    {
+      "topic": "function-series",
+      "signals": "uniform convergence、Weierstrass M-test、termwise derivative/integral",
+      "primary_methods": "用sup范数/Cauchy准则/M-test→再验证换极限、积分、求导条件",
+      "required_conditions": "一致极限保连续；逐项求导需导数级数一致收敛并一点收敛等条件"
+    },
+    {
+      "topic": "multivariable",
+      "signals": "Jacobian、differentiable、implicit function、Lagrange multiplier、Hessian",
+      "primary_methods": "先证全微分→链式/Jacobian→秩条件用隐/逆函数→Hessian或约束二阶判别",
+      "required_conditions": "偏导存在不必可微；隐函数所需子Jacobian可逆；Lagrange需约束梯度独立"
+    },
+    {
+      "topic": "multiple-integrals",
+      "signals": "double integral、change of variables、Green/Gauss/Stokes、surface integral",
+      "primary_methods": "画区域→选坐标与Jacobian→定向→必要时用Green/Gauss/Stokes降维",
+      "required_conditions": "变换一一对应或按重数处理；定向和边界光滑性；奇点另拆"
+    },
+    {
+      "topic": "metric-compactness",
+      "signals": "metric space、compact、complete、connected、equicontinuous",
+      "primary_methods": "按开覆盖/序列紧致/全有界+完备选择；连续像和分离论证",
+      "required_conditions": "有限维欧氏空间等价性质不能无条件推广；空间类型明确"
+    }
+  ],
+  "core_invariants": [
+    "量词顺序与定义一致",
+    "极限过程不跨越定义域奇点",
+    "使用中值/Taylor前连续可微条件齐全",
+    "级数通项先趋零",
+    "换极限/积分/导数有统一条件",
+    "多元Jacobian维度与绝对值正确",
+    "极值候选含内部、边界和不可微点",
+    "结论用端点/特殊函数/数值高精度复核"
+  ],
+  "verification_checks": [
+    "子列极限、上/下界和典型振荡序列",
+    "左右极限、端点、趋无穷和反例序列",
+    "端点、等号点、余项阶和导数回代",
+    "上下和差、跳点贡献、常数与阶梯积分子",
+    "绝对/条件收敛区分，参数边界和主值不混淆",
+    "部分和、尾项界、边界参数逐点单独判",
+    "构造移动点x_n测试非一致，端点和紧子集分开",
+    "方向导数线性、梯度/Hessian维度、候选含边界与退化点",
+    "Jacobian绝对值、区域边界、量纲和对称性",
+    "闭有界反例、Cauchy极限是否留在空间"
+  ],
+  "forbidden_steps": [
+    "不得用有限数值试验证明极限或全称不等式。",
+    "不得把逐点收敛当一致收敛。",
+    "不得在条件收敛级数任意重排。",
+    "不得无条件交换极限、积分和导数。",
+    "不得由所有偏导存在推出可微。",
+    "不得在变量换元时漏掉Jacobian绝对值或区域重数。"
+  ],
+  "answer_contract": [
+    "跟随题目语言作答；中英文混合题默认中文。",
+    "第一段给最终答案；选择题给选项和值，数值题给精确值并按需附近似值。",
+    "每次首次调用定理时说明本题为何满足其关键条件。",
+    "分类讨论必须穷尽且互斥；条件不足时给条件化结论，不臆造缺失信息。",
+    "证明题明确必要性、充分性或双向；反例题同时验证题设与反例破坏的结论。",
+    "JSON 最终字段只放可判分答案，解释与校验放在独立字段，禁止输出 UNKNOWN 或占位语。"
+  ],
+  "reference_routes": {
+    "real-sequences": "references/topic-map.md#real-sequences",
+    "limits-continuity": "references/topic-map.md#limits-continuity",
+    "differentiation": "references/topic-map.md#differentiation",
+    "riemann-integration": "references/topic-map.md#riemann-integration",
+    "improper-parameter": "references/topic-map.md#improper-parameter",
+    "numeric-series": "references/topic-map.md#numeric-series",
+    "function-series": "references/topic-map.md#function-series",
+    "multivariable": "references/topic-map.md#multivariable",
+    "multiple-integrals": "references/topic-map.md#multiple-integrals",
+    "metric-compactness": "references/topic-map.md#metric-compactness"
+  },
+  "repository_references": [
+    {
+      "path": "math_agent/skills/cards/mathematical_analysis/SKILL.md",
+      "role": "板块总控流程"
+    },
+    {
+      "path": "math_agent/skills/cards/mathematical_analysis/references/theorem-conditions.md",
+      "role": "定理适用条件和禁区"
+    },
+    {
+      "path": "math_agent/skills/cards/mathematical_analysis/references/verification-and-output.md",
+      "role": "结构校验与输出合同"
+    }
+  ],
+  "upstream_provenance": {
+    "runtime_dependency": false,
+    "sources": [
+      {
+        "title": "Rudin, Principles of Mathematical Analysis",
+        "use": "极限、连续、级数与多元分析严谨框架"
+      },
+      {
+        "title": "Zorich, Mathematical Analysis",
+        "use": "积分、多变量和几何化方法交叉校验"
+      },
+      {
+        "title": "Apostol, Mathematical Analysis",
+        "use": "Riemann-Stieltjes与经典定理条件"
+      }
+    ]
+  },
+  "intern_s_profile": {
+    "model_family": "Intern-S",
+    "mode": "proof_first",
+    "prompt_profile": "single_active_topic_v1",
+    "prompt_budget_chars": 6500,
+    "max_active_topics": 1,
+    "stage_order": [
+      "theorem_conditions_then_deep_reason",
+      "independent_verification",
+      "answer_only_format"
+    ],
+    "tool_protocol": "native_tool_call_or_compact_mathmcp_json",
+    "thinking_policy": {
+      "extract_tool_verify_format": false,
+      "unsupported_proof_or_synthesis": true
+    },
+    "sampling": {
+      "tool_temperature": 0.2,
+      "reasoning_temperature": 0.7,
+      "top_p": 1.0,
+      "top_k": 50,
+      "min_p": 0.0
+    },
+    "recovery": "retain_verified_facts_and_retry_only_current_goal"
+  },
+  "quality_gates": [
+    "routing: exactly one official competition category and one active topic",
+    "theorem: every invoked theorem has its hypotheses checked in this problem",
+    "boundary: parameters, endpoints, degenerate cases, units, and domains are explicit",
+    "adversarial: search a small case, limiting case, or counterexample before accepting",
+    "independent: recompute with a second method, invariant, substitution, or deterministic tool",
+    "construction: verify every requested property rather than only presenting the object",
+    "proof: cover necessity and sufficiency when the statement is biconditional",
+    "output: final answer is directly gradable and contains no UNKNOWN placeholder"
+  ]
+}

@@ -1,0 +1,188 @@
+{
+  "name": "measure_integration",
+  "version": "1.1.0",
+  "description": "Solve measure theory and Lebesgue integration problems involving sigma-algebras, measure construction, measurable functions, convergence theorems, product measures, Lp spaces, signed measures, and differentiation. Use when proofs depend on almost-everywhere statements, null sets, integral-limit exchange, or measure-theoretic structure.",
+  "subject": "real_analysis",
+  "subject_aliases": [],
+  "competition_categories": [
+    "测度积分"
+  ],
+  "activation_level": "competition_category",
+  "subfields": [
+    "measure_integration"
+  ],
+  "tags": [
+    "测度积分",
+    "measure",
+    "Lebesgue",
+    "Lp",
+    "Fubini",
+    "Radon-Nikodym",
+    "a.e."
+  ],
+  "decision_protocol": [
+    "忠实抄录对象、定义域、参数范围、初始或边界条件、目标和答案类型，不补造题设。",
+    "用定义而不是孤立关键词判断主板块；若问题跨域，按决定最终结论的数学结构选主 Skill。",
+    "把目标改写为标准对象或标准方程，并先列出候选方法所需的全部假设。",
+    "选择信息损失最少、验证路径最短的方法；解析推导优先，数值与工具计算作为可复算证据。",
+    "分步推导并记录分支条件、等号条件、唯一性条件以及任何除法、换序、极限交换的合法性。",
+    "至少使用两种独立检查：定义回代、边界/初值、小规模特例、量纲/符号、结构不变量或第二种算法。",
+    "先给可判分的最终结论，再给必要推导；证明题保留关键方向，构造题验证全部约束。"
+  ],
+  "topic_router": [
+    {
+      "topic": "sigma-measures",
+      "signals": "sigma algebra、Borel、outer measure、Carathéodory、extension",
+      "primary_methods": "先证集合族闭性或外测度性质，再用可测性判据和延拓定理",
+      "required_conditions": "区分代数、σ代数、π系统；延拓唯一性通常需σ有限或有限前测度"
+    },
+    {
+      "topic": "measurable-functions",
+      "signals": "measurable、indicator、simple function、Borel measurable",
+      "primary_methods": "用逆像生成族判可测；以单调简单函数逼近非负函数",
+      "required_conditions": "定义域/值域σ代数明确；扩展实值函数处理±∞"
+    },
+    {
+      "topic": "lebesgue-integral",
+      "signals": "Lebesgue integral、positive/negative parts、integrable",
+      "primary_methods": "先分正负部；非负函数用简单逼近；一般函数检验∫|f|<∞",
+      "required_conditions": "避免∞-∞；等价类按几乎处处理解"
+    },
+    {
+      "topic": "convergence",
+      "signals": "MCT、Fatou、DCT、a.e. convergence、convergence in measure",
+      "primary_methods": "辨认收敛模式；选择单调、下极限或控制函数定理",
+      "required_conditions": "DCT需可积控制函数；Fatou针对非负或统一下界；测度收敛关系需有限测度等附加条件"
+    },
+    {
+      "topic": "product-measures",
+      "signals": "product measure、iterated integral、Tonelli、Fubini",
+      "primary_methods": "先判非负或绝对可积，再交换积分次序并处理截面可测性",
+      "required_conditions": "标准结论通常要求σ有限；Fubini需绝对可积，Tonelli可允许+∞"
+    },
+    {
+      "topic": "lp-spaces",
+      "signals": "Lp、Holder、Minkowski、essential supremum、duality",
+      "primary_methods": "选共轭指数；先标准化再用Young/Hölder/Minkowski",
+      "required_conditions": "1≤p≤∞；等号条件及有限测度嵌入方向需核对"
+    },
+    {
+      "topic": "signed-rn",
+      "signals": "signed measure、Jordan decomposition、absolute continuity、density",
+      "primary_methods": "Hahn分解→Jordan分解→绝对连续→求密度",
+      "required_conditions": "Radon-Nikodym通常需σ有限；总变差与符号部分有限性分清"
+    },
+    {
+      "topic": "differentiation",
+      "signals": "differentiation theorem、Hardy-Littlewood maximal、density point",
+      "primary_methods": "用最大不等式控制坏集，再由稠密类逼近推广",
+      "required_conditions": "局部可积；空间和球/区间基满足定理设定"
+    }
+  ],
+  "core_invariants": [
+    "所有函数的可测性在积分前已确认",
+    "∞-∞从未出现",
+    "a.e.与处处结论明确区分",
+    "换限写出所用控制/单调条件",
+    "Fubini与Tonelli按非负/绝对可积分流",
+    "Lp等号和端点情况核对",
+    "零测集修改不改变等价类结论"
+  ],
+  "verification_checks": [
+    "空集、补集、可数并及可数可加逐项验证",
+    "检查开区间或半无限区间逆像，注意零集修改",
+    "单调性、线性所需可积性及指示函数积分",
+    "构造尖峰/移动峰反例测试缺失条件",
+    "两种迭代次序结果一致且不存在∞-∞",
+    "齐次缩放、p=1/∞端点和等号条件",
+    "密度积分重构原测度，正负部互相奇异",
+    "对连续函数和指示函数验证极限含义"
+  ],
+  "forbidden_steps": [
+    "不得从逐点收敛直接推出积分收敛。",
+    "不得把几乎处处相等当作每点相等。",
+    "不得在未证绝对可积时交换有符号双重积分。",
+    "不得忽略σ有限性、完备化或测度空间。",
+    "不得把有界积分序列误当作一致可积。"
+  ],
+  "answer_contract": [
+    "跟随题目语言作答；中英文混合题默认中文。",
+    "第一段给最终答案；选择题给选项和值，数值题给精确值并按需附近似值。",
+    "每次首次调用定理时说明本题为何满足其关键条件。",
+    "分类讨论必须穷尽且互斥；条件不足时给条件化结论，不臆造缺失信息。",
+    "证明题明确必要性、充分性或双向；反例题同时验证题设与反例破坏的结论。",
+    "JSON 最终字段只放可判分答案，解释与校验放在独立字段，禁止输出 UNKNOWN 或占位语。"
+  ],
+  "reference_routes": {
+    "sigma-measures": "references/topic-map.md#sigma-measures",
+    "measurable-functions": "references/topic-map.md#measurable-functions",
+    "lebesgue-integral": "references/topic-map.md#lebesgue-integral",
+    "convergence": "references/topic-map.md#convergence",
+    "product-measures": "references/topic-map.md#product-measures",
+    "lp-spaces": "references/topic-map.md#lp-spaces",
+    "signed-rn": "references/topic-map.md#signed-rn",
+    "differentiation": "references/topic-map.md#differentiation"
+  },
+  "repository_references": [
+    {
+      "path": "math_agent/skills/cards/measure_integration/SKILL.md",
+      "role": "板块总控流程"
+    },
+    {
+      "path": "math_agent/skills/cards/measure_integration/references/theorem-conditions.md",
+      "role": "定理适用条件和禁区"
+    },
+    {
+      "path": "math_agent/skills/cards/measure_integration/references/verification-and-output.md",
+      "role": "结构校验与输出合同"
+    }
+  ],
+  "upstream_provenance": {
+    "runtime_dependency": false,
+    "sources": [
+      {
+        "title": "Royden & Fitzpatrick, Real Analysis",
+        "use": "测度、Lebesgue积分与Lp主线"
+      },
+      {
+        "title": "Folland, Real Analysis",
+        "use": "乘积测度、Radon-Nikodym与高阶交叉校验"
+      }
+    ]
+  },
+  "intern_s_profile": {
+    "model_family": "Intern-S",
+    "mode": "proof_first",
+    "prompt_profile": "single_active_topic_v1",
+    "prompt_budget_chars": 6500,
+    "max_active_topics": 1,
+    "stage_order": [
+      "theorem_conditions_then_deep_reason",
+      "independent_verification",
+      "answer_only_format"
+    ],
+    "tool_protocol": "native_tool_call_or_compact_mathmcp_json",
+    "thinking_policy": {
+      "extract_tool_verify_format": false,
+      "unsupported_proof_or_synthesis": true
+    },
+    "sampling": {
+      "tool_temperature": 0.2,
+      "reasoning_temperature": 0.7,
+      "top_p": 1.0,
+      "top_k": 50,
+      "min_p": 0.0
+    },
+    "recovery": "retain_verified_facts_and_retry_only_current_goal"
+  },
+  "quality_gates": [
+    "routing: exactly one official competition category and one active topic",
+    "theorem: every invoked theorem has its hypotheses checked in this problem",
+    "boundary: parameters, endpoints, degenerate cases, units, and domains are explicit",
+    "adversarial: search a small case, limiting case, or counterexample before accepting",
+    "independent: recompute with a second method, invariant, substitution, or deterministic tool",
+    "construction: verify every requested property rather than only presenting the object",
+    "proof: cover necessity and sufficiency when the statement is biconditional",
+    "output: final answer is directly gradable and contains no UNKNOWN placeholder"
+  ]
+}

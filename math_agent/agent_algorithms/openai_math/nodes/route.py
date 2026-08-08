@@ -4,9 +4,10 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any, Dict, Iterable
 
-from math_agent.knowledge.taxonomy import route_subject_for_category
+from math_agent.knowledge.taxonomy import competition_category_for_subject, route_subject_for_category
 from math_agent.knowledge.taxonomy import subjects as taxonomy
-from math_agent.knowledge.skills.discrete_math import (
+from math_agent.skills import resolve_skill
+from math_agent.skills.discrete_math_runtime import (
     SKILL_NAME,
     classify as classify_discrete,
     is_discrete_subject,
@@ -142,6 +143,8 @@ def build_route(agent: Any, problem: str, parsed: ParsedProblem | None = None) -
     fallback_methods = list(discrete.fallback_methods) if discrete.subtype == subfield else (
         taxonomy.fallback_methods_for_subfield(subfield) or taxonomy.fallback_methods(subject)
     )
+    category = competition_category_for_subject(subject)
+    selected_skill = resolve_skill(category=category, subject=subject)
     route = RouteDecision(
         subject=subject,
         subfield=subfield,
@@ -150,10 +153,10 @@ def build_route(agent: Any, problem: str, parsed: ParsedProblem | None = None) -
         rules=rules,
         tools=tool_hints,
         task_type=discrete.task_type if discrete.subtype != "general" else _task_type_from_answer(parsed),
-        skill_name=SKILL_NAME if discrete.subtype != "general" else "",
+        skill_name=str(selected_skill.get("skill") or ""),
         reference_files=list(discrete.reference_files),
         verifier_profile=discrete.verifier_profile if discrete.subtype != "general" else "llm_judge",
-        skill_confidence=discrete.confidence,
+        skill_confidence=discrete.confidence if discrete.subtype != "general" else 0.0,
         secondary_domains=list(discrete.secondary_domains),
         skill_review_required=bool(discrete.ambiguous),
     )
@@ -181,8 +184,9 @@ def select_active_tools(agent: Any, route: RouteDecision, parsed: ParsedProblem 
     if bool(getattr(agent.config, "helper_only", False)):
         return ["solve_local_goal"] if agent.tool_dispatcher.has_available_tool("solve_local_goal") else []
 
-    if route.skill_name == SKILL_NAME:
-        # Discrete skill specs already contain concrete dispatcher names.
+    if route.subject in {"discrete_math", "combinatorics", "number_theory", "abstract_algebra", "probability_statistics"}:
+        # Discrete Skill specs contain concrete dispatcher names. Avoid broad
+        # keyword matching so unrelated tools are not exposed accidentally.
         # Avoid broad keyword matching here: a proof about matchings should
         # not expose unrelated counting or calculus tools merely because the
         # route methods contain words such as "counting" or "path".
