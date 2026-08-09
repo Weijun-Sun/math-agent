@@ -280,3 +280,46 @@ must never become verified mathematical facts automatically.
 The loader exposes metadata through `discover_skills()` and `discover_skill_layers()`;
 `load_skill_context()` performs the lazy body and reference loading. This keeps the full
 18-category tree out of every model request while preserving explicit traceable selection.
+
+## Hierarchical retrieval and reranking
+
+The active router follows four rules:
+
+```text
+problem
+  -> category metadata retrieval (Top-10)
+  -> LLM semantic reranking of category cards
+  -> selected category child metadata retrieval (Top-10)
+  -> LLM semantic reranking of topic cards
+  -> selected parent body + selected references
+```
+
+The LLM never receives every Skill body. Each routing card contains `when_to_use`
+and `when_not_to_use`; the latter is a negative sample boundary for neighboring
+categories and topics. Category metadata and child topic metadata are defined by
+`skill_tree.json` and the compact `skill.json` cards. `discover_skills()` and
+`discover_skill_children()` only expose metadata. `load_skill_context()` is the
+only normal path that reads a selected `SKILL.md` body.
+
+## Cross-problem method Skills
+
+The category cards remain the primary Skill tree under `cards/`. Each card's
+`competition-skills/` and `error-cases/` directories are category-specific
+knowledge layers. Cross-problem methods extracted from multiple training
+problems live under `cards/derived/` as a method layer because one method can apply
+to several categories. The router first retrieves category metadata, then
+topic metadata, then reads the selected category's
+`competition-skills/derived-methods/index.json` and retrieves at most ten
+applicable derived method descriptors. It
+sends only those compact descriptors to the Skill router LLM. The selected
+method body is loaded lazily with `load_derived_skill_context()` and appended
+to the selected category context; all other method bodies remain unloaded.
+
+This is a logical fusion with the existing `cards` tree, not a new top-level
+mathematics category: `cards` owns category knowledge and its competition/error
+layers, while `derived` owns reusable cross-category method cards.
+
+The routing result records `skill_routing_trace`, including retrieved candidates,
+selected IDs, routing level, and Top-10 limits. Invalid or unavailable LLM output
+falls back to the highest-ranked metadata candidate without loading unrelated
+Skill content.

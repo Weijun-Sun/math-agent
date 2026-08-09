@@ -169,6 +169,17 @@ def build_message_context(
         "skill_confidence": float(getattr(route, "skill_confidence", 0.0) or 0.0),
         "secondary_domains": list(getattr(route, "secondary_domains", []) or []),
         "skill_review_required": bool(getattr(route, "skill_review_required", False)),
+        "skill_candidates": list(getattr(route, "skill_candidates", []) or [])[:4],
+        "skill_routing_method": str(getattr(route, "skill_routing_method", "") or ""),
+        "skill_topic": str(getattr(route, "skill_topic", "") or ""),
+        "skill_topic_candidates": list(getattr(route, "skill_topic_candidates", []) or [])[:4],
+        "skill_retrieval_candidates": list(getattr(route, "skill_retrieval_candidates", []) or [])[:10],
+        "skill_routing_trace": list(getattr(route, "skill_routing_trace", []) or [])[:2],
+        "derived_skill": str(getattr(route, "derived_skill", "") or ""),
+        "derived_skill_candidates": list(getattr(route, "derived_skill_candidates", []) or [])[:10],
+        "derived_routing_method": str(getattr(route, "derived_routing_method", "") or ""),
+        "derived_routing_reason": str(getattr(route, "derived_routing_reason", "") or "")[:500],
+        "skill_routing_reason": str(getattr(route, "skill_routing_reason", "") or "")[:500],
     }
     skill_payload = {
         **route_payload,
@@ -791,6 +802,27 @@ def _compact_route_dict(value: Any) -> dict[str, Any]:
         "verifier_profile": _clip(value.get("verifier_profile"), 120),
         "skill_confidence": float(value.get("skill_confidence", 0.0) or 0.0),
         "skill_review_required": bool(value.get("skill_review_required", False)),
+        "skill_candidates": [
+            _clip(item, 160)
+            for item in list(value.get("skill_candidates", []) or [])[:4]
+        ],
+        "skill_routing_method": _clip(value.get("skill_routing_method"), 80),
+        "skill_topic": _clip(value.get("skill_topic"), 100),
+        "skill_topic_candidates": [
+            _clip(item, 100)
+            for item in list(value.get("skill_topic_candidates", []) or [])[:4]
+        ],
+        "skill_retrieval_candidates": [
+            _clip(item, 100)
+            for item in list(value.get("skill_retrieval_candidates", []) or [])[:10]
+        ],
+        "derived_skill": _clip(value.get("derived_skill"), 160),
+        "derived_skill_candidates": [
+            _clip(item, 160)
+            for item in list(value.get("derived_skill_candidates", []) or [])[:10]
+        ],
+        "derived_routing_method": _clip(value.get("derived_routing_method"), 80),
+        "derived_routing_reason": _clip(value.get("derived_routing_reason"), 500),
     }
 
 

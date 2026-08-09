@@ -4,7 +4,12 @@ from __future__ import annotations
 from typing import Any, Dict
 
 import math_agent.rule_tools as rule_solvers
-from math_agent.skills import load_skill_context, resolve_skill_layers
+from math_agent.skills import (
+    discover_skill_children,
+    load_derived_skill_context,
+    load_skill_context,
+    resolve_skill_layers,
+)
 from math_agent.schemas import ParsedProblem, RouteDecision, RuleContext
 
 from ..state import NodeResult, merge_solve_state, parsed_problem_from_graph_state, route_from_graph_state
@@ -107,6 +112,33 @@ def _load_skill_context(route: RouteDecision, state: Dict[str, Any] | None = Non
                 sections.append(f"## Skill layer: {layer.get('name')}\n{layer['body']}")
         for name, content in (context.get("references") or {}).items():
             sections.append(f"## Reference: {name}\n{content}")
+        derived_name = str(getattr(route, "derived_skill", "") or "").strip().lower()
+        if derived_name:
+            derived = load_derived_skill_context(derived_name, max_chars=5000)
+            sections.append(
+                "## Selected cross-problem method Skill\n"
+                f"name: {derived.get('name', derived_name)}\n"
+                f"description: {derived.get('description', '')}\n"
+                f"when_to_use: {derived.get('when_to_use', '')}\n"
+                f"when_not_to_use: {derived.get('when_not_to_use', '')}\n"
+                f"{derived.get('body', '')}"
+            )
+        topic_name = str(getattr(route, "skill_topic", "") or "").strip().lower()
+        if topic_name:
+            topic = next(
+                (item for item in discover_skill_children(route.skill_name) if item.name == topic_name),
+                None,
+            )
+            if topic is not None:
+                topic_meta = topic.metadata or {}
+                sections.append(
+                    "## Selected Skill topic\n"
+                    f"topic: {topic.name}\n"
+                    f"when_to_use: {topic.when_to_use}\n"
+                    f"when_not_to_use: {topic.when_not_to_use}\n"
+                    f"signals: {topic_meta.get('signals', '')}\n"
+                    f"methods: {topic_meta.get('primary_methods', '')}"
+                )
         return "\n\n".join(part for part in sections if part)
     except (KeyError, FileNotFoundError, ValueError):
         return ""

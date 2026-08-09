@@ -70,6 +70,7 @@ class DiscreteClassification:
 
 _SPECS = (
     DiscreteSpec("matching_flow", "matching-flow.md", ("matching", "bipartite", "perfect matching"), ("hall", "augmenting_path"), ("counterexample_search",), ("bipartite_matching",)),
+    DiscreteSpec("finite_state_process", "proof-methods.md", ("finite state", "state transition", "configuration", "heads", "tails", "flip", "terminate", "termination"), ("well_founded_order", "potential_function", "state_transition"), ("small_case_check", "counterexample_search"), ("finite_state_search",)),
     DiscreteSpec("combinatorial_counting", "combinatorial_counting.md", ("count", "subset", "inclusion-exclusion", "how many"), ("bijection", "inclusion_exclusion", "dp"), ("enumeration",), ("combination_count",)),
     DiscreteSpec("discrete_sets_relations", "sets_relations_functions.md", ("equivalence relation", "relation", "equivalence class"), ("definition_check", "partition"), ("finite_check",), ("relation_properties",)),
     DiscreteSpec("recurrence_generating_functions", "recurrence_generating_asymptotics.md", ("recurrence", "generating function", "a_n"), ("characteristic_root", "generating_function"), ("small_case_check",), ("linear_recurrence_term",)),
@@ -125,6 +126,8 @@ def classify(problem: str, answer_type: str = "") -> DiscreteClassification:
         return DiscreteClassification("general", _task_type(text), (), (), (), (), "code", answer_type or "auto", 0.0)
 
     refs = [selected.reference]
+    if selected.subtype == "finite_state_process":
+        refs.append("recurrence_generating_asymptotics.md")
     if selected.subtype in {"matching_flow", "graph_basic"}:
         refs.append("verification.md")
     return DiscreteClassification(

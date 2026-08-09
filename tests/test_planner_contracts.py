@@ -13,6 +13,7 @@ from math_agent.agent_algorithms.openai_math.nodes.extract import (
 )
 from math_agent.schemas import ParsedProblem
 from math_agent.agent_algorithms.openai_math.state import initial_solve_state
+from math_agent.agent_algorithms.openai_math.nodes.plan import _planner_context_payload
 
 
 def test_planner_extracts_verifiable_obligation_contract_fields() -> None:
@@ -36,6 +37,104 @@ def test_planner_extracts_verifiable_obligation_contract_fields() -> None:
     assert step.output_schema.startswith("proof with assumptions")
     assert step.risk_tags == ["quantifier", "boundary"]
     assert step.verifier_profile == "forward_review"
+
+
+def test_empty_fact_collection_is_not_treated_as_a_fact_id() -> None:
+    response = (
+        "Step 1: GOAL: Establish termination | "
+        "INPUT: the transition rule | EXPECTED_OUTPUT: a proof | "
+        "SUCCESS_CRITERIA: termination is justified | DEPENDENCIES: none | "
+        "AVAILABLE_FACT_IDS: [] | ALLOWED_FACT_IDS: [ ]\n"
+        "Step 2: GOAL: Compute the average | "
+        "INPUT: the termination result | EXPECTED_OUTPUT: an exact expression | "
+        "SUCCESS_CRITERIA: the average is derived | DEPENDENCIES: step_1 | "
+        "AVAILABLE_FACT_IDS: {} | ALLOWED_FACT_IDS: ( )"
+    )
+
+    parsed = parse_step_plan(response)
+
+    assert parsed.parse_ok, parsed.parse_error
+    assert len(parsed.steps) == 2
+    assert parsed.steps[0].available_fact_ids == []
+    assert parsed.steps[0].allowed_fact_ids == []
+    assert parsed.steps[1].available_fact_ids == []
+    assert parsed.steps[1].allowed_fact_ids == []
+
+
+def test_planner_context_includes_routed_skill_guidance() -> None:
+    context = _planner_context_payload(
+        {
+            "Q_original": {"problem": "a finite state process", "parsed": {}},
+            "S_route": {
+                "skill_name": "discrete-mathematics",
+                "reference_files": ["proof-methods.md"],
+                "tools": [],
+            },
+            "S_skill": {
+                "skill_name": "discrete-mathematics",
+                "reference_files": ["proof-methods.md"],
+                "reference_text": "Use a well-founded potential function.",
+            },
+        }
+    )
+
+    guidance = context["skill_guidance"]
+    assert guidance["skill_name"] == "discrete-mathematics"
+    assert guidance["reference_files"] == ["proof-methods.md"]
+    assert "well-founded potential" in guidance["reference_text"]
+
+
+def test_structured_empty_fact_collection_is_accepted() -> None:
+    solve_state = initial_solve_state({})
+    solve_state["problem"] = "Solve a two-step problem."
+    state = {"problem": solve_state["problem"], "solve_state": solve_state}
+    plan = build_plan_state(
+        {
+            "steps": [
+                {
+                    "id": "step_1",
+                    "goal": "Establish the local result",
+                    "input": "the problem conditions",
+                    "expected_output": "a result",
+                    "success_criteria": ["the result is non-empty"],
+                    "dependencies": [],
+                    "available_fact_ids": "[]",
+                    "allowed_fact_ids": "{}",
+                }
+            ]
+        },
+        state=state,
+    )
+
+    assert list(plan.steps) == ["step_1"]
+    assert plan.steps["step_1"].available_fact_ids == []
+    assert plan.steps["step_1"].allowed_fact_ids == []
+
+
+def test_structured_empty_fact_markers_inside_lists_are_ignored() -> None:
+    solve_state = initial_solve_state({})
+    solve_state["problem"] = "Solve a local problem."
+    state = {"problem": solve_state["problem"], "solve_state": solve_state}
+    plan = build_plan_state(
+        {
+            "steps": [
+                {
+                    "id": "step_1",
+                    "goal": "Establish the local result",
+                    "input": "the problem conditions",
+                    "expected_output": "a result",
+                    "success_criteria": ["the result is non-empty"],
+                    "dependencies": [],
+                    "available_fact_ids": ["[]", "[ ]", "{}", "()", "none"],
+                    "allowed_fact_ids": ["[ ]"],
+                }
+            ]
+        },
+        state=state,
+    )
+
+    assert plan.steps["step_1"].available_fact_ids == []
+    assert plan.steps["step_1"].allowed_fact_ids == []
 
 
 def test_planner_quality_warns_about_chapter_sized_and_locked_method_steps() -> None:

@@ -24,6 +24,14 @@ class AgentConfig:
     # Emergency ceiling for graph execution. Mathematical stopping remains
     # controlled by the state-level budgets and no-progress rules.
     graph_recursion_limit: int = 200
+    # Empty keeps checkpoints in process memory; a relative path enables the
+    # JSONL checkpointer for local crash/restart recovery.
+    checkpoint_dir: str = ""
+    checkpoint_retention: int = 128
+    # A crashed node may be resumed once from its last local checkpoint.
+    max_checkpoint_recovery_attempts: int = 1
+    # Optional cross-run memory directory. Empty keeps the store in memory.
+    memory_dir: str = ""
     reason_max_tokens: int = REASON_MAX_TOKENS_SINGLE
     # The controller chooses actions; long mathematical work belongs to the
     # local helper and specialist tools.
@@ -45,6 +53,16 @@ class AgentConfig:
     # Early-stage ablation: use a fixed model-assisted capability set instead
     # of spending a model-independent stage on domain/tool routing.
     enable_routing: bool = False
+    # Skill routing is independent from tool and workflow routing. It uses
+    # deterministic metadata first and asks a narrow LLM only on ambiguity.
+    enable_skill_routing: bool = True
+    skill_router_use_llm: bool = True
+    skill_router_max_tokens: int = 512
+    skill_router_temperature: float = 0.0
+    skill_router_retrieval_top_k: int = 10
+    skill_router_selection_top_k: int = 1
+    # Backward-compatible alias for callers that still provide the old name.
+    skill_router_top_k: int = 10
     helper_max_tokens: int = 50000
     code_agent_max_tokens: int = 10000
     code_agent_timeout: float = 30.0

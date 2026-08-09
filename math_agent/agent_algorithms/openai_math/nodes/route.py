@@ -6,7 +6,7 @@ from typing import Any, Dict, Iterable
 
 from math_agent.knowledge.taxonomy import competition_category_for_subject, route_subject_for_category
 from math_agent.knowledge.taxonomy import subjects as taxonomy
-from math_agent.skills import resolve_skill
+from math_agent.skills import apply_skill_route, resolve_skill, route_skill
 from math_agent.skills.discrete_math_runtime import (
     SKILL_NAME,
     classify as classify_discrete,
@@ -32,6 +32,22 @@ def build_route_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         if routing_enabled
         else build_fixed_initial_route(agent)
     )
+    if bool(getattr(agent.config, "enable_skill_routing", True)):
+        skill_decision = route_skill(
+            state.get("problem", ""),
+            parsed,
+            subject_hint=route.subject,
+            subfield_hint=route.subfield,
+            category_hint=str(getattr(parsed, "problem_type", "") or ""),
+            router_llm=getattr(agent, "openai_skill_router_llm", None),
+            use_llm=bool(getattr(agent.config, "skill_router_use_llm", True)),
+            top_k=int(getattr(agent.config, "skill_router_retrieval_top_k", 10)),
+            retrieval_top_k=int(getattr(agent.config, "skill_router_retrieval_top_k", 10)),
+            selection_top_k=int(getattr(agent.config, "skill_router_selection_top_k", 1)),
+            max_tokens=int(getattr(agent.config, "skill_router_max_tokens", 512)),
+            temperature=float(getattr(agent.config, "skill_router_temperature", 0.0)),
+        )
+        route = apply_skill_route(route, skill_decision)
     payload = route_to_dict(route)
     active_tools = route.tools
     reroute_budget = 1 if agent.config.enable_dynamic_tools else 0
@@ -276,6 +292,17 @@ def route_to_dict(route: RouteDecision) -> Dict[str, Any]:
         "skill_confidence": route.skill_confidence,
         "secondary_domains": route.secondary_domains,
         "skill_review_required": route.skill_review_required,
+        "skill_candidates": route.skill_candidates,
+        "skill_routing_method": route.skill_routing_method,
+        "skill_routing_reason": route.skill_routing_reason,
+        "skill_topic": route.skill_topic,
+        "skill_topic_candidates": route.skill_topic_candidates,
+        "skill_retrieval_candidates": route.skill_retrieval_candidates,
+        "skill_routing_trace": route.skill_routing_trace,
+        "derived_skill": route.derived_skill,
+        "derived_skill_candidates": route.derived_skill_candidates,
+        "derived_routing_method": route.derived_routing_method,
+        "derived_routing_reason": route.derived_routing_reason,
     }
 
 

@@ -784,7 +784,6 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         },
         errors=[] if accepted or terminal_candidate is not None else [failure_event],
         solution_graph=solution_graph,
-        graph_version=int(solution_graph.get("version", 0) or 0),
         graph_signature=graph_signature,
         graph_invariant_issues=graph_invariant_issues,
         graph_stall_counts=graph_stall_counts,

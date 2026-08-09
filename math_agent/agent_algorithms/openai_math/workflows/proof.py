@@ -29,7 +29,14 @@ from ..planning.step_routing import active_step_route
 
 def _logged_node(agent: Any, node_name: str, callback):
     def run(state: OpenAIMathGraphState):
-        return normalize_node_result(callback(agent, state), state, node=node_name)
+        runtime = getattr(agent, "workflow_runtime", None)
+        if runtime is not None:
+            runtime.before_node(state, node_name)
+        result = normalize_node_result(callback(agent, state), state, node=node_name)
+        if runtime is not None:
+            result = runtime.commit_node_result(state, node_name, result)
+            runtime.after_node(state, node_name, result)
+        return result
 
     return run
 
@@ -58,7 +65,30 @@ def build_proof_workflow(agent: Any):
     graph.add_node("proof_finalize", _logged_node(agent, "proof_finalize", node_proof_finalize.proof_finalize_node))
     recover_destination = "proof_recover" if agent.config.enable_recover else "proof_reason"
 
-    graph.add_edge(START, "route")
+    graph.add_conditional_edges(
+        START,
+        lambda state: _entry_node(agent, state),
+        {
+            "route": "route",
+            "context": "context",
+            "plan": "plan",
+            "select_step": "select_step",
+            "proof_reason": "proof_reason",
+            "reason": "reason",
+            "execute": "execute",
+            "commit_step": "commit_step",
+            "verify_step": "verify_step",
+            "verify_complete": "verify_complete",
+            "integrate": "integrate",
+            "proof_reroute": "proof_reroute",
+            "proof_precheck": "proof_precheck",
+            "proof_recover": "proof_recover",
+            "recover": "recover",
+            "proof_fallback": "proof_fallback",
+            "format_answer": "format_answer",
+            "proof_finalize": "proof_finalize",
+        },
+    )
     graph.add_edge("route", "context")
     graph.add_edge("context", "plan")
     graph.add_conditional_edges(
@@ -196,6 +226,57 @@ def _after_plan(state: OpenAIMathGraphState) -> str:
     plan = solve_state.get("plan_state", {})
     steps = plan.get("steps", {}) if isinstance(plan, dict) else {}
     return "select_step" if solve_state.get("planning_enabled") and steps else "proof_reason"
+
+
+def _entry_node(agent: Any, state: OpenAIMathGraphState) -> str:
+    """Resume at the checkpointed proof node after a workflow fault."""
+
+    candidate = str(state.get("resume_node") or "").strip()
+    if candidate == "__continue__":
+        source = str(state.get("resume_from_node") or "").strip()
+        return _resume_destination(agent, source, state)
+    allowed = {
+        "route", "context", "plan", "select_step", "proof_reason", "reason",
+        "execute", "commit_step", "verify_step", "verify_complete", "integrate",
+        "proof_reroute", "proof_precheck", "proof_recover", "recover",
+        "proof_fallback", "format_answer", "proof_finalize",
+    }
+    return candidate if candidate in allowed else "route"
+
+
+def _resume_destination(agent: Any, source: str, state: OpenAIMathGraphState) -> str:
+    fixed = {
+        "route": "context",
+        "context": "plan",
+        "execute": "proof_reason",
+        "commit_step": "verify_step",
+        "integrate": "format_answer" if agent.config.enable_answer_formatter else "proof_finalize",
+        "format_answer": "proof_finalize",
+        "proof_reroute": "proof_reason",
+        "proof_precheck": "integrate" if bool(state.get("solve_state", {}).get("proof_precheck", {}).get("passed")) else "proof_recover",
+        "proof_finalize": "proof_finalize",
+    }
+    if source in fixed:
+        return fixed[source]
+    if source == "plan":
+        return _after_plan(state)
+    if source == "select_step":
+        return _after_select_step(state)
+    if source == "proof_reason":
+        return node_proof_reason.after_proof_reason(agent, state)
+    if source == "reason":
+        return node_reason.after_reason(agent, state)
+    if source == "verify_step":
+        return node_verify_step.after_step_verification(agent, state)
+    if source == "verify_complete":
+        return node_verify_complete.after_verify_complete(agent, state)
+    if source == "proof_recover":
+        return node_proof_recover.after_proof_recover(agent, state)
+    if source == "recover":
+        return node_recover.after_recover(agent, state)
+    if source == "proof_fallback":
+        return _after_proof_fallback(agent, state)
+    return "route"
 
 
 def _after_select_step(state: OpenAIMathGraphState) -> str:

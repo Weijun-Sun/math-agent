@@ -1,0 +1,4 @@
+{
+  "parent": "stochastic-processes",
+  "method_skills": ["finite-state-counting", "threshold-asymptotic-analysis", "evolution-state-processes", "existence-uniqueness-obstructions"]
+}

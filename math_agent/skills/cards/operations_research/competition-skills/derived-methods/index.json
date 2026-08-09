@@ -1,0 +1,4 @@
+{
+  "parent": "operations-research",
+  "method_skills": ["finite-state-counting", "spectral-minimax-energy", "evolution-state-processes", "optimization-duality-certificates"]
+}

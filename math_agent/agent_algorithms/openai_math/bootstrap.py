@@ -22,6 +22,12 @@ from math_agent.mathmcp.helper_llm import LocalGoalLLM
 from math_agent.mathmcp.tool_executor import MathToolDispatcher
 from math_agent.request_contract import request_summary
 from math_agent.schemas.model_response_adapter import ModelResponse, normalize_model_response
+from math_agent.skills.router import SKILL_ROUTER_SYSTEM_PROMPT
+from math_agent.agent_algorithms.openai_math.runtime import (
+    LocalCheckpointStore,
+    LocalMemoryStore,
+    LocalWorkflowRuntime,
+)
 
 
 class OpenAIModelAgent:
@@ -70,8 +76,6 @@ class OpenAIModelAgent:
         ):
             if name in supported and name in kwargs:
                 request[name] = kwargs[name]
-        if "request_label" in supported:
-            request["request_label"] = self.name
         self.last_request_summary = request_summary(request)
         self.request_history.append(dict(self.last_request_summary))
         if os.environ.get("OPENAI_MATH_REQUEST_LOG") == "1":
@@ -93,7 +97,6 @@ class OpenAIModelAgent:
             "max_tokens",
             "stream",
             "thinking_mode",
-            "request_label",
         }
         try:
             parameters = inspect.signature(self.client.chat).parameters
@@ -112,6 +115,13 @@ class OpenAIMathEnvironment:
 
     def __init__(self, client: Any, config: AgentConfig | None = None) -> None:
         self.config = config or AgentConfig()
+        self.workflow_runtime = LocalWorkflowRuntime(
+            checkpointer=LocalCheckpointStore(
+                root=getattr(self.config, "checkpoint_dir", "") or None,
+                retention=int(getattr(self.config, "checkpoint_retention", 128)),
+            ),
+            store=LocalMemoryStore(getattr(self.config, "memory_dir", "") or None),
+        )
         self.code_agent_llm = CodeAgentLLM(
             client,
             max_tokens=int(self.config.code_agent_max_tokens),
@@ -143,6 +153,9 @@ class OpenAIMathEnvironment:
         )
         self.openai_planner_llm = OpenAIModelAgent(
             client, STEP_PLANNER_SYSTEM_PROMPT, "openai_planner_llm"
+        )
+        self.openai_skill_router_llm = OpenAIModelAgent(
+            client, SKILL_ROUTER_SYSTEM_PROMPT, "openai_skill_router_llm"
         )
         self.openai_answer_formatter_llm = OpenAIModelAgent(
             client, FINAL_ANSWER_FORMATTER_PROMPT, "openai_answer_formatter_llm"

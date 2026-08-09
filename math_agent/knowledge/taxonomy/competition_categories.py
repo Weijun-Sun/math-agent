@@ -91,6 +91,28 @@ SUBJECT_TO_CATEGORY = {
 }
 
 
+COMPETITION_CATEGORY_ENGLISH = {
+    "离散数学": "Discrete Mathematics",
+    "数值分析": "Numerical Analysis",
+    "测度积分": "Measure Theory and Integration",
+    "微分几何": "Differential Geometry",
+    "概率论": "Probability Theory",
+    "抽象代数": "Abstract Algebra",
+    "随机过程": "Stochastic Processes",
+    "复分析": "Complex Analysis",
+    "常微分方程": "Ordinary Differential Equations",
+    "统计推断": "Statistical Inference",
+    "泛函分析": "Functional Analysis",
+    "线性回归": "Linear Regression",
+    "偏微分方程": "Partial Differential Equations",
+    "非基础及进阶课程": "Non-Elementary and Advanced Courses",
+    "高等代数": "Advanced Algebra",
+    "运筹学": "Operations Research",
+    "数学分析": "Mathematical Analysis",
+    "拓扑学": "Topology",
+}
+
+
 def competition_category_ids() -> tuple[str, ...]:
     return COMPETITION_CATEGORIES
 
@@ -106,6 +128,11 @@ def normalize_competition_category(value: str) -> str:
     compact = text.replace(" ", "").replace("：", "").replace(":", "")
     for category in COMPETITION_CATEGORIES:
         if compact == category or category in compact:
+            return category
+    compact_lower = compact.casefold()
+    for category, english_name in COMPETITION_CATEGORY_ENGLISH.items():
+        english_compact = english_name.replace(" ", "").casefold()
+        if compact_lower == english_compact or english_compact in compact_lower:
             return category
     return ""
 
@@ -123,6 +150,7 @@ __all__ = [
     "CATEGORY_TO_SUBJECT",
     "COMPETITION_CATEGORIES",
     "COMPETITION_CATEGORY_GUIDE",
+    "COMPETITION_CATEGORY_ENGLISH",
     "competition_category_for_subject",
     "competition_category_guide",
     "competition_category_ids",

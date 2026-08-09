@@ -53,6 +53,7 @@ def test_397b_request_omits_unsupported_tool_choice(monkeypatch) -> None:
     assert body["model"] == "Intern-S2-Preview-397B"
     assert body["tools"][0]["function"]["name"] == "test_tool"
     assert "tool_choice" not in body
+    assert body["thinking_mode"] is False
     assert "extra_body" not in body
 
 

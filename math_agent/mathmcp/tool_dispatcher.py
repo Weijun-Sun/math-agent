@@ -301,6 +301,24 @@ class MathToolDispatcher:
             selected.append(spec)
         return [self._openai_tool(spec) for spec in selected]
 
+    def local_tool_registry(self):
+        """Return the MCP-inspired in-process registry for this dispatcher.
+
+        The existing dispatcher remains the execution implementation used by
+        the solver.  This adapter exposes the same registered callables through
+        the standardized local Definition/Request/Result boundary, so callers
+        do not need to maintain a second tool catalog.
+        """
+
+        from math_agent.tool_protocol.adapters import registry_from_math_dispatcher
+
+        return registry_from_math_dispatcher(self)
+
+    def local_tool_definitions(self) -> list[JsonDict]:
+        """List tool definitions using the local protocol's MCP-shaped form."""
+
+        return self.local_tool_registry().list_tools()
+
     @staticmethod
     def _failure(
         request_id: str,

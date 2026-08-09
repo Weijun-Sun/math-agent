@@ -6,6 +6,7 @@ import hashlib
 from typing import Any, Dict, List
 
 from math_agent.agent_algorithms.openai_math.knowledge_state import record_evidence
+from math_agent.tool_protocol import LocalToolRuntime, ToolProtocolError
 from math_agent.agent_algorithms.openai_math.planning.models import plan_state_from_dict
 from math_agent.agent_algorithms.openai_math.planning.failure_ledger import record_failed_strategy
 from .route import select_active_tools
@@ -69,6 +70,12 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         executable_candidates
         if allowed_step_calls is None
         else executable_candidates[:allowed_step_calls]
+    )
+    executable_requests, protocol_blocked_results = _protocol_precheck_requests(
+        agent,
+        executable_requests,
+        active_tools=active_tools,
+        state=state,
     )
     budget_blocked_results = [
         _blocked_tool_result(
@@ -139,6 +146,7 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         *reuse_results,
         *blocked_results,
         *budget_blocked_results,
+        *protocol_blocked_results,
         *executed_results,
     ]
     request_by_id = {
@@ -490,6 +498,61 @@ def _blocked_tool_result(
         "executed": False,
         "transaction_id": str(request.get("transaction_id") or ""),
     }
+
+
+def _protocol_precheck_requests(
+    agent: Any,
+    requests: List[Dict[str, Any]],
+    *,
+    active_tools: List[str],
+    state: Dict[str, Any],
+) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Apply the strict local Tool Protocol before the legacy dispatcher.
+
+    The legacy transaction layer remains the state owner. This precheck only
+    normalizes and validates requests, so rejected requests cannot reach a
+    callable and no second transaction store is introduced.
+    """
+
+    registry_factory = getattr(agent.tool_dispatcher, "local_tool_registry", None)
+    if not callable(registry_factory) or not requests:
+        return requests, []
+    validator = LocalToolRuntime(registry_factory())
+    metadata = state_value(state, "metadata", {})
+    metadata = metadata if isinstance(metadata, dict) else {}
+    problem_id = str(metadata.get("problem_id") or metadata.get("idx") or "")
+    graph_version = state_value(state, "graph_version", None)
+    accepted: List[Dict[str, Any]] = []
+    rejected: List[Dict[str, Any]] = []
+    for request in requests:
+        protocol_request = {
+            "request_id": str(request.get("id") or request.get("request_id") or ""),
+            "tool_call_id": str(request.get("tool_call_id") or request.get("id") or ""),
+            "name": str(request.get("tool_name") or request.get("name") or ""),
+            "arguments": request.get("arguments"),
+            "meta": {
+                "problem_id": problem_id,
+                "step_id": str(state_value(state, "current_step_id", "") or ""),
+                "attempt_id": str(state_value(state, "current_attempt_id", "") or ""),
+                "allowed_tools": list(active_tools),
+                **({"graph_version": graph_version} if graph_version is not None else {}),
+            },
+        }
+        try:
+            validator.validate_only(protocol_request)
+        except ToolProtocolError as exc:
+            rejected.append(
+                _blocked_tool_result(
+                    request,
+                    error_code=exc.error_code,
+                    error_type="protocol_validation",
+                    message=exc.message,
+                    retryable=exc.retryable,
+                )
+            )
+            continue
+        accepted.append(request)
+    return accepted, rejected
 
 
 def _complete_dispatcher_results(

@@ -532,7 +532,9 @@ def plan_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         plan_version=plan.version,
         plan_status=("blocked" if critic_blocked else "fallback" if fallback_used else "success"),
         solution_graph=solution_graph,
-        graph_version=int(solution_graph.get("version", 0) or 0),
+        # ``graph_version`` belongs to the local State/Checkpoint protocol.
+        # The mathematical Solve Graph has its own version under
+        # ``solution_graph.version`` and must not reset the runtime version.
         graph_signature=graph_signature,
         graph_invariant_issues=graph_manager.validate(
             root_closed=bool(solve_state.get("root_obligation_closed"))
@@ -691,10 +693,10 @@ def build_plan_state(
         goal_claim = str(raw_step.get("goal_claim") or goal).strip()
         obligation_type = str(raw_step.get("obligation_type") or "").strip().lower()
         local_assumptions = _string_list(raw_step.get("local_assumptions"))
-        available_fact_ids = _string_list(raw_step.get("available_fact_ids"))
+        available_fact_ids = _fact_id_list(raw_step.get("available_fact_ids"))
         allowed_fact_ids = list(dict.fromkeys([
             *available_fact_ids,
-            *_string_list(raw_step.get("allowed_fact_ids")),
+            *_fact_id_list(raw_step.get("allowed_fact_ids")),
             *inherited_dependency_fact_ids,
         ]))
         available_fact_ids = list(dict.fromkeys([
@@ -1382,6 +1384,8 @@ def _planner_context_payload(context: dict[str, Any]) -> dict[str, Any]:
     parsed = original.get("parsed", {}) if isinstance(original, dict) else {}
     parsed = parsed if isinstance(parsed, dict) else {}
     route = context.get("S_route", {}) if isinstance(context, dict) else {}
+    skill = context.get("S_skill", {}) if isinstance(context, dict) else {}
+    skill = skill if isinstance(skill, dict) else {}
     failures = context.get("F_failures", []) if isinstance(context, dict) else []
     failed_methods = context.get("F_failed_strategy_ledger", []) if isinstance(context, dict) else []
     return {
@@ -1415,6 +1419,11 @@ def _planner_context_payload(context: dict[str, Any]) -> dict[str, Any]:
         "available_capabilities": list(
             route.get("tools", []) or route.get("active_tools", []) or []
         ),
+        "skill_guidance": {
+            "skill_name": skill.get("skill_name") or route.get("skill_name", ""),
+            "reference_files": list(skill.get("reference_files", []) or route.get("reference_files", []) or []),
+            "reference_text": str(skill.get("reference_text") or "")[:7000],
+        },
     }
 
 
@@ -1796,10 +1805,25 @@ def _string_list(value: Any) -> list[str]:
     # valid multi-step plan is not discarded wholesale.
     if isinstance(value, str):
         item = value.strip()
+        if re.sub(r"\s+", "", item) in {"[]", "{}", "()"}:
+            return []
         return [item] if item else []
     if not isinstance(value, list):
         return []
     return list(dict.fromkeys(str(item).strip() for item in value if str(item).strip()))
+
+
+def _fact_id_list(value: Any) -> list[str]:
+    """Normalize Fact references without turning empty collection markers into IDs."""
+
+    values = _string_list(value)
+    return list(dict.fromkeys(
+        item
+        for item in values
+        if re.sub(r"\s+", "", item).casefold() not in {
+            "[]", "{}", "()", "none", "null", "n/a", "-"
+        }
+    ))
 
 
 def _parse_bool(value: Any, *, default: bool = False) -> bool:

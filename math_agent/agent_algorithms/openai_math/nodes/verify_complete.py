@@ -86,7 +86,6 @@ def verify_complete_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         },
         repair_hint="",
         solution_graph=solution_graph,
-        graph_version=int(solution_graph.get("version", 0) or 0),
     )
     updated = refresh_remaining_budget(updated)
     return {

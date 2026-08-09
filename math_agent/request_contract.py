@@ -13,9 +13,9 @@ REQUEST_FIELD_DESCRIPTIONS: dict[str, str] = {
     "temperature": "Sampling randomness; use 0 for deterministic planning, code generation, and verification.",
     "top_p": "Nucleus-sampling threshold; use only when the provider-specific policy calls for it.",
     "max_tokens": "Maximum generated output tokens; this is not a conversation or reasoning-round limit.",
+    "thinking_mode": "Intern-specific top-level switch: false requests fast mode and true enables model thinking; never nest it under extra_body.",
     "n": "Number of alternative completions; normally unset because the solver needs one continuation.",
     "stream": "Whether to stream output; keep false for native tool calls on the Intern endpoint.",
-    "thinking_mode": "Intern-specific top-level switch: false requests fast mode and true enables model thinking; never nest it under extra_body.",
 }
 
 NATIVE_REQUEST_FIELDS = frozenset(REQUEST_FIELD_DESCRIPTIONS)
@@ -38,6 +38,8 @@ def build_chat_request(
     top_p: float | None = None,
     max_tokens: int | None = None,
     stream: bool = False,
+    # Provider-specific reasoning switch. It is serialized at the request
+    # top level when explicitly set, never inside messages or tool arguments.
     thinking_mode: bool | None = None,
 ) -> dict[str, Any]:
     """Build the normalized request shape used by every model layer."""

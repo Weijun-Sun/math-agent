@@ -18,6 +18,12 @@ from math_agent.agent_algorithms.openai_math.state import (
     render_trace,
     state_summary,
 )
+from math_agent.agent_algorithms.openai_math.runtime import (
+    LocalCheckpointStore,
+    LocalMemoryStore,
+    LocalWorkflowRuntime,
+)
+from math_agent.agent_algorithms.openai_math.runtime.state_schema import canonicalize_solve_state
 
 
 def _adapt_client(client: Any) -> InternChatClient | Any:
@@ -73,27 +79,92 @@ class OpenAIMathSolver:
     def solve(self, problem: str, metadata: Dict[str, Any] | None = None) -> Dict[str, Any]:
         runtime_metadata = dict(metadata or {})
         graph_state = self._initial_graph_state(problem, runtime_metadata)
-        try:
-            # The solving policy is intentionally not capped by a fixed
-            # reasoning/tool-round budget. A later controller will own the
-            # stopping policy; keep only a high graph-level safety ceiling for
-            # the interim implementation.
-            final_state = self._workflow.invoke(
-                graph_state,
-                # The state-level reasoning budget is the real policy limit;
-                # this is only an emergency graph execution ceiling.
-                config={
-                    "recursion_limit": int(
-                        getattr(self.config, "graph_recursion_limit", 200)
+        run_id = str(graph_state["solve_state"].get("run_id") or "run_unknown")
+        checkpoint_dir = str(runtime_metadata.get("checkpoint_dir") or getattr(self.config, "checkpoint_dir", "") or "")
+        self._environment.workflow_runtime = LocalWorkflowRuntime(
+            checkpointer=LocalCheckpointStore(
+                root=checkpoint_dir or None,
+                retention=int(getattr(self.config, "checkpoint_retention", 128)),
+            ),
+            store=LocalMemoryStore(
+                str(runtime_metadata.get("memory_dir") or getattr(self.config, "memory_dir", "") or "") or None
+            ),
+        )
+        recovery_attempts = 0
+        while True:
+            try:
+                # The solving policy is intentionally not capped by a fixed
+                # reasoning/tool-round budget. A later controller owns the
+                # stopping policy; this remains an emergency graph ceiling.
+                final_state = self._workflow.invoke(
+                    graph_state,
+                    config={
+                        "recursion_limit": int(
+                            getattr(self.config, "graph_recursion_limit", 200)
+                        ),
+                        "configurable": {"thread_id": run_id},
+                    },
+                )
+                self._environment.workflow_runtime.save_final(final_state)
+                break
+            except Exception as exc:  # noqa: BLE001 - keep per-item execution resilient.
+                snapshot = self._environment.workflow_runtime.latest(run_id)
+                restored = self._environment.workflow_runtime.restore_latest(run_id)
+                max_recovery = max(
+                    0,
+                    int(getattr(self.config, "max_checkpoint_recovery_attempts", 1)),
+                )
+                if (
+                    recovery_attempts < max_recovery
+                    and snapshot is not None
+                    and restored is not None
+                    and str(snapshot.current_node or "").strip()
+                ):
+                    recovery_attempts += 1
+                    if snapshot.pending_writes:
+                        restored["resume_from_node"] = str(snapshot.current_node)
+                        restored["resume_node"] = "__continue__"
+                    else:
+                        restored["resume_node"] = str(snapshot.current_node)
+                    events = list(restored.get("event_log", []) or [])
+                    events.append(
+                        {
+                            "event_id": f"event_checkpoint_restore_{recovery_attempts}",
+                            "event_type": "checkpoint_restored",
+                            "node": str(snapshot.current_node),
+                            "run_id": run_id,
+                            "problem_id": snapshot.problem_id,
+                            "graph_version_before": snapshot.graph_version,
+                            "graph_version_after": snapshot.graph_version,
+                            "content": {
+                                "attempt": recovery_attempts,
+                                "source": snapshot.source,
+                                "pending_write_count": len(snapshot.pending_writes),
+                                "error": f"{type(exc).__name__}: {exc}",
+                            },
+                        }
                     )
-                },
-            )
-        except Exception as exc:  # noqa: BLE001 - keep per-item execution resilient.
-            final_state = self._graph_error_state(exc, graph_state)
+                    restored["event_log"] = events
+                    graph_state = restored
+                    continue
+
+                restored = restored or graph_state
+                restored = self._environment.workflow_runtime.reduce_runtime_error(
+                    restored,
+                    {
+                        "error_code": "WORKFLOW_ERROR",
+                        "message": f"{type(exc).__name__}: {exc}",
+                    },
+                )
+                final_state = self._graph_error_state(exc, restored)
+                self._environment.workflow_runtime.save_final(final_state, node="workflow_error")
+                break
         return self._normalize_final_state(final_state)
 
     def _initial_graph_state(self, problem: str, metadata: Dict[str, Any]) -> OpenAIMathGraphState:
         session_id = str(metadata.get("session_id") or mathmcp_protocol.new_protocol_id("session"))
+        run_id = str(metadata.get("run_id") or mathmcp_protocol.new_protocol_id("run"))
+        problem_id = str(metadata.get("problem_id") or metadata.get("idx") or "problem_unknown")
         runtime_limits = dict(metadata)
         runtime_limits.setdefault("max_reroutes", 1)
         runtime_limits.setdefault("max_reasoning_rounds", self.config.max_reasoning_rounds)
@@ -108,10 +179,10 @@ class OpenAIMathSolver:
             "metadata": dict(metadata),
             "session_id": session_id,
             "protocol_version": mathmcp_protocol.PROTOCOL_VERSION,
-            "solve_state": initial_solve_state(
+            "solve_state": canonicalize_solve_state(initial_solve_state(
                 runtime_limits,
                 session_id=session_id,
-            ) | {"problem": problem},
+            ) | {"problem": problem, "run_id": run_id, "problem_id": problem_id, "original_problem": problem}, problem_id=problem_id, run_id=run_id),
             "event_log": [
                 {
                     "event_id": "event_00001",

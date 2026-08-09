@@ -1,0 +1,4 @@
+{
+  "parent": "advanced-mathematics-topics",
+  "method_skills": ["finite-state-counting", "symmetry-orbit-quotient", "linear-algebraic-invariants", "spectral-minimax-energy", "threshold-asymptotic-analysis", "evolution-state-processes", "existence-uniqueness-obstructions", "optimization-duality-certificates"]
+}

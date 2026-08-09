@@ -274,8 +274,8 @@ class InternChatClient:
     ) -> ChatCompletion:
         """Send one Intern-compatible request with documented top-level fields.
 
-        Native tools are sent as a top-level field. The Intern-specific
-        thinking_mode field is also sent at the top level.
+        Native tools and the optional ``thinking_mode`` switch are sent as
+        top-level fields. They are never embedded in messages or tool calls.
         """
 
         if stream:
@@ -297,9 +297,6 @@ class InternChatClient:
         validate_chat_request(request)
         self._remaining_runtime()
 
-        # ``thinking_mode`` is an Intern-specific top-level request field.
-        # Use the SDK's low-level POST method so it is sent directly in the
-        # JSON body instead of being nested under ``extra_body``.
         self.last_request_summary = request_summary(request)
         self.request_history.append(dict(self.last_request_summary))
         request_number = len(self.request_history)

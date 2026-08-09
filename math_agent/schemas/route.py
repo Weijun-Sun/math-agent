@@ -33,4 +33,15 @@ class RouteDecision:
     skill_confidence: float = 0.0
     secondary_domains: List[str] = field(default_factory=list)
     skill_review_required: bool = False
+    skill_candidates: List[str] = field(default_factory=list)
+    skill_routing_method: str = ""
+    skill_routing_reason: str = ""
+    skill_topic: str = ""
+    skill_topic_candidates: List[str] = field(default_factory=list)
+    skill_retrieval_candidates: List[str] = field(default_factory=list)
+    skill_routing_trace: List[Dict] = field(default_factory=list)
+    derived_skill: str = ""
+    derived_skill_candidates: List[str] = field(default_factory=list)
+    derived_routing_method: str = ""
+    derived_routing_reason: str = ""
 

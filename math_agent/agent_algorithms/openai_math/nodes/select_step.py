@@ -136,7 +136,6 @@ def select_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         planning_decision=decision,
         replan_requested=(decision == "replan"),
         solution_graph=solution_graph,
-        graph_version=int(solution_graph.get("version", 0) or 0),
         graph_signature=graph_signature,
         active_step_route=step_route.to_dict() if step_route is not None else {},
         **plan_bank_updates(solve_state, plan_dict),

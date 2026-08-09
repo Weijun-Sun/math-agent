@@ -1,0 +1,4 @@
+{
+  "parent": "topology",
+  "method_skills": ["symmetry-orbit-quotient", "existence-uniqueness-obstructions"]
+}

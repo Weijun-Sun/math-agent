@@ -3,7 +3,14 @@ from __future__ import annotations
 import json
 import re
 
-from math_agent.skills import discover_skills, load_skill, load_skill_context, resolve_skill
+from math_agent.skills import (
+    discover_derived_skills,
+    discover_skills,
+    load_derived_skill_context,
+    load_skill,
+    load_skill_context,
+    resolve_skill,
+)
 
 
 def test_discovery_returns_only_skill_metadata() -> None:
@@ -55,6 +62,43 @@ def test_skills_do_not_depend_on_deleted_legacy_library() -> None:
         body = descriptor.path.read_text(encoding="utf-8")
         assert "knowledge/skills" not in body
         assert not re.search(r"[A-Za-z]:[/\\]", body)
+
+
+def test_derived_skills_are_metadata_only_until_selected() -> None:
+    from math_agent.skills.loader import DERIVED_ROOT
+
+    assert DERIVED_ROOT.parent.name == "cards"
+    descriptors = discover_derived_skills()
+    assert len(descriptors) >= 8
+    assert all(item.layer == "derived" for item in descriptors)
+    assert all(item.when_to_use and item.when_not_to_use for item in descriptors)
+
+    loaded = load_derived_skill_context("finite-state-counting", max_chars=240)
+    assert loaded["name"] == "finite-state-counting"
+    assert len(loaded["body"]) <= 240
+    assert loaded["metadata"]["layer"] == "derived"
+
+    unified = load_skill("finite-state-counting", max_chars=240)
+    assert unified["layer"] == "derived"
+    assert len(unified["body"]) <= 240
+
+
+def test_all_eighteen_categories_have_method_indexes() -> None:
+    from math_agent.skills.loader import CARD_ROOT
+
+    categories = discover_skills()
+    assert len(categories) == 18
+    for category in categories:
+        index = (
+            CARD_ROOT
+            / category.category_dir
+            / "competition-skills"
+            / "derived-methods"
+            / "index.json"
+        )
+        payload = json.loads(index.read_text(encoding="utf-8"))
+        assert payload["parent"] == category.name
+        assert payload["method_skills"]
 
 
 def test_skill_tree_is_valid_and_has_all_first_level_nodes() -> None:

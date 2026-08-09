@@ -272,7 +272,6 @@ class LocalGoalLLM:
                 max_tokens=self.max_tokens,
                 thinking_mode=self.thinking_mode,
             )
-            request["request_label"] = "local_goal_llm"
             request_meta = request_summary(request)
             self.last_request_summary = request_meta
             self.request_history.append(dict(request_meta))

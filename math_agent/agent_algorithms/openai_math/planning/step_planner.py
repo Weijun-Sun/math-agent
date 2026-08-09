@@ -866,8 +866,22 @@ def _proof_fields(fields: dict[str, Any]) -> dict[str, Any]:
 
 
 def _split_metadata_list(value: Any) -> list[str]:
+    def is_empty_marker(item: Any) -> bool:
+        compact = re.sub(r"\s+", "", str(item or "")).casefold()
+        return not compact or compact in {"[]", "{}", "()"}
+
+    if isinstance(value, (list, tuple, set)):
+        return list(dict.fromkeys(
+            str(item).strip()
+            for item in value
+            if not is_empty_marker(item)
+        ))
     text = str(value or "").strip()
     if not text or text.casefold() in {"none", "-", "null", "n/a"}:
+        return []
+    # The line protocol commonly represents an empty optional field as a
+    # collection literal. It means "no entries", not a Fact ID named "[]".
+    if is_empty_marker(text):
         return []
     return list(dict.fromkeys(
         item.strip()

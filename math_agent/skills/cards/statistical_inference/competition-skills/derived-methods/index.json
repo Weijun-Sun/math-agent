@@ -1,0 +1,4 @@
+{
+  "parent": "statistical-inference",
+  "method_skills": ["threshold-asymptotic-analysis", "optimization-duality-certificates"]
+}

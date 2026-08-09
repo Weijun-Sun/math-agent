@@ -1,0 +1,4 @@
+{
+  "parent": "advanced-algebra",
+  "method_skills": ["linear-algebraic-invariants", "spectral-minimax-energy", "optimization-duality-certificates"]
+}

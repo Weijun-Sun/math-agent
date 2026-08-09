@@ -11,17 +11,32 @@ _PROBLEM_CATEGORY_GUIDE_TEXT = "；".join(
 )
 
 
-PROBLEM_EXTRACTION_MARKERS = {
-    "problem_type": ("[[TYPE_BEGIN]]", "[[TYPE_END]]"),
-    "subfield_candidates": ("[[SUBFIELD_CANDIDATES_BEGIN]]", "[[SUBFIELD_CANDIDATES_END]]"),
-    "variables": ("[[VARIABLES_BEGIN]]", "[[VARIABLES_END]]"),
-    "conditions": ("[[CONDITIONS_BEGIN]]", "[[CONDITIONS_END]]"),
-    "hard_constraints": ("[[HARD_CONSTRAINTS_BEGIN]]", "[[HARD_CONSTRAINTS_END]]"),
-    "target": ("[[TARGET_BEGIN]]", "[[TARGET_END]]"),
-    "domain": ("[[DOMAIN_BEGIN]]", "[[DOMAIN_END]]"),
-    "answer_type": ("[[ANSWER_TYPE_BEGIN]]", "[[ANSWER_TYPE_END]]"),
+_PROBLEM_EXTRACTION_MARKER_NAMES = {
+    "problem_type": "TYPE",
+    "subfield_candidates": "SUBFIELD_CANDIDATES",
+    "variables": "VARIABLES",
+    "conditions": "CONDITIONS",
+    "hard_constraints": "HARD_CONSTRAINTS",
+    "target": "TARGET",
+    "domain": "DOMAIN",
+    "answer_type": "ANSWER_TYPE",
 }
-PROBLEM_EXTRACTION_PREFIX = "[[TYPE_BEGIN]]\n"
+
+# Each short marker starts one field; the next field marker ends it. Keeping
+# the old markers below allows previously recorded responses to be replayed.
+PROBLEM_EXTRACTION_MARKERS = {
+    field: (f"[[{name}]]", "")
+    for field, name in _PROBLEM_EXTRACTION_MARKER_NAMES.items()
+}
+PROBLEM_EXTRACTION_PAIRED_MARKERS = {
+    field: (f"[[{name}]]", f"[[{name}]]")
+    for field, name in _PROBLEM_EXTRACTION_MARKER_NAMES.items()
+}
+PROBLEM_EXTRACTION_LEGACY_MARKERS = {
+    field: (f"[[{name}_BEGIN]]", f"[[{name}_END]]")
+    for field, name in _PROBLEM_EXTRACTION_MARKER_NAMES.items()
+}
+PROBLEM_EXTRACTION_PREFIX = "[[TYPE]]\n"
 
 PLANNER_SYSTEM_PROMPT = r"""
 You are the planning controller for a staged mathematical solving system.
@@ -162,40 +177,53 @@ STAGED_REASON_SYSTEM_PROMPT = r"""
 EXTRACT_PROMPT = r"""
 你是数学题意抽取器，只负责忠实读取题目并输出结构化信息。
 
+你的输入只有一份原始数学题目。你不能访问规划、求解、工具或验证阶段的上下文。
+你的输出只建立题目的结构化规格，供后续 Skill 路由、Planner 和 Solve Graph 使用。
+
 你不负责解题，不得计算答案，不得展开推导，不得解释分类理由。
+
+【字段边界总规则】
+
+下面八个字段分别回答不同问题，不能互相替代：
+
+- TYPE：题目最主要的数学大类。它回答“这道题属于哪门数学”，不能填写方法、工具或答案类型。
+- SUBFIELD_CANDIDATES：题目涉及的具体数学主题。它回答“题目属于哪个主题”，不能填写证明、枚举、代入、SymPy、动态规划等方法或工具。
+- VARIABLES：原题中实际参与数学关系的变量、参数、函数或数学对象。它回答“题目讨论哪些对象”，不能填写条件、结论或运算符。
+- CONDITIONS：原题明确给出的全部前提。它回答“题目已知什么”，只能摘录题面，不能加入推导结论或隐含假设。
+- HARD_CONSTRAINTS：CONDITIONS 中候选答案绝对不能违反的约束。它是明确条件的严格子集或投影，不得创造原题没有给出的限制。
+- TARGET：原题要求完成的全部任务。它回答“题目要求求什么、证明什么、构造什么或判断什么”，不能填写已知条件、方法或答案。
+- DOMAIN：主要数学对象所在的数学域。它回答“对象属于什么域”，不能根据答案形式或工具选择判断。
+- ANSWER_TYPE：最终回答的形式。它回答“最后应返回数值、表达式、证明、构造还是其他形式”，不能代替题目的具体 TARGET。
+
+如果同一条原题内容同时属于多个字段，应按上述语义分别保留；例如“n >= 2”可以同时出现在
+CONDITIONS 和 HARD_CONSTRAINTS，但不能因此写入 TARGET。不要为了让字段非空而编造信息。
 
 系统已经预填：
 
-[[TYPE_BEGIN]]
+[[TYPE]]
 
-请直接从数学类别内容开始续写，不要重复输出[[TYPE_BEGIN]]，不要输出问候、说明、分析过程、Markdown代码块或任何协议外文字。
+请直接从数学类别内容开始续写，不要重复输出系统已经预填的[[TYPE]]。
+每个字段只输出一个短标记；当前字段的内容到下一个字段标记为止，最后一个字段的内容到文本结尾为止。
+不要输出问候、说明、分析过程、Markdown代码块或任何协议外文字。
 
 输出必须严格按照以下顺序完成：
 
 从18个允许类别中选择一个类别值
-[[TYPE_END]]
-[[SUBFIELD_CANDIDATES_BEGIN]]
+[[SUBFIELD_CANDIDATES]]
 1. 最可能的子领域
 根据题目需要继续填写，至少1项、最多5项
-[[SUBFIELD_CANDIDATES_END]]
-[[VARIABLES_BEGIN]]
+[[VARIABLES]]
 变量或数学对象
-[[VARIABLES_END]]
-[[CONDITIONS_BEGIN]]
+[[CONDITIONS]]
 原题明确给出的条件
-[[CONDITIONS_END]]
-[[HARD_CONSTRAINTS_BEGIN]]
+[[HARD_CONSTRAINTS]]
 原题中绝对不能违反的硬条件
-[[HARD_CONSTRAINTS_END]]
-[[TARGET_BEGIN]]
+[[TARGET]]
 题目要求完成的目标
-[[TARGET_END]]
-[[DOMAIN_BEGIN]]
+[[DOMAIN]]
 数学对象所在域
-[[DOMAIN_END]]
-[[ANSWER_TYPE_BEGIN]]
+[[ANSWER_TYPE]]
 答案类型
-[[ANSWER_TYPE_END]]
 
 一、TYPE规则
 
@@ -348,6 +376,17 @@ det
 10. 条件不得与TARGET内容混淆。
 11. 同一个条件不得重复填写。
 
+CONDITIONS记录题面的全部明确前提，包括普通前提和硬约束；它不表示这些条件已经被证明或验证。
+
+四点五、HARD_CONSTRAINTS规则
+
+1. 这里只填写原题明确给出、且任何候选解都绝对不能违反的条件。
+2. HARD_CONSTRAINTS是CONDITIONS的子集或严格投影，不是新的条件集合。
+3. 可以保留与CONDITIONS相同的原文条件；不得根据常识、定理或解题方法补充限制。
+4. 不要把“需要证明的结论”“推荐的方法”“验证要求”写成硬约束。
+5. 没有能够明确识别的硬约束时填写none。
+6. 每个硬约束必须独占一行，不得解释其作用。
+
 五、TARGET规则
 
 1. 忠实提取题目要求完成的全部任务。
@@ -441,10 +480,11 @@ multiple
 
 八、协议约束
 
-1. 系统已经预填[[TYPE_BEGIN]]，不要重复输出该标记。
-2. 每个后续开始标记和结束标记必须独占一行。
-3. 每组标记必须且只能出现一次。
-4. 所有标记必须严格按照以下顺序出现：
+1. 系统已经预填[[TYPE]]，不要重复输出这个已经预填的标记。
+2. 每个字段标记必须独占一行，并且每个字段标记只出现一次。
+3. 一个字段的内容到下一个字段标记为止，ANSWER_TYPE的内容到文本结尾为止。
+4. 不要添加_BEGIN、_END、斜杠或其他标记变体。
+5. 所有字段必须严格按照以下顺序出现：
 
 TYPE
 SUBFIELD_CANDIDATES
@@ -454,19 +494,18 @@ TARGET
 DOMAIN
 ANSWER_TYPE
 
-5. 标记名称、顺序、大小写和下划线不得改变。
-6. SUBFIELD_CANDIDATES必须包含1至5行候选。
-7. SUBFIELD_CANDIDATES编号必须从1开始连续递增。
-8. VARIABLES和CONDITIONS没有内容时填写none。
-9. TYPE、SUBFIELD_CANDIDATES、TARGET、DOMAIN和ANSWER_TYPE不得为空。
-10. 保留原题中的数学符号和公式。
-11. 不得翻译、改写、展开、化简或计算原题公式。
-12. 不得输出解题方法、推导过程或最终答案。
-13. 不得输出分类理由。
-14. 不得使用Markdown代码块。
-15. 不得输出任何协议之外的标记。
-16. 不得在任何标记块之外输出文字。
-17. 完成[[ANSWER_TYPE_END]]后立即停止生成。
+6. 标记名称、顺序、大小写和下划线不得改变。
+7. SUBFIELD_CANDIDATES必须包含1至5行候选。
+8. SUBFIELD_CANDIDATES编号必须从1开始连续递增。
+9. VARIABLES和CONDITIONS没有内容时填写none。
+10. TYPE、SUBFIELD_CANDIDATES、TARGET、DOMAIN和ANSWER_TYPE不得为空。
+11. 保留原题中的数学符号和公式。
+12. 不得翻译、改写、展开、化简或计算原题公式。
+13. 不得输出解题方法、推导过程或最终答案。
+14. 不得输出分类理由。
+15. 不得使用Markdown代码块。
+16. 不得输出任何协议之外的标记。
+17. 完成ANSWER_TYPE内容后立即停止生成。
 
 请抽取用户消息中提供的原始数学题题意。
 """

@@ -282,7 +282,6 @@ def commit_step_node(agent: Any, state: dict[str, Any]) -> NodeResult:
         policy_candidates=[],
         conversation_messages=[],
         solution_graph=solution_graph,
-        graph_version=int(solution_graph.get("version", 0) or 0),
         **plan_bank_updates(solve_state, plan_dict),
     )
     return {

@@ -1,0 +1,4 @@
+{
+  "parent": "numerical-analysis",
+  "method_skills": ["linear-algebraic-invariants", "spectral-minimax-energy", "threshold-asymptotic-analysis", "optimization-duality-certificates"]
+}

@@ -10,6 +10,7 @@ from math_agent.agent_algorithms.openai_math.knowledge_state import empty_soluti
 from math_agent.mathmcp import protocol as mathmcp_protocol
 from math_agent.schemas import MathState, ParsedProblem, RootGoalSpec, RouteDecision, RuleContext
 from math_agent.agent_algorithms.openai_math.planning.models import empty_plan_state
+from math_agent.agent_algorithms.openai_math.runtime.reducers import reduce_solve_state
 
 
 class OpenAIMathGraphState(TypedDict, total=False):
@@ -24,6 +25,10 @@ class OpenAIMathGraphState(TypedDict, total=False):
     llm_context: Dict[str, Any]
     final_response: str
     structured_result: Dict[str, Any]
+    # Local checkpoint recovery hint. It is consumed by the workflow entry
+    # policy and is never sent to the model.
+    resume_node: str
+    resume_from_node: str
 
 
 NodeResult = Dict[str, Any]
@@ -337,6 +342,17 @@ def _compact_trace_content(event_type: str, content: Dict[str, Any]) -> Dict[str
             "skill_confidence",
             "secondary_domains",
             "skill_review_required",
+            "skill_candidates",
+            "skill_routing_method",
+            "skill_routing_reason",
+            "skill_topic",
+            "skill_topic_candidates",
+            "skill_retrieval_candidates",
+            "skill_routing_trace",
+            "derived_skill",
+            "derived_skill_candidates",
+            "derived_routing_method",
+            "derived_routing_reason",
         ),
         "context_assembled": ("applicable_rules", "forbidden_step_count"),
         "action_proposed": ("round", "action", "tool_call_count", "conclusion_count", "error_code"),
@@ -441,7 +457,7 @@ def state_value(state: OpenAIMathGraphState, key: str, default: Any = None) -> A
 
 
 def merge_solve_state(solve_state: Dict[str, Any] | None, **updates: Any) -> Dict[str, Any]:
-    merged = dict(solve_state or {})
+    merged = reduce_solve_state(solve_state, updates)
     mapping_fields = {
         "tool_evidence",
         "tool_transactions",
@@ -455,16 +471,6 @@ def merge_solve_state(solve_state: Dict[str, Any] | None, **updates: Any) -> Dic
         "failed_conclusions",
         "unresolved_conclusions",
     }
-    for key, value in updates.items():
-        if value is None:
-            continue
-        if key in mapping_fields:
-            current = dict(merged.get(key, {}) or {})
-            if isinstance(value, dict):
-                current.update(value)
-            merged[key] = current
-        else:
-            merged[key] = value
     for key in mapping_fields:
         merged.setdefault(key, {})
     merged.setdefault("route_history", [])
@@ -838,6 +844,19 @@ def route_from_dict(data: Dict[str, Any]) -> RouteDecision:
         skill_confidence=float(data.get("skill_confidence", 0.0) or 0.0),
         secondary_domains=string_list(data.get("secondary_domains")),
         skill_review_required=bool(data.get("skill_review_required", False)),
+        skill_candidates=string_list(data.get("skill_candidates")),
+        skill_routing_method=str(data.get("skill_routing_method", "")),
+        skill_routing_reason=str(data.get("skill_routing_reason", "")),
+        skill_topic=str(data.get("skill_topic", "")),
+        skill_topic_candidates=string_list(data.get("skill_topic_candidates")),
+        skill_retrieval_candidates=string_list(data.get("skill_retrieval_candidates")),
+        derived_skill=str(data.get("derived_skill", "")),
+        derived_skill_candidates=string_list(data.get("derived_skill_candidates")),
+        derived_routing_method=str(data.get("derived_routing_method", "")),
+        derived_routing_reason=str(data.get("derived_routing_reason", "")),
+        skill_routing_trace=[
+            item for item in (data.get("skill_routing_trace") or []) if isinstance(item, dict)
+        ],
     )
 
 
