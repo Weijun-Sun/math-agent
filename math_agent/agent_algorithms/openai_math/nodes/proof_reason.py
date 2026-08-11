@@ -21,12 +21,7 @@ from ..state import (
     merge_solve_state,
     parsed_problem_from_graph_state,
     route_from_graph_state,
-<<<<<<< HEAD
-    skill_context_from_graph_state,
-    refresh_remaining_budget,
-=======
     rule_context_from_graph_state,
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     safe_int,
     state_value,
 )
@@ -37,7 +32,7 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
     parsed = parsed_problem_from_graph_state(state)
     route = route_from_graph_state(state)
-    skill_context = skill_context_from_graph_state(state)
+    rule_context = rule_context_from_graph_state(state)
     round_id = safe_int(state_value(state, "round_id", 0), 0)
     active_tools = list(state_value(state, "active_tools", []) or []) or select_active_tools(agent, route, parsed)
     active_tools = _ensure_helper_tool(agent, active_tools)
@@ -54,67 +49,12 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         route=route,
         rule_context=rule_context,
         active_tools=active_tools,
-<<<<<<< HEAD
-        loaded_tools=active_tools,
-    )
-    if staged_reasoning:
-        llm_context = progress_context.build_executor_context(
-            {**state, "solve_state": solve_state},
-            step_id=current_step_id,
-            active_tools=active_tools,
-        )
-    elif integrating:
-        llm_context = progress_context.build_integrator_context({**state, "solve_state": solve_state})
-    else:
-        llm_context = progress_context.build_message_context(
-            {**state, "solve_state": solve_state},
-            parsed=parsed,
-            route=route,
-            skill_context=skill_context,
-            active_tools=active_tools,
-        )
-    transaction_context = tool_transactions.unconsumed_transaction_context(solve_state)
-    if transaction_context:
-        llm_context["R_tool_transaction_results"] = transaction_context
-        solve_state = tool_transactions.mark_transactions_consumed(
-            solve_state,
-            [str(item.get("transaction_id") or "") for item in transaction_context],
-        )
-    proof_cycle = _proof_cycle_context(
-        solve_state,
-        current_step_id=current_step_id,
-        has_new_tool_results=bool(transaction_context),
-    )
-    if staged_reasoning:
-        llm_context["P_proof_cycle"] = proof_cycle
-        solve_state = merge_solve_state(
-            solve_state,
-            proof_cycle_phase=proof_cycle["phase"],
-            proof_cycle_step_id=current_step_id,
-        )
-    _attach_proof_feedback(
-        llm_context,
-        str(state_value(state, "proof_repair_hint", "") or "").strip(),
-=======
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     )
     llm_context["M_compact"]["proof_feedback"] = str(
         state_value(state, "proof_repair_hint", "") or ""
     ).strip()
     prompt = _build_prompt(
-<<<<<<< HEAD
-        state,
-        solve_state,
-        parsed,
-        route,
-        skill_context,
-        active_tools,
-        llm_context=llm_context,
-        staged_reasoning=staged_reasoning,
-        integrating=integrating,
-=======
         state, solve_state, parsed, route, rule_context, active_tools, llm_context=llm_context
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     )
 
     response: ModelResponse | None = None
@@ -301,7 +241,7 @@ def _build_prompt(
     solve_state: Dict[str, Any],
     parsed: Any,
     route: Any,
-    skill_context: Any,
+    rule_context: Any,
     active_tools: list[str],
     llm_context: Dict[str, Any] | None = None,
 ) -> str:
@@ -309,7 +249,7 @@ def _build_prompt(
         {**state, "solve_state": solve_state},
         parsed=parsed,
         route=route,
-        skill_context=skill_context,
+        rule_context=rule_context,
         active_tools=active_tools,
     )
     payload.setdefault("M_compact", {})["proof_feedback"] = str(

@@ -5,12 +5,6 @@ import re
 from dataclasses import asdict
 from typing import Any, Dict
 
-<<<<<<< HEAD
-from math_agent.agent_algorithms.openai_math.solve_graph import SolveGraphManager
-
-from math_agent.knowledge.taxonomy import normalize_competition_category
-from math_agent.schemas import ParsedProblem, RootGoalSpec
-=======
 from math_agent.knowledge.taxonomy import (
     classify_competition_category,
     competition_category_for_subject,
@@ -18,15 +12,9 @@ from math_agent.knowledge.taxonomy import (
 )
 from math_agent.knowledge.taxonomy import subjects as taxonomy
 from math_agent.schemas import ParsedProblem
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
 from math_agent.schemas.model_response_adapter import ModelResponse
 
-from ..prompts import (
-    PROBLEM_EXTRACTION_LEGACY_MARKERS,
-    PROBLEM_EXTRACTION_MARKERS,
-    PROBLEM_EXTRACTION_PAIRED_MARKERS,
-    PROBLEM_EXTRACTION_PREFIX,
-)
+from ..prompts import PROBLEM_EXTRACTION_MARKERS, PROBLEM_EXTRACTION_PREFIX
 from ..state import NodeResult, facts_from_parsed, merge_solve_state
 
 
@@ -61,37 +49,6 @@ DOMAIN_TYPES = {
     "unknown",
 }
 
-DOMAIN_ALIASES = {
-    "integer": "integer",
-    "integers": "integer",
-    "number_theory": "integer",
-    "numbertheory": "integer",
-    "real_number": "real",
-    "real_numbers": "real",
-    "complex_number": "complex",
-    "complex_numbers": "complex",
-    "discrete": "mixed",
-    "discrete_math": "mixed",
-    "discrete_mathematics": "mixed",
-    "function space": "function_space",
-    "function-space": "function_space",
-    "function spaces": "function_space",
-    "graphs": "graph",
-}
-
-ANSWER_TYPE_ALIASES = {
-    "numeric": "number",
-    "integer": "number",
-    "real_number": "number",
-    "formula": "expression",
-    "symbolic_expression": "expression",
-    "proof_or_number": "multiple",
-    "proof_and_expression": "multiple",
-    "proof_and_number": "multiple",
-    "yes_no": "text",
-    "textual": "text",
-}
-
 
 def extract_problem_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     """Understand one raw problem and commit the normalized problem resource."""
@@ -103,16 +60,6 @@ def extract_problem_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         current_phase="extract",
         parsed=payload,
         verified_facts=facts_from_parsed(parsed),
-<<<<<<< HEAD
-        hard_constraints=list(parsed.hard_constraints),
-        proof_obligations=proof_obligations,
-        unresolved_obligations=proof_obligations,
-        root_obligations=root_obligations,
-        solution_graph=solution_graph,
-        root_goal_spec=asdict(parsed.root_goal_spec),
-        root_goal_status="NO_CANDIDATE",
-=======
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     )
     return {
         "solve_state": solve_state,
@@ -215,6 +162,7 @@ def _extract_problem(agent: Any, problem: str) -> tuple[ParsedProblem, Dict[str,
 
 
 def _heuristic_extract_problem(problem: str) -> ParsedProblem:
+    subject = taxonomy.classify_subject(problem)
     variables = sorted(set(re.findall(r"\b[a-zA-Z]\b|\\[a-zA-Z]+", problem)))
     conditions: list[str] = []
     for pattern in (
@@ -225,11 +173,7 @@ def _heuristic_extract_problem(problem: str) -> ParsedProblem:
         conditions.extend(match.group(0) for match in re.finditer(pattern, problem))
     target = _heuristic_target(problem)
     return ParsedProblem(
-<<<<<<< HEAD
-        problem_type="general",
-=======
         problem_type=classify_competition_category(problem, fallback_subject=subject),
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
         subfield_candidates=[],
         variables=variables[:12],
         conditions=list(dict.fromkeys(conditions))[:12],
@@ -247,108 +191,14 @@ def _problem_type(value: Any, fallback: str) -> str:
 
 
 def _extract_marked_fields(text: str) -> tuple[Dict[str, str], list[str]]:
-    content = str(text or "")
-
-    # Try every supported wire format independently. A model response can be
-    # mostly canonical while containing one accidental duplicate marker; the
-    # best candidate must not be discarded just because another parser found a
-    # smaller, misleading partial match.
-    candidates: list[tuple[int, int, Dict[str, str], list[str]]] = []
-
-    short_fields, short_missing, short_seen = _extract_short_header_fields(content)
-    if short_seen:
-        candidates.append((len(_usable_extraction_data(short_fields)), 3, short_fields, short_missing))
-
-    paired_fields, paired_missing = _extract_explicit_marker_fields(
-        content, PROBLEM_EXTRACTION_PAIRED_MARKERS
-    )
-    if paired_fields:
-        candidates.append((len(_usable_extraction_data(paired_fields)), 2, paired_fields, paired_missing))
-
-    # Legacy protocol: [[FIELD_BEGIN]] ... [[FIELD_END]].
-    legacy_fields, legacy_missing = _extract_explicit_marker_fields(
-        content, PROBLEM_EXTRACTION_LEGACY_MARKERS
-    )
-    if legacy_fields:
-        candidates.append((len(_usable_extraction_data(legacy_fields)), 1, legacy_fields, legacy_missing))
-
-    if not candidates:
-        return {}, list(PROBLEM_EXTRACTION_MARKERS)
-    _score, _priority, fields, missing = max(candidates, key=lambda item: (item[0], item[1]))
-    return fields, missing
-
-
-def _extract_short_header_fields(text: str) -> tuple[Dict[str, str], list[str], bool]:
-    marker_to_field = {
-        begin.upper(): field
-        for field, (begin, _end) in PROBLEM_EXTRACTION_MARKERS.items()
-    }
-    marker_pattern = re.compile(
-        r"^[ \t]*(\[\[(?:TYPE|SUBFIELD_CANDIDATES|VARIABLES|CONDITIONS|"
-        r"HARD_CONSTRAINTS|TARGET|DOMAIN|ANSWER_TYPE)\]\])[ \t]*$",
-        flags=re.IGNORECASE | re.MULTILINE,
-    )
-    matches = list(marker_pattern.finditer(text))
-    if not matches:
-        return {}, list(PROBLEM_EXTRACTION_MARKERS), False
-
-    occurrences = [
-        (marker_to_field.get(match.group(1).upper()), match)
-        for match in matches
-    ]
     fields: Dict[str, str] = {}
     missing: list[str] = []
-    counts = {
-        field: sum(1 for name, _match in occurrences if name == field)
-        for field in PROBLEM_EXTRACTION_MARKERS
-    }
-    if all(count == 2 for count in counts.values()):
-        # This is the explicit short-marker pair protocol. Let the paired
-        # parser handle it instead of treating the second marker as a bad
-        # duplicate header.
-        return {}, list(PROBLEM_EXTRACTION_MARKERS), False
-    expected_order = list(PROBLEM_EXTRACTION_MARKERS)
-    for field_name in expected_order:
-        field_matches = [match for name, match in occurrences if name == field_name]
-        if not field_matches:
-            missing.append(field_name)
-            continue
-
-        # Normally there is one header. If a model repeats one field, retain
-        # the longest non-empty section instead of invalidating all fields.
-        sections: list[str] = []
-        for current in field_matches:
-            next_match = next(
-                (match for _name, match in occurrences if match.start() > current.start()),
-                None,
-            )
-            end = next_match.start() if next_match is not None else len(text)
-            section = text[current.end() : end].strip()
-            if section:
-                sections.append(section)
-        if sections:
-            fields[field_name] = max(sections, key=len)
-        else:
-            missing.append(field_name)
-
-    # Field names are self-delimiting, so tolerate harmless reordering. The
-    # semantic validator will still report genuinely missing or empty fields.
-    missing = list(dict.fromkeys(missing))
-    return fields, missing, True
-
-
-def _extract_explicit_marker_fields(
-    text: str,
-    marker_map: Dict[str, tuple[str, str]],
-) -> tuple[Dict[str, str], list[str]]:
-    fields: Dict[str, str] = {}
-    missing: list[str] = []
-    for field_name, (begin_marker, end_marker) in marker_map.items():
+    for field_name, (begin_marker, end_marker) in PROBLEM_EXTRACTION_MARKERS.items():
         pattern = re.compile(
-            rf"{re.escape(begin_marker)}[ \t]*(?:\r?\n)?(.*?){re.escape(end_marker)}",
-            flags=re.IGNORECASE | re.DOTALL,
+            rf"^[ \t]*{re.escape(begin_marker)}[ \t]*\r?\n(.*?)^[ \t]*{re.escape(end_marker)}[ \t]*$",
+            flags=re.IGNORECASE | re.DOTALL | re.MULTILINE,
         )
-        matches = list(pattern.finditer(text))
+        matches = list(pattern.finditer(str(text or "")))
         if not matches:
             missing.append(field_name)
             continue
@@ -402,27 +252,8 @@ def _merge_extraction_data(primary: Dict[str, str], secondary: Dict[str, str]) -
     return merged
 
 
-<<<<<<< HEAD
-def _parsed_problem_without_fallback(
-    data: Dict[str, str],
-    *,
-    problem: str = "",
-) -> ParsedProblem:
-    answer_type = (
-        str(data.get("answer_type") or "")
-        .strip()
-        .lower()
-        .replace("-", "_")
-        .replace(" ", "_")
-    )
-    answer_type = ANSWER_TYPE_ALIASES.get(answer_type, answer_type)
-    target = str(data.get("target") or "unknown")
-    domain = _normalized_domain(data.get("domain"), "unknown")
-    normalized_answer_type = answer_type if answer_type in ANSWER_TYPES else "expression"
-=======
 def _parsed_problem_without_fallback(data: Dict[str, str]) -> ParsedProblem:
     answer_type = str(data.get("answer_type") or "").strip().lower()
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     return ParsedProblem(
         problem_type=_problem_type(data.get("problem_type"), "general"),
         subfield_candidates=_subfield_candidates(data.get("subfield_candidates")),
@@ -447,39 +278,9 @@ def _parsed_problem_with_fallback(
         ),
         variables=_list_field(data.get("variables"), split_commas=True) or fallback.variables,
         conditions=_list_field(data.get("conditions")) or fallback.conditions,
-<<<<<<< HEAD
-        hard_constraints=_list_field(data.get("hard_constraints"))
-        or fallback.hard_constraints
-        or _list_field(data.get("conditions"))
-        or fallback.conditions,
-        target=target,
-        domain=domain,
-        answer_type=answer_type,
-        root_goal_spec=_build_root_goal_spec(target, domain, answer_type, problem),
-    )
-
-
-def _build_root_goal_spec(
-    target: str,
-    domain: str,
-    answer_type: str,
-    problem: str,
-) -> RootGoalSpec:
-    """Define the unknown answer slot and its predicate, never its value."""
-
-    predicate = "prove" if answer_type in PROOF_TASK_TYPES else "value"
-    return RootGoalSpec(
-        target_object="",
-        target_predicate=predicate,
-        relation="equals",
-        value="?",
-        answer_type=answer_type,
-        required_obligations=["close_root_goal"],
-=======
         target=str(data.get("target") or fallback.target),
         domain=_normalized_domain(data.get("domain"), fallback.domain),
         answer_type=_normalized_answer_type(problem, data.get("answer_type"), fallback.answer_type),
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     )
 
 
@@ -489,16 +290,14 @@ def _subfield_candidates(value: Any) -> list[str]:
 
 def _complete_marked_response(text: str) -> str:
     content = str(text or "")
-    lowered = content.lstrip().lower()
-    if lowered.startswith("[[type]]") or lowered.startswith("[[type_begin]]"):
+    if content.lstrip().lower().startswith("[[type_begin]]"):
         return content
     return f"{PROBLEM_EXTRACTION_PREFIX}{content.lstrip()}"
 
 
 def _normalized_answer_type(problem: str, value: Any, fallback: str) -> str:
     inferred = _infer_answer_type(problem)
-    extracted = str(value or "").strip().lower().replace("-", "_").replace(" ", "_")
-    extracted = ANSWER_TYPE_ALIASES.get(extracted, extracted)
+    extracted = str(value or "").strip().lower()
     if inferred in PROOF_TASK_TYPES:
         return inferred
     if extracted in ANSWER_TYPES:
@@ -507,8 +306,7 @@ def _normalized_answer_type(problem: str, value: Any, fallback: str) -> str:
 
 
 def _normalized_domain(value: Any, fallback: str) -> str:
-    candidate = str(value or "").strip().lower().replace("-", "_").replace(" ", "_")
-    candidate = DOMAIN_ALIASES.get(candidate, candidate)
+    candidate = str(value or "").strip().lower()
     return candidate if candidate in DOMAIN_TYPES else fallback or "unknown"
 
 

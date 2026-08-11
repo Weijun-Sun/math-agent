@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.answering import compiler as answer_compiler
@@ -20,12 +21,7 @@ from ..state import (
     merge_solve_state,
     parsed_problem_from_graph_state,
     route_from_graph_state,
-<<<<<<< HEAD
-    skill_context_from_graph_state,
-    refresh_remaining_budget,
-=======
     rule_context_from_graph_state,
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     safe_int,
     state_value,
 )
@@ -36,7 +32,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
     parsed = parsed_problem_from_graph_state(state)
     route = route_from_graph_state(state)
-    skill_context = skill_context_from_graph_state(state)
+    rule_context = rule_context_from_graph_state(state)
     round_id = safe_int(state_value(state, "round_id", 0), 0)
     active_tools = list(state_value(state, "active_tools", []) or []) or select_active_tools(agent, route, parsed)
     active_tools = _ensure_helper_tool(agent, active_tools)
@@ -56,59 +52,18 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         rule_context=rule_context,
         active_tools=active_tools,
     )
-<<<<<<< HEAD
-    if staged_reasoning:
-        llm_context = progress_context.build_executor_context(
-            {**state, "solve_state": solve_state},
-            step_id=current_step_id,
-            active_tools=active_tools,
-        )
-    elif integrating:
-        llm_context = progress_context.build_integrator_context(
-            {**state, "solve_state": solve_state},
-        )
-    else:
-        llm_context = progress_context.build_message_context(
-            {**state, "solve_state": solve_state},
-            parsed=parsed,
-            route=route,
-            skill_context=skill_context,
-            active_tools=active_tools,
-        )
-    transaction_context = tool_transactions.unconsumed_transaction_context(solve_state)
-    if transaction_context:
-        llm_context["R_tool_transaction_results"] = transaction_context
-        solve_state = tool_transactions.mark_transactions_consumed(
-            solve_state,
-            [str(item.get("transaction_id") or "") for item in transaction_context],
-        )
-=======
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     prompt = _build_reason_prompt(
         state={**state, "solve_state": solve_state},
         parsed=parsed,
         route=route,
-        skill_context=skill_context,
+        rule_context=rule_context,
         active_tools=active_tools,
         llm_context=llm_context,
     )
     response: ModelResponse | None = None
     request_error = ""
-<<<<<<< HEAD
-    math_tools: list[Dict[str, Any]] = []
-    request_kwargs: Dict[str, Any] = {}
-    tools: list[Dict[str, Any]] = []
-    reason_llm: Any = None
-    if staged_reasoning:
-        control_names = ["submit_step_result"]
-    elif final_submission:
-        control_names = ["submit_answer"]
-    else:
-        control_names = []
-=======
     native_tools = False
     native_history = list(state_value(state, "conversation_messages", []) or [])
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     try:
         assistant_prefix = ""
         request_kwargs: Dict[str, Any] = {
@@ -131,16 +86,6 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         native_tools = bool(agent.openai_reason_llm.supports_native_tools())
         if tools:
             request_kwargs["tools"] = tools
-<<<<<<< HEAD
-        if not tools:
-            raise RuntimeError("reasoning turns require at least one native tool")
-        reason_llm = (
-            getattr(agent, "openai_step_reason_llm", None)
-            if staged_reasoning
-            else None
-        ) or agent.openai_reason_llm
-        response = reason_llm(prompt, **request_kwargs)
-=======
             if native_tools:
                 request_kwargs["tool_choice"] = "required"
         if not tools or not native_tools:
@@ -161,7 +106,6 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 max_messages=6,
                 max_chars=min(16000, int(agent.config.max_conversation_chars)),
             )
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
         artifact = _parse_model_action(response, route)
     except Exception as exc:  # A model transport failure is recoverable by the controller.
         request_error = f"{type(exc).__name__}: {exc}"
@@ -322,13 +266,8 @@ def _build_reason_prompt(
     problem: str = "",
     parsed: Any,
     route: Any,
-<<<<<<< HEAD
-    skill_context: Any,
-    active_tools: list[str],
-=======
     rule_context: Any,
     active_tools: list[str] | None = None,
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     llm_context: Dict[str, Any] | None = None,
     reasoning_context: Any | None = None,
     is_first_round: bool | None = None,
@@ -342,7 +281,7 @@ def _build_reason_prompt(
         state,
         parsed=parsed,
         route=route,
-        skill_context=skill_context,
+        rule_context=rule_context,
         active_tools=active_tools,
     )
     skill_payload = payload.setdefault("S_skill", {})
@@ -563,6 +502,7 @@ def _host_conclusion_type(conclusion: Dict[str, Any], route: Any) -> str:
 def _tool_hints(route: Any, parsed: Any) -> list[str]:
     values = [
         *route.tools,
+        *route.rules,
         *route.methods,
         parsed.problem_type,
     ]
@@ -570,12 +510,7 @@ def _tool_hints(route: Any, parsed: Any) -> list[str]:
 
 
 def _max_tokens_for_route(agent: Any, route: Any) -> int:
-<<<<<<< HEAD
-    return int(agent.config.reason_max_tokens)
-
-=======
     return int(agent.config.policy_max_tokens)
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
 
 
 def model_response_trace(response: ModelResponse | None) -> Dict[str, Any]:

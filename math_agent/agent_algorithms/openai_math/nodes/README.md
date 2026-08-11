@@ -7,7 +7,7 @@
 
 - `extract.py`：题意抽取节点，导出 `extract_problem_node()`
 - `route.py`：路由与能力选择节点，导出 `build_route_node()`
-- `context.py`：Skill 上下文装配节点，导出 `build_skill_context_node()`
+- `context.py`：规则上下文装配节点，导出 `build_rule_context_node()`
 - `reason.py`：推理与动作生成节点，导出 `reason_node()`
 - `execute.py`：工具请求执行节点，导出 `execute_node()`
 - `verify.py`：候选答案验证节点，导出 `verify_node()`

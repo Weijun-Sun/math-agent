@@ -18,6 +18,7 @@ from .calculus_tools import (
     comparison_quotient,
     critical_point_report_2d,
     derivative_sign_at,
+    elementary_calculus,
     equivalent_one_minus_cos,
     equivalent_x_minus_sin,
     exponential_chain_derivative,
@@ -26,6 +27,7 @@ from .calculus_tools import (
     horizontal_asymptote_limit,
     inflection_candidates,
     improper_integral_to_infinity,
+    inverse_integral_derivative,
     iterated_integral,
     first_partial_derivative,
     chain_rule_report,
@@ -68,15 +70,9 @@ from .common.parser import (
     parse_latex_safe,
     regex_extract_and_sympify,
 )
-<<<<<<< HEAD
-from .basic_common.runtime import SYMPY_TIMEOUT, run_with_timeout
-from .basic_common.validator import sympy_equivalent
-from .basic_common.equation_tools import (
-=======
 from .common.runtime import SYMPY_TIMEOUT, run_with_timeout
 from .common.validator import sympy_equivalent
 from .equation_tools import (
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     complete_square,
     normalize_algebraic_identity,
     partial_fraction,
@@ -141,12 +137,8 @@ from .expression_tools import (
     rational_number,
     root_to_fractional_power,
 )
-<<<<<<< HEAD
-from .basic_common.trig_exp_log_tools import (
-=======
 from .linear_algebra_tools import linear_algebra_symbolic
 from .trig_exp_log_tools import (
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     cot_to_sin_cos,
     csc_square_identity,
     log_coefficient_to_power,
@@ -174,6 +166,11 @@ __all__ = [
     "normalize_result",
     "format_answer",
     "run_with_timeout",
+    "elementary_calculus",
+    "linear_algebra_symbolic",
+    "simple_residue",
+    "number_theory_arithmetic",
+    "inverse_integral_derivative",
     "first_partial_derivative",
     "second_partial_derivative",
     "product_rule_derivative",
@@ -226,6 +223,7 @@ __all__ = [
     "comparison_difference",
     "improper_integral_to_infinity",
     "open_convergence_interval",
+    "combinatorics_counting",
     "sympy_equivalent",
     "solve_equation",
     "solve_equation_expr",

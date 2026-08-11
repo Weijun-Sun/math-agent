@@ -6,13 +6,7 @@ from typing import Annotated, Any, Dict, Iterable, TypedDict
 
 from math_agent.agent_algorithms.openai_math.constants import CONCLUSION_TYPES_REQUIRING_EVIDENCE
 from math_agent.mathmcp import protocol as mathmcp_protocol
-<<<<<<< HEAD
-from math_agent.schemas import MathState, ParsedProblem, RootGoalSpec, RouteDecision, SkillContext
-from math_agent.agent_algorithms.openai_math.planning.models import empty_plan_state
-from math_agent.agent_algorithms.openai_math.runtime.reducers import reduce_solve_state
-=======
 from math_agent.schemas import MathState, ParsedProblem, RouteDecision, RuleContext
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
 
 
 class OpenAIMathGraphState(TypedDict, total=False):
@@ -27,10 +21,6 @@ class OpenAIMathGraphState(TypedDict, total=False):
     llm_context: Dict[str, Any]
     final_response: str
     structured_result: Dict[str, Any]
-    # Local checkpoint recovery hint. It is consumed by the workflow entry
-    # policy and is never sent to the model.
-    resume_node: str
-    resume_from_node: str
 
 
 NodeResult = Dict[str, Any]
@@ -62,112 +52,11 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "active_tools": [],
         "loaded_tools": [],
         "loaded_skills": [],
-<<<<<<< HEAD
-        "planning_requested": bool(metadata.get("planning_requested", False)),
-        "planning_enabled": False,
-        "plan_state": empty_plan_state(),
-        # Small plan bank: planning failures may update latest_plan, but only
-        # an accepted candidate may replace accepted_plan and active_plan.
-        "latest_plan": empty_plan_state(),
-        "accepted_plan": empty_plan_state(),
-        "active_plan": empty_plan_state(),
-        "latest_plan_id": "",
-        "accepted_plan_id": "",
-        "active_plan_id": "",
-        "plan_version": 0,
-        "plan_status": "pending",
-        "P_solving_steps": [],
-        "current_step_id": "",
-        "verification_pending_step_id": "",
-        "verification_pending_artifact_ids": [],
-        "step_verification_status": "pending",
-        "verification_transport_status": "none",
-        "verification_failure_category": "",
-        "verification_panel_state": {},
-        "final_verification_status": "pending",
-        "final_verifier_transport_status": "none",
-        "final_submission_ready": False,
-        "final_verification_failures": 0,
-        "final_verification_signature": "",
-        "final_verification_stall_count": 0,
-        "replan_requested": False,
-        "working_memory": {},
-        "failure_ledger": [],
-        "step_verification_failures": {},
-        "step_failure_reason_types": {},
-        # Failure counters are intentionally separated by layer. Only the
-        # route/math counters can block a step; protocol and transport issues
-        # must remain recoverable without consuming mathematical budget.
-        "step_failure_counters": {},
-        "reliability_metrics": {
-            "claims_observed": 0,
-            "claims_verified": 0,
-            "claims_rejected": 0,
-            "claims_incomplete": 0,
-            "claims_uncertain": 0,
-            "claims_recovered_after_rejection": 0,
-            "wrong_fact_admissions": 0,
-            "unknown_causes": {},
-            "recovery_attempts": 0,
-            "recovery_successes": 0,
-            "wrong_fact_admission_rate": 0.0,
-            "correct_claim_retention_rate": 0.0,
-            "false_rejection_rate": 0.0,
-            "recovery_success_rate": 0.0,
-            "unknown_rate_by_cause": {},
-        },
-        "claim_review_history": {},
-        "planning_metrics": {
-            "plans_generated": 0,
-            "plan_revisions": 0,
-            "steps_observed": 0,
-            "executable_steps": 0,
-            "oversized_steps": 0,
-            "unverified_assumption_steps": 0,
-            "dependency_checks": 0,
-            "accurate_dependency_checks": 0,
-            "step_refinement_attempts": 0,
-            "step_refinement_successes": 0,
-            "unknown_due_to_plan_error": 0,
-            "step_executability_rate": 0.0,
-            "oversized_step_rate": 0.0,
-            "unverified_assumption_in_plan_rate": 0.0,
-            "dependency_accuracy": 0.0,
-            "plan_revision_rate": 0.0,
-            "step_refinement_success_rate": 0.0,
-        },
-        "unknown_cause": "",
-        "unknown_causes": [],
-        "context_version": 0,
-=======
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
         "tool_evidence": {},
         "conclusions": {},
         "verified_conclusions": {},
         "failed_conclusions": {},
         "unresolved_conclusions": {},
-<<<<<<< HEAD
-        "hard_constraints": [],
-        "current_strategy": "",
-        "active_hypothesis": "",
-        "failed_strategies": [],
-        "failed_strategy_ledger": [],
-        "counterexamples": [],
-        "proof_obligations": [],
-        "unresolved_obligations": [],
-        "root_obligations": [],
-        "root_obligation_closed": False,
-        "root_goal_spec": {},
-        "root_goal_status": "NO_CANDIDATE",
-        "root_goal_closure": {},
-        "root_closure_fact_ids": [],
-        "stagnant_rounds": {},
-        "step_tool_call_counts": {},
-        "step_conflict_arbitrations": {},
-        "final_verification_arbitrations": 0,
-        "final_verification_panel_state": {},
-=======
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
         "used_tool_calls": 0,
         "used_reasoning_rounds": 0,
         "max_reroutes": max_reroutes,
@@ -253,37 +142,8 @@ def _compact_trace_content(event_type: str, content: Dict[str, Any]) -> Dict[str
             "parse_error",
         ),
         "workflow_selected": ("workflow",),
-<<<<<<< HEAD
-        "route_selected": (
-            "subject",
-            "subfield",
-            "methods",
-            "fallback_methods",
-            "tools",
-            "task_type",
-            "skill_name",
-            "reference_files",
-            "verifier_profile",
-            "skill_confidence",
-            "secondary_domains",
-            "skill_review_required",
-            "skill_candidates",
-            "skill_routing_method",
-            "skill_routing_reason",
-            "skill_topic",
-            "skill_topic_candidates",
-            "skill_retrieval_candidates",
-            "skill_routing_trace",
-            "derived_skill",
-            "derived_skill_candidates",
-            "derived_routing_method",
-            "derived_routing_reason",
-        ),
-        "context_assembled": ("safety_constraint_count", "reference_files"),
-=======
         "route_selected": ("subject", "subfield", "methods", "fallback_methods", "rules", "tools"),
         "context_assembled": ("applicable_rules", "forbidden_step_count"),
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
         "action_proposed": ("round", "action", "tool_call_count", "conclusion_count", "error_code"),
         "action_rejected": ("round", "action", "tool_call_count", "error_code"),
         "answer_formatted": ("round", "success", "part_count", "answer", "parse_error"),
@@ -386,22 +246,6 @@ def state_value(state: OpenAIMathGraphState, key: str, default: Any = None) -> A
 
 
 def merge_solve_state(solve_state: Dict[str, Any] | None, **updates: Any) -> Dict[str, Any]:
-<<<<<<< HEAD
-    merged = reduce_solve_state(solve_state, updates)
-    mapping_fields = {
-        "tool_evidence",
-        "tool_transactions",
-        "tool_transaction_index",
-        "tool_artifacts",
-        "fact_ledger",
-        "working_fact_ledger",
-        "conclusions",
-        "verified_conclusions",
-        "working_conclusions",
-        "failed_conclusions",
-        "unresolved_conclusions",
-    }
-=======
     merged = dict(solve_state or {})
     mapping_fields = {"tool_evidence", "conclusions", "verified_conclusions", "failed_conclusions", "unresolved_conclusions"}
     for key, value in updates.items():
@@ -414,7 +258,6 @@ def merge_solve_state(solve_state: Dict[str, Any] | None, **updates: Any) -> Dic
             merged[key] = current
         else:
             merged[key] = value
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     for key in mapping_fields:
         merged.setdefault(key, {})
     merged.setdefault("route_history", [])
@@ -535,30 +378,8 @@ def route_from_dict(data: Dict[str, Any]) -> RouteDecision:
         subfield=str(data.get("subfield", "general")),
         methods=string_list(data.get("methods")),
         fallback_methods=string_list(data.get("fallback_methods")),
+        rules=string_list(data.get("rules")),
         tools=string_list(data.get("tools")),
-<<<<<<< HEAD
-        task_type=str(data.get("task_type", "compute")),
-        skill_name=str(data.get("skill_name", "")),
-        reference_files=string_list(data.get("reference_files")),
-        verifier_profile=str(data.get("verifier_profile", "llm_judge")),
-        skill_confidence=float(data.get("skill_confidence", 0.0) or 0.0),
-        secondary_domains=string_list(data.get("secondary_domains")),
-        skill_review_required=bool(data.get("skill_review_required", False)),
-        skill_candidates=string_list(data.get("skill_candidates")),
-        skill_routing_method=str(data.get("skill_routing_method", "")),
-        skill_routing_reason=str(data.get("skill_routing_reason", "")),
-        skill_topic=str(data.get("skill_topic", "")),
-        skill_topic_candidates=string_list(data.get("skill_topic_candidates")),
-        skill_retrieval_candidates=string_list(data.get("skill_retrieval_candidates")),
-        derived_skill=str(data.get("derived_skill", "")),
-        derived_skill_candidates=string_list(data.get("derived_skill_candidates")),
-        derived_routing_method=str(data.get("derived_routing_method", "")),
-        derived_routing_reason=str(data.get("derived_routing_reason", "")),
-        skill_routing_trace=[
-            item for item in (data.get("skill_routing_trace") or []) if isinstance(item, dict)
-        ],
-=======
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     )
 
 
@@ -585,21 +406,14 @@ def parsed_problem_from_graph_state(state: OpenAIMathGraphState) -> ParsedProble
     )
 
 
-def skill_context_from_graph_state(state: OpenAIMathGraphState) -> SkillContext:
-    data = state_value(state, "skill_context", {}) or {}
+def rule_context_from_graph_state(state: OpenAIMathGraphState) -> RuleContext:
+    data = state_value(state, "rule_context", {}) or {}
     if not isinstance(data, dict):
         data = {}
-<<<<<<< HEAD
-    return SkillContext(
-        safety_constraints=string_list(data.get("safety_constraints")),
-        reference_files=string_list(data.get("reference_files")),
-        reference_text=str(data.get("reference_text", "")),
-=======
     return RuleContext(
         applicable_rules=list(data.get("applicable_rules", [])),
         forbidden_steps=list(data.get("forbidden_steps", [])),
         skills=list(data.get("skills", [])),
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     )
 
 
@@ -621,11 +435,7 @@ def math_state_from_graph_state(state: OpenAIMathGraphState) -> MathState:
     return MathState(
         parsed=dict(state_value(state, "parsed", {}) or {}),
         routes=list(state_value(state, "routes", []) or []),
-<<<<<<< HEAD
-        hard_constraints=list(state_value(state, "hard_constraints", []) or []),
-=======
         rules=list(state_value(state, "rules", []) or []),
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
         active_tools=list(state_value(state, "active_tools", []) or []),
         capabilities=list(state_value(state, "capabilities", []) or []),
         loaded_tools=list(state_value(state, "loaded_tools", []) or []),
@@ -660,7 +470,7 @@ def state_summary(state: MathState | None) -> Dict[str, Any]:
         "latest_subject": state.routes[-1].get("subject", "general") if state.routes else "general",
         "latest_subfield": state.routes[-1].get("subfield", "general") if state.routes else "general",
         "route_count": len(state.routes),
-        "skill_context_loaded": bool(state.solve_state.get("skill_context")),
+        "rule_context_count": len(state.rules),
         "attempt_count": len(state.attempts),
         "candidate_pool_count": len(state.candidate_pool),
         "error_count": len(state.errors),
@@ -695,7 +505,7 @@ __all__ = [
     "route_from_dict",
     "route_from_graph_state",
     "render_trace",
-    "skill_context_from_graph_state",
+    "rule_context_from_graph_state",
     "safe_int",
     "state_summary",
     "state_scope",

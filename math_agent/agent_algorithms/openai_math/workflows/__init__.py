@@ -32,22 +32,13 @@ def _build_extract_workflow(agent: Any):
     graph = StateGraph(OpenAIMathGraphState)
     graph.add_node(
         "extract",
-        lambda state: _run_logged_node(agent, "extract", node_extract.extract_problem_node, state),
+        lambda state: normalize_node_result(
+            node_extract.extract_problem_node(agent, state), state, node="extract"
+        ),
     )
     graph.add_edge(START, "extract")
     graph.add_edge("extract", END)
     return graph.compile()
-
-
-def _run_logged_node(agent: Any, node_name: str, callback: Any, state: OpenAIMathGraphState):
-    runtime = getattr(agent, "workflow_runtime", None)
-    if runtime is not None:
-        runtime.before_node(state, node_name)
-    result = normalize_node_result(callback(agent, state), state, node=node_name)
-    if runtime is not None:
-        result = runtime.commit_node_result(state, node_name, result)
-        runtime.after_node(state, node_name, result)
-    return result
 
 
 class RoutedOpenAIMathWorkflow:
@@ -63,11 +54,7 @@ class RoutedOpenAIMathWorkflow:
         state: OpenAIMathGraphState,
         config: Dict[str, Any] | None = None,
     ) -> Dict[str, Any]:
-        resume_node = str(state.get("resume_node") or "").strip()
-        if resume_node and resume_node != "extract" and state.get("parsed"):
-            extracted = state
-        else:
-            extracted = self.extract.invoke(state, config=config)
+        extracted = self.extract.invoke(state, config=config)
         workflow_name = select_workflow(extracted)
         solve_state = merge_solve_state(
             extracted.get("solve_state", {}),

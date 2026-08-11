@@ -22,12 +22,6 @@ from math_agent.modeling import (
     stage_profile,
 )
 from math_agent.schemas.model_response_adapter import ModelResponse, normalize_model_response
-from math_agent.skills.router import SKILL_ROUTER_SYSTEM_PROMPT
-from math_agent.agent_algorithms.openai_math.runtime import (
-    LocalCheckpointStore,
-    LocalMemoryStore,
-    LocalWorkflowRuntime,
-)
 
 
 class OpenAIModelAgent:
@@ -90,19 +84,9 @@ class OpenAIModelAgent:
         for name in ("model", "n", "tools", "tool_choice", "top_p", "top_k", "min_p", "stream"):
             if name in supported and name in kwargs:
                 request[name] = kwargs[name]
-<<<<<<< HEAD
-        self.last_request_summary = request_summary(request)
-        self.request_history.append(dict(self.last_request_summary))
-        if os.environ.get("OPENAI_MATH_REQUEST_LOG") == "1":
-            print(
-                f"[llm_request] agent={self.name or 'model'} "
-                f"summary={self.last_request_summary}",
-                flush=True,
-=======
         if self.intern_s_compatibility:
             enable_thinking = bool(
                 kwargs.get("enable_thinking", stage_profile(self.stage).enable_thinking)
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
             )
             if "extra_body" in supported:
                 request["extra_body"] = {
@@ -115,22 +99,8 @@ class OpenAIModelAgent:
         return normalize_model_response(raw_response)
 
     def _explicit_chat_parameters(self) -> set[str]:
-<<<<<<< HEAD
-        canonical = {
-            "messages",
-            "model",
-            "n",
-            "tools",
-            "temperature",
-            "top_p",
-            "max_tokens",
-            "stream",
-            "thinking_mode",
-        }
-=======
         """Return only explicitly declared parameters, never inferred **kwargs."""
 
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
         try:
             return set(inspect.signature(self.client.chat).parameters)
         except (TypeError, ValueError):
@@ -160,31 +130,7 @@ class OpenAIMathEnvironment:
 
     def __init__(self, client: Any, config: AgentConfig | None = None) -> None:
         self.config = config or AgentConfig()
-<<<<<<< HEAD
-        self.workflow_runtime = LocalWorkflowRuntime(
-            checkpointer=LocalCheckpointStore(
-                root=getattr(self.config, "checkpoint_dir", "") or None,
-                retention=int(getattr(self.config, "checkpoint_retention", 128)),
-            ),
-            store=LocalMemoryStore(getattr(self.config, "memory_dir", "") or None),
-        )
-        self.code_agent_llm = CodeAgentLLM(
-            client,
-            max_tokens=int(self.config.code_agent_max_tokens),
-            temperature=0.0,
-            code_timeout=float(self.config.code_agent_timeout),
-            thinking_mode=False,
-        )
-        self.helper_code_agent_llm = CodeAgentLLM(
-            client,
-            max_tokens=int(self.config.code_agent_max_tokens),
-            temperature=0.0,
-            code_timeout=float(self.config.code_agent_timeout),
-            thinking_mode=False,
-        )
-=======
         compat = bool(self.config.intern_s_compatibility)
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
         self.helper_llm = LocalGoalLLM(
             client,
             max_tokens=int(self.config.policy_max_tokens),
@@ -201,9 +147,6 @@ class OpenAIMathEnvironment:
         self.openai_extract_llm = OpenAIModelAgent(
             client, EXTRACT_PROMPT, "openai_extract_llm",
             stage="extract", intern_s_compatibility=compat,
-        )
-        self.openai_skill_router_llm = OpenAIModelAgent(
-            client, SKILL_ROUTER_SYSTEM_PROMPT, "openai_skill_router_llm"
         )
         self.openai_answer_formatter_llm = OpenAIModelAgent(
             client,

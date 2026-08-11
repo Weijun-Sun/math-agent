@@ -7,25 +7,6 @@ from typing import Any, Callable
 
 
 MATH_TOOL_MODULES = (
-<<<<<<< HEAD
-    "math_agent.math_tools.basic_common.expression_tools",
-    "math_agent.math_tools.basic_common.trig_exp_log_tools",
-    "math_agent.math_tools.basic_common.equation_tools",
-    "math_agent.math_tools.discrete_mathematics.discrete_tools",
-    "math_agent.math_tools.numerical_analysis.numeric_tools",
-    "math_agent.math_tools.measure_integration.measure_tools",
-    "math_agent.math_tools.differential_geometry.geometry_tools",
-    "math_agent.math_tools.probability_theory.probability_tools",
-    "math_agent.math_tools.abstract_algebra.number_theory_tools",
-    "math_agent.math_tools.complex_analysis.complex_tools",
-    "math_agent.math_tools.ordinary_differential_equations.ode_tools",
-    "math_agent.math_tools.statistical_inference.statistics_tools",
-    "math_agent.math_tools.functional_analysis.functional_tools",
-    "math_agent.math_tools.linear_regression.regression_tools",
-    "math_agent.math_tools.advanced_algebra.linear_algebra_tools",
-    "math_agent.math_tools.mathematical_analysis.calculus_tools",
-    "math_agent.math_tools.mathematical_analysis.fourier_tools",
-=======
     "math_agent.math_tools.expression_tools",
     "math_agent.math_tools.trig_exp_log_tools",
     "math_agent.math_tools.equation_tools",
@@ -37,7 +18,6 @@ MATH_TOOL_MODULES = (
     "math_agent.math_tools.discrete_tools",
     "math_agent.math_tools.ode_numeric_tools",
     "math_agent.math_tools.advanced_math_tools",
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     "math_agent.math_tools.sympy_tools",
     "math_agent.math_tools.common.formatter",
     "math_agent.math_tools.common.parser",
@@ -48,25 +28,6 @@ MATH_TOOL_MODULES = (
 
 
 MODULE_PREFIXES = {
-<<<<<<< HEAD
-    "math_agent.math_tools.basic_common.expression_tools": "expression",
-    "math_agent.math_tools.basic_common.trig_exp_log_tools": "trig",
-    "math_agent.math_tools.basic_common.equation_tools": "equation",
-    "math_agent.math_tools.discrete_mathematics.discrete_tools": "discrete",
-    "math_agent.math_tools.numerical_analysis.numeric_tools": "numerical",
-    "math_agent.math_tools.measure_integration.measure_tools": "measure",
-    "math_agent.math_tools.differential_geometry.geometry_tools": "geometry",
-    "math_agent.math_tools.probability_theory.probability_tools": "probability",
-    "math_agent.math_tools.abstract_algebra.number_theory_tools": "abstract_algebra",
-    "math_agent.math_tools.complex_analysis.complex_tools": "complex",
-    "math_agent.math_tools.ordinary_differential_equations.ode_tools": "ode",
-    "math_agent.math_tools.statistical_inference.statistics_tools": "statistics",
-    "math_agent.math_tools.functional_analysis.functional_tools": "functional",
-    "math_agent.math_tools.linear_regression.regression_tools": "regression",
-    "math_agent.math_tools.advanced_algebra.linear_algebra_tools": "linear_algebra",
-    "math_agent.math_tools.mathematical_analysis.calculus_tools": "calculus",
-    "math_agent.math_tools.mathematical_analysis.fourier_tools": "fourier",
-=======
     "math_agent.math_tools.expression_tools": "expression",
     "math_agent.math_tools.trig_exp_log_tools": "trig",
     "math_agent.math_tools.equation_tools": "equation",
@@ -78,7 +39,6 @@ MODULE_PREFIXES = {
     "math_agent.math_tools.discrete_tools": "discrete",
     "math_agent.math_tools.ode_numeric_tools": "ode_numeric",
     "math_agent.math_tools.advanced_math_tools": "advanced",
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     "math_agent.math_tools.sympy_tools": "sympy_compat",
     "math_agent.math_tools.common.formatter": "internal_formatter",
     "math_agent.math_tools.common.parser": "internal_parser",
@@ -89,26 +49,6 @@ MODULE_PREFIXES = {
 
 
 MODULE_DOMAINS = {
-<<<<<<< HEAD
-    "math_agent.math_tools.basic_common.expression_tools": ("basic common tools", "symbolic algebra", "expressions"),
-    "math_agent.math_tools.basic_common.trig_exp_log_tools": ("basic common tools", "trigonometry", "logarithms"),
-    "math_agent.math_tools.basic_common.equation_tools": ("basic common tools", "equations", "algebra"),
-    "math_agent.math_tools.discrete_mathematics.discrete_tools": ("discrete mathematics",),
-    "math_agent.math_tools.numerical_analysis.numeric_tools": ("numerical analysis",),
-    "math_agent.math_tools.measure_integration.measure_tools": ("measure theory and integration",),
-    "math_agent.math_tools.differential_geometry.geometry_tools": ("differential geometry",),
-    "math_agent.math_tools.probability_theory.probability_tools": ("probability theory",),
-    "math_agent.math_tools.abstract_algebra.number_theory_tools": ("abstract algebra", "number theory"),
-    "math_agent.math_tools.complex_analysis.complex_tools": ("complex analysis",),
-    "math_agent.math_tools.ordinary_differential_equations.ode_tools": ("ordinary differential equations",),
-    "math_agent.math_tools.statistical_inference.statistics_tools": ("statistical inference",),
-    "math_agent.math_tools.functional_analysis.functional_tools": ("functional analysis",),
-    "math_agent.math_tools.linear_regression.regression_tools": ("linear regression",),
-    "math_agent.math_tools.advanced_algebra.linear_algebra_tools": ("advanced algebra", "linear algebra"),
-    "math_agent.math_tools.mathematical_analysis.calculus_tools": ("mathematical analysis", "calculus"),
-    "math_agent.math_tools.mathematical_analysis.fourier_tools": ("mathematical analysis", "Fourier analysis"),
-    "math_agent.math_tools.sympy_tools": ("SymPy compatibility",),
-=======
     "math_agent.math_tools.expression_tools": ("通用表达式", "代数"),
     "math_agent.math_tools.trig_exp_log_tools": ("三角指数对数",),
     "math_agent.math_tools.equation_tools": ("方程与代数",),
@@ -121,7 +61,6 @@ MODULE_DOMAINS = {
     "math_agent.math_tools.ode_numeric_tools": ("微分方程", "数值分析"),
     "math_agent.math_tools.advanced_math_tools": ("进阶数学",),
     "math_agent.math_tools.sympy_tools": ("兼容接口",),
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
 }
 
 
@@ -294,207 +233,6 @@ def _signature_schema(func: Callable[..., Any]) -> dict[str, Any]:
     return schema
 
 
-<<<<<<< HEAD
-def function_tool_contract(func: Callable[..., Any]) -> FunctionToolContract:
-    """Parse a function-owned Description/Args/Returns tool contract."""
-
-    sections: dict[str, list[str]] = {"description": [], "args": [], "returns": []}
-    current = "description"
-    for raw_line in (inspect.getdoc(func) or "").splitlines():
-        line = raw_line.strip()
-        lowered = line.lower()
-        if lowered in {"description:", "args:", "parameters:", "returns:"}:
-            current = "args" if lowered in {"args:", "parameters:"} else lowered[:-1]
-            continue
-        if line:
-            sections[current].append(line)
-
-    parameters: dict[str, str] = {}
-    current_name = ""
-    for line in sections["args"]:
-        match = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.+)$", line)
-        if match:
-            current_name = match.group(1)
-            parameters[current_name] = match.group(2).strip()
-        elif current_name:
-            parameters[current_name] = f"{parameters[current_name]} {line}".strip()
-
-    return FunctionToolContract(
-        description=" ".join(sections["description"]).strip(),
-        parameters=parameters,
-        returns=" ".join(sections["returns"]).strip(),
-    )
-
-
-def native_parameter_schema(
-    annotation: Any,
-    default: Any = inspect._empty,
-    *,
-    parameter_name: str = "",
-    function_name: str = "",
-) -> dict[str, Any]:
-    """Convert a Python annotation into a JSON-callable native-tool schema."""
-
-    schema = _schema_for_annotation(annotation, default)
-    _apply_schema_constraints(schema, parameter_name, function_name)
-    return schema
-
-
-def _schema_for_annotation(annotation: Any, default: Any = inspect._empty) -> dict[str, Any]:
-    if annotation is inspect._empty:
-        return _schema_for_default(default)
-    if annotation is Any:
-        return _symbolic_value_schema()
-
-    origin = get_origin(annotation)
-    args = get_args(annotation)
-
-    if origin in {types.UnionType, getattr(types, "UnionType", object)} or (
-        origin is not None and str(origin) == "typing.Union"
-    ):
-        options = [_schema_for_annotation(item) for item in args]
-        return _combine_schemas(options)
-
-    if origin in {collections_abc.Callable, Callable}:
-        return {"type": "string"}
-
-    if origin in {
-        list,
-        tuple,
-        set,
-        frozenset,
-        collections_abc.Sequence,
-        collections_abc.Iterable,
-    }:
-        if origin is tuple and args and args[-1] is not Ellipsis:
-            item_schema = _combine_schemas([_schema_for_annotation(item) for item in args])
-            return {
-                "type": "array",
-                "items": item_schema,
-                "minItems": len(args),
-                "maxItems": len(args),
-            }
-        item_annotation = args[0] if args else Any
-        return {"type": "array", "items": _schema_for_annotation(item_annotation)}
-
-    if origin in {dict, collections_abc.Mapping}:
-        value_annotation = args[1] if len(args) > 1 else Any
-        return {
-            "type": "object",
-            "additionalProperties": _schema_for_annotation(value_annotation),
-        }
-
-    if annotation is bool:
-        return {"type": "boolean"}
-    if annotation is int:
-        return {"type": "integer"}
-    if annotation is float:
-        return {"type": "number"}
-    if annotation is str:
-        return {"type": "string"}
-
-    # Keep unresolved forward annotations JSON-callable without pretending that
-    # symbolic mathematical values must be strings.
-    annotation_text = str(annotation or "").lower()
-    if annotation_text in {"any", "typing.any"}:
-        return _symbolic_value_schema()
-    if annotation_text in {"str", "<class 'str'>"}:
-        return {"type": "string"}
-    if annotation_text in {"bool", "<class 'bool'>"}:
-        return {"type": "boolean"}
-    if annotation_text in {"int", "<class 'int'>"}:
-        return {"type": "integer"}
-    if annotation_text in {"float", "<class 'float'>"}:
-        return {"type": "number"}
-    if " | " in annotation_text:
-        return _combine_schemas(
-            [
-                {"type": "null"} if item.strip() in {"none", "nonetype"} else _schema_for_annotation(item.strip())
-                for item in annotation_text.split(" | ")
-            ]
-        )
-    if "callable" in annotation_text:
-        return {"type": "string"}
-    collection_match = re.fullmatch(
-        r"(?:typing\.)?(?:sequence|iterable|list|set|frozenset)\[(.+)\]",
-        annotation_text,
-    )
-    if collection_match:
-        return {
-            "type": "array",
-            "items": _schema_for_annotation(collection_match.group(1).strip()),
-        }
-    if any(token in annotation_text for token in ("sequence", "iterable", "list[", "tuple[", "set[")):
-        return {"type": "array", "items": _symbolic_value_schema()}
-    mapping_match = re.fullmatch(r"(?:typing\.)?(?:dict|mapping)\[[^,]+,(.+)\]", annotation_text)
-    if mapping_match:
-        return {
-            "type": "object",
-            "additionalProperties": _schema_for_annotation(mapping_match.group(1).strip()),
-        }
-    if any(token in annotation_text for token in ("dict", "mapping")):
-        return {"type": "object", "additionalProperties": _symbolic_value_schema()}
-    return _schema_for_default(default)
-
-
-def _schema_for_default(default: Any) -> dict[str, Any]:
-    if default is inspect._empty or default is None:
-        return {"type": "string"}
-    if isinstance(default, bool):
-        return {"type": "boolean"}
-    if isinstance(default, int):
-        return {"type": "integer"}
-    if isinstance(default, float):
-        return {"type": "number"}
-    if isinstance(default, dict):
-        return {"type": "object", "additionalProperties": _symbolic_value_schema()}
-    if isinstance(default, (list, tuple, set, frozenset)):
-        return {"type": "array", "items": _symbolic_value_schema()}
-    return {"type": "string"}
-
-
-def _symbolic_value_schema() -> dict[str, Any]:
-    return {
-        "anyOf": [
-            {"type": "number"},
-            {"type": "string"},
-        ]
-    }
-
-
-def _combine_schemas(schemas: list[dict[str, Any]]) -> dict[str, Any]:
-    unique: list[dict[str, Any]] = []
-    for schema in schemas:
-        if schema not in unique:
-            unique.append(schema)
-    if not unique:
-        return _symbolic_value_schema()
-    if len(unique) == 1:
-        return unique[0]
-    return {"anyOf": unique}
-
-
-def _apply_schema_constraints(
-    schema: dict[str, Any],
-    parameter_name: str,
-    function_name: str,
-) -> None:
-    if parameter_name in {"tolerance", "h"} and schema.get("type") == "number":
-        schema["exclusiveMinimum"] = 0
-    if parameter_name in {"max_iter", "steps", "digits"} and schema.get("type") == "integer":
-        schema["minimum"] = 1
-    if parameter_name == "direction" and schema.get("type") == "string":
-        schema["enum"] = ["+", "-", "+-"]
-    if parameter_name in {"numbers", "samples"} and schema.get("type") == "array":
-        schema["minItems"] = 1
-    if function_name == "simpson_rule" and parameter_name == "n":
-        schema.update({"minimum": 2, "multipleOf": 2})
-    elif function_name == "trapezoidal_rule" and parameter_name == "n":
-        schema["minimum"] = 1
-
-
-=======
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
 def _annotation_name(annotation: Any) -> str:
     if isinstance(annotation, str):
         return annotation

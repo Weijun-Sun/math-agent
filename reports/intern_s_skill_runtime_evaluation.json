@@ -1,0 +1,46 @@
+{
+  "status": "PASS",
+  "scope": {
+    "official_categories": 18,
+    "runtime_cards_including_specialists": 29,
+    "bilingual_router_cases": 54
+  },
+  "intern_s_contract": {
+    "profile_failures": [],
+    "tool_stage_thinking": false,
+    "deep_reason_stage_thinking": true,
+    "native_tools_fallback": "compact_mathmcp_json",
+    "sampling": {
+      "reasoning_temperature": 0.7,
+      "top_p": 1.0,
+      "top_k": 50,
+      "min_p": 0.0
+    }
+  },
+  "routing": {
+    "correct": 54,
+    "total": 54,
+    "accuracy": 1.0,
+    "errors": []
+  },
+  "prompt_compaction": {
+    "budget_chars": 6500,
+    "mean_full_card_chars": 5545.2,
+    "mean_compact_injection_chars": 2676,
+    "mean_reduction": 0.5174,
+    "max_compact_injection_chars": 4554,
+    "budget_failures": []
+  },
+  "historical_log_audit": {
+    "files": 34,
+    "files_with_protocol_parse_error": 23,
+    "truncated_model_turns": 127,
+    "files_with_rule_wrapper_mentions": 33,
+    "files_with_unknown_prediction": 22,
+    "interpretation": "historical-risk inventory only; the old logs are not re-scored as new model outputs"
+  },
+  "model_answer_ab": {
+    "status": "NOT_MEASURED",
+    "note": "A fixed live Intern-S baseline/Skill A-B run is still required for answer-accuracy claims."
+  }
+}

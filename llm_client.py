@@ -95,14 +95,8 @@ class InternChatClient:
     ) -> ChatCompletion:
         """Send one Intern-compatible chat request and return the SDK response."""
 
-<<<<<<< HEAD
-        Native tools and the optional ``thinking_mode`` switch are sent as
-        top-level fields. They are never embedded in messages or tool calls.
-        """
-=======
         if tools and stream:
             raise ValueError("Intern does not support stream=True when tools are used.")
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
 
         request: dict[str, Any] = {
             "model": model or self.model,
@@ -110,98 +104,6 @@ class InternChatClient:
             "stream": False,
         }
 
-<<<<<<< HEAD
-        self.last_request_summary = request_summary(request)
-        self.request_history.append(dict(self.last_request_summary))
-        request_number = len(self.request_history)
-        started = time.monotonic()
-        self._emit_event(
-            "request_started",
-            {
-                "request_number": request_number,
-                "request_label": str(request_label or ""),
-                **self.last_request_summary,
-            },
-        )
-        for attempt in range(self.max_retries + 1):
-            with self.request_controller.slot():
-                remaining = self._remaining_runtime()
-                cooldown = self.request_controller.wait_for_cooldown()
-                if cooldown:
-                    self._emit_event(
-                        "request_cooldown_wait",
-                        {
-                            "request_number": request_number,
-                            "request_label": str(request_label or ""),
-                            "wait_seconds": round(cooldown, 3),
-                            **self.request_controller.snapshot(),
-                        },
-                    )
-                remaining = self._remaining_runtime()
-                try:
-                    request_client = self.client
-                    with_options = getattr(request_client, "with_options", None)
-                    if callable(with_options):
-                        request_client = with_options(
-                            timeout=(
-                                min(self.timeout, remaining)
-                                if remaining is not None
-                                else self.timeout
-                            ),
-                            max_retries=0,
-                        )
-                    response = request_client.post(
-                        "/chat/completions",
-                        cast_to=ChatCompletion,
-                        body=request,
-                    )
-                    self.request_controller.record_success()
-                    self._emit_event(
-                        "request_finished",
-                        {
-                            "request_number": request_number,
-                            "request_label": str(request_label or ""),
-                            "attempt": attempt + 1,
-                            "elapsed_seconds": round(time.monotonic() - started, 3),
-                            "error_category": "",
-                            **self.request_controller.snapshot(),
-                            "response": _response_summary(response),
-                        },
-                    )
-                    return response
-                except Exception as exc:
-                    category = classify_error(exc)
-                    retryable = (
-                        bool(getattr(exc, "retryable"))
-                        if isinstance(exc, ClassifiedRequestError)
-                        else category in {"rate_limit", "transport_error", "timeout"}
-                    )
-                    backoff = self.request_controller.record_failure(category, attempt)
-                    will_retry = bool(attempt < self.max_retries and retryable)
-                    self._emit_event(
-                        "request_failed",
-                        {
-                            "request_number": request_number,
-                            "request_label": str(request_label or ""),
-                            "attempt": attempt + 1,
-                            "elapsed_seconds": round(time.monotonic() - started, 3),
-                            "error_type": type(exc).__name__,
-                            "error": str(exc),
-                            "error_category": category,
-                            "retryable": will_retry,
-                            "backoff_seconds": round(backoff, 3),
-                            **self.request_controller.snapshot(),
-                        },
-                    )
-                    if not will_retry:
-                        raise ClassifiedRequestError(
-                            category,
-                            str(exc),
-                            retryable=retryable,
-                        ) from exc
-                    if backoff:
-                        time.sleep(backoff)
-=======
         if tools is not None:
             request["tools"] = tools
         if tool_choice is not None:
@@ -222,7 +124,6 @@ class InternChatClient:
             request["max_tokens"] = max_tokens
         if extra_body:
             request["extra_body"] = dict(extra_body)
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
 
         return self.client.chat.completions.create(**request)
 

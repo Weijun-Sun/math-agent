@@ -7,35 +7,6 @@ import re
 from copy import deepcopy
 from typing import Any, Callable
 
-<<<<<<< HEAD
-from math_agent.math_tools.abstract_algebra import number_theory_tools
-from math_agent.math_tools.advanced_algebra import linear_algebra_tools
-from math_agent.math_tools.basic_common import equation_tools, expression_tools, trig_exp_log_tools
-from math_agent.math_tools.complex_analysis import complex_tools
-from math_agent.math_tools.discrete_mathematics import discrete_tools
-from math_agent.math_tools.linear_regression import regression_tools
-from math_agent.math_tools.mathematical_analysis import calculus_tools, fourier_tools
-from math_agent.math_tools.probability_theory import probability_tools
-from math_agent.math_tools.statistical_inference import statistics_tools
-from math_agent.math_tools.tool_catalog import (
-    build_formula_catalog,
-    native_tool_description,
-    native_parameter_schema,
-    parameter_description,
-)
-from math_agent.math_tools.tool_manifests import native_tool_for, validate_registry_bindings
-from math_agent.math_tools.basic_common.runtime import run_with_timeout
-from math_agent.mathmcp.code_agent import (
-    CodeAgentLLM,
-    SOLVE_CODE_AGENT_PARAMETER_DESCRIPTIONS,
-    SOLVE_CODE_AGENT_TOOL_DESCRIPTION,
-)
-from math_agent.mathmcp.helper_llm import (
-    LocalGoalLLM,
-    SOLVE_LOCAL_GOAL_PARAMETER_DESCRIPTIONS,
-    SOLVE_LOCAL_GOAL_TOOL_DESCRIPTION,
-)
-=======
 from math_agent.math_tools import (
     advanced_math_tools,
     calculus_tools,
@@ -53,7 +24,6 @@ from math_agent.rule_tools import rule_solvers
 from math_agent.math_tools.common.runtime import run_with_timeout
 from math_agent.mathmcp.helper_llm import LocalGoalLLM
 from math_agent.verification.discrete import verify_discrete_tool_result
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
 
 
 JsonDict = dict[str, Any]
@@ -98,7 +68,6 @@ class ToolExecutionResult:
     evidence: str = ""
     retryable: bool = False
     error_type: str = ""
-    error_code: str = ""
     message: str = ""
     cached: bool = False
     cache_key: str = ""
@@ -114,7 +83,6 @@ class ToolExecutionResult:
             "evidence": self.evidence,
             "retryable": self.retryable,
             "error_type": self.error_type,
-            "error_code": self.error_code,
             "message": self.message,
             "cached": self.cached,
             "cache_key": self.cache_key,
@@ -236,18 +204,7 @@ class MathToolDispatcher:
             cached=False,
             cache_key=cache_key,
         )
-<<<<<<< HEAD
-        # Do not cache failed model-assisted calls. A planner/helper/code
-        # agent must be able to make a fresh request after a timeout or an
-        # unparsable response; caching that failure would make retry useless.
-        # Model-assisted idempotency is scoped by problem/Step/Attempt in the
-        # harness transaction layer. A dispatcher-global cache could leak a
-        # Helper answer across independent solving contexts.
-        if spec.reliability != "model_assisted":
-            self._result_cache[cache_key] = deepcopy(execution_result)
-=======
         self._result_cache[cache_key] = deepcopy(execution_result)
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
         return execution_result
 
     def manual_for(self, tool_hints: list[str] | None = None, limit: int = 8) -> list[JsonDict]:
@@ -321,24 +278,6 @@ class MathToolDispatcher:
             selected.append(spec)
         return [self._openai_tool(spec) for spec in selected]
 
-    def local_tool_registry(self):
-        """Return the MCP-inspired in-process registry for this dispatcher.
-
-        The existing dispatcher remains the execution implementation used by
-        the solver.  This adapter exposes the same registered callables through
-        the standardized local Definition/Request/Result boundary, so callers
-        do not need to maintain a second tool catalog.
-        """
-
-        from math_agent.tool_protocol.adapters import registry_from_math_dispatcher
-
-        return registry_from_math_dispatcher(self)
-
-    def local_tool_definitions(self) -> list[JsonDict]:
-        """List tool definitions using the local protocol's MCP-shaped form."""
-
-        return self.local_tool_registry().list_tools()
-
     @staticmethod
     def _failure(
         request_id: str,
@@ -359,23 +298,10 @@ class MathToolDispatcher:
             evidence="",
             retryable=retryable,
             error_type=error_type,
-            error_code=MathToolDispatcher._canonical_error_code(error_type),
             message=message,
             cached=False,
             cache_key=cache_key,
         )
-
-    @staticmethod
-    def _canonical_error_code(error_type: str) -> str:
-        return {
-            "tool_not_allowed": "TOOL_NOT_FOUND",
-            "tool_not_active": "TOOL_NOT_ACTIVE",
-            "tool_is_internal": "ACTION_NOT_ALLOWED",
-            "arguments_must_be_object": "INVALID_ARGUMENTS",
-            "arguments_must_be_json_serializable": "INVALID_ARGUMENTS",
-            "invalid_arguments": "INVALID_ARGUMENTS",
-            "tool_failed_or_timed_out": "TOOL_EXECUTION_FAILED",
-        }.get(str(error_type or "").strip().lower(), "TOOL_EXECUTION_FAILED")
 
     def _select_tools(self, hints: list[str], limit: int) -> list[ToolSpec]:
         hint_text = " ".join(hints).lower()
@@ -609,21 +535,9 @@ class MathToolDispatcher:
             ToolSpec("solve_linear_system_matrix", linear_algebra_tools.solve_linear_system_matrix, "Solve Ax=b.", ("matrix", "linear_system", "linear_algebra")),
             ToolSpec("combination_count", discrete_tools.combination_count, "Compute C(n,k).", ("combinatorics", "discrete", "sympy_combinatorics")),
             ToolSpec("permutation_count", discrete_tools.permutation_count, "Compute P(n,k).", ("combinatorics", "discrete")),
-<<<<<<< HEAD
-            ToolSpec(
-                "graph_spanning_tree_count",
-                discrete_tools.graph_spanning_tree_count,
-                "Compute an exact Matrix-Tree report for K_n with deleted edges.",
-                ("graph", "spanning_tree", "matrix_tree", "discrete"),
-            ),
-            ToolSpec("gcd_lcm", number_theory_tools.gcd_lcm, "Compute gcd and lcm.", ("number_theory", "abstract_algebra", "sympy_number_theory")),
-            ToolSpec("modular_inverse", number_theory_tools.modular_inverse, "Compute modular inverse.", ("number_theory", "modular", "sympy_number_theory")),
-            ToolSpec("solve_linear_congruence", number_theory_tools.solve_linear_congruence, "Solve a linear congruence.", ("number_theory", "modular")),
-=======
             ToolSpec("gcd_lcm", discrete_tools.gcd_lcm, "Compute gcd and lcm.", ("number_theory", "discrete", "sympy_number_theory")),
             ToolSpec("modular_inverse", discrete_tools.modular_inverse, "Compute modular inverse.", ("number_theory", "modular", "sympy_number_theory")),
             ToolSpec("solve_linear_congruence", discrete_tools.solve_linear_congruence, "Solve a linear congruence.", ("number_theory", "modular")),
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
             ToolSpec("conditional_probability", probability_tools.conditional_probability, "Compute P(A|B).", ("probability", "probability_statistics")),
             ToolSpec("expectation_discrete", probability_tools.expectation_discrete, "Compute discrete expectation.", ("probability", "expectation")),
             ToolSpec("variance_discrete", probability_tools.variance_discrete, "Compute discrete variance.", ("probability", "variance")),
@@ -656,14 +570,10 @@ class MathToolDispatcher:
             registry["solve_local_goal"] = ToolSpec(
                 name="solve_local_goal",
                 func=helper_llm.solve_local_goal,
-<<<<<<< HEAD
-                description=SOLVE_LOCAL_GOAL_TOOL_DESCRIPTION,
-=======
                 description=(
                     "Solve one bounded, self-contained local mathematical subproblem "
                     "with a helper LLM. Do not pass the full original problem."
                 ),
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
                 tags=("helper_llm", "local_reasoning", "subproblem", "fallback"),
                 domains=("mathematics",),
                 operations=("local_reasoning",),
@@ -671,19 +581,6 @@ class MathToolDispatcher:
                     "local_goal": {
                         "annotation": "str",
                         "required": True,
-<<<<<<< HEAD
-                        "description": SOLVE_LOCAL_GOAL_PARAMETER_DESCRIPTIONS["local_goal"],
-                    },
-                    "context": {
-                        "annotation": "str",
-                        "required": True,
-                        "description": SOLVE_LOCAL_GOAL_PARAMETER_DESCRIPTIONS["context"],
-                    },
-                    "expected_output": {
-                        "annotation": "str",
-                        "required": True,
-                        "description": SOLVE_LOCAL_GOAL_PARAMETER_DESCRIPTIONS["expected_output"],
-=======
                         "description": "A self-contained local mathematical subproblem with all needed expressions and conditions.",
                     },
                     "context": {
@@ -695,7 +592,6 @@ class MathToolDispatcher:
                         "annotation": "str",
                         "default": "local mathematical conclusion",
                         "description": "The desired form of the local conclusion.",
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
                     },
                 },
                 output_type="local_mathematical_result",
@@ -703,44 +599,6 @@ class MathToolDispatcher:
                 timeout_seconds=max(1.0, float(helper_timeout)),
                 cost_level="high",
             )
-<<<<<<< HEAD
-        if code_agent_llm is not None:
-            registry["solve_code_agent"] = ToolSpec(
-                name="solve_code_agent",
-                func=code_agent_llm.solve_code_agent,
-                description=SOLVE_CODE_AGENT_TOOL_DESCRIPTION,
-                tags=("code_agent", "python", "numeric_computation", "fallback"),
-                domains=("mathematics",),
-                operations=("numeric_computation", "finite_enumeration", "exact_count"),
-                input_schema={
-                    "local_goal": {
-                        "annotation": "str",
-                        "required": True,
-                        "description": SOLVE_CODE_AGENT_PARAMETER_DESCRIPTIONS["local_goal"],
-                    },
-                    "context": {
-                        "annotation": "str",
-                        "required": True,
-                        "description": SOLVE_CODE_AGENT_PARAMETER_DESCRIPTIONS["context"],
-                    },
-                    "expected_output": {
-                        "annotation": "str",
-                        "required": True,
-                        "description": SOLVE_CODE_AGENT_PARAMETER_DESCRIPTIONS["expected_output"],
-                    },
-                    "constraints": {
-                        "annotation": "str",
-                        "required": False,
-                        "description": SOLVE_CODE_AGENT_PARAMETER_DESCRIPTIONS["constraints"],
-                    },
-                },
-                output_type="local_numeric_code_result",
-                reliability="model_assisted",
-                timeout_seconds=max(1.0, float(code_agent_timeout)),
-                cost_level="high",
-            )
-=======
->>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
         for name, formula_spec in build_formula_catalog().items():
             if name in registry:
                 current = registry[name]

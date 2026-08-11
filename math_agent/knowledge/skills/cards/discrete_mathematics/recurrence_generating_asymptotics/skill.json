@@ -1,0 +1,82 @@
+{
+  "name": "discrete_recurrence_generating_asymptotics",
+  "version": "1.1.0",
+  "description": "离散数学递推、求和、生成函数和渐近专题：常系数递推、分治递推、系数提取与复杂度紧界。",
+  "subject": "discrete_math",
+  "activation_level": "subfield",
+  "subfields": [
+    "discrete_recurrence_generating_asymptotics"
+  ],
+  "tags": [
+    "recurrence",
+    "generating-function",
+    "sum",
+    "asymptotic",
+    "master-theorem"
+  ],
+  "decision_protocol": [
+    "先固定索引范围、递推阶数和全部初值。",
+    "常系数递推用特征根或生成函数，分治递推核对主定理形式。",
+    "闭式求出后回代初值与至少两个后继项。"
+  ],
+  "topic_router": [
+    {
+      "topic": "recurrence_generating_asymptotics",
+      "signals": "递推、特征根、母函数、渐近、分治",
+      "primary_methods": "characteristic roots; generating functions; recursion tree; tight bounds"
+    }
+  ],
+  "core_invariants": [
+    "重根需要乘相应次数的 n。",
+    "Theta 紧界必须同时有上界和下界。"
+  ],
+  "verification_checks": [
+    "检查初值和后继项。",
+    "比较生成函数展开系数或渐近主导项。"
+  ],
+  "forbidden_steps": [
+    "不要遗漏下标平移产生的初值项。",
+    "不要对非标准递推直接套主定理。"
+  ],
+  "answer_contract": [
+    "给通项或紧界，并列出适用范围和初值。"
+  ],
+  "reference_routes": {
+    "discrete_recurrence_generating_asymptotics": "../references/recurrence_generating_asymptotics.md"
+  },
+  "intern_s_profile": {
+    "model_family": "Intern-S",
+    "mode": "deterministic_first",
+    "prompt_profile": "single_active_topic_v1",
+    "prompt_budget_chars": 6500,
+    "max_active_topics": 1,
+    "stage_order": [
+      "direct_registered_tool_then_proof",
+      "independent_verification",
+      "answer_only_format"
+    ],
+    "tool_protocol": "native_tool_call_or_compact_mathmcp_json",
+    "thinking_policy": {
+      "extract_tool_verify_format": false,
+      "unsupported_proof_or_synthesis": true
+    },
+    "sampling": {
+      "tool_temperature": 0.2,
+      "reasoning_temperature": 0.7,
+      "top_p": 1.0,
+      "top_k": 50,
+      "min_p": 0.0
+    },
+    "recovery": "retain_verified_facts_and_retry_only_current_goal"
+  },
+  "quality_gates": [
+    "routing: exactly one official competition category and one active topic",
+    "theorem: every invoked theorem has its hypotheses checked in this problem",
+    "boundary: parameters, endpoints, degenerate cases, units, and domains are explicit",
+    "adversarial: search a small case, limiting case, or counterexample before accepting",
+    "independent: recompute with a second method, invariant, substitution, or deterministic tool",
+    "construction: verify every requested property rather than only presenting the object",
+    "proof: cover necessity and sufficiency when the statement is biconditional",
+    "output: final answer is directly gradable and contains no UNKNOWN placeholder"
+  ]
+}

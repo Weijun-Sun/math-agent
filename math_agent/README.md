@@ -11,6 +11,7 @@
 - `mathmcp/`：MathMCP 协议、状态、证据、动作、工具执行。
 - `math_tools/`：实际数学计算工具库。
 - `problem_understanding/`：共享题意结构的规范化、校验与确定性补全能力。
+- `rule_tools/`：规则求解器与确定性直解通道。
 - `schemas/`：全项目共享的数据结构。
 - `verification/`：确定性验证器与本地答案检查。
 - `observability/`：已清空的可观测性占位目录，后续可继续移除。
