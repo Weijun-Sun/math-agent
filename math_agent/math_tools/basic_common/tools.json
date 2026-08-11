@@ -1340,45 +1340,6 @@
     {
       "type": "function",
       "function": {
-        "name": "rule_solve_by_priority",
-        "description": "Run deterministic rule solvers in the requested priority order. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A structured rule-result mapping, or None when no deterministic rule applies. Conditions: Required arguments: problem. Input constraints: problem: The complete mathematical problem text passed to the deterministic rule solver..",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "problem": {
-              "type": "string",
-              "description": "The complete mathematical problem text passed to the deterministic rule solver."
-            },
-            "subject": {
-              "type": "string",
-              "description": "The routed subject label attached to a successful result; use a stable category name.",
-              "default": "general"
-            },
-            "rule_priority": {
-              "anyOf": [
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                {
-                  "type": "string"
-                }
-              ],
-              "description": "An optional ordered sequence of rule names to try first; omit it to use the solver default order."
-            }
-          },
-          "required": [
-            "problem"
-          ],
-          "additionalProperties": false
-        }
-      }
-    },
-    {
-      "type": "function",
-      "function": {
         "name": "sign_at_value",
         "description": "Determine whether a one-variable expression is positive, negative, or zero after substituting one value. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: problem, variable, value. Input constraints: problem: One expression containing variable, written in SymPy or supported LaTeX syntax.; variable: The exact symbol name to replace in problem.; value: The numeric or symbolic value substituted for variable; it must make the expression evaluable..",
         "parameters": {
@@ -2519,21 +2480,6 @@
       "returns": {
         "type": "normalized_symbolic_string_or_none",
         "description": "A normalized symbolic result string, or None when the input cannot be parsed or the operation is not applicable."
-      }
-    },
-    "rule_solve_by_priority": {
-      "binding": {
-        "module": "math_agent.math_tools.basic_common.rule_tools",
-        "callable": "rule_solve_by_priority"
-      },
-      "exposure": "reasoning",
-      "conditions": [
-        "Required arguments: problem.",
-        "Input constraints: problem: The complete mathematical problem text passed to the deterministic rule solver.."
-      ],
-      "returns": {
-        "type": "normalized_symbolic_string_or_none",
-        "description": "A structured rule-result mapping, or None when no deterministic rule applies."
       }
     },
     "sign_at_value": {

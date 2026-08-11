@@ -12,7 +12,6 @@ class MathState:
 
     parsed: dict[str, Any] = field(default_factory=dict)
     routes: list[dict[str, Any]] = field(default_factory=list)
-    rules: list[dict[str, Any]] = field(default_factory=list)
     hard_constraints: list[str] = field(default_factory=list)
     active_tools: list[str] = field(default_factory=list)
     capabilities: list[str] = field(default_factory=list)

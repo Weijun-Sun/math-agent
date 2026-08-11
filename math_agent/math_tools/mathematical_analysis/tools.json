@@ -3131,31 +3131,6 @@
     {
       "type": "function",
       "function": {
-        "name": "rule_elementary_calculus",
-        "description": "Solve one directly parseable elementary limit, derivative, or integral problem. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: A structured calculus result, or None when the rule cannot parse the problem. Conditions: Required arguments: problem. Input constraints: problem: The complete calculus problem text containing one unambiguous operation..",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "problem": {
-              "type": "string",
-              "description": "The complete calculus problem text containing one unambiguous operation."
-            },
-            "subject": {
-              "type": "string",
-              "description": "The routed subject label attached to a successful structured result.",
-              "default": "calculus"
-            }
-          },
-          "required": [
-            "problem"
-          ],
-          "additionalProperties": false
-        }
-      }
-    },
-    {
-      "type": "function",
-      "function": {
         "name": "second_derivative_sign_at",
         "description": "Differentiate to obtain second derivative sign at. Trigger when the requested operation matches this function. Do not use it for a different operation or when its stated input conditions fail. Returns: The exact result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable. Conditions: Required arguments: expression. Input constraints: expression: A mathematical expression in SymPy-compatible text syntax, using explicit operators such as ** for powers..",
         "parameters": {
@@ -4843,21 +4818,6 @@
       "returns": {
         "type": "normalized_symbolic_string_or_none",
         "description": "The exact result as a normalized symbolic string, or None when the input cannot be parsed or the operation is not applicable."
-      }
-    },
-    "rule_elementary_calculus": {
-      "binding": {
-        "module": "math_agent.math_tools.mathematical_analysis.rule_tools",
-        "callable": "rule_elementary_calculus"
-      },
-      "exposure": "reasoning",
-      "conditions": [
-        "Required arguments: problem.",
-        "Input constraints: problem: The complete calculus problem text containing one unambiguous operation.."
-      ],
-      "returns": {
-        "type": "normalized_symbolic_string_or_none",
-        "description": "A structured calculus result, or None when the rule cannot parse the problem."
       }
     },
     "second_derivative_sign_at": {

@@ -7,11 +7,7 @@ from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.solve_graph import SolveGraphManager
 
-from math_agent.knowledge.taxonomy import (
-    competition_category_for_subject,
-    normalize_competition_category,
-)
-from math_agent.knowledge.taxonomy import subjects as taxonomy
+from math_agent.knowledge.taxonomy import normalize_competition_category
 from math_agent.schemas import ParsedProblem, RootGoalSpec
 from math_agent.schemas.model_response_adapter import ModelResponse
 
@@ -223,7 +219,6 @@ def _extract_problem(agent: Any, problem: str) -> tuple[ParsedProblem, Dict[str,
 
 
 def _heuristic_extract_problem(problem: str) -> ParsedProblem:
-    subject = taxonomy.classify_subject(problem)
     variables = sorted(set(re.findall(r"\b[a-zA-Z]\b|\\[a-zA-Z]+", problem)))
     conditions: list[str] = []
     for pattern in (
@@ -234,7 +229,7 @@ def _heuristic_extract_problem(problem: str) -> ParsedProblem:
         conditions.extend(match.group(0) for match in re.finditer(pattern, problem))
     target = _heuristic_target(problem)
     return ParsedProblem(
-        problem_type=competition_category_for_subject(subject),
+        problem_type="general",
         subfield_candidates=[],
         variables=variables,
         conditions=list(dict.fromkeys(conditions)),
@@ -476,31 +471,6 @@ def _build_root_goal_spec(
 ) -> RootGoalSpec:
     """Define the unknown answer slot and its predicate, never its value."""
 
-    text = " ".join((str(target or ""), str(problem or ""))).casefold()
-    if any(token in text for token in ("spanning tree", "spanning_tree", "生成树", "鐢熸垚鏍?")):
-        return RootGoalSpec(
-            target_object="G",
-            target_predicate="spanning_tree_count",
-            relation="equals",
-            value="?",
-            answer_type="number",
-            required_obligations=["identify_graph", "establish_spanning_tree_count"],
-        )
-    if (
-        any(token in text for token in ("terminate", "termination", "finite"))
-        and any(token in text for token in ("average", "mean", "expected", "average value"))
-    ):
-        return RootGoalSpec(
-            target_object="ell(C)",
-            target_predicate="coin_process_average",
-            relation="equals",
-            value="?",
-            answer_type="proof_and_expression",
-            required_obligations=[
-                {"id": "termination", "type": "termination", "required": True, "status": "open"},
-                {"id": "average_value", "type": "computation", "required": True, "status": "open"},
-            ],
-        )
     predicate = "prove" if answer_type in PROOF_TASK_TYPES else "value"
     return RootGoalSpec(
         target_object="",

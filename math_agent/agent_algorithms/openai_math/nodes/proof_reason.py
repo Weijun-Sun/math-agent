@@ -21,7 +21,7 @@ from ..state import (
     merge_solve_state,
     parsed_problem_from_graph_state,
     route_from_graph_state,
-    rule_context_from_graph_state,
+    skill_context_from_graph_state,
     refresh_remaining_budget,
     safe_int,
     state_value,
@@ -33,7 +33,7 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
     parsed = parsed_problem_from_graph_state(state)
     route = route_from_graph_state(state)
-    rule_context = rule_context_from_graph_state(state)
+    skill_context = skill_context_from_graph_state(state)
     round_id = safe_int(state_value(state, "round_id", 0), 0)
     active_tools = list(state_value(state, "active_tools", []) or []) or select_active_tools(agent, route, parsed)
     active_tools = _ensure_helper_tool(agent, active_tools)
@@ -83,7 +83,7 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             {**state, "solve_state": solve_state},
             parsed=parsed,
             route=route,
-            rule_context=rule_context,
+            skill_context=skill_context,
             active_tools=active_tools,
         )
     transaction_context = tool_transactions.unconsumed_transaction_context(solve_state)
@@ -114,7 +114,7 @@ def proof_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         solve_state,
         parsed,
         route,
-        rule_context,
+        skill_context,
         active_tools,
         llm_context=llm_context,
         staged_reasoning=staged_reasoning,
@@ -509,7 +509,7 @@ def _build_prompt(
     solve_state: Dict[str, Any],
     parsed: Any,
     route: Any,
-    rule_context: Any,
+    skill_context: Any,
     active_tools: list[str],
     llm_context: Dict[str, Any] | None = None,
     staged_reasoning: bool = False,
@@ -519,7 +519,7 @@ def _build_prompt(
         {**state, "solve_state": solve_state},
         parsed=parsed,
         route=route,
-        rule_context=rule_context,
+        skill_context=skill_context,
         active_tools=active_tools,
     )
     _attach_proof_feedback(

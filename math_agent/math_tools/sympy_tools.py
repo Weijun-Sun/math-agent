@@ -17,7 +17,6 @@ from .mathematical_analysis.calculus_tools import (
     comparison_quotient,
     critical_point_report_2d,
     derivative_sign_at,
-    elementary_calculus,
     equivalent_one_minus_cos,
     equivalent_x_minus_sin,
     exponential_chain_derivative,
@@ -26,7 +25,6 @@ from .mathematical_analysis.calculus_tools import (
     horizontal_asymptote_limit,
     inflection_candidates,
     improper_integral_to_infinity,
-    inverse_integral_derivative,
     iterated_integral,
     first_partial_derivative,
     chain_rule_report,
@@ -70,7 +68,6 @@ from .basic_common.parser import (
     regex_extract_and_sympify,
 )
 from .basic_common.runtime import SYMPY_TIMEOUT, run_with_timeout
-from .basic_common.sympy_backend import combinatorics_counting, number_theory_arithmetic, simple_residue
 from .basic_common.validator import sympy_equivalent
 from .basic_common.equation_tools import (
     complete_square,
@@ -136,7 +133,6 @@ from .basic_common.expression_tools import (
     rational_number,
     root_to_fractional_power,
 )
-from .basic_common.sympy_backend import linear_algebra_symbolic
 from .basic_common.trig_exp_log_tools import (
     cot_to_sin_cos,
     csc_square_identity,
@@ -165,11 +161,6 @@ __all__ = [
     "normalize_result",
     "format_answer",
     "run_with_timeout",
-    "elementary_calculus",
-    "linear_algebra_symbolic",
-    "simple_residue",
-    "number_theory_arithmetic",
-    "inverse_integral_derivative",
     "first_partial_derivative",
     "second_partial_derivative",
     "product_rule_derivative",
@@ -222,7 +213,6 @@ __all__ = [
     "comparison_difference",
     "improper_integral_to_infinity",
     "open_convergence_interval",
-    "combinatorics_counting",
     "sympy_equivalent",
     "solve_equation",
     "solve_equation_expr",

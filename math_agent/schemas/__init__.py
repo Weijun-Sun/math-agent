@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .problem import ParsedProblem, RootGoalSpec
 from .result import FinalResult, StructuredResult
-from .route import MethodRoute, RouteDecision, RuleContext
+from .route import MethodRoute, RouteDecision, SkillContext
 from .state import MathState
 from .verification import VerificationResult
 
@@ -14,7 +14,7 @@ __all__ = [
     "MathState",
     "ParsedProblem",
     "RootGoalSpec",
-    "RuleContext",
+    "SkillContext",
     "RouteDecision",
     "StructuredResult",
     "VerificationResult",

@@ -136,7 +136,7 @@ def build_message_context(
     *,
     parsed: Any,
     route: Any,
-    rule_context: Any,
+    skill_context: Any,
     active_tools: list[str],
     recent_limit: int = 4,
 ) -> dict[str, Any]:
@@ -161,7 +161,6 @@ def build_message_context(
         "subfield": str(getattr(route, "subfield", "") or ""),
         "methods": list(getattr(route, "methods", []) or []),
         "fallback_methods": list(getattr(route, "fallback_methods", []) or []),
-        "rules": list(getattr(route, "rules", []) or []),
         "task_type": str(getattr(route, "task_type", "") or ""),
         "skill_name": str(getattr(route, "skill_name", "") or ""),
         "reference_files": list(getattr(route, "reference_files", []) or []),
@@ -184,11 +183,12 @@ def build_message_context(
     skill_payload = {
         **route_payload,
         "active_tools": list(dict.fromkeys(str(item).strip() for item in active_tools if str(item).strip())),
-        "rule_context": {
-            "applicable_rules": _compact_rules(getattr(rule_context, "applicable_rules", [])),
-            "forbidden_steps": [str(item) for item in getattr(rule_context, "forbidden_steps", []) or []],
+        "skill_context": {
+            "safety_constraints": [
+                str(item) for item in getattr(skill_context, "safety_constraints", []) or []
+            ],
         },
-        "reference_text": str(getattr(rule_context, "reference_text", "") or ""),
+        "reference_text": str(getattr(skill_context, "reference_text", "") or ""),
     }
 
     raw_progress = solve_state.get("solve_progress", []) or []
@@ -517,7 +517,6 @@ def build_executor_context(
         for item in list(solve_state.get("counterexamples", []) or [])
         if isinstance(item, dict)
     ][-4:]
-    method_guidance = _method_guidance_for_step(solve_state, step)
     raw_progress = solve_state.get("solve_progress", [])
     recent_progress = (
         raw_progress[-max(0, int(recent_limit)):]
@@ -557,7 +556,6 @@ def build_executor_context(
             "repair_hint": latest_repair_hint,
             "failed_strategies": latest_failed_strategies,
             "counterexamples": latest_counterexamples,
-            "method_guidance": method_guidance,
         },
         "W_working_memory": {
             "description": (
@@ -784,10 +782,6 @@ def _compact_route_dict(value: Any) -> dict[str, Any]:
         "fallback_methods": [
             _clip(item, 160)
             for item in list(value.get("fallback_methods", []) or [])[:6]
-        ],
-        "rules": [
-            _clip(item, 160)
-            for item in list(value.get("rules", []) or [])[:8]
         ],
         "tools": [
             _clip(item, 160)
@@ -1477,60 +1471,6 @@ def _failure_action(error_type: str, retryable: bool) -> str:
     return "retry_once_or_call_solve_local_goal" if retryable else "call_solve_local_goal"
 
 
-def _method_guidance_for_step(solve_state: dict[str, Any], step: StepState) -> list[str]:
-    """Return narrow, problem-specific guidance without changing the solve graph."""
-
-    parsed = solve_state.get("parsed", {}) if isinstance(solve_state, dict) else {}
-    root_goal_spec = (
-        parsed.get("root_goal_spec", {})
-        if isinstance(parsed, dict)
-        else {}
-    )
-    if is_dataclass(root_goal_spec):
-        root_goal_spec = asdict(root_goal_spec)
-    if not isinstance(root_goal_spec, dict):
-        root_goal_spec = {}
-    predicate = str(root_goal_spec.get("target_predicate") or "").strip()
-    step_text = " ".join(
-        str(item or "")
-        for item in (
-            getattr(step, "goal", ""),
-            getattr(step, "expected_output", ""),
-            getattr(step, "success_criteria", ""),
-            getattr(step, "method_hints", ""),
-        )
-    ).casefold()
-    if predicate != "coin_process_average":
-        return []
-    guidance = [
-        "Do not ask solve_local_goal to prove that an ordinary binary value of the configuration strictly decreases; this route has counterexamples.",
-        "For this coin process, prefer the rank certificate Phi(C)=2*S(C)-m(C)^2, where m(C) is the number of heads and S(C) is the sum of the positions of the heads.",
-        "To prove termination, verify both legal transition cases with k=m(C): if coin k is H then S decreases by k and m decreases by 1; if coin k is T then S increases by k and m increases by 1. In both cases Phi decreases by exactly 1.",
-        "Also prove Phi is a nonnegative integer because for m heads in positions p_1<...<p_m, S>=1+...+m, so Phi>=m>=0, with Phi=0 only at the all-tails state.",
-    ]
-    if "average" in step_text or "compute" in step_text:
-        guidance.append(
-            "For the average step, use ell(C)=Phi(C)=2*S(C)-m(C)^2. Over all configurations, E[S]=n(n+1)/4 and E[m^2]=n(n+1)/4, so E[ell(C)]=n(n+1)/4."
-        )
-    return guidance
-
-
-def _compact_rules(value: Any) -> list[dict[str, Any] | str]:
-    rules = value if isinstance(value, list) else []
-    compact: list[dict[str, Any] | str] = []
-    for rule in rules:
-        if isinstance(rule, dict):
-            compact.append(
-                {
-                    key: rule[key]
-                    for key in ("name", "form", "conditions")
-                    if key in rule
-                }
-            )
-        else:
-            compact.append(str(rule))
-    return compact
-
 
 def _clip(value: Any, limit: int) -> str:
     if value is None:
@@ -1570,7 +1510,6 @@ def _compact_route_history(value: Any) -> list[dict[str, Any]]:
                     "subfield": _clip(route.get("subfield"), 120),
                     "methods": [str(x) for x in (route.get("methods", []) or [])][:4],
                     "fallback_methods": [str(x) for x in (route.get("fallback_methods", []) or [])][:4],
-                    "rules": [str(x) for x in (route.get("rules", []) or [])][:6],
                     "tools": [str(x) for x in (route.get("tools", []) or [])][:8],
                 },
                 **(

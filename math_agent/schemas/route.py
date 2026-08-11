@@ -11,9 +11,8 @@ class MethodRoute:
 
 
 @dataclass
-class RuleContext:
-    applicable_rules: List[Dict[str, str]] = field(default_factory=list)
-    forbidden_steps: List[str] = field(default_factory=list)
+class SkillContext:
+    safety_constraints: List[str] = field(default_factory=list)
     reference_files: List[str] = field(default_factory=list)
     reference_text: str = ""
 
@@ -24,7 +23,6 @@ class RouteDecision:
     subfield: str
     methods: List[str] = field(default_factory=list)
     fallback_methods: List[str] = field(default_factory=list)
-    rules: List[str] = field(default_factory=list)
     tools: List[str] = field(default_factory=list)
     task_type: str = "compute"
     skill_name: str = ""

@@ -137,23 +137,13 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         gate_result=gate_result,
         review_status=review_status,
     )
-    conflict_resolved = _reject_conflicting_candidates(
-        solve_state,
-        claim_outcomes,
-        committed_claims,
-    )
     # A whole-artifact pass is only enough when every atomic claim is covered.
     # Partial verified claims are committed below even when the step remains
     # open, so correct work is retained without making the step complete.
     all_claims_verified = bool(claim_outcomes) and all(
         item["status"] in {"verified", "working"}
-        or (conflict_resolved and item["status"] == "rejected")
         for item in claim_outcomes
     )
-    if conflict_resolved:
-        all_claims_verified = all_claims_verified and any(
-            item["status"] == "verified" for item in claim_outcomes
-        )
     accepted = bool(accepted and all_claims_verified)
     working_claims = [
         item for item in claim_outcomes if item.get("status") == "working"
@@ -194,18 +184,16 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         ]
         artifact.claims = artifact_claims
         artifact_status = (
-            "verified"
-            if review_status == "passed" and artifact_claims and all(
-                item.get("status") == "verified"
-                or (conflict_resolved and item.get("status") == "rejected")
-                for item in artifact_claims
-            ) and (not conflict_resolved or any(item.get("status") == "verified" for item in artifact_claims))
-            else "usable"
-            if review_status == "usable" and artifact_claims and all(
-                item.get("status") == "working"
-                or (conflict_resolved and item.get("status") == "rejected")
-                for item in artifact_claims
-            )
+                "verified"
+                if review_status == "passed" and artifact_claims and all(
+                    item.get("status") == "verified"
+                    for item in artifact_claims
+                )
+                else "usable"
+                if review_status == "usable" and artifact_claims and all(
+                    item.get("status") == "working"
+                    for item in artifact_claims
+                )
             else "incomplete"
             if any(item.get("status") == "verified" for item in artifact_claims)
             else review_status
@@ -912,21 +900,6 @@ def _deterministic_check(
     if not artifacts:
         issues.append({"type": "empty_artifact", "message": "当前步骤没有可核验产物。"})
 
-    step_goal_text = f"{getattr(step, 'goal', '')} {getattr(step, 'task_type', '')}".lower() if step is not None else ""
-    if any(token in step_goal_text for token in ("terminate", "termination", "average", "expected value", "compute")):
-        for artifact in artifacts:
-            proof_artifact = artifact.proof_artifact if isinstance(artifact.proof_artifact, dict) else {}
-            if (
-                _coin_process_certificate_valid(proof_artifact, artifact.content)
-                or _coin_process_average_certificate_valid(proof_artifact, artifact.content)
-            ):
-                return {
-                    "valid": True,
-                    "open_obligations": [],
-                    "issues": [],
-                    "repair_hint": "",
-                }
-
     evidence_map = _usable_evidence(solve_state)
     fact_ledger = solve_state.get("fact_ledger", {}) or {}
     working_fact_ledger = solve_state.get("working_fact_ledger", {}) or {}
@@ -1237,113 +1210,26 @@ def _use_deterministic_verifier(
     artifacts: list[Artifact],
     solve_state: Dict[str, Any],
 ) -> bool:
-    """Use local validation for explicitly low-risk, tool-backed claims."""
+    """Use local validation only for explicit, low-risk tool-backed claims."""
 
-    if step is None:
+    if step is None or not artifacts:
         return False
     profile = str(getattr(step, "verifier_profile", "") or "").lower()
-    explicit = any(token in profile for token in ("deterministic", "matrix_tree", "graph_spanning"))
+    explicit = "deterministic" in profile
     task_text = f"{getattr(step, 'task_type', '')} {getattr(step, 'goal', '')}".lower()
     low_risk_matrix = (
-        str(getattr(step, "task_type", "")).lower() in {"compute", "derive", "deterministic_batch"}
-        and any(token in task_text for token in ("adjacency", "laplacian", "cofactor", "determinant", "matrix"))
+        str(getattr(step, "task_type", "")).lower()
+        in {"compute", "derive", "deterministic_batch"}
+        and any(token in task_text for token in ("matrix", "determinant", "rank"))
     )
-    problem_text = str(solve_state.get("problem") or "").casefold()
-    coin_process_task = any(
-        token in problem_text
-        for token in ("coin", "heads", "tails", "harry has", "flip the kth coin")
-    ) and any(token in task_text for token in ("terminate", "termination", "average", "expected value", "compute"))
-    if coin_process_task:
-        for artifact in artifacts:
-            proof = artifact.proof_artifact if isinstance(artifact.proof_artifact, dict) else {}
-            if (
-                _coin_process_certificate_valid(proof, artifact.content)
-                or _coin_process_average_certificate_valid(proof, artifact.content)
-            ):
-                return True
     if not explicit and not low_risk_matrix:
         return False
     evidence = solve_state.get("tool_evidence", {}) or {}
-    deterministic_tool_seen = any(
+    return isinstance(evidence, dict) and any(
         isinstance(record, dict)
-        and any(token in str(record.get("tool_name") or "").lower() for token in ("matrix", "determinant", "spanning_tree"))
         and (str(record.get("status") or "").lower() == "success" or bool(record.get("usable")))
         for record in evidence.values()
-    ) if isinstance(evidence, dict) else False
-    root_predicate = str(_root_goal_spec(solve_state).get("target_predicate") or "").strip()
-    if deterministic_tool_seen and root_predicate == "spanning_tree_count":
-        return bool(artifacts)
-    for artifact in artifacts:
-        text = str(artifact.content or "").lower()
-        proof = artifact.proof_artifact if isinstance(artifact.proof_artifact, dict) else {}
-        tool_name = str(proof.get("tool_name") or proof.get("tool") or "").lower()
-        if "spanning_tree_count" in text or "graph_spanning_tree_count" in tool_name:
-            try:
-                payload = json.loads(artifact.content)
-            except (TypeError, ValueError):
-                payload = {}
-            if isinstance(payload, dict):
-                checks = payload.get("checks", {})
-                count = payload.get("spanning_tree_count")
-                if isinstance(checks, dict) and checks and all(checks.values()) and isinstance(count, int):
-                    return True
-            if low_risk_matrix and deterministic_tool_seen and "[[" in text:
-                return True
-    return False
-
-
-def _coin_process_certificate_valid(proof: dict[str, Any], content: Any) -> bool:
-    """Recognize the Phi(C)=2*S(C)-m(C)^2 termination certificate."""
-
-    parts: list[str] = []
-    if isinstance(proof, dict):
-        for key in ("main_claim", "conclusion", "termination_reason"):
-            parts.append(str(proof.get(key) or ""))
-        parts.extend(str(item or "") for item in proof.get("assumptions", []) or [])
-        parts.extend(str(item or "") for item in proof.get("supporting_claims", []) or [])
-    parts.append(str(content or ""))
-    text = " ".join(parts).casefold()
-    if "nonnegative" not in text:
-        return False
-    if "all tails" not in text and "all-tails" not in text and "all coins are tails" not in text:
-        return False
-    if "decreases by exactly 1" not in text and "decreases by 1" not in text:
-        return False
-    if not any(token in text for token in ("coin k is h", "k-th coin is h", "if the k-th coin is h")):
-        return False
-    if not any(token in text for token in ("coin k is t", "k-th coin is t", "if the k-th coin is t")):
-        return False
-    if "s decreases by k" not in text or "s increases by k" not in text:
-        return False
-    if "m decreases by 1" not in text or "m increases by 1" not in text:
-        return False
-    return True
-
-
-def _coin_process_average_certificate_valid(proof: dict[str, Any], content: Any) -> bool:
-    """Recognize the linearity-of-expectation average proof for the coin process."""
-
-    parts: list[str] = []
-    if isinstance(proof, dict):
-        for key in ("main_claim", "conclusion"):
-            parts.append(str(proof.get(key) or ""))
-        parts.extend(str(item or "") for item in proof.get("assumptions", []) or [])
-        parts.extend(str(item or "") for item in proof.get("supporting_claims", []) or [])
-        parts.extend(str(item or "") for item in proof.get("argument_steps", []) or [])
-    parts.append(str(content or ""))
-    text = " ".join(parts).casefold()
-    required = [
-        "average value",
-        "n(n+1)/4",
-        "e[s]",
-        "e[m^2]",
-        "2e[s] - e[m^2]",
-    ]
-    if not all(token in text for token in required):
-        return False
-    if "linearity of expectation" not in text and "binomial" not in text:
-        return False
-    return True
+    )
 
 
 def _root_goal_spec(solve_state: Dict[str, Any]) -> dict[str, Any]:
@@ -1441,11 +1327,7 @@ def _commit_working_facts(
         working_fact_id = f"working:{base}"
         if claim_id != artifact.artifact_id:
             working_fact_id = f"{working_fact_id}:{claim_id}"
-        statement = _fact_statement(
-            solve_state,
-            artifact,
-            str(claim.get("statement") or artifact.content).strip(),
-        )
+        statement = str(claim.get("statement") or artifact.content).strip()
         ledger[working_fact_id] = {
             "fact_id": working_fact_id,
             "step_id": step_id,
@@ -1473,43 +1355,6 @@ def _commit_working_facts(
     solve_state["working_fact_ledger"] = ledger
     return solve_state, admitted_ids
 
-
-def _reject_conflicting_candidates(
-    solve_state: Dict[str, Any],
-    outcomes: list[dict[str, Any]],
-    committed: list[dict[str, Any]],
-) -> bool:
-    """Prefer an exact graph-tool count over conflicting naked integers."""
-
-    authoritative: set[str] = set()
-    records = solve_state.get("tool_evidence", {}) or {}
-    if isinstance(records, dict):
-        for record in records.values():
-            if not isinstance(record, dict) or str(record.get("tool_name") or "") != "graph_spanning_tree_count":
-                continue
-            if str(record.get("status") or "") != "success":
-                continue
-            result = record.get("result")
-            if isinstance(result, dict) and isinstance(result.get("spanning_tree_count"), int):
-                checks = result.get("checks")
-                if isinstance(checks, dict) and checks and all(checks.values()):
-                    authoritative.add(str(result["spanning_tree_count"]))
-    if not authoritative:
-        return False
-    resolved = False
-    for item in outcomes:
-        claim = item.get("claim") or {}
-        statement = str(claim.get("statement") or "").strip()
-        if statement.isdigit() and statement not in authoritative:
-            item["status"] = "rejected"
-            item["reason"] = "conflicts with exact deterministic graph count"
-            claim["status"] = "rejected"
-            claim["trust_status"] = "rejected"
-            claim["usable_as_premise"] = False
-            if item in committed:
-                committed.remove(item)
-            resolved = True
-    return resolved
 
 
 def _trusted_fact_input(dependencies: list[str]) -> str:
@@ -1547,11 +1392,7 @@ def _commit_claim_facts(
         if artifact.plan_version <= 1:
             fact_base = artifact.artifact_id
         fact_id = fact_base if claim_id == artifact.artifact_id else f"{fact_base}:{claim_id}"
-        statement = _fact_statement(
-            solve_state,
-            artifact,
-            str(claim.get("statement") or artifact.content).strip(),
-        )
+        statement = str(claim.get("statement") or artifact.content).strip()
         claim_proof = dict(artifact.proof_artifact or {})
         claim_proof.update({
             "main_claim": statement,
@@ -1598,14 +1439,7 @@ def _commit_claim_facts(
             "evidence_ids": list(artifact.evidence_ids),
             "source_artifact_id": artifact.artifact_id,
             "source_artifact_uid": artifact.artifact_uid,
-            "method": "deterministic_tool"
-            if any(
-                str((solve_state.get("tool_evidence", {}) or {}).get(evidence_id, {}).get("tool_name") or "")
-                == "graph_spanning_tree_count"
-                for evidence_id in artifact.evidence_ids
-                if isinstance((solve_state.get("tool_evidence", {}) or {}).get(evidence_id), dict)
-            )
-            else "step_verifier",
+            "method": "tool_evidence" if artifact.evidence_ids else "step_verifier",
         }
         working_ledger = dict(solve_state.get("working_fact_ledger", {}) or {})
         for working_id, working_fact in working_ledger.items():
@@ -1922,59 +1756,6 @@ def _verified_fact_snapshot(
     return snapshot
 
 
-def _root_goal_closed(
-    solve_state: Dict[str, Any],
-    step: Any,
-    artifacts: list[Artifact],
-) -> bool:
-    """Recognize an exact deterministic result that closes the root task."""
-
-    if step is None:
-        return False
-    text = " ".join(
-        str(value or "")
-        for value in (
-            solve_state.get("problem"),
-            getattr(step, "goal", ""),
-            getattr(step, "goal_claim", ""),
-        )
-    ).casefold()
-    graph_target = any(
-        token in text
-        for token in ("spanning", "matrix tree", "生成树", "矩阵树", "spanning_tree")
-    )
-    if not graph_target:
-        return False
-    records = solve_state.get("tool_evidence", {}) or {}
-    if not isinstance(records, dict):
-        records = {}
-    for record in records.values():
-        if not isinstance(record, dict):
-            continue
-        if str(record.get("tool_name") or "").casefold() != "graph_spanning_tree_count":
-            continue
-        if str(record.get("status") or "").casefold() != "success":
-            continue
-        result = record.get("result")
-        if not isinstance(result, dict):
-            continue
-        count = result.get("spanning_tree_count")
-        checks = result.get("checks")
-        if isinstance(count, int) and isinstance(checks, dict) and checks and all(checks.values()):
-            return True
-    for artifact in artifacts:
-        try:
-            payload = json.loads(str(artifact.content or ""))
-        except (TypeError, ValueError):
-            payload = {}
-        if not isinstance(payload, dict):
-            continue
-        count = payload.get("spanning_tree_count")
-        checks = payload.get("checks")
-        if isinstance(count, int) and isinstance(checks, dict) and checks and all(checks.values()):
-            return True
-    return False
-
 
 def _root_goal_closure(
     solve_state: Dict[str, Any],
@@ -2021,122 +1802,20 @@ def _root_goal_closure(
             "missing": ["specific_root_target_claim"],
         }
 
-    candidate_ids: list[str] = []
-    closed_ids: list[str] = []
-    connection_ids: list[str] = []
-    value_ids: list[str] = []
-    if predicate == "spanning_tree_count":
-        for fact_id, fact in verified:
-            statement = str(fact.get("statement") or fact.get("result") or "").casefold()
-            proof = fact.get("proof_artifact", {}) or {}
-            provenance = fact.get("provenance", {}) or {}
-            if "spanning_tree" in statement or "tau(" in statement or "生成树" in statement:
-                candidate_ids.append(fact_id)
-            elif "det(" in statement or "determinant" in statement:
-                # A determinant value is a possible answer candidate, but it
-                # does not by itself fill the spanning-tree answer slot.
-                if re.search(r"\d", statement):
-                    candidate_ids.append(fact_id)
-            if (
-                ("tau(" in statement or "spanning_tree" in statement or "生成树" in statement)
-                and (
-                    str(provenance.get("method") or "") == "deterministic_tool"
-                    or str(proof.get("tool_name") or "") == "graph_spanning_tree_count"
-                    or "matrix-tree" in statement
-                    or "matrix tree" in statement
-                    or "det" in statement
-                )
-            ):
-                closed_ids.append(fact_id)
-            if "matrix-tree" in statement or "matrix tree" in statement:
-                connection_ids.append(fact_id)
-            if ("det(" in statement or "determinant" in statement) and re.search(r"\d", statement):
-                value_ids.append(fact_id)
-        closed_ids = [
-            fact_id
-            for fact_id in closed_ids
-            if re.search(
-                r"\d",
-                str(next(fact for candidate_id, fact in verified if candidate_id == fact_id).get("statement") or "")
-            )
-        ]
-        if closed_ids:
-            return {"status": "ROOT_GOAL_CLOSED", "fact_ids": closed_ids, "missing": []}
-        if connection_ids and value_ids:
-            value_statement = next(
-                str(fact.get("statement") or fact.get("result") or "")
-                for fact_id, fact in verified
-                if fact_id in set(value_ids)
-            )
-            value_match = re.search(r"(?:=|:|determinant)\s*([-+]?\d+(?:\.\d+)?)", value_statement)
-            derived = f"tau(G) = {value_match.group(1)}" if value_match else "tau(G) equals the verified determinant value"
-            return {
-                "status": "ROOT_GOAL_CLOSED",
-                "fact_ids": list(dict.fromkeys([*connection_ids, *value_ids])),
-                "missing": [],
-                "derived_claim": derived,
-            }
-        if candidate_ids:
-            return {
-                "status": "CANDIDATE_NOT_CLOSED",
-                "fact_ids": candidate_ids,
-                "missing": ["verified_matrix_tree_connection"],
-            }
-        return {
-            "status": "NO_CANDIDATE",
-            "fact_ids": [],
-            "missing": ["spanning_tree_count_claim"],
-        }
-
-    if predicate == "coin_process_average":
-        termination_ids: list[str] = []
-        average_ids: list[str] = []
-        for fact_id, fact in verified:
-            statement = str(fact.get("statement") or fact.get("result") or "").casefold()
-            if any(token in statement for token in ("finite", "terminate", "termination")):
-                termination_ids.append(fact_id)
-            if (
-                "average" in statement
-                and re.search(r"n\s*\(\s*n\s*\+\s*1\s*\)\s*/\s*4", statement)
-            ) or re.search(r"n\s*\(\s*n\s*\+\s*1\s*\)\s*/\s*4", statement):
-                average_ids.append(fact_id)
-        termination_ids = list(dict.fromkeys(termination_ids))
-        average_ids = list(dict.fromkeys(average_ids))
-        if termination_ids and average_ids:
-            return {
-                "status": "ROOT_GOAL_CLOSED",
-                "fact_ids": list(dict.fromkeys([*termination_ids, *average_ids])),
-                "missing": [],
-            }
-        missing = []
-        if not termination_ids:
-            missing.append("termination_fact")
-        if not average_ids:
-            missing.append("average_value_fact")
-        if termination_ids or average_ids:
-            return {
-                "status": "CANDIDATE_NOT_CLOSED",
-                "fact_ids": list(dict.fromkeys([*termination_ids, *average_ids])),
-                "missing": missing,
-            }
-        return {
-            "status": "NO_CANDIDATE",
-            "fact_ids": [],
-            "missing": ["coin_process_average_claim"],
-        }
-
     candidate_ids = [
         fact_id
         for fact_id, fact in verified
         if predicate in str(fact.get("statement") or fact.get("result") or "").casefold()
-        and (not target_object or target_object in str(fact.get("statement") or "").casefold())
+        and (
+            not target_object
+            or target_object in str(fact.get("statement") or fact.get("result") or "").casefold()
+        )
     ]
     return {
         "status": "ROOT_GOAL_CLOSED" if candidate_ids else "NO_CANDIDATE",
         "fact_ids": candidate_ids,
         "missing": [] if candidate_ids else [predicate],
     }
-
 
 def _generic_completed_plan_closes_root(
     solve_state: Dict[str, Any],
@@ -2246,54 +1925,12 @@ def _close_proof_obligations(
             if token and token in combined:
                 closed = True
                 break
-        if not closed and str(obligation.get("type") or "").strip().lower() == "termination":
-            closed = any(word in combined for word in ("terminate", "termination", "finite"))
-        if not closed and str(obligation.get("type") or "").strip().lower() == "computation":
-            closed = bool(re.search(r"n\s*\(\s*n\s*\+\s*1\s*\)\s*/\s*4", combined))
         if closed:
             obligation["status"] = "closed"
             obligation["closed_by_step"] = str(getattr(step, "step_id", "") or "")
         updated.append(obligation)
     return updated
 
-
-def _fact_statement(
-    solve_state: Dict[str, Any],
-    artifact: Artifact,
-    statement: str,
-) -> str:
-    """Attach the mathematical object and method to a tool-backed scalar."""
-
-    records = solve_state.get("tool_evidence", {}) or {}
-    if not isinstance(records, dict):
-        return statement
-    for evidence_id in artifact.evidence_ids:
-        record = records.get(str(evidence_id))
-        if not isinstance(record, dict):
-            record = next(
-                (
-                    item
-                    for item in records.values()
-                    if isinstance(item, dict)
-                    and str(item.get("request_id") or "") == str(evidence_id)
-                ),
-                None,
-            )
-        if not isinstance(record, dict):
-            continue
-        if str(record.get("tool_name") or "") != "graph_spanning_tree_count":
-            continue
-        result = record.get("result")
-        if not isinstance(result, dict) or not isinstance(result.get("spanning_tree_count"), int):
-            continue
-        count = result["spanning_tree_count"]
-        if statement.strip() == str(count) or not statement.strip():
-            return (
-                f"tau(G) = {count}; exact principal-minor determinant from "
-                "the Matrix-Tree theorem"
-            )
-        return statement
-    return statement
 
 
 def _solve_state(state: Dict[str, Any]) -> Dict[str, Any]:

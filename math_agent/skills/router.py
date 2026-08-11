@@ -75,30 +75,21 @@ def route_skill(
     loaded later by load_skill_context after this decision is committed.
     """
 
-    from math_agent.knowledge.taxonomy import (
-        classify_subject,
-        competition_category_for_subject,
-    )
+    from math_agent.knowledge.taxonomy import route_subject_for_category
 
     text = _routing_text(problem, parsed)
     subject = str(subject_hint or "").strip().lower()
-    if not subject or subject == "general":
-        subject = classify_subject(text)
-    subfield = str(subfield_hint or "").strip().lower() or "general"
     category = str(category_hint or "").strip()
-    if not category and subject and subject != "general":
-        category = competition_category_for_subject(subject)
+    if (not subject or subject == "general") and category:
+        subject = route_subject_for_category(category)
+    subfield = str(subfield_hint or "").strip().lower() or "general"
 
     retrieval_limit = max(1, int(retrieval_top_k or top_k or 10))
     selection_limit = max(1, int(selection_top_k or 1))
-    ranked_categories = _rank_candidates(
-        discover_skills(),
-        text,
-        subject=subject,
-        subfield=subfield,
-        category=category,
+    category_candidates = _category_candidates(
+        discover_skills(), subject=subject, category=category
     )
-    if not ranked_categories:
+    if not category_candidates:
         return SkillRouteDecision(
             skill_name="advanced-mathematics-topics",
             candidates=["advanced-mathematics-topics"],
@@ -113,7 +104,10 @@ def route_skill(
             routing_trace=[],
         )
 
-    retrieved_categories = ranked_categories[:retrieval_limit]
+    # There are only a small number of top-level mathematics Skills. Passing
+    # all of them to the semantic router avoids a hidden keyword pre-filter
+    # that could discard the correct category before the model sees it.
+    retrieved_categories = category_candidates
     category_names = [item["name"] for item in retrieved_categories]
     chosen_category, category_method, category_reason, category_confidence = _choose_category(
         router_llm,
@@ -124,12 +118,9 @@ def route_skill(
         temperature=temperature,
     )
 
-    ranked_topics = _rank_topic_candidates(
-        discover_skill_children(chosen_category["name"]),
-        text,
-        subfield=subfield,
+    retrieved_topics = _topic_candidates(
+        discover_skill_children(chosen_category["name"]), subfield=subfield
     )
-    retrieved_topics = ranked_topics[:retrieval_limit]
     topic_names = [item["name"] for item in retrieved_topics]
     chosen_topic, topic_method, topic_reason = _choose_topic(
         router_llm,
@@ -141,14 +132,11 @@ def route_skill(
         temperature=temperature,
     )
 
-    ranked_derived = _rank_derived_candidates(
+    retrieved_derived = _derived_candidates(
         discover_derived_skills(chosen_category["name"]),
-        text,
         category=chosen_category["name"],
         subject=subject,
-        subfield=subfield,
     )
-    retrieved_derived = ranked_derived[:retrieval_limit]
     derived_names = [item["name"] for item in retrieved_derived]
     chosen_derived, derived_method, derived_reason = _choose_derived(
         router_llm,
@@ -171,11 +159,8 @@ def route_skill(
         f"category: {category_reason}; topic: {topic_reason}; "
         f"method: {derived_reason}"
     )
-    references: list[str] = []
-    if chosen_category["name"] == "discrete-mathematics":
-        from math_agent.skills.discrete_math_runtime import classify as classify_discrete
-
-        references = list(classify_discrete(text).reference_files)
+    chosen_subject = str(chosen_category.get("subject") or "general")
+    chosen_subfield = str(chosen_topic["name"] if chosen_topic else subfield)
 
     return SkillRouteDecision(
         skill_name=chosen_category["name"],
@@ -183,9 +168,9 @@ def route_skill(
         confidence=float(category_confidence),
         method=method,
         reason=reason,
-        subject=subject or str(chosen_category.get("subject") or "general"),
-        subfield=subfield or "general",
-        reference_files=references,
+        subject=chosen_subject if chosen_subject != "general" else subject or "general",
+        subfield=chosen_subfield or "general",
+        reference_files=[],
         topic_name=str(chosen_topic["name"] if chosen_topic else ""),
         topic_candidates=topic_names,
         retrieval_candidates=category_names,
@@ -235,7 +220,6 @@ def apply_skill_route(route: RouteDecision, decision: SkillRouteDecision) -> Rou
         subfield=subfield or "general",
         methods=list(route.methods),
         fallback_methods=list(route.fallback_methods),
-        rules=list(route.rules),
         tools=list(route.tools),
         task_type=route.task_type,
         skill_name=decision.skill_name,
@@ -244,7 +228,7 @@ def apply_skill_route(route: RouteDecision, decision: SkillRouteDecision) -> Rou
         skill_confidence=decision.confidence,
         secondary_domains=list(route.secondary_domains),
         skill_review_required=route.skill_review_required
-        or decision.method in {"llm_semantic", "deterministic_fallback"},
+        or decision.method in {"semantic_fallback", "semantic_unavailable"},
         skill_candidates=list(decision.candidates),
         skill_routing_method=decision.method,
         skill_routing_reason=decision.reason,
@@ -268,6 +252,10 @@ def _choose_category(
     max_tokens: int,
     temperature: float,
 ) -> tuple[dict[str, Any], str, str, float]:
+    explicit = next((item for item in candidates if item.get("explicit")), None)
+    if explicit is not None:
+        return explicit, "explicit_metadata", "an explicit category or subject ID selected the Skill", 1.0
+
     selected = None
     if use_llm and router_llm is not None:
         selected = _llm_select(
@@ -291,14 +279,17 @@ def _choose_category(
                 selected["reason"] or "semantic reranking selected the category",
                 selected["confidence"],
             )
-    chosen = candidates[0]
-    method = "deterministic" if not use_llm or router_llm is None else "deterministic_fallback"
-    reason = (
-        "metadata retrieval selected the highest-scoring category"
-        if method == "deterministic"
-        else "LLM returned an invalid category ID; metadata retrieval selected the category"
+    chosen = next(
+        (item for item in candidates if item["name"] == "advanced-mathematics-topics"),
+        candidates[0],
     )
-    return chosen, method, reason, _confidence_from_score(chosen.get("score"))
+    method = "semantic_unavailable" if not use_llm or router_llm is None else "semantic_fallback"
+    reason = (
+        "semantic routing was unavailable; selected the conservative general mathematics Skill"
+        if method == "semantic_unavailable"
+        else "the semantic router returned no valid category ID; selected the conservative general mathematics Skill"
+    )
+    return chosen, method, reason, 0.1
 
 
 def _choose_topic(
@@ -313,6 +304,9 @@ def _choose_topic(
 ) -> tuple[dict[str, Any] | None, str, str]:
     if not candidates:
         return None, "none", "the selected category has no topic metadata"
+    explicit = next((item for item in candidates if item.get("explicit")), None)
+    if explicit is not None:
+        return explicit, "explicit_metadata", "an explicit subfield ID selected the topic"
     selected = None
     if use_llm and router_llm is not None:
         selected = _llm_select(
@@ -331,13 +325,13 @@ def _choose_topic(
         )
         if chosen is not None:
             return chosen, "llm_semantic", selected["reason"] or "semantic reranking selected the topic"
-    method = "deterministic" if not use_llm or router_llm is None else "deterministic_fallback"
+    method = "semantic_unavailable" if not use_llm or router_llm is None else "semantic_fallback"
     reason = (
-        "metadata retrieval selected the highest-scoring topic"
-        if method == "deterministic"
-        else "LLM returned an invalid topic ID; metadata retrieval selected the topic"
+        "semantic topic routing was unavailable; no topic was guessed"
+        if method == "semantic_unavailable"
+        else "the semantic router returned no valid topic ID; no topic was guessed"
     )
-    return candidates[0], method, reason
+    return None, method, reason
 
 
 def _choose_derived(
@@ -370,87 +364,53 @@ def _choose_derived(
         )
         if chosen is not None:
             return chosen, "llm_semantic", selected["reason"] or "semantic reranking selected the method Skill"
-    method = "deterministic" if not use_llm or router_llm is None else "deterministic_fallback"
+    method = "semantic_unavailable" if not use_llm or router_llm is None else "semantic_fallback"
     reason = (
-        "metadata retrieval selected the highest-scoring method Skill"
-        if method == "deterministic"
-        else "LLM returned an invalid method Skill ID; metadata retrieval selected the method Skill"
+        "semantic method routing was unavailable; no method Skill was guessed"
+        if method == "semantic_unavailable"
+        else "the semantic router returned no valid method Skill ID; no method Skill was guessed"
     )
-    return candidates[0], method, reason
+    return None, method, reason
 
 
-def _rank_candidates(
+def _category_candidates(
     descriptors: Iterable[SkillDescriptor],
-    text: str,
     *,
     subject: str,
-    subfield: str,
     category: str,
 ) -> list[dict[str, Any]]:
     requested = _safe_resolve_skill(category=category, subject=subject)
-    text_tokens = _tokens(text)
-    ranked: list[dict[str, Any]] = []
+    candidates: list[dict[str, Any]] = []
     for descriptor in descriptors:
         card = dict((descriptor.metadata or {}).get("card") or {}) or _read_card(descriptor)
-        metadata_tokens = _tokens(
-            " ".join(
-                [
-                    descriptor.name,
-                    descriptor.description,
-                    descriptor.when_to_use,
-                    descriptor.when_not_to_use,
-                    str(card.get("subject") or ""),
-                    str(card.get("competition_categories") or ""),
-                    str(card.get("subfields") or ""),
-                    str(card.get("tags") or ""),
-                ]
-            )
-        )
-        score = sum(1 for token in text_tokens if token in metadata_tokens)
-        if requested and descriptor.name == requested:
-            score += 100
-        if subject and subject != "general" and _subject_matches(descriptor, card, subject):
-            score += 45
-        if subfield and subfield != "general" and subfield in metadata_tokens:
-            score += 20
-        if descriptor.name == "advanced-mathematics-topics":
-            score += 1
-        ranked.append(
+        candidates.append(
             {
                 "name": descriptor.name,
                 "description": descriptor.description,
                 "when_to_use": descriptor.when_to_use,
                 "when_not_to_use": descriptor.when_not_to_use,
-                "subject": str(card.get("subject") or "general"),
+                "subject": str(card.get("subject") or _subject_for_skill(descriptor.name)),
                 "subfields": list(card.get("subfields") or [])[:12],
                 "tags": list(card.get("tags") or [])[:12],
-                "score": score,
+                "explicit": bool(requested and descriptor.name == requested),
             }
         )
-    return sorted(ranked, key=lambda item: (-int(item["score"]), item["name"]))
+    return sorted(candidates, key=lambda item: str(item["name"]))
 
 
-def _rank_topic_candidates(
+def _topic_candidates(
     descriptors: Iterable[SkillDescriptor],
-    text: str,
     *,
     subfield: str,
 ) -> list[dict[str, Any]]:
-    text_tokens = _tokens(text)
     requested = str(subfield or "").lower().replace("-", "_")
-    ranked: list[dict[str, Any]] = []
+    candidates: list[dict[str, Any]] = []
     for descriptor in descriptors:
         metadata = descriptor.metadata or {}
         signals = str(metadata.get("signals") or "")
         methods = str(metadata.get("primary_methods") or "")
         topic = str(metadata.get("topic") or descriptor.name)
-        tokens = _tokens(" ".join([topic, signals, methods, descriptor.when_to_use]))
-        score = sum(1 for token in text_tokens if token in tokens)
-        if requested and requested not in {"general", "unknown"} and (
-            requested == topic.lower().replace("-", "_") or requested in tokens
-        ):
-            score += 30
-        ranked.append(
+        candidates.append(
             {
                 "name": descriptor.name,
                 "description": descriptor.description,
@@ -459,27 +419,26 @@ def _rank_topic_candidates(
                 "signals": signals,
                 "primary_methods": methods,
                 "required_conditions": str(metadata.get("required_conditions") or ""),
-                "score": score,
+                "explicit": bool(
+                    requested not in {"", "general", "unknown"}
+                    and requested == topic.lower().replace("-", "_")
+                ),
             }
         )
-    return sorted(ranked, key=lambda item: (-int(item["score"]), item["name"]))
+    return sorted(candidates, key=lambda item: str(item["name"]))
 
 
-def _rank_derived_candidates(
+def _derived_candidates(
     descriptors: Iterable[SkillDescriptor],
-    text: str,
     *,
     category: str,
     subject: str,
-    subfield: str,
 ) -> list[dict[str, Any]]:
-    """Retrieve method Skills by compact metadata, constrained by category affinity."""
+    """Return method Skills whose declared affinity includes the chosen category."""
 
-    text_tokens = _tokens(text)
     category_key = str(category or "").strip().lower().replace("_", "-")
     subject_key = str(subject or "").strip().lower().replace("_", "-")
-    subfield_key = str(subfield or "").strip().lower().replace("_", "-")
-    ranked: list[dict[str, Any]] = []
+    candidates: list[dict[str, Any]] = []
     for descriptor in descriptors:
         tree = dict((descriptor.metadata or {}).get("tree") or {})
         affinities = {
@@ -494,18 +453,7 @@ def _rank_derived_candidates(
         methods = _metadata_text(tree.get("core_methods"))
         selection = _metadata_text(tree.get("method_selection_rules"))
         negatives = _metadata_text(tree.get("confusable_with"))
-        metadata_text = " ".join(
-            [descriptor.name, descriptor.description, descriptor.when_to_use,
-             descriptor.when_not_to_use, signals, methods, selection, negatives,
-             " ".join(affinities)]
-        )
-        score = sum(1 for token in text_tokens if token in _tokens(metadata_text))
-        if affinity_match:
-            score += 35
-        if subfield_key and subfield_key not in {"general", "unknown"}:
-            if subfield_key in _tokens(metadata_text):
-                score += 12
-        ranked.append(
+        candidates.append(
             {
                 "name": descriptor.name,
                 "description": descriptor.description,
@@ -519,10 +467,9 @@ def _rank_derived_candidates(
                 "code_opportunities": _metadata_text(tree.get("code_opportunities")),
                 "verification_methods": _metadata_text(tree.get("verification_methods")),
                 "failure_patterns": _metadata_text(tree.get("failure_patterns")),
-                "score": score,
             }
         )
-    return sorted(ranked, key=lambda item: (-int(item["score"]), item["name"]))
+    return sorted(candidates, key=lambda item: str(item["name"]))
 
 
 def _metadata_text(value: Any) -> str:
@@ -597,11 +544,6 @@ def _llm_select(
         return None
 
 
-def _confidence_from_score(score: Any) -> float:
-    value = int(score or 0)
-    return 0.9 if value >= 100 else 0.75 if value >= 25 else 0.35
-
-
 def _routing_text(problem: str, parsed: ParsedProblem | None) -> str:
     values = [problem]
     if parsed is not None:
@@ -619,21 +561,22 @@ def _routing_text(problem: str, parsed: ParsedProblem | None) -> str:
     return "\n".join(str(value).strip() for value in values if str(value).strip())
 
 
-def _tokens(value: Any) -> set[str]:
-    return set(re.findall(r"[a-z][a-z0-9]+", str(value or "").lower()))
+def _subject_for_skill(skill_name: str) -> str:
+    """Map canonical Skill IDs to stable internal subject IDs.
 
+    This is an exact identifier mapping, not a classifier over problem text.
+    """
 
-def _subject_matches(descriptor: SkillDescriptor, card: dict[str, Any], subject: str) -> bool:
-    subject = str(subject or "").lower().replace("_", "-")
-    values = {
-        descriptor.name.lower(),
-        str(card.get("subject") or "").lower().replace("_", "-"),
-        *[
-            str(item).lower().replace("_", "-")
-            for item in card.get("subject_aliases", []) or []
-        ],
-    }
-    return subject in values or subject in descriptor.name.lower()
+    return {
+        "advanced-algebra": "linear_algebra",
+        "advanced-mathematics-topics": "general",
+        "mathematical-analysis": "calculus",
+        "measure-integration": "real_analysis",
+        "probability-theory": "probability_statistics",
+        "statistical-inference": "probability_statistics",
+        "linear-regression": "probability_statistics",
+        "stochastic-processes": "probability_statistics",
+    }.get(skill_name, skill_name.replace("-", "_"))
 
 
 def _safe_resolve_skill(*, category: str, subject: str) -> str:

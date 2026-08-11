@@ -8,7 +8,6 @@ import sympy
 
 from ..basic_common.expression_tools import parse_expression
 from ..basic_common.formatter import format_answer
-from ..basic_common.sympy_backend import elementary_calculus, inverse_integral_derivative
 
 
 def limit_expr(expression: Any, variable: str = "x", point: Any = 0, direction: str = "+-") -> str | None:
@@ -1611,8 +1610,6 @@ def fourier_series(expression: Any, variable: str = "x", interval: tuple[Any, An
 
 
 __all__ = [
-    "elementary_calculus",
-    "inverse_integral_derivative",
     "limit_expr",
     "left_limit",
     "right_limit",
