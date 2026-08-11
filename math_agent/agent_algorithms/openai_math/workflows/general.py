@@ -42,7 +42,7 @@ def build_general_workflow(agent: Any):
 
     graph = StateGraph(OpenAIMathGraphState)
     graph.add_node("route", _logged_node(agent, "route", node_route.build_route_node))
-    graph.add_node("context", _logged_node(agent, "context", node_context.build_rule_context_node))
+    graph.add_node("context", _logged_node(agent, "context", node_context.build_skill_context_node))
     graph.add_node("plan", _logged_node(agent, "plan", node_plan.plan_node))
     graph.add_node("select_step", _logged_node(agent, "select_step", node_select_step.select_step_node))
     graph.add_node("reason", _logged_node(agent, "reason", node_reason.reason_node))

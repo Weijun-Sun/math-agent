@@ -8,7 +8,7 @@ from typing import Annotated, Any, Dict, Iterable, TypedDict
 from math_agent.agent_algorithms.openai_math.constants import CONCLUSION_TYPES_REQUIRING_EVIDENCE
 from math_agent.agent_algorithms.openai_math.knowledge_state import empty_solution_graph
 from math_agent.mathmcp import protocol as mathmcp_protocol
-from math_agent.schemas import MathState, ParsedProblem, RootGoalSpec, RouteDecision, RuleContext
+from math_agent.schemas import MathState, ParsedProblem, RootGoalSpec, RouteDecision, SkillContext
 from math_agent.agent_algorithms.openai_math.planning.models import empty_plan_state
 from math_agent.agent_algorithms.openai_math.runtime.reducers import reduce_solve_state
 
@@ -333,7 +333,6 @@ def _compact_trace_content(event_type: str, content: Dict[str, Any]) -> Dict[str
             "subfield",
             "methods",
             "fallback_methods",
-            "rules",
             "tools",
             "task_type",
             "skill_name",
@@ -354,7 +353,7 @@ def _compact_trace_content(event_type: str, content: Dict[str, Any]) -> Dict[str
             "derived_routing_method",
             "derived_routing_reason",
         ),
-        "context_assembled": ("applicable_rules", "forbidden_step_count"),
+        "context_assembled": ("safety_constraint_count", "reference_files"),
         "action_proposed": ("round", "action", "tool_call_count", "conclusion_count", "error_code"),
         "action_rejected": ("round", "action", "tool_call_count", "error_code"),
         "answer_formatted": ("round", "success", "part_count", "answer", "parse_error"),
@@ -835,7 +834,6 @@ def route_from_dict(data: Dict[str, Any]) -> RouteDecision:
         subfield=str(data.get("subfield", "general")),
         methods=string_list(data.get("methods")),
         fallback_methods=string_list(data.get("fallback_methods")),
-        rules=string_list(data.get("rules")),
         tools=string_list(data.get("tools")),
         task_type=str(data.get("task_type", "compute")),
         skill_name=str(data.get("skill_name", "")),
@@ -891,13 +889,12 @@ def parsed_problem_from_graph_state(state: OpenAIMathGraphState) -> ParsedProble
     )
 
 
-def rule_context_from_graph_state(state: OpenAIMathGraphState) -> RuleContext:
-    data = state_value(state, "rule_context", {}) or {}
+def skill_context_from_graph_state(state: OpenAIMathGraphState) -> SkillContext:
+    data = state_value(state, "skill_context", {}) or {}
     if not isinstance(data, dict):
         data = {}
-    return RuleContext(
-        applicable_rules=list(data.get("applicable_rules", [])),
-        forbidden_steps=list(data.get("forbidden_steps", [])),
+    return SkillContext(
+        safety_constraints=string_list(data.get("safety_constraints")),
         reference_files=string_list(data.get("reference_files")),
         reference_text=str(data.get("reference_text", "")),
     )
@@ -922,7 +919,6 @@ def math_state_from_graph_state(state: OpenAIMathGraphState) -> MathState:
     return MathState(
         parsed=dict(state_value(state, "parsed", {}) or {}),
         routes=list(state_value(state, "routes", []) or []),
-        rules=list(state_value(state, "rules", []) or []),
         hard_constraints=list(state_value(state, "hard_constraints", []) or []),
         active_tools=list(state_value(state, "active_tools", []) or []),
         capabilities=list(state_value(state, "capabilities", []) or []),
@@ -964,7 +960,7 @@ def state_summary(state: MathState | None) -> Dict[str, Any]:
         "latest_subject": state.routes[-1].get("subject", "general") if state.routes else "general",
         "latest_subfield": state.routes[-1].get("subfield", "general") if state.routes else "general",
         "route_count": len(state.routes),
-        "rule_context_count": len(state.rules),
+        "skill_context_loaded": bool(state.solve_state.get("skill_context")),
         "attempt_count": len(state.attempts),
         "candidate_pool_count": len(state.candidate_pool),
         "error_count": len(state.errors),
@@ -1009,7 +1005,7 @@ __all__ = [
     "route_from_dict",
     "route_from_graph_state",
     "render_trace",
-    "rule_context_from_graph_state",
+    "skill_context_from_graph_state",
     "safe_int",
     "state_summary",
     "state_scope",

@@ -53,8 +53,7 @@ class AgentConfig:
     # Early-stage ablation: use a fixed model-assisted capability set instead
     # of spending a model-independent stage on domain/tool routing.
     enable_routing: bool = False
-    # Skill routing is independent from tool and workflow routing. It uses
-    # deterministic metadata first and asks a narrow LLM only on ambiguity.
+    # Skill routing selects from compact Skill metadata through a narrow LLM.
     enable_skill_routing: bool = True
     skill_router_use_llm: bool = True
     skill_router_max_tokens: int = 512
@@ -68,7 +67,6 @@ class AgentConfig:
     code_agent_timeout: float = 30.0
     extractor_max_tokens: int = EXTRACTOR_MAX_TOKENS
     extractor_max_attempts: int = 2
-    enable_rules: bool = True
     enable_dynamic_tools: bool = True
     # Keep deterministic mathematical tools disabled for the current ablation
     # stage. Re-enable explicitly when comparing tool-augmented runs.

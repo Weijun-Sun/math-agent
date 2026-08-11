@@ -257,31 +257,6 @@
           "additionalProperties": false
         }
       }
-    },
-    {
-      "type": "function",
-      "function": {
-        "name": "rule_simple_residue",
-        "description": "Use this tool whenever a short raw problem statement explicitly asks for one residue and contains one parseable function and target pole. The function may be written as LaTeX or as a plain SymPy-style expression such as f(z)=1/((z-2)*(z-3)^2). Do not manually extract the expression, solve the residue, or pass a multi-part complex-analysis problem. Treat a returned final_answer as authoritative for the parsed residue request; a missing result means the text was not safely recognized. Returns: A StructuredResult-compatible object containing final_answer and rule metadata, or None when the supported residue pattern cannot be parsed. Conditions: problem must contain exactly one supported residue request with an explicit function and target pole. subject should normally remain complex_analysis.",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "problem": {
-              "type": "string",
-              "description": "The complete single-residue problem text containing one explicit LaTeX or plain SymPy-style function formula and the target pole; do not pass unrelated context or multiple tasks."
-            },
-            "subject": {
-              "type": "string",
-              "description": "The routing label stored in a successful structured result; normally keep the default \"complex_analysis\".",
-              "default": "complex_analysis"
-            }
-          },
-          "required": [
-            "problem"
-          ],
-          "additionalProperties": false
-        }
-      }
     }
   ],
   "contracts": {
@@ -370,21 +345,6 @@
       "returns": {
         "type": "json_serializable",
         "description": "The exact residue as a normalized symbolic string, or None when the expression, pole, or variable cannot be processed."
-      }
-    },
-    "rule_simple_residue": {
-      "binding": {
-        "module": "math_agent.math_tools.complex_analysis.rule_tools",
-        "callable": "rule_simple_residue"
-      },
-      "exposure": "reasoning",
-      "conditions": [
-        "one parseable function and target pole.",
-        "subject should normally remain complex_analysis."
-      ],
-      "returns": {
-        "type": "json_serializable",
-        "description": "A StructuredResult-compatible object containing final_answer and rule metadata, or None when the supported residue pattern cannot be parsed."
       }
     }
   }

@@ -42,21 +42,27 @@
             },
             "removed_edge": {
               "type": "array",
-              "items": {"type": "integer"},
+              "items": {
+                "type": "integer"
+              },
               "description": "Optional single 1-based edge [u, v] to delete."
             },
             "removed_edges": {
               "type": "array",
               "items": {
                 "type": "array",
-                "items": {"type": "integer"},
+                "items": {
+                  "type": "integer"
+                },
                 "minItems": 2,
                 "maxItems": 2
               },
               "description": "Optional list of 1-based edges [[u, v], ...] to delete."
             }
           },
-          "required": ["vertex_count"],
+          "required": [
+            "vertex_count"
+          ],
           "additionalProperties": false
         }
       }
@@ -447,31 +453,6 @@
     {
       "type": "function",
       "function": {
-        "name": "rule_combinatorics_counting",
-        "description": "Use only when one short problem is directly parseable by the registered combinatorics counting rules. It may cover finite counting, simple probability, or expectation. Do not pass a multi-part problem, proof request, ambiguous wording, or a problem requiring an unsupported theorem. Returns: A structured result object with the rule solver's parsed answer and metadata, or null when no supported pattern is recognized. Domain: discrete mathematics. Conditions: problem must contain one explicit finite model and one supported target; subject is only a routing label.",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "problem": {
-              "type": "string",
-              "description": "One short, self-contained discrete problem with one explicit finite counting, simple probability, or expectation target. Do not pass multi-part or unsupported problems."
-            },
-            "subject": {
-              "type": "string",
-              "description": "Optional routing label copied into the structured result; it does not change the calculation. Defaults to combinatorics.",
-              "default": "combinatorics"
-            }
-          },
-          "required": [
-            "problem"
-          ],
-          "additionalProperties": false
-        }
-      }
-    },
-    {
-      "type": "function",
-      "function": {
         "name": "set_difference",
         "description": "Use when the set difference A minus B is required for two explicit finite sets. Do not manually remove elements before calling this tool. Returns: The distinct elements in A that are not in B; the dispatcher returns an order-independent array. Domain: discrete mathematics. Conditions: a and b are arrays of scalar elements.",
         "parameters": {
@@ -849,20 +830,6 @@
       "returns": {
         "type": "json_serializable",
         "description": "An object with boolean fields reflexive, symmetric, transitive, and equivalence."
-      }
-    },
-    "rule_combinatorics_counting": {
-      "binding": {
-        "module": "math_agent.math_tools.discrete_mathematics.rule_tools",
-        "callable": "rule_combinatorics_counting"
-      },
-      "exposure": "reasoning",
-      "conditions": [
-        "problem must contain one explicit finite model and one supported target; subject is only a routing label."
-      ],
-      "returns": {
-        "type": "json_serializable",
-        "description": "A structured rule-solver result object, or None when no supported pattern is recognized."
       }
     },
     "set_difference": {

@@ -7,7 +7,6 @@ from typing import Any, Sequence
 import sympy
 
 from ..basic_common.formatter import format_answer
-from ..basic_common.sympy_backend import linear_algebra_symbolic
 
 
 TOOL_CONDITIONS = {
@@ -581,7 +580,6 @@ def projection(vector: Sequence[Any], onto: Sequence[Any]) -> str | None:
 
 
 __all__ = [
-    "linear_algebra_symbolic",
     "to_matrix",
     "matrix_add",
     "matrix_multiply",

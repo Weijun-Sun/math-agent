@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import re
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.openai_math.answering import compiler as answer_compiler
@@ -20,7 +19,7 @@ from ..state import (
     merge_solve_state,
     parsed_problem_from_graph_state,
     route_from_graph_state,
-    rule_context_from_graph_state,
+    skill_context_from_graph_state,
     refresh_remaining_budget,
     safe_int,
     state_value,
@@ -32,7 +31,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
     parsed = parsed_problem_from_graph_state(state)
     route = route_from_graph_state(state)
-    rule_context = rule_context_from_graph_state(state)
+    skill_context = skill_context_from_graph_state(state)
     round_id = safe_int(state_value(state, "round_id", 0), 0)
     active_tools = list(state_value(state, "active_tools", []) or []) or select_active_tools(agent, route, parsed)
     solve_state = merge_solve_state(
@@ -98,7 +97,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             {**state, "solve_state": solve_state},
             parsed=parsed,
             route=route,
-            rule_context=rule_context,
+            skill_context=skill_context,
             active_tools=active_tools,
         )
     transaction_context = tool_transactions.unconsumed_transaction_context(solve_state)
@@ -112,7 +111,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         state={**state, "solve_state": solve_state},
         parsed=parsed,
         route=route,
-        rule_context=rule_context,
+        skill_context=skill_context,
         active_tools=active_tools,
         llm_context=llm_context,
         staged_reasoning=staged_reasoning,
@@ -124,7 +123,6 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     request_kwargs: Dict[str, Any] = {}
     tools: list[Dict[str, Any]] = []
     reason_llm: Any = None
-    deterministic_request = _deterministic_graph_request(state, active_tools)
     if staged_reasoning:
         control_names = ["submit_step_result"]
     elif final_submission:
@@ -141,13 +139,6 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             math_tools = agent.tool_dispatcher.openai_tools_for_names(active_tools)
         # Fallback is controller-owned and is intentionally hidden from the
         # normal reasoning turn. The main loop must use math tools or helper.
-        if deterministic_request is not None:
-            artifact = _artifact_from_data(
-                {"action": "call_tools", "tool_calls": [deterministic_request]},
-                route,
-                raw_response="deterministic_graph_fast_path",
-            )
-
         tools = [
             *math_tools,
             *control_tools.control_tool_schemas(control_names),
@@ -156,16 +147,13 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             request_kwargs["tools"] = tools
         if not tools:
             raise RuntimeError("reasoning turns require at least one native tool")
-        if deterministic_request is not None:
-            reason_llm = None
-        else:
-            reason_llm = (
+        reason_llm = (
             getattr(agent, "openai_step_reason_llm", None)
             if staged_reasoning
             else None
-            ) or agent.openai_reason_llm
-            response = reason_llm(prompt, **request_kwargs)
-            artifact = _parse_model_action(response, route)
+        ) or agent.openai_reason_llm
+        response = reason_llm(prompt, **request_kwargs)
+        artifact = _parse_model_action(response, route)
     except Exception as exc:  # A model transport failure is recoverable by the controller.
         request_error = f"{type(exc).__name__}: {exc}"
         artifact = _empty_artifact(route, parse_error="model_request_failed", raw_response="")
@@ -597,7 +585,7 @@ def _build_reason_prompt(
     state: Dict[str, Any],
     parsed: Any,
     route: Any,
-    rule_context: Any,
+    skill_context: Any,
     active_tools: list[str],
     llm_context: Dict[str, Any] | None = None,
     staged_reasoning: bool = False,
@@ -607,7 +595,7 @@ def _build_reason_prompt(
         state,
         parsed=parsed,
         route=route,
-        rule_context=rule_context,
+        skill_context=skill_context,
         active_tools=active_tools,
     )
     current_step = payload.get("P_current_step", {}) if isinstance(payload, dict) else {}
@@ -895,7 +883,6 @@ def _host_conclusion_type(conclusion: Dict[str, Any], route: Any) -> str:
 def _tool_hints(route: Any, parsed: Any) -> list[str]:
     values = [
         *route.tools,
-        *route.rules,
         *route.methods,
         parsed.problem_type,
     ]
@@ -905,50 +892,6 @@ def _tool_hints(route: Any, parsed: Any) -> list[str]:
 def _max_tokens_for_route(agent: Any, route: Any) -> int:
     return int(agent.config.reason_max_tokens)
 
-
-def _deterministic_graph_request(
-    state: Dict[str, Any],
-    active_tools: list[str],
-) -> Dict[str, Any] | None:
-    """Create a tool request from explicit K_n/deleted-edge problem data."""
-
-    if "graph_spanning_tree_count" not in set(active_tools):
-        return None
-    solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
-    evidence = solve_state.get("tool_evidence", {}) if isinstance(solve_state, dict) else {}
-    if isinstance(evidence, dict) and any(
-        isinstance(item, dict)
-        and str(item.get("tool_name") or "") == "graph_spanning_tree_count"
-        and str(item.get("status") or "") == "success"
-        for item in evidence.values()
-    ):
-        return None
-    problem = str(state.get("problem") or (solve_state or {}).get("problem") or "")
-    lowered = problem.casefold()
-    if not any(token in lowered for token in ("spanning", "生成树", "鐢熸垚鏍?")):
-        return None
-    match = re.search(r"K\s*_?\s*(\d+)", problem, flags=re.IGNORECASE)
-    if match is None:
-        match = re.search(r"K(\d+)", problem, flags=re.IGNORECASE)
-    if match is None:
-        return None
-    vertex_count = int(match.group(1))
-    edges = [
-        [int(left), int(right)]
-        for left, right in re.findall(
-            r"[\{\[]\s*(\d+)\s*,\s*(\d+)\s*[\}\]]", problem
-        )
-        if int(left) != int(right)
-    ]
-    if not edges:
-        return None
-    step_id = str((solve_state or {}).get("current_step_id") or "step").strip()
-    round_id = safe_int((solve_state or {}).get("round_id"), 0)
-    return {
-        "request_id": f"deterministic_graph:{step_id}:{round_id}",
-        "tool_name": "graph_spanning_tree_count",
-        "arguments": {"vertex_count": vertex_count, "removed_edges": edges},
-    }
 
 
 def model_response_trace(response: ModelResponse | None) -> Dict[str, Any]:

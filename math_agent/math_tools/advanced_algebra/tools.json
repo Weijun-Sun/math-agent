@@ -843,26 +843,6 @@
     {
       "type": "function",
       "function": {
-        "name": "rule_linear_algebra_symbolic",
-        "description": "Parse and solve one short LaTeX matrix request for determinant, rank, trace, or eigenvalues. Returns: A StructuredResult object containing final_answer plus routing, rule, engine, summary, and check metadata; None when no single supported operation and matrix can be parsed. Conditions: problem must contain exactly one supported target and either a LaTeX matrix environment or, for eigenvalues, an explicit diag(...) expression.",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "problem": {
-              "type": "string",
-              "description": "A short self-contained problem with exactly one supported operation and a matrix written in a LaTeX matrix environment such as \begin{pmatrix}1&2\\3&4\\end{pmatrix}; an explicit diag(...) expression is also accepted for eigenvalues."
-            }
-          },
-          "required": [
-            "problem"
-          ],
-          "additionalProperties": false
-        }
-      }
-    },
-    {
-      "type": "function",
-      "function": {
         "name": "solve_homogeneous_system",
         "description": "Solve the homogeneous linear system A*x = 0 by computing its null-space basis. Returns: A comma-separated string of Matrix([...]) basis solutions; the empty string means only x = 0, and None means malformed input. Conditions: a must be a rectangular coefficient matrix whose columns correspond to unknowns.",
         "parameters": {
@@ -1359,20 +1339,6 @@
       "returns": {
         "type": "json_serializable",
         "description": "Text in the exact form 'rref: Matrix([...]), pivots: (i, ...)', using zero-based pivot-column indices, or None for malformed input."
-      }
-    },
-    "rule_linear_algebra_symbolic": {
-      "binding": {
-        "module": "math_agent.math_tools.advanced_algebra.rule_tools",
-        "callable": "rule_linear_algebra_symbolic"
-      },
-      "exposure": "reasoning",
-      "conditions": [
-        "problem must contain exactly one supported target and either a LaTeX matrix environment or, for eigenvalues, an explicit diag(...) expression."
-      ],
-      "returns": {
-        "type": "json_serializable",
-        "description": "A StructuredResult object containing final_answer plus routing, rule, engine, summary, and check metadata; None when no single supported operation and matrix can be parsed."
       }
     },
     "solve_homogeneous_system": {
