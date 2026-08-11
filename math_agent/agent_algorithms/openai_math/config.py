@@ -5,13 +5,14 @@ from dataclasses import dataclass
 
 from .constants import (
     EXTRACTOR_MAX_TOKENS,
-    REASON_MAX_TOKENS_SINGLE,
+    POLICY_MAX_TOKENS_SINGLE,
 )
 
 
 @dataclass
 class AgentConfig:
     policy_sample_times: int = 3
+<<<<<<< HEAD
     policy_temperature: float = 0.6
     planner_temperature: float = 0.2
     max_tokens: int = 4096
@@ -67,27 +68,34 @@ class AgentConfig:
     code_agent_timeout: float = 30.0
     extractor_max_tokens: int = EXTRACTOR_MAX_TOKENS
     extractor_max_attempts: int = 2
+=======
+    verifier_voting_times: int = 2
+    policy_temperature: float = 0.2
+    verifier_temperature: float = 0.0
+    max_tokens: int = 12288
+    policy_max_tokens: int = POLICY_MAX_TOKENS_SINGLE
+    extractor_max_tokens: int = EXTRACTOR_MAX_TOKENS
+    extractor_max_attempts: int = 2
+    enable_rules: bool = True
+    enable_skills: bool = True
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     enable_dynamic_tools: bool = True
-    # Keep deterministic mathematical tools disabled for the current ablation
-    # stage. Re-enable explicitly when comparing tool-augmented runs.
-    enable_math_tools: bool = False
-    helper_only: bool = False
-    code_helper_only: bool = False
-    # Result admission is deterministic: nonempty and not explicitly
-    # contradicted. No LLM verifier is constructed or configurable.
+    enable_verifier: bool = False
     enable_fallback_reason: bool = True
     enable_answer_formatter: bool = True
     enable_recover: bool = False
     fallback_max_tokens: int = 12288
     answer_formatter_max_tokens: int = 2048
-    answer_formatter_thinking_mode: bool = False
     max_conversation_chars: int = 256 * 1024
     max_fallback_calls: int = 1
-    # -1 disables the per-Step tool quota. Duplicate suppression, stagnation
-    # detection, and total reasoning limits remain responsible for convergence.
-    max_step_tool_calls: int = -1
-    max_step_independent_methods: int = 1
-    max_stagnant_rounds: int = 2
+    verifier_accept_threshold: float = 0.5
+    # Intern-S uses thinking for deep mathematical work, but its official tool
+    # calling path is most reliable with thinking disabled.  These switches are
+    # ignored safely by the competition's minimal three-argument client.
+    intern_s_compatibility: bool = True
+    intern_s_reasoning_temperature: float = 0.7
+    intern_s_disable_thinking_for_tools: bool = True
+    skill_prompt_budget_chars: int = 6500
 
 
 OpenAIMathConfig = AgentConfig

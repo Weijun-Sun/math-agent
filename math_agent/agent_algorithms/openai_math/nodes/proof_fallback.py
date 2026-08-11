@@ -18,12 +18,16 @@ def proof_fallback_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     response = None
     request_error = ""
     try:
-        response = agent.openai_proof_reason_llm(
+        response = agent.openai_fallback_reason_llm(
             prompt,
-            temperature=0.1,
+            temperature=float(agent.config.intern_s_reasoning_temperature),
             max_tokens=int(agent.config.fallback_max_tokens),
-            thinking_mode=bool(getattr(agent.config, "reason_thinking_mode", False)),
             tools=control_tools.control_tool_schemas(["submit_answer"]),
+            tool_choice="required",
+            top_p=1.0,
+            top_k=50,
+            min_p=0.0,
+            enable_thinking=True,
         )
         artifact = _response_artifact(response)
     except Exception as exc:
@@ -45,12 +49,6 @@ def proof_fallback_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         proof_candidate={"source": "proof_fallback", "parts": submissions},
         conversation_messages=[],
         model_request_error=request_error,
-        proof_fallback_parse_failed=not bool(submissions),
-        proof_repair_hint=(
-            "Fallback did not submit a complete proof; continue the active step."
-            if not submissions
-            else str(state_value(state, "proof_repair_hint", "") or "").strip()
-        ),
     )
     solve_state["used_reasoning_rounds"] = safe_int(solve_state.get("used_reasoning_rounds"), 0) + 1
     solve_state = refresh_remaining_budget(solve_state)
@@ -85,7 +83,10 @@ def _build_prompt(state: Dict[str, Any]) -> str:
     }
     return (
         "主证明循环请求了全局工具库中不存在的工具。请放弃该工具，利用已有题目、证明草稿和工具事实独立接力完成。"
-        "本轮只提供 submit_answer 控制工具；请调用它提交完整证明，不要输出 MathMCP JSON。\n"
+        "采用策略规划与证明核验解耦：保留已有verified引理，只重建失败节点及其后代。"
+        "先建立最小引理依赖图，再逐个闭合引理；最终结论必须依赖已经完成的引理，且覆盖原题全部方向与边界。"
+        "本轮只提供 submit_answer 控制工具；请调用它提交带conclusion_id和depends_on的完整证明，"
+        "不要输出 MathMCP JSON。\n"
         f"{json.dumps(payload, ensure_ascii=False, default=str)}"
     )
 

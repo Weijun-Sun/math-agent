@@ -5,10 +5,20 @@ import re
 from dataclasses import asdict
 from typing import Any, Dict
 
+<<<<<<< HEAD
 from math_agent.agent_algorithms.openai_math.solve_graph import SolveGraphManager
 
 from math_agent.knowledge.taxonomy import normalize_competition_category
 from math_agent.schemas import ParsedProblem, RootGoalSpec
+=======
+from math_agent.knowledge.taxonomy import (
+    classify_competition_category,
+    competition_category_for_subject,
+    normalize_competition_category,
+)
+from math_agent.knowledge.taxonomy import subjects as taxonomy
+from math_agent.schemas import ParsedProblem
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
 from math_agent.schemas.model_response_adapter import ModelResponse
 
 from ..prompts import (
@@ -88,19 +98,12 @@ def extract_problem_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
     parsed, diagnostics = _extract_problem(agent, state["problem"])
     payload = asdict(parsed)
-    proof_obligations = _initial_proof_obligations(parsed)
-    root_obligations = _initial_root_obligations(parsed)
-    graph_manager = SolveGraphManager(
-        state.get("solve_state", {}).get("solution_graph", {}),
-        problem=state["problem"],
-        problem_id=str(state.get("metadata", {}).get("idx") or ""),
-    )
-    solution_graph = graph_manager.record_root_obligations(root_obligations)
     solve_state = merge_solve_state(
         state.get("solve_state", {}),
         current_phase="extract",
         parsed=payload,
         verified_facts=facts_from_parsed(parsed),
+<<<<<<< HEAD
         hard_constraints=list(parsed.hard_constraints),
         proof_obligations=proof_obligations,
         unresolved_obligations=proof_obligations,
@@ -108,6 +111,8 @@ def extract_problem_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         solution_graph=solution_graph,
         root_goal_spec=asdict(parsed.root_goal_spec),
         root_goal_status="NO_CANDIDATE",
+=======
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     )
     return {
         "solve_state": solve_state,
@@ -151,15 +156,6 @@ def _extract_problem(agent: Any, problem: str) -> tuple[ParsedProblem, Dict[str,
         response_text = _complete_marked_response(response.content or "")
         data, missing_fields = _extract_marked_fields(response_text)
         incomplete_fields = _incomplete_extraction_fields(data, missing_fields)
-        if (
-            incomplete_fields == ["hard_constraints"]
-            and str(data.get("conditions") or "").strip()
-        ):
-            # Hard constraints are a stricter projection of conditions. When
-            # that optional section alone is omitted, the parser already has
-            # a deterministic and lossless fallback; avoid another API call.
-            data["hard_constraints"] = data["conditions"]
-            incomplete_fields = []
         usable_data = _usable_extraction_data(data)
         if best_response is None:
             best_response = response
@@ -199,7 +195,7 @@ def _extract_problem(agent: Any, problem: str) -> tuple[ParsedProblem, Dict[str,
     parsed = (
         _parsed_problem_with_fallback(problem, best_data, fallback)
         if fallback_used
-        else _parsed_problem_without_fallback(best_data, problem=problem)
+        else _parsed_problem_without_fallback(best_data)
     )
     return parsed, {
         "model": model_trace,
@@ -229,16 +225,17 @@ def _heuristic_extract_problem(problem: str) -> ParsedProblem:
         conditions.extend(match.group(0) for match in re.finditer(pattern, problem))
     target = _heuristic_target(problem)
     return ParsedProblem(
+<<<<<<< HEAD
         problem_type="general",
+=======
+        problem_type=classify_competition_category(problem, fallback_subject=subject),
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
         subfield_candidates=[],
-        variables=variables,
-        conditions=list(dict.fromkeys(conditions)),
+        variables=variables[:12],
+        conditions=list(dict.fromkeys(conditions))[:12],
         target=target,
         domain=_infer_domain(problem),
         answer_type=_infer_answer_type(problem),
-        root_goal_spec=_build_root_goal_spec(
-            target, _infer_domain(problem), _infer_answer_type(problem), problem
-        ),
     )
 
 
@@ -397,7 +394,7 @@ def _merge_extraction_data(primary: Dict[str, str], secondary: Dict[str, str]) -
             if candidates:
                 merged[field_name] = "\n".join(
                     f"{index}. {candidate}"
-                    for index, candidate in enumerate(candidates, start=1)
+                    for index, candidate in enumerate(candidates[:5], start=1)
                 )
             continue
         if not str(merged.get(field_name) or "").strip() and str(value or "").strip():
@@ -405,6 +402,7 @@ def _merge_extraction_data(primary: Dict[str, str], secondary: Dict[str, str]) -
     return merged
 
 
+<<<<<<< HEAD
 def _parsed_problem_without_fallback(
     data: Dict[str, str],
     *,
@@ -421,18 +419,18 @@ def _parsed_problem_without_fallback(
     target = str(data.get("target") or "unknown")
     domain = _normalized_domain(data.get("domain"), "unknown")
     normalized_answer_type = answer_type if answer_type in ANSWER_TYPES else "expression"
+=======
+def _parsed_problem_without_fallback(data: Dict[str, str]) -> ParsedProblem:
+    answer_type = str(data.get("answer_type") or "").strip().lower()
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     return ParsedProblem(
         problem_type=_problem_type(data.get("problem_type"), "general"),
         subfield_candidates=_subfield_candidates(data.get("subfield_candidates")),
         variables=_list_field(data.get("variables"), split_commas=True),
         conditions=_list_field(data.get("conditions")),
-        hard_constraints=_list_field(data.get("hard_constraints")) or _list_field(data.get("conditions")),
-        target=target,
-        domain=domain,
-        answer_type=normalized_answer_type,
-        root_goal_spec=_build_root_goal_spec(
-            target, domain, normalized_answer_type, problem or " ".join(data.values())
-        ),
+        target=str(data.get("target") or "unknown"),
+        domain=_normalized_domain(data.get("domain"), "unknown"),
+        answer_type=answer_type if answer_type in ANSWER_TYPES else "expression",
     )
 
 
@@ -441,9 +439,6 @@ def _parsed_problem_with_fallback(
     data: Dict[str, str],
     fallback: ParsedProblem,
 ) -> ParsedProblem:
-    target = str(data.get("target") or fallback.target)
-    domain = _normalized_domain(data.get("domain"), fallback.domain)
-    answer_type = _normalized_answer_type(problem, data.get("answer_type"), fallback.answer_type)
     return ParsedProblem(
         problem_type=_problem_type(data.get("problem_type"), fallback.problem_type),
         subfield_candidates=(
@@ -452,6 +447,7 @@ def _parsed_problem_with_fallback(
         ),
         variables=_list_field(data.get("variables"), split_commas=True) or fallback.variables,
         conditions=_list_field(data.get("conditions")) or fallback.conditions,
+<<<<<<< HEAD
         hard_constraints=_list_field(data.get("hard_constraints"))
         or fallback.hard_constraints
         or _list_field(data.get("conditions"))
@@ -479,11 +475,16 @@ def _build_root_goal_spec(
         value="?",
         answer_type=answer_type,
         required_obligations=["close_root_goal"],
+=======
+        target=str(data.get("target") or fallback.target),
+        domain=_normalized_domain(data.get("domain"), fallback.domain),
+        answer_type=_normalized_answer_type(problem, data.get("answer_type"), fallback.answer_type),
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     )
 
 
 def _subfield_candidates(value: Any) -> list[str]:
-    return _list_field(value)
+    return _list_field(value)[:5]
 
 
 def _complete_marked_response(text: str) -> str:
@@ -568,83 +569,12 @@ def _list_field(value: Any, *, split_commas: bool = False) -> list[str]:
     return list(dict.fromkeys(items))
 
 
-def _initial_proof_obligations(parsed: ParsedProblem) -> list[Dict[str, Any]]:
-    required = list(parsed.root_goal_spec.required_obligations or [])
-    if required and any(isinstance(item, dict) for item in required):
-        obligations: list[Dict[str, Any]] = []
-        for item in required:
-            if not isinstance(item, dict):
-                continue
-            obligation = dict(item)
-            obligation.setdefault("id", f"goal_{len(obligations) + 1}")
-            obligation.setdefault(
-                "goal",
-                str(parsed.target or "").strip() or "prove the target statement",
-            )
-            obligation.setdefault("status", "open")
-            obligations.append(obligation)
-        if obligations:
-            return obligations
-    if parsed.answer_type not in PROOF_TASK_TYPES:
-        return []
-    goal = str(parsed.target or "").strip() or "prove the target statement"
-    return [
-        {
-            "id": "goal_1",
-            "goal": goal,
-            "status": "open",
-        }
-    ]
-
-
-def _initial_root_obligations(parsed: ParsedProblem) -> list[Dict[str, Any]]:
-    """Normalize completion requirements for every task type.
-
-    Proof obligations are proof-workflow details. Root obligations instead
-    describe what must be answered, so computations and constructions need
-    them as well.
-    """
-
-    required = list(parsed.root_goal_spec.required_obligations or [])
-    obligations: list[Dict[str, Any]] = []
-    for index, raw in enumerate(required, start=1):
-        if isinstance(raw, dict):
-            item = dict(raw)
-            obligation_id = str(
-                item.get("obligation_id") or item.get("id") or f"root_{index}"
-            ).strip()
-            goal = str(
-                item.get("goal") or item.get("description") or parsed.target or ""
-            ).strip()
-            required_flag = bool(item.get("required", True))
-        else:
-            label = str(raw or "").strip()
-            obligation_id = label if label and label != "close_root_goal" else f"root_{index}"
-            goal = str(parsed.target or label or "answer the original problem").strip()
-            required_flag = True
-        obligations.append({
-            "obligation_id": obligation_id or f"root_{index}",
-            "goal": goal,
-            "status": "open",
-            "required": required_flag,
-            "closure_fact_ids": [],
-        })
-    if not obligations:
-        obligations.append({
-            "obligation_id": "root_1",
-            "goal": str(parsed.target or "answer the original problem").strip(),
-            "status": "open",
-            "required": True,
-            "closure_fact_ids": [],
-        })
-    return obligations
-
-
 def _model_response_trace(response: ModelResponse) -> Dict[str, Any]:
     content = response.content or ""
     return {
         "finish_reason": response.finish_reason or "",
         "content_length": len(content),
+        "reasoning_length": len(response.reasoning_content or ""),
         "tool_call_count": len(response.tool_calls),
         "argument_error_count": sum(
             1 for call in response.tool_calls if call.argument_parse_error is not None

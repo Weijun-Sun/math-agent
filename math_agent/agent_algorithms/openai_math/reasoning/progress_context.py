@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
+<<<<<<< HEAD
 import json
 from dataclasses import asdict, dataclass, field, is_dataclass
+=======
+from dataclasses import asdict, dataclass, field
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
 from typing import Any
-
-from math_agent.agent_algorithms.openai_math.planning.models import (
-    Artifact,
-    PlanState,
-    StepState,
-    plan_state_from_dict,
-)
 
 
 @dataclass
@@ -23,8 +20,6 @@ class SolveStepSummary:
     tool_name: str
     result: str
     status: str
-    result_status: str = ""
-    usable: bool = False
     request_id: str = ""
     error_type: str = ""
     error: str = ""
@@ -39,16 +34,6 @@ class ReasoningContext:
     solve_progress: list[SolveStepSummary] = field(default_factory=list)
     current_status: dict[str, Any] = field(default_factory=dict)
     remaining_budget: dict[str, int] = field(default_factory=dict)
-    verified_facts: list[str] = field(default_factory=list)
-    verified_conclusions: list[dict[str, Any]] = field(default_factory=list)
-    failed_conclusions: list[dict[str, Any]] = field(default_factory=list)
-    hard_constraints: list[str] = field(default_factory=list)
-    current_strategy: str = ""
-    active_hypothesis: str = ""
-    failed_strategies: list[dict[str, Any]] = field(default_factory=list)
-    counterexamples: list[dict[str, Any]] = field(default_factory=list)
-    proof_obligations: list[dict[str, Any]] = field(default_factory=list)
-    unresolved_obligations: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -73,8 +58,6 @@ def build(state: dict[str, Any]) -> ReasoningContext:
                     tool_name=_clip(item.get("tool_name"), 100),
                     result=_clip(item.get("result"), 800),
                     status=_clip(item.get("status"), 60),
-                    result_status=_clip(item.get("result_status"), 60),
-                    usable=bool(item.get("usable", False)),
                     error_type=_clip(item.get("error_type"), 100),
                     error=_clip(item.get("error"), 600),
                     retryable=bool(item.get("retryable", False)),
@@ -105,30 +88,11 @@ def build(state: dict[str, Any]) -> ReasoningContext:
             for key in ("tool_calls", "reasoning_rounds", "reroutes")
             if key in remaining
         },
-        verified_facts=list(solve_state.get("verified_facts", []) or []),
-        verified_conclusions=list((solve_state.get("verified_conclusions", {}) or {}).values())
-        if isinstance(solve_state.get("verified_conclusions", {}), dict)
-        else list(solve_state.get("verified_conclusions", []) or []),
-        failed_conclusions=list((solve_state.get("failed_conclusions", {}) or {}).values())
-        if isinstance(solve_state.get("failed_conclusions", {}), dict)
-        else list(solve_state.get("failed_conclusions", []) or []),
-        hard_constraints=list(solve_state.get("hard_constraints", []) or []),
-        current_strategy=str(solve_state.get("current_strategy", "") or ""),
-        active_hypothesis=str(solve_state.get("active_hypothesis", "") or ""),
-        failed_strategies=list(solve_state.get("failed_strategies", []) or []),
-        counterexamples=list(solve_state.get("counterexamples", []) or []),
-        proof_obligations=list(solve_state.get("proof_obligations", []) or []),
-        unresolved_obligations=list(solve_state.get("unresolved_obligations", []) or []),
     )
 
 
 def diagnostics(context: ReasoningContext) -> dict[str, Any]:
-    return {
-        "solve_progress_count": len(context.solve_progress),
-        "verified_fact_count": len(context.verified_facts),
-        "failed_strategy_count": len(context.failed_strategies),
-        "proof_obligation_count": len(context.proof_obligations),
-    }
+    return {"solve_progress_count": len(context.solve_progress)}
 
 
 def build_message_context(
@@ -161,6 +125,7 @@ def build_message_context(
         "subfield": str(getattr(route, "subfield", "") or ""),
         "methods": list(getattr(route, "methods", []) or []),
         "fallback_methods": list(getattr(route, "fallback_methods", []) or []),
+<<<<<<< HEAD
         "task_type": str(getattr(route, "task_type", "") or ""),
         "skill_name": str(getattr(route, "skill_name", "") or ""),
         "reference_files": list(getattr(route, "reference_files", []) or []),
@@ -179,22 +144,31 @@ def build_message_context(
         "derived_routing_method": str(getattr(route, "derived_routing_method", "") or ""),
         "derived_routing_reason": str(getattr(route, "derived_routing_reason", "") or "")[:500],
         "skill_routing_reason": str(getattr(route, "skill_routing_reason", "") or "")[:500],
+=======
+        "rules": list(getattr(route, "rules", []) or []),
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     }
     skill_payload = {
         **route_payload,
         "active_tools": list(dict.fromkeys(str(item).strip() for item in active_tools if str(item).strip())),
+<<<<<<< HEAD
         "skill_context": {
             "safety_constraints": [
                 str(item) for item in getattr(skill_context, "safety_constraints", []) or []
             ],
         },
         "reference_text": str(getattr(skill_context, "reference_text", "") or ""),
+=======
+        "rule_context": {
+            "applicable_rules": _compact_rules(getattr(rule_context, "applicable_rules", [])),
+            "forbidden_steps": [str(item) for item in getattr(rule_context, "forbidden_steps", []) or []],
+            "skills": list(getattr(rule_context, "skills", []) or []),
+        },
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     }
 
     raw_progress = solve_state.get("solve_progress", []) or []
     progress_items = [item for item in raw_progress if isinstance(item, dict)] if isinstance(raw_progress, list) else []
-    if not progress_items:
-        progress_items = _progress_from_tool_evidence(solve_state.get("tool_evidence", {}))
     recent_items = progress_items[-max(0, int(recent_limit)):]
     route_history = _compact_route_history(solve_state.get("route_history", []) or [])
 
@@ -205,38 +179,12 @@ def build_message_context(
             or ""
         ).strip(),
         "verified_facts": _compact_evidence(solve_state.get("tool_evidence", {}), verified=True),
-        "verified_fact_ledger": _compact_fact_ledger(
-            solve_state.get("fact_ledger", {}), limit=24
-        ),
-        "usable_results": _compact_evidence(
-            solve_state.get("tool_evidence", {}), verified=False, usable_only=True
-        ),
-        "unverified_results": _compact_evidence(
-            solve_state.get("tool_evidence", {}), verified=False, exclude_usable=True
-        ),
+        "unverified_results": _compact_evidence(solve_state.get("tool_evidence", {}), verified=False),
         "failed_results": _compact_evidence(solve_state.get("tool_evidence", {}), verified=False, failed_only=True),
         "completed_step_count": len(progress_items),
         "route_history": route_history,
         "unresolved_goals": list(solve_state.get("unresolved_goals", []) or []),
         "repair_hint": str(solve_state.get("repair_hint") or "").strip(),
-        "hard_constraints": list(solve_state.get("hard_constraints", []) or []),
-        "current_strategy": str(solve_state.get("current_strategy", "") or ""),
-        "active_hypothesis": str(solve_state.get("active_hypothesis", "") or ""),
-        "failed_strategies": list(solve_state.get("failed_strategies", []) or []),
-        "counterexamples": list(solve_state.get("counterexamples", []) or []),
-        "proof_obligations": list(solve_state.get("proof_obligations", []) or []),
-        "unresolved_obligations": list(solve_state.get("unresolved_obligations", []) or []),
-        "plan": _compact_plan_state(
-            solve_state.get("plan_state"),
-            current_step_id=str(
-                solve_state.get("current_step_id")
-                or (
-                    (solve_state.get("plan_state") or {}).get("current_step_id", "")
-                    if isinstance(solve_state.get("plan_state"), dict)
-                    else ""
-                ),
-            ),
-        ),
     }
 
     recent = [
@@ -250,8 +198,6 @@ def build_message_context(
             },
             "result": {
                 "status": _clip(item.get("status"), 60),
-                "result_status": _clip(item.get("result_status"), 60),
-                "usable": bool(item.get("usable", False)),
                 "content": _clip(item.get("result"), 1000),
                 **(
                     {
@@ -266,8 +212,6 @@ def build_message_context(
         }
         for index, item in enumerate(recent_items, start=max(1, len(progress_items) - len(recent_items) + 1))
     ]
-    solving_steps = _compact_solving_steps(solve_state, progress_items)
-    recent_rounds = _recent_rounds(progress_items, limit=2)
     return {
         "Q_original": {
             "problem": str(raw_problem),
@@ -275,6 +219,7 @@ def build_message_context(
         },
         "S_skill": skill_payload,
         "M_compact": compact_state,
+<<<<<<< HEAD
         "P_solving_steps": solving_steps,
         "R_recent": {"rounds": recent_rounds},
     }
@@ -1403,6 +1348,9 @@ def _clip_mapping(value: Any, *, max_chars: int) -> dict[str, Any]:
     return {
         "summary": _clip(encoded, max_chars),
         "truncated": True,
+=======
+        "R_recent": recent,
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     }
 
 
@@ -1412,8 +1360,6 @@ def _compact_evidence(
     verified: bool,
     include_failed: bool = False,
     failed_only: bool = False,
-    usable_only: bool = False,
-    exclude_usable: bool = False,
 ) -> list[dict[str, Any]]:
     records = value.values() if isinstance(value, dict) else value if isinstance(value, list) else []
     compact: list[dict[str, Any]] = []
@@ -1421,15 +1367,10 @@ def _compact_evidence(
         if not isinstance(item, dict):
             continue
         is_verified = bool(item.get("verified")) and str(item.get("status") or "").lower() == "success"
-        is_usable = bool(item.get("usable"))
         status = str(item.get("status") or "").lower()
         if failed_only and status != "failed":
             continue
         if (verified and not is_verified) or (not verified and is_verified):
-            continue
-        if usable_only and not is_usable:
-            continue
-        if exclude_usable and is_usable:
             continue
         if status == "failed" and not include_failed and not failed_only:
             continue
@@ -1440,9 +1381,6 @@ def _compact_evidence(
             "tool_id": str(item.get("tool_id") or ""),
             "source": (item.get("source") or {}).get("name", "") if isinstance(item.get("source"), dict) else "",
             "status": str(item.get("status") or ""),
-            "result_status": str(item.get("result_status") or ""),
-            "usable": is_usable,
-            "subproblem": _clip(item.get("subproblem"), 1200),
             "content": _clip(result, 1200),
         }
         if status == "failed":
@@ -1473,12 +1411,7 @@ def _failure_action(error_type: str, retryable: bool) -> str:
 
 
 def _clip(value: Any, limit: int) -> str:
-    if value is None:
-        text = ""
-    elif isinstance(value, (dict, list, tuple, bool, int, float)):
-        text = json.dumps(value, ensure_ascii=False, default=str)
-    else:
-        text = str(value).strip()
+    text = str(value or "").strip()
     return text if len(text) <= limit else text[:limit] + "..."
 
 
@@ -1527,15 +1460,4 @@ def _compact_route_history(value: Any) -> list[dict[str, Any]]:
     return compact
 
 
-__all__ = [
-    "ReasoningContext",
-    "SolveStepSummary",
-    "build",
-    "build_message_context",
-    "build_executor_context",
-    "build_integrator_context",
-    "build_final_verifier_context",
-    "build_planner_context",
-    "build_verifier_context",
-    "diagnostics",
-]
+__all__ = ["ReasoningContext", "SolveStepSummary", "build", "build_message_context", "diagnostics"]

@@ -1,17 +1,18 @@
 # OpenAI-Math 工具执行节点：只执行 Reason 节点提交的工具请求，并把结果写回 ToolEvidence 与 tool_feedback。
 from __future__ import annotations
 
-import json
-import hashlib
 from typing import Any, Dict, List
 
+<<<<<<< HEAD
 from math_agent.agent_algorithms.openai_math.knowledge_state import record_evidence
 from math_agent.tool_protocol import LocalToolRuntime, ToolProtocolError
 from math_agent.agent_algorithms.openai_math.planning.models import plan_state_from_dict
 from math_agent.agent_algorithms.openai_math.planning.failure_ledger import record_failed_strategy
+=======
+from math_agent.agent_algorithms.openai_math.reasoning import conversation
+
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
 from .route import select_active_tools
-from ..reasoning import conversation
-from ..reasoning import tool_transactions
 from ..state import (
     NodeResult,
     commit_tool_evidence,
@@ -26,12 +27,10 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     parsed = parsed_problem_from_graph_state(state)
     route = route_from_graph_state(state)
     active_tools = list(state_value(state, "active_tools", []) or []) or select_active_tools(agent, route, parsed)
-    evidence_step_id = str(state_value(state, "current_step_id", "") or "").strip()
     pending_requests = state_value(state, "pending_tool_requests", [])
     if not isinstance(pending_requests, list):
         pending_requests = []
 
-    transaction_state = dict(state.get("solve_state", {}) or {})
     executed_ids = {
         str(item)
         for item in state_value(state, "executed_tool_request_ids", [])
@@ -42,16 +41,16 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         if not isinstance(request, dict):
             continue
         request_id = str(request.get("id") or request.get("request_id") or request.get("tool_name") or "").strip()
-        if not request_id:
+        if not request_id or request_id in executed_ids:
             continue
         fresh_requests.append(request)
         executed_ids.add(request_id)
 
-    prepared_requests = _prepare_tool_requests(
+    results = agent.tool_dispatcher.execute_many(
         fresh_requests,
-        state,
-        parsed,
+        active_tools=active_tools,
     )
+<<<<<<< HEAD
     reuse_requests = [
         request for request in prepared_requests
         if str(request.get("reuse_transaction_id") or "").strip()
@@ -241,27 +240,21 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             step_id=evidence_step_id,
             round_id=int(state_value(state, "round_id", 0) or 0),
         )
+=======
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     previous_feedback = list(state_value(state, "tool_feedback", []) or [])
-    tool_feedback = previous_feedback + model_visible_results
+    tool_feedback = previous_feedback + results
     solve_progress = list(state_value(state, "solve_progress", []) or [])
-    solve_progress.extend(
-        _progress_steps_from_results(
-            prepared_requests,
-            model_visible_results,
-            len(solve_progress),
-            round_id=int(state_value(state, "round_id", 0) or 0) + 1,
-            step_id=evidence_step_id,
-        )
-    )
-
-    working_memory = _update_working_memory(
-        state_value(state, "working_memory", {}),
-        solve_progress,
-        step_id=evidence_step_id,
+    solve_progress.extend(_progress_steps_from_results(fresh_requests, results, len(solve_progress)))
+    conversation_messages = conversation.append_tool_results(
+        list(state_value(state, "conversation_messages", []) or []),
+        results,
+        max_messages=6,
+        max_chars=min(16000, int(agent.config.max_conversation_chars)),
     )
 
     solve_state = merge_solve_state(
-        transaction_state,
+        state.get("solve_state", {}),
         current_phase="execute",
         active_tools=active_tools,
         loaded_tools=active_tools,
@@ -269,87 +262,30 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         executed_tool_request_ids=sorted(executed_ids),
         round_id=int(state_value(state, "round_id", 0) or 0) + 1,
         tool_round_id=int(state_value(state, "tool_round_id", 0) or 0) + 1,
-        # Keep the native assistant tool call and pair its result by request_id.
-        conversation_messages=conversation.append_tool_results(
-            list(state_value(state, "conversation_messages", []) or []),
-            model_visible_results,
-            max_messages=6,
-            max_chars=256 * 1024,
-        ),
+        # Retain only the bounded native tool lifecycle; the complete reasoning
+        # state is still represented by solve_progress rather than a transcript.
         solve_progress=solve_progress,
-        working_memory=working_memory,
-        step_tool_call_counts=_updated_step_tool_counts(
-            state, evidence_step_id, len(executable_requests)
-        ),
-        stagnant_rounds=_updated_stagnant_rounds(
-            state, evidence_step_id, model_visible_results
-        ),
-        counterexamples=counterexamples[-32:],
-        failed_strategies=failed_strategy_entries,
-        failed_strategy_ledger=failed_strategy_ledger,
+        conversation_messages=conversation_messages,
     )
 
     tool_evidence: List[Dict[str, Any]] = []
-    plan = plan_state_from_dict(solve_state.get("plan_state"))
-    solution_graph = solve_state.get("solution_graph", {})
-    for index, result in enumerate(model_visible_results, start=1):
+    for index, result in enumerate(results, start=1):
         status = str(result.get("status") or "failed").strip().lower()
-        request = request_by_id.get(str(result.get("request_id") or ""), {})
-        arguments = request.get("arguments", {}) if isinstance(request, dict) else {}
-        if not isinstance(arguments, dict):
-            arguments = {}
-        subproblem = (
-            arguments.get("local_goal")
-            or arguments.get("expression")
-            or arguments.get("problem")
-            or result.get("tool_name")
-        )
-        raw_result = result.get("result")
-        result_status = (
-            str(raw_result.get("status") or "").strip().lower()
-            if isinstance(raw_result, dict)
-            else ""
-        )
-        # Stable deterministic tools may provide verified evidence. A
-        # model-assisted helper only produces a candidate Tool Artifact.
-        helper_result_usable = False
-        deterministic_evidence = status == "success"
         solve_state, tool_record = commit_tool_evidence(
             solve_state,
             request_id=str(result.get("request_id") or f"tool_{index}"),
-            step_id=evidence_step_id,
-            request_key=_request_key(request),
             source={"type": "tool", "name": result.get("tool_name", "")},
             status=status,
             result=result.get("result"),
-            subproblem=str(subproblem or "").strip(),
             result_type=str(result.get("result_type") or ""),
-            verified=deterministic_evidence,
-            usable=deterministic_evidence or helper_result_usable,
-            result_status=result_status or ("success" if status == "success" else ""),
+            verified=status == "success",
             error=str(result.get("message") or result.get("error") or ""),
             error_type=str(result.get("error_type") or ""),
             retryable=bool(result.get("retryable", False)),
             phase="execute",
-            count_tool_call=bool(result.get("executed", True)),
-            artifact_id=str(result.get("artifact_id") or ""),
-            transaction_id=str(result.get("transaction_id") or ""),
-            idempotency_key=str(request.get("idempotency_key") or ""),
-            tool_call_id=str(request.get("tool_call_id") or result.get("request_id") or ""),
-            error_code=str(result.get("error_code") or ""),
+            count_tool_call=True,
         )
         tool_evidence.append(tool_record)
-        solution_graph = record_evidence(
-            solution_graph,
-            evidence_id=str(tool_record.get("tool_id") or ""),
-            step_id=evidence_step_id,
-            plan_version=plan.version,
-            tool_name=str(result.get("tool_name") or ""),
-            status=status,
-            usable=bool(tool_record.get("usable")),
-        )
-
-    solve_state = merge_solve_state(solve_state, solution_graph=solution_graph)
 
     return {
         "solve_state": solve_state,
@@ -360,23 +296,9 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 "content": {
                     "round": int(state_value(state, "round_id", 0) or 0),
                     "active_tools": active_tools,
-                    "requests": prepared_requests,
+                    "requests": fresh_requests,
                     "results": results,
-                    "model_visible_results": model_visible_results,
                     "skipped_duplicate_count": max(0, len(pending_requests) - len(fresh_requests)),
-                    "blocked_failed_retry_count": len(blocked_results),
-                    "reused_transaction_count": len(reuse_results),
-                    "transaction_error_count": len(transaction_errors),
-                    "transactions": [
-                        {
-                            "transaction_id": result.get("transaction_id", ""),
-                            "artifact_id": result.get("artifact_id", ""),
-                            "request_id": result.get("request_id", ""),
-                            "status": result.get("status", ""),
-                            "error_code": result.get("error_code", ""),
-                        }
-                        for result in model_visible_results
-                    ],
                     "context": {"solve_progress_count": len(solve_progress)},
                 },
             }
@@ -384,6 +306,7 @@ def execute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     }
 
 
+<<<<<<< HEAD
 def _prepare_tool_requests(
     requests: List[Dict[str, Any]],
     state: Dict[str, Any],
@@ -675,12 +598,12 @@ def _counterexample_from_tool_result(result: Dict[str, Any]) -> str:
     return ""
 
 
+=======
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
 def _progress_steps_from_results(
     requests: List[Dict[str, Any]],
     results: List[Dict[str, Any]],
     previous_count: int = 0,
-    round_id: int = 0,
-    step_id: str = "",
 ) -> List[Dict[str, Any]]:
     """Append concise completed steps without retaining raw model messages."""
 
@@ -695,127 +618,27 @@ def _progress_steps_from_results(
         arguments = request.get("arguments", {}) if isinstance(request, dict) else {}
         if not isinstance(arguments, dict):
             arguments = {}
-        tool_name = str(result.get("tool_name") or "").strip()
-        goal = (
+        subproblem = (
             arguments.get("local_goal")
-            or arguments.get("goal")
+            or arguments.get("expression")
             or arguments.get("problem")
-            or f"Execute the requested operation: {tool_name}"
+            or result.get("tool_name")
         )
-        input_value = arguments.get("context") or {
-            key: value
-            for key, value in arguments.items()
-            if key not in {"local_goal", "goal", "problem"}
-        }
-        if not input_value:
-            input_value = arguments.get("expression") or arguments
         raw_result = result.get("result")
-        result_status = ""
-        if isinstance(raw_result, dict):
-            result_status = str(raw_result.get("status") or "").strip().lower()
         if isinstance(raw_result, dict) and "result" in raw_result:
             raw_result = raw_result.get("result")
-        outer_status = str(result.get("status") or "failed").strip().lower()
         progress.append(
             {
                 "step": offset,
-                "step_id": str(step_id or "").strip(),
-                "round_id": round_id,
                 "request_id": str(result.get("request_id") or "").strip(),
-                "goal": str(goal or "").strip(),
-                "input": _result_text(input_value),
-                "subproblem": str(goal or "").strip(),
-                "tool_name": tool_name,
-                "result": _result_text(raw_result, result.get("message")),
-                "status": outer_status,
-                "result_status": result_status,
-                # model-assisted output is evidence/candidate only; it is not
-                # a premise until independently verified.
-                "usable": outer_status == "success",
+                "subproblem": str(subproblem or "").strip(),
+                "tool_name": str(result.get("tool_name") or "").strip(),
+                "result": str(raw_result or result.get("message") or "").strip(),
+                "status": str(result.get("status") or "failed").strip(),
                 "error_type": str(result.get("error_type") or "").strip(),
                 "error": str(result.get("message") or result.get("error") or "").strip(),
                 "retryable": bool(result.get("retryable", False)),
             }
         )
     return progress
-
-
-def _update_working_memory(
-    value: Any,
-    solve_progress: List[Dict[str, Any]],
-    *,
-    step_id: str,
-) -> Dict[str, Any]:
-    """Build a durable intermediate workspace for the active plan step."""
-
-    memory = dict(value) if isinstance(value, dict) else {}
-    current_id = str(step_id or memory.get("step_id") or "").strip()
-    entries = [
-        item for item in solve_progress
-        if isinstance(item, dict)
-        and (not current_id or str(item.get("step_id") or "") == current_id)
-    ]
-    derivations = []
-    established_in_step = []
-    hypothesis = list(memory.get("hypothesis", []) or [])
-    failed_attempt = []
-    for item in entries:
-        derivation = {
-            "round_id": item.get("round_id", item.get("step", 0)),
-            "tool_name": item.get("tool_name", ""),
-            "operation": item.get("subproblem") or item.get("goal", ""),
-            "input": item.get("input", ""),
-            "result": item.get("result", ""),
-            "status": item.get("status", ""),
-            "result_status": item.get("result_status", ""),
-            "usable": bool(item.get("usable", False)),
-            "error": item.get("error", ""),
-        }
-        derivations.append(derivation)
-        if derivation["usable"] and str(derivation["result"]).strip():
-            established_in_step.append(
-                {
-                    "id": f"T{len(established_in_step) + 1}",
-                    "statement": str(derivation["result"]).strip(),
-                    "trust_status": "established_in_step",
-                    "usable_as_premise": True,
-                    "source": derivation.get("tool_name") or "tool",
-                }
-            )
-        elif str(derivation["result"]).strip() or str(derivation["error"]).strip():
-            failed_attempt.append(
-                {
-                    "id": f"F{len(failed_attempt) + 1}",
-                    "statement": str(
-                        derivation["error"] or derivation["result"]
-                    ).strip(),
-                    "trust_status": "failed_attempt",
-                    "usable_as_premise": False,
-                    "source": derivation.get("tool_name") or "tool",
-                }
-            )
-    memory.update(
-        {
-            "step_id": current_id,
-            "derivations": derivations,
-            "established_in_step": established_in_step,
-            "hypothesis": hypothesis,
-            "failed_attempt": failed_attempt,
-            # Kept as a local alias for existing traces; the executor uses
-            # the explicit trust_status fields above for new context.
-            "temporary_conclusions": established_in_step,
-            "last_update": derivations[-1] if derivations else {},
-        }
-    )
-    return memory
-
-
-def _result_text(result: Any, fallback: Any = "") -> str:
-    """Keep every tool result readable, including falsey structured values."""
-
-    if result is not None:
-        if isinstance(result, (dict, list, tuple, bool, int, float)):
-            return json.dumps(result, ensure_ascii=False, default=str)
-        return str(result).strip()
-    return str(fallback or "").strip()
 

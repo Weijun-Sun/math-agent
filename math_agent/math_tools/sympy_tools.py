@@ -2,10 +2,11 @@
 
 这个文件故意保持很薄。真正的工具入口放在 10 个核心工具模块里，例如
 ``linear_algebra_tools``、``calculus_tools`` 和 ``discrete_tools``。
-共享的解析、格式化和运行时辅助函数放在 ``math_tools.basic_common`` 下面。
+共享的解析、格式化和运行时辅助函数放在 ``math_tools.common`` 下面。
 """
 
-from .mathematical_analysis.calculus_tools import (
+from .advanced_math_tools import simple_residue
+from .calculus_tools import (
     arccot_derivative,
     arctan_derivative,
     axis_path_probe_2d,
@@ -59,17 +60,23 @@ from .mathematical_analysis.calculus_tools import (
     successive_ratio_limit,
     vertical_asymptote_value,
 )
-from .basic_common.formatter import format_answer, normalize_result
-from .basic_common.parser import (
+from .common.formatter import format_answer, normalize_result
+from .common.parser import (
     _normalize_expression_for_sympify,
     extract_latex_fragments,
     latex_to_sympy,
     parse_latex_safe,
     regex_extract_and_sympify,
 )
+<<<<<<< HEAD
 from .basic_common.runtime import SYMPY_TIMEOUT, run_with_timeout
 from .basic_common.validator import sympy_equivalent
 from .basic_common.equation_tools import (
+=======
+from .common.runtime import SYMPY_TIMEOUT, run_with_timeout
+from .common.validator import sympy_equivalent
+from .equation_tools import (
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     complete_square,
     normalize_algebraic_identity,
     partial_fraction,
@@ -89,7 +96,7 @@ from .basic_common.equation_tools import (
     solve_polynomial_roots,
     solve_system,
 )
-from .mathematical_analysis.fourier_tools import (
+from .fourier_tools import (
     angular_frequency_from_period,
     abs_cos_period,
     cosine_product_to_sum,
@@ -119,7 +126,8 @@ from .mathematical_analysis.fourier_tools import (
     symmetric_integral_even,
     symmetric_integral_odd,
 )
-from .basic_common.expression_tools import (
+from .discrete_tools import combinatorics_counting, number_theory_arithmetic
+from .expression_tools import (
     cancel_fraction,
     cancel_numerator_denominator,
     collect_factor,
@@ -133,7 +141,12 @@ from .basic_common.expression_tools import (
     rational_number,
     root_to_fractional_power,
 )
+<<<<<<< HEAD
 from .basic_common.trig_exp_log_tools import (
+=======
+from .linear_algebra_tools import linear_algebra_symbolic
+from .trig_exp_log_tools import (
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     cot_to_sin_cos,
     csc_square_identity,
     log_coefficient_to_power,

@@ -15,6 +15,7 @@
 - `finalize.py`：普通题最终答案编排节点，导出 `finalize_answer_node()`
 - `proof_reason.py`：证明题单轮推理节点，提交工具动作或结构化完整证明
 - `proof_precheck.py`：证明题确定性预检，拒绝空证明、占位证明和遗漏小问
+- `proof_verify.py`：使用独立上下文逐段核验候选证明
 - `proof_recover.py`：根据验证反馈和预算控制证明修复循环
 - `proof_fallback.py`：主证明循环失败后的无工具 LLM 接力
 - `proof_finalize.py`：只从已验证证明生成最终输出，不调用普通答案 formatter

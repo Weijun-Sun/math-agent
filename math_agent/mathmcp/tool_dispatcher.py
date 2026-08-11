@@ -7,6 +7,7 @@ import re
 from copy import deepcopy
 from typing import Any, Callable
 
+<<<<<<< HEAD
 from math_agent.math_tools.abstract_algebra import number_theory_tools
 from math_agent.math_tools.advanced_algebra import linear_algebra_tools
 from math_agent.math_tools.basic_common import equation_tools, expression_tools, trig_exp_log_tools
@@ -34,9 +35,40 @@ from math_agent.mathmcp.helper_llm import (
     SOLVE_LOCAL_GOAL_PARAMETER_DESCRIPTIONS,
     SOLVE_LOCAL_GOAL_TOOL_DESCRIPTION,
 )
+=======
+from math_agent.math_tools import (
+    advanced_math_tools,
+    calculus_tools,
+    discrete_tools,
+    equation_tools,
+    expression_tools,
+    fourier_tools,
+    linear_algebra_tools,
+    probability_tools,
+    statistics_tools,
+    trig_exp_log_tools,
+)
+from math_agent.math_tools.tool_catalog import build_formula_catalog
+from math_agent.rule_tools import rule_solvers
+from math_agent.math_tools.common.runtime import run_with_timeout
+from math_agent.mathmcp.helper_llm import LocalGoalLLM
+from math_agent.verification.discrete import verify_discrete_tool_result
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
 
 
 JsonDict = dict[str, Any]
+
+
+def _set_union_from_json(sets: list[list[Any]]) -> set[Any]:
+    return discrete_tools.set_union(*sets)
+
+
+def _set_intersection_from_json(sets: list[list[Any]]) -> set[Any]:
+    return discrete_tools.set_intersection(*sets)
+
+
+def _gcd_lcm_from_json(numbers: list[int]) -> dict[str, int]:
+    return discrete_tools.gcd_lcm(*numbers)
 
 @dataclass(frozen=True)
 class ToolSpec:
@@ -102,19 +134,13 @@ class MathToolDispatcher:
         *,
         helper_llm: LocalGoalLLM | None = None,
         helper_timeout: float = 30.0,
-        code_agent_llm: CodeAgentLLM | None = None,
-        code_agent_timeout: float = 30.0,
     ) -> None:
         self.timeout = timeout
         self.helper_llm = helper_llm
-        self.code_agent_llm = code_agent_llm
         self.registry = self._build_registry(
             helper_llm=helper_llm,
             helper_timeout=helper_timeout,
-            code_agent_llm=code_agent_llm,
-            code_agent_timeout=code_agent_timeout,
         )
-        validate_registry_bindings(self.registry)
         self._result_cache: dict[str, ToolExecutionResult] = {}
 
     def execute_many(
@@ -161,9 +187,8 @@ class MathToolDispatcher:
             return cached_result
 
         try:
-            self._validate_native_arguments(spec, arguments)
             self._validate_signature(spec.func, arguments)
-        except (TypeError, ValueError) as exc:
+        except TypeError as exc:
             return self._failure(
                 request_id,
                 tool_name,
@@ -172,28 +197,7 @@ class MathToolDispatcher:
                 cache_key=cache_key,
             )
 
-        if spec.reliability == "model_assisted":
-            # Model-assisted tools already own transport timeouts, iteration
-            # budgets, and (for CodeAgent) sandbox execution timeouts. The
-            # SymPy signal/thread timeout wrapper is intended for deterministic
-            # CPU work and can interrupt or hide nested model-call exceptions.
-            try:
-                result = spec.func(**arguments)
-            except Exception as exc:
-                return self._failure(
-                    request_id,
-                    tool_name,
-                    "tool_failed_or_timed_out",
-                    f"model-assisted tool failed: {type(exc).__name__}: {exc}",
-                    retryable=True,
-                    cache_key=cache_key,
-                )
-        else:
-            result = run_with_timeout(
-                spec.func,
-                kwargs=arguments,
-                timeout=min(self.timeout, spec.timeout_seconds),
-            )
+        result = run_with_timeout(spec.func, kwargs=arguments, timeout=min(self.timeout, spec.timeout_seconds))
         if result is None:
             return self._failure(
                 request_id,
@@ -205,7 +209,19 @@ class MathToolDispatcher:
             )
 
         normalized_result = self._normalize_result(result)
+        verification = verify_discrete_tool_result(tool_name, arguments, normalized_result)
+        if verification.get("applicable") and not verification.get("valid"):
+            return self._failure(
+                request_id,
+                tool_name,
+                "invalid_tool_result",
+                str(verification.get("reason") or "discrete-tool invariant check failed"),
+                cache_key=cache_key,
+            )
         result_status = "llm_returned" if spec.reliability == "model_assisted" else "success"
+        evidence = f"executed:{tool_name}"
+        if verification.get("applicable"):
+            evidence += ";verified:discrete"
         execution_result = ToolExecutionResult(
             request_id=request_id,
             tool_name=tool_name,
@@ -213,13 +229,14 @@ class MathToolDispatcher:
             result=normalized_result,
             error="",
             result_type=self._infer_result_type(normalized_result),
-            evidence=f"executed:{tool_name}",
+            evidence=evidence,
             retryable=False,
             error_type="",
             message="",
             cached=False,
             cache_key=cache_key,
         )
+<<<<<<< HEAD
         # Do not cache failed model-assisted calls. A planner/helper/code
         # agent must be able to make a fresh request after a timeout or an
         # unparsable response; caching that failure would make retry useless.
@@ -228,6 +245,9 @@ class MathToolDispatcher:
         # Helper answer across independent solving contexts.
         if spec.reliability != "model_assisted":
             self._result_cache[cache_key] = deepcopy(execution_result)
+=======
+        self._result_cache[cache_key] = deepcopy(execution_result)
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
         return execution_result
 
     def manual_for(self, tool_hints: list[str] | None = None, limit: int = 8) -> list[JsonDict]:
@@ -239,7 +259,7 @@ class MathToolDispatcher:
                 "domains": list(spec.domains),
                 "subfields": list(spec.subfields),
                 "operations": list(spec.operations),
-                "arguments": spec.input_schema or self._signature_hint(spec.func, spec.name),
+                "arguments": spec.input_schema or self._signature_hint(spec.func),
             }
             for spec in selected
         ]
@@ -402,169 +422,49 @@ class MathToolDispatcher:
         signature = inspect.signature(func)
         signature.bind(**arguments)
 
-    @classmethod
-    def _validate_native_arguments(cls, spec: ToolSpec, arguments: JsonDict) -> None:
-        schema = cls._openai_parameters(spec)
-        cls._validate_json_value(arguments, schema, "arguments")
-
-    @classmethod
-    def _validate_json_value(cls, value: Any, schema: JsonDict, path: str) -> None:
-        alternatives = schema.get("anyOf")
-        if isinstance(alternatives, list):
-            for option in alternatives:
-                try:
-                    cls._validate_json_value(value, option, path)
-                    return
-                except ValueError:
-                    continue
-            raise ValueError(f"{path} does not match any allowed JSON type")
-
-        expected = schema.get("type")
-        valid = {
-            "null": value is None,
-            "boolean": isinstance(value, bool),
-            "integer": isinstance(value, int) and not isinstance(value, bool),
-            "number": isinstance(value, (int, float)) and not isinstance(value, bool),
-            "string": isinstance(value, str),
-            "array": isinstance(value, (list, tuple)),
-            "object": isinstance(value, dict),
-        }.get(str(expected), True)
-        if not valid:
-            raise ValueError(f"{path} must be {expected}")
-
-        if "enum" in schema and value not in schema["enum"]:
-            allowed = ", ".join(str(item) for item in schema["enum"])
-            raise ValueError(f"{path} must be one of: {allowed}")
-
-        if expected == "object":
-            properties = schema.get("properties", {})
-            missing = [name for name in schema.get("required", []) if name not in value]
-            if missing:
-                raise ValueError(f"{path} is missing required fields: {', '.join(missing)}")
-            if schema.get("additionalProperties") is False:
-                extras = sorted(set(value).difference(properties))
-                if extras:
-                    raise ValueError(f"{path} contains unknown fields: {', '.join(extras)}")
-            for name, item in value.items():
-                child_schema = properties.get(name)
-                if child_schema is None:
-                    child_schema = schema.get("additionalProperties")
-                if isinstance(child_schema, dict):
-                    cls._validate_json_value(item, child_schema, f"{path}.{name}")
-
-        if expected == "array":
-            if len(value) < int(schema.get("minItems", 0)):
-                raise ValueError(f"{path} contains too few items")
-            if "maxItems" in schema and len(value) > int(schema["maxItems"]):
-                raise ValueError(f"{path} contains too many items")
-            item_schema = schema.get("items")
-            if isinstance(item_schema, dict):
-                for index, item in enumerate(value):
-                    cls._validate_json_value(item, item_schema, f"{path}[{index}]")
-
-        if expected in {"integer", "number"}:
-            if "minimum" in schema and value < schema["minimum"]:
-                raise ValueError(f"{path} must be at least {schema['minimum']}")
-            if "maximum" in schema and value > schema["maximum"]:
-                raise ValueError(f"{path} must be at most {schema['maximum']}")
-            if "exclusiveMinimum" in schema and value <= schema["exclusiveMinimum"]:
-                raise ValueError(f"{path} must be greater than {schema['exclusiveMinimum']}")
-            if "exclusiveMaximum" in schema and value >= schema["exclusiveMaximum"]:
-                raise ValueError(f"{path} must be less than {schema['exclusiveMaximum']}")
-            if "multipleOf" in schema and value % schema["multipleOf"] != 0:
-                raise ValueError(f"{path} must be a multiple of {schema['multipleOf']}")
-
     @staticmethod
-    def _signature_hint(func: Callable[..., Any], tool_name: str = "") -> JsonDict:
+    def _signature_hint(func: Callable[..., Any]) -> JsonDict:
         hint = {}
         for name, param in inspect.signature(func).parameters.items():
-            annotation = (
-                "Any"
-                if param.annotation is inspect._empty
-                else getattr(param.annotation, "__name__", "") or str(param.annotation)
-            )
-            info: JsonDict = {
-                "annotation": annotation,
-                "required": param.default is inspect._empty,
-                "description": parameter_description(
-                    name,
-                    annotation,
-                    function_name=tool_name or getattr(func, "__name__", ""),
-                    module_name=getattr(func, "__module__", ""),
-                ),
-            }
-            if param.default is not inspect._empty:
-                info["default"] = MathToolDispatcher._json_safe_value(param.default)
-            hint[name] = info
+            if param.default is inspect._empty:
+                hint[name] = "required"
+            else:
+                hint[name] = MathToolDispatcher._json_safe_value(param.default)
         return hint
 
     @classmethod
     def _openai_tool(cls, spec: ToolSpec) -> JsonDict:
-        manifest_tool = native_tool_for(spec.name)
-        if manifest_tool is not None:
-            return manifest_tool
-        description = native_tool_description(
-            spec.name,
-            spec.description,
-            module_name=getattr(spec.func, "__module__", ""),
-            domains=spec.domains,
-        )
         return {
             "type": "function",
             "function": {
                 "name": spec.name,
-                "description": description,
+                "description": spec.description,
                 "parameters": cls._openai_parameters(spec),
             },
         }
 
     @classmethod
     def _openai_parameters(cls, spec: ToolSpec) -> JsonDict:
-        manifest_tool = native_tool_for(spec.name)
-        if manifest_tool is not None:
-            return deepcopy(manifest_tool["function"]["parameters"])
-        raw_schema = spec.input_schema or cls._signature_hint(spec.func, spec.name)
+        raw_schema = spec.input_schema or cls._signature_hint(spec.func)
         if not isinstance(raw_schema, dict):
             raw_schema = {}
         properties: dict[str, Any] = {}
         required: list[str] = []
         for name, info in raw_schema.items():
             if isinstance(info, dict):
-                annotation = info.get("annotation")
-                defined_schema = info.get("json_schema")
-                if isinstance(defined_schema, dict) and defined_schema:
-                    prop = deepcopy(defined_schema)
-                else:
-                    prop = cls._openai_schema_from_annotation(
-                        annotation,
-                        info.get("default"),
-                        parameter_name=str(name),
-                        function_name=spec.name,
-                    )
-                prop["description"] = str(
-                    info.get("description")
-                    or parameter_description(
-                        str(name),
-                        annotation,
-                        function_name=spec.name,
-                        module_name=getattr(spec.func, "__module__", ""),
-                    )
-                )
+                prop_type = cls._openai_type_from_annotation(info.get("annotation"), info.get("default"))
+                prop: dict[str, Any] = {"type": prop_type}
+                if info.get("description"):
+                    prop["description"] = str(info["description"])
                 if info.get("default") is not None:
                     prop["default"] = cls._json_safe_value(info.get("default"))
+                if prop_type == "array":
+                    prop.setdefault("items", {"type": "string"})
                 properties[str(name)] = prop
                 if info.get("required", False):
                     required.append(str(name))
             else:
-                properties[str(name)] = {
-                    "type": "string",
-                    "description": parameter_description(
-                        str(name),
-                        "Any",
-                        function_name=spec.name,
-                        module_name=getattr(spec.func, "__module__", ""),
-                    ),
-                }
+                properties[str(name)] = {"type": "string"}
                 required.append(str(name))
         return {
             "type": "object",
@@ -575,25 +475,20 @@ class MathToolDispatcher:
 
     @staticmethod
     def _openai_type_from_annotation(annotation: Any, default: Any = None) -> str:
-        schema = MathToolDispatcher._openai_schema_from_annotation(annotation, default)
-        return str(schema.get("type") or "string")
-
-    @staticmethod
-    def _openai_schema_from_annotation(
-        annotation: Any,
-        default: Any = None,
-        *,
-        parameter_name: str = "",
-        function_name: str = "",
-    ) -> JsonDict:
-        """Map a Python annotation to the catalog's native JSON Schema."""
-
-        return native_parameter_schema(
-            annotation,
-            default,
-            parameter_name=parameter_name,
-            function_name=function_name,
-        )
+        annotation_text = str(annotation or "").lower()
+        if isinstance(default, bool) or "bool" in annotation_text:
+            return "boolean"
+        if isinstance(default, int) and not isinstance(default, bool):
+            return "integer"
+        if isinstance(default, float):
+            return "number"
+        if isinstance(default, (list, tuple, set)) or any(token in annotation_text for token in ("list", "tuple", "set", "array")):
+            return "array"
+        if isinstance(default, dict) or any(token in annotation_text for token in ("dict", "mapping", "object")):
+            return "object"
+        if isinstance(default, (int, float)) or any(token in annotation_text for token in ("int", "float", "decimal", "fraction", "number")):
+            return "number" if "float" in annotation_text or "number" in annotation_text or isinstance(default, float) else "integer"
+        return "string"
 
     @staticmethod
     def _json_safe(value: Any) -> bool:
@@ -666,10 +561,17 @@ class MathToolDispatcher:
         *,
         helper_llm: LocalGoalLLM | None = None,
         helper_timeout: float = 30.0,
-        code_agent_llm: CodeAgentLLM | None = None,
-        code_agent_timeout: float = 30.0,
     ) -> dict[str, ToolSpec]:
         specs = [
+            ToolSpec("rule_solve_by_priority", rule_solvers.solve_problem_by_priority, "Run deterministic rule solvers in a given priority order. Use only when the problem is a direct standard computation.", ("rule_solver", "deterministic", "simple_residue", "elementary_calculus", "linear_algebra_symbolic", "number_theory_arithmetic", "combinatorics_counting")),
+            ToolSpec("rule_simple_residue", lambda problem, subject="complex_analysis": rule_solvers.solve_problem_by_rule(problem, "simple_residue", subject), "Direct residue solver for parseable complex-analysis residue questions.", ("rule_solver", "simple_residue", "residue", "complex", "sympy_residue")),
+            ToolSpec("rule_elementary_calculus", lambda problem, subject="calculus": rule_solvers.solve_problem_by_rule(problem, "elementary_calculus", subject), "Direct solver for parseable elementary derivative, integral, or limit questions.", ("rule_solver", "elementary_calculus", "calculus", "limit", "derivative", "integral")),
+            ToolSpec("rule_linear_algebra_symbolic", lambda problem, subject="linear_algebra": rule_solvers.solve_problem_by_rule(problem, "linear_algebra_symbolic", subject), "Direct solver for parseable determinant, rank, trace, or eigenvalue questions.", ("rule_solver", "linear_algebra_symbolic", "matrix", "linear_algebra", "sympy_matrix")),
+            ToolSpec("rule_number_theory_arithmetic", lambda problem, subject="number_theory": rule_solvers.solve_problem_by_rule(problem, "number_theory_arithmetic", subject), "Direct solver for parseable gcd, modular inverse, CRT, phi, and modular powers.", ("rule_solver", "number_theory_arithmetic", "number_theory", "modular", "crt")),
+            ToolSpec("rule_combinatorics_counting", lambda problem, subject="combinatorics": rule_solvers.solve_problem_by_rule(problem, "combinatorics_counting", subject), "Direct solver for parseable combinations, permutations, simple probability, and expectation.", ("rule_solver", "combinatorics_counting", "combinatorics", "probability")),
+            ToolSpec("rule_finite_field_generator_count", lambda problem, subject="abstract_algebra": rule_solvers.solve_problem_by_rule(problem, "finite_field_generator_count", subject), "Direct solver for finite-field extension generator counts.", ("rule_solver", "finite_field_generator_count", "abstract_algebra", "finite_field")),
+            ToolSpec("rule_cyclic_group_generator_count", lambda problem, subject="abstract_algebra": rule_solvers.solve_problem_by_rule(problem, "cyclic_group_generator_count", subject), "Direct solver for cyclic group generator counts.", ("rule_solver", "cyclic_group_generator_count", "abstract_algebra", "group")),
+            ToolSpec("rule_zn_unit_count", lambda problem, subject="abstract_algebra": rule_solvers.solve_problem_by_rule(problem, "zn_unit_count", subject), "Direct solver for unit counts in Z/nZ.", ("rule_solver", "zn_unit_count", "abstract_algebra", "ring")),
             ToolSpec("compute_arithmetic", expression_tools.compute_arithmetic, "Exact arithmetic and power calculation.", ("expression", "arithmetic", "sympy_calculus")),
             ToolSpec("simplify_expression", expression_tools.simplify_expression, "Simplify one symbolic expression.", ("expression", "simplify", "sympy_calculus")),
             ToolSpec("expand_expression", expression_tools.expand_expression, "Expand products and powers.", ("expression", "expand", "polynomial")),
@@ -707,6 +609,7 @@ class MathToolDispatcher:
             ToolSpec("solve_linear_system_matrix", linear_algebra_tools.solve_linear_system_matrix, "Solve Ax=b.", ("matrix", "linear_system", "linear_algebra")),
             ToolSpec("combination_count", discrete_tools.combination_count, "Compute C(n,k).", ("combinatorics", "discrete", "sympy_combinatorics")),
             ToolSpec("permutation_count", discrete_tools.permutation_count, "Compute P(n,k).", ("combinatorics", "discrete")),
+<<<<<<< HEAD
             ToolSpec(
                 "graph_spanning_tree_count",
                 discrete_tools.graph_spanning_tree_count,
@@ -716,6 +619,11 @@ class MathToolDispatcher:
             ToolSpec("gcd_lcm", number_theory_tools.gcd_lcm, "Compute gcd and lcm.", ("number_theory", "abstract_algebra", "sympy_number_theory")),
             ToolSpec("modular_inverse", number_theory_tools.modular_inverse, "Compute modular inverse.", ("number_theory", "modular", "sympy_number_theory")),
             ToolSpec("solve_linear_congruence", number_theory_tools.solve_linear_congruence, "Solve a linear congruence.", ("number_theory", "modular")),
+=======
+            ToolSpec("gcd_lcm", discrete_tools.gcd_lcm, "Compute gcd and lcm.", ("number_theory", "discrete", "sympy_number_theory")),
+            ToolSpec("modular_inverse", discrete_tools.modular_inverse, "Compute modular inverse.", ("number_theory", "modular", "sympy_number_theory")),
+            ToolSpec("solve_linear_congruence", discrete_tools.solve_linear_congruence, "Solve a linear congruence.", ("number_theory", "modular")),
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
             ToolSpec("conditional_probability", probability_tools.conditional_probability, "Compute P(A|B).", ("probability", "probability_statistics")),
             ToolSpec("expectation_discrete", probability_tools.expectation_discrete, "Compute discrete expectation.", ("probability", "expectation")),
             ToolSpec("variance_discrete", probability_tools.variance_discrete, "Compute discrete variance.", ("probability", "variance")),
@@ -723,16 +631,39 @@ class MathToolDispatcher:
             ToolSpec("poisson_pmf", probability_tools.poisson_pmf, "Compute Poisson probability mass.", ("probability", "distribution")),
             ToolSpec("sample_mean", statistics_tools.sample_mean, "Compute sample mean.", ("statistics", "regression")),
             ToolSpec("z_test_statistic", statistics_tools.z_test_statistic, "Compute one-sample z statistic.", ("statistics", "test")),
-            ToolSpec("fisher_information", statistics_tools.fisher_information, "Compute observed Fisher information.", ("statistics", "information", "likelihood")),
-            ToolSpec("ols_coefficients", regression_tools.ols_coefficients, "Compute OLS coefficients.", ("statistics", "regression", "linear_algebra")),
-            ToolSpec("residue_at", complex_tools.residue_at, "Compute a complex residue.", ("complex", "residue", "sympy_residue")),
+            ToolSpec("ols_coefficients", statistics_tools.ols_coefficients, "Compute OLS coefficients.", ("statistics", "regression", "linear_algebra")),
+            ToolSpec("residue_at", advanced_math_tools.residue_at, "Compute a complex residue.", ("complex", "residue", "sympy_residue")),
         ]
         registry = {spec.name: spec for spec in specs}
+        discrete_adapters: dict[str, Callable[..., Any]] = {
+            "set_union": _set_union_from_json,
+            "set_intersection": _set_intersection_from_json,
+            "gcd_lcm": _gcd_lcm_from_json,
+        }
+        for name in discrete_tools.__all__:
+            if name in registry and name not in discrete_adapters:
+                continue
+            function = discrete_adapters.get(name, getattr(discrete_tools, name))
+            registry[name] = ToolSpec(
+                name=name,
+                func=function,
+                description=f"Deterministic discrete-mathematics tool: {name}.",
+                tags=("discrete", "discrete_math", name),
+                domains=("discrete_math",),
+                operations=(name,),
+            )
         if helper_llm is not None:
             registry["solve_local_goal"] = ToolSpec(
                 name="solve_local_goal",
                 func=helper_llm.solve_local_goal,
+<<<<<<< HEAD
                 description=SOLVE_LOCAL_GOAL_TOOL_DESCRIPTION,
+=======
+                description=(
+                    "Solve one bounded, self-contained local mathematical subproblem "
+                    "with a helper LLM. Do not pass the full original problem."
+                ),
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
                 tags=("helper_llm", "local_reasoning", "subproblem", "fallback"),
                 domains=("mathematics",),
                 operations=("local_reasoning",),
@@ -740,6 +671,7 @@ class MathToolDispatcher:
                     "local_goal": {
                         "annotation": "str",
                         "required": True,
+<<<<<<< HEAD
                         "description": SOLVE_LOCAL_GOAL_PARAMETER_DESCRIPTIONS["local_goal"],
                     },
                     "context": {
@@ -751,6 +683,19 @@ class MathToolDispatcher:
                         "annotation": "str",
                         "required": True,
                         "description": SOLVE_LOCAL_GOAL_PARAMETER_DESCRIPTIONS["expected_output"],
+=======
+                        "description": "A self-contained local mathematical subproblem with all needed expressions and conditions.",
+                    },
+                    "context": {
+                        "annotation": "str",
+                        "default": "",
+                        "description": "Only minimal local background; never the full original problem.",
+                    },
+                    "expected_output": {
+                        "annotation": "str",
+                        "default": "local mathematical conclusion",
+                        "description": "The desired form of the local conclusion.",
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
                     },
                 },
                 output_type="local_mathematical_result",
@@ -758,6 +703,7 @@ class MathToolDispatcher:
                 timeout_seconds=max(1.0, float(helper_timeout)),
                 cost_level="high",
             )
+<<<<<<< HEAD
         if code_agent_llm is not None:
             registry["solve_code_agent"] = ToolSpec(
                 name="solve_code_agent",
@@ -793,13 +739,15 @@ class MathToolDispatcher:
                 timeout_seconds=max(1.0, float(code_agent_timeout)),
                 cost_level="high",
             )
+=======
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
         for name, formula_spec in build_formula_catalog().items():
             if name in registry:
                 current = registry[name]
                 registry[name] = ToolSpec(
                     name=current.name,
                     func=current.func,
-                    description=formula_spec.description,
+                    description=current.description,
                     tags=current.tags,
                     domains=current.domains or formula_spec.domains,
                     subfields=current.subfields or formula_spec.subfields,

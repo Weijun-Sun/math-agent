@@ -1,17 +1,13 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 from dataclasses import dataclass, field
-from collections import abc as collections_abc
 import importlib
 import inspect
-import re
-import types
-from typing import Any, Callable, get_args, get_origin, get_type_hints
-
-from .tool_manifests import manifest_contract_for_binding
+from typing import Any, Callable
 
 
 MATH_TOOL_MODULES = (
+<<<<<<< HEAD
     "math_agent.math_tools.basic_common.expression_tools",
     "math_agent.math_tools.basic_common.trig_exp_log_tools",
     "math_agent.math_tools.basic_common.equation_tools",
@@ -29,16 +25,30 @@ MATH_TOOL_MODULES = (
     "math_agent.math_tools.advanced_algebra.linear_algebra_tools",
     "math_agent.math_tools.mathematical_analysis.calculus_tools",
     "math_agent.math_tools.mathematical_analysis.fourier_tools",
+=======
+    "math_agent.math_tools.expression_tools",
+    "math_agent.math_tools.trig_exp_log_tools",
+    "math_agent.math_tools.equation_tools",
+    "math_agent.math_tools.calculus_tools",
+    "math_agent.math_tools.fourier_tools",
+    "math_agent.math_tools.linear_algebra_tools",
+    "math_agent.math_tools.probability_tools",
+    "math_agent.math_tools.statistics_tools",
+    "math_agent.math_tools.discrete_tools",
+    "math_agent.math_tools.ode_numeric_tools",
+    "math_agent.math_tools.advanced_math_tools",
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     "math_agent.math_tools.sympy_tools",
-    "math_agent.math_tools.basic_common.formatter",
-    "math_agent.math_tools.basic_common.parser",
-    "math_agent.math_tools.basic_common.runtime",
-    "math_agent.math_tools.basic_common.sympy_backend",
-    "math_agent.math_tools.basic_common.validator",
+    "math_agent.math_tools.common.formatter",
+    "math_agent.math_tools.common.parser",
+    "math_agent.math_tools.common.runtime",
+    "math_agent.math_tools.common.sympy_backend",
+    "math_agent.math_tools.common.validator",
 )
 
 
 MODULE_PREFIXES = {
+<<<<<<< HEAD
     "math_agent.math_tools.basic_common.expression_tools": "expression",
     "math_agent.math_tools.basic_common.trig_exp_log_tools": "trig",
     "math_agent.math_tools.basic_common.equation_tools": "equation",
@@ -56,16 +66,30 @@ MODULE_PREFIXES = {
     "math_agent.math_tools.advanced_algebra.linear_algebra_tools": "linear_algebra",
     "math_agent.math_tools.mathematical_analysis.calculus_tools": "calculus",
     "math_agent.math_tools.mathematical_analysis.fourier_tools": "fourier",
+=======
+    "math_agent.math_tools.expression_tools": "expression",
+    "math_agent.math_tools.trig_exp_log_tools": "trig",
+    "math_agent.math_tools.equation_tools": "equation",
+    "math_agent.math_tools.calculus_tools": "calculus",
+    "math_agent.math_tools.fourier_tools": "fourier",
+    "math_agent.math_tools.linear_algebra_tools": "linear_algebra",
+    "math_agent.math_tools.probability_tools": "probability",
+    "math_agent.math_tools.statistics_tools": "statistics",
+    "math_agent.math_tools.discrete_tools": "discrete",
+    "math_agent.math_tools.ode_numeric_tools": "ode_numeric",
+    "math_agent.math_tools.advanced_math_tools": "advanced",
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     "math_agent.math_tools.sympy_tools": "sympy_compat",
-    "math_agent.math_tools.basic_common.formatter": "internal_formatter",
-    "math_agent.math_tools.basic_common.parser": "internal_parser",
-    "math_agent.math_tools.basic_common.runtime": "internal_runtime",
-    "math_agent.math_tools.basic_common.sympy_backend": "internal_sympy_backend",
-    "math_agent.math_tools.basic_common.validator": "internal_validator",
+    "math_agent.math_tools.common.formatter": "internal_formatter",
+    "math_agent.math_tools.common.parser": "internal_parser",
+    "math_agent.math_tools.common.runtime": "internal_runtime",
+    "math_agent.math_tools.common.sympy_backend": "internal_sympy_backend",
+    "math_agent.math_tools.common.validator": "internal_validator",
 }
 
 
 MODULE_DOMAINS = {
+<<<<<<< HEAD
     "math_agent.math_tools.basic_common.expression_tools": ("basic common tools", "symbolic algebra", "expressions"),
     "math_agent.math_tools.basic_common.trig_exp_log_tools": ("basic common tools", "trigonometry", "logarithms"),
     "math_agent.math_tools.basic_common.equation_tools": ("basic common tools", "equations", "algebra"),
@@ -84,23 +108,49 @@ MODULE_DOMAINS = {
     "math_agent.math_tools.mathematical_analysis.calculus_tools": ("mathematical analysis", "calculus"),
     "math_agent.math_tools.mathematical_analysis.fourier_tools": ("mathematical analysis", "Fourier analysis"),
     "math_agent.math_tools.sympy_tools": ("SymPy compatibility",),
+=======
+    "math_agent.math_tools.expression_tools": ("通用表达式", "代数"),
+    "math_agent.math_tools.trig_exp_log_tools": ("三角指数对数",),
+    "math_agent.math_tools.equation_tools": ("方程与代数",),
+    "math_agent.math_tools.calculus_tools": ("微积分",),
+    "math_agent.math_tools.fourier_tools": ("微积分", "傅里叶分析"),
+    "math_agent.math_tools.linear_algebra_tools": ("线性代数",),
+    "math_agent.math_tools.probability_tools": ("概率论",),
+    "math_agent.math_tools.statistics_tools": ("统计推断",),
+    "math_agent.math_tools.discrete_tools": ("离散数学",),
+    "math_agent.math_tools.ode_numeric_tools": ("微分方程", "数值分析"),
+    "math_agent.math_tools.advanced_math_tools": ("进阶数学",),
+    "math_agent.math_tools.sympy_tools": ("兼容接口",),
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
 }
 
 
-MODULE_CONTEXTS = {
-    module: ", ".join(domains)
-    for module, domains in MODULE_DOMAINS.items()
-}
-
-
-
-
-
-
+INTERNAL_NAME_PARTS = (
+    "parse",
+    "format",
+    "normalize",
+    "validate",
+    "timeout",
+    "extract",
+    "clean",
+    "preprocess",
+    "sort_key",
+    "report",
+    "template",
+    "note",
+    "identity",
+)
 
 
 VERIFICATION_NAMES = {
     "sympy_equivalent",
+}
+
+
+REASONING_RULE_NAMES = {
+    "trapezoidal_rule",
+    "simpson_rule",
+    "lhopital_once",
 }
 
 
@@ -133,17 +183,6 @@ class FormulaFunctionSpec:
         }
 
 
-@dataclass(frozen=True)
-class FunctionToolContract:
-    description: str = ""
-    parameters: dict[str, str] = field(default_factory=dict)
-    returns: str = ""
-
-    @property
-    def complete(self) -> bool:
-        return bool(self.description and self.returns)
-
-
 def build_formula_catalog() -> dict[str, FormulaFunctionSpec]:
     raw_functions = _load_public_functions()
     duplicate_names = _duplicate_public_names(raw_functions)
@@ -156,11 +195,11 @@ def build_formula_catalog() -> dict[str, FormulaFunctionSpec]:
             qualified_name=f"{module_name}.{function_name}",
             module=module_name,
             func=func,
-            description=_description(func, function_name, module_name),
-            domains=MODULE_DOMAINS.get(module_name, ("internal infrastructure",)),
+            description=_description(func, function_name),
+            domains=MODULE_DOMAINS.get(module_name, ("内部基础设施",)),
             subfields=_subfields_for_name(function_name),
             operations=_operations_for_name(function_name),
-            input_schema=_signature_schema(func, function_name, module_name),
+            input_schema=_signature_schema(func),
             exposure=_exposure_for(module_name, function_name),
             reliability=_reliability_for(module_name, function_name),
             timeout_seconds=_timeout_for(module_name, function_name),
@@ -223,187 +262,19 @@ def _registry_name(module_name: str, function_name: str, duplicate_names: set[st
     return f"{prefix}_{function_name}"
 
 
-def native_tool_description(
-    function_name: str,
-    description: str = "",
-    *,
-    module_name: str = "",
-    domains: tuple[str, ...] = (),
-) -> str:
-    """Return an English model-facing description for a deterministic tool."""
-
-    original = str(description or "").strip().rstrip(".")
-    if "Use only for this local operation" in original:
-        return f"{original}."
-    if original and original.isascii():
-        summary = original
-    else:
-        words = function_name.replace("_", " ").strip()
-        if function_name.startswith(("is_", "are_")):
-            predicate = re.sub(r"^(is|are)\s+", "", words)
-            summary = f"Check whether {predicate}"
-        elif function_name.startswith("classify_"):
-            summary = f"Classify {words.removeprefix('classify ')}"
-        elif function_name.startswith("solve_"):
-            summary = f"Solve {words.removeprefix('solve ')}"
-        elif function_name.startswith("simplify_"):
-            summary = f"Simplify {words.removeprefix('simplify ')}"
-        elif function_name.startswith("compute_"):
-            summary = f"Compute {words.removeprefix('compute ')}"
-        elif function_name.startswith("expand_"):
-            summary = f"Expand {words.removeprefix('expand ')}"
-        elif function_name.startswith("factor_"):
-            summary = f"Factor {words.removeprefix('factor ')}"
-        elif function_name.startswith("convert_"):
-            summary = f"Convert {words.removeprefix('convert ')}"
-        elif function_name.endswith("_report"):
-            summary = f"Return a structured {words.removesuffix(' report')} report"
-        elif function_name.endswith("_note"):
-            summary = f"Return the {words.removesuffix(' note')} prerequisites and formula"
-        elif function_name.endswith("_properties"):
-            summary = f"Determine {words.removesuffix(' properties')} properties"
-        elif function_name.endswith("_count"):
-            summary = f"Count {words.removesuffix(' count')} outcomes"
-        elif function_name.endswith(("_pmf", "_pdf", "_cdf")):
-            summary = f"Evaluate the {words}"
-        elif function_name.endswith("_stats"):
-            summary = f"Compute the mean and variance for {words.removesuffix(' stats')}"
-        elif function_name.endswith(("_iteration", "_method")):
-            summary = f"Run the numerical {words}"
-        elif "_to_" in function_name:
-            summary = f"Rewrite {words}"
-        elif "_from_" in function_name:
-            summary = f"Derive {words}"
-        elif function_name.endswith(("_rule", "_identity")):
-            summary = f"Apply the {words}"
-        elif any(token in function_name for token in ("limit", "value", "evaluate")):
-            summary = f"Evaluate {words}"
-        elif any(token in function_name for token in ("derivative", "gradient", "hessian", "laplacian")):
-            summary = f"Differentiate to obtain {words}"
-        elif "integral" in function_name:
-            summary = f"Integrate using {words}"
-        else:
-            summary = f"Compute {words}"
-
-    context = ", ".join(domains) or MODULE_CONTEXTS.get(module_name, "mathematics")
-    return (
-        f"{summary}. Domain: {context}. "
-        "Use only for this local operation; pass symbolic expressions as SymPy-compatible strings."
-    )
-
-
-def parameter_description(
-    parameter_name: str,
-    annotation: Any = "",
-    *,
-    function_name: str = "",
-    module_name: str = "",
-) -> str:
-    """Return an English parameter description suitable for native tools."""
-
-    name = str(parameter_name)
-    lowered = name.lower()
-    annotation_text = str(annotation or "").lower()
-    function_words = function_name.replace("_", " ") or "this operation"
-
-    if "callable" in annotation_text or lowered in {"function", "derivative"}:
-        variables = "x and y" if function_name in {"euler_method", "runge_kutta_4"} else "x"
-        return (
-            f"A numerical function expression as a string using {variables}, for example x**2 - 1. "
-            "Use SymPy-compatible syntax; do not provide executable code or a lambda expression."
-        )
-    if lowered.endswith("_bounds") or lowered.endswith("_bound"):
-        return (
-            f"A JSON array describing the variable and endpoints required by {function_words}; "
-            "write symbolic endpoints as SymPy-compatible strings."
-        )
-    if lowered.endswith("_expr") or lowered.endswith("_expression"):
-        return f"A SymPy-compatible symbolic expression used as {lowered.replace('_', ' ')} in {function_words}."
-    if lowered.endswith("_values") or lowered.endswith("_data"):
-        return f"A JSON array of values required as {lowered.replace('_', ' ')} by {function_words}."
-    is_nested_collection = (
-        annotation_text.count("sequence[") >= 2
-        or annotation_text.count("list[") >= 2
-        or "sequence[typing.sequence" in annotation_text
-        or "list[typing.list" in annotation_text
-    )
-    if is_nested_collection:
-        return (
-            f"A rectangular two-dimensional JSON array used as the matrix input for {function_words}, "
-            "for example [[1, 2], [3, 4]]. Never flatten matrix rows into one array."
-        )
-    if any(token in annotation_text for token in ("sequence", "iterable", "list[", "tuple[", "set[")):
-        return f"A JSON array containing the ordered values required by {function_words}."
-    if any(token in annotation_text for token in ("dict", "mapping")):
-        return f"A JSON object containing the named values required by {function_words}."
-    if "bool" in annotation_text:
-        return f"Boolean option controlling {lowered.replace('_', ' ')} for {function_words}."
-    if "int" in annotation_text and "str" not in annotation_text:
-        return f"An integer value for {lowered.replace('_', ' ')} in {function_words}."
-    if "float" in annotation_text and "str" not in annotation_text:
-        return f"A finite numerical value for {lowered.replace('_', ' ')} in {function_words}."
-    if lowered in {"a", "b", "c", "d"}:
-        if module_name.endswith("linear_algebra_tools"):
-            return f"A matrix, vector, or symbolic linear-algebra operand named {name}."
-        if "quadratic" in function_name:
-            return f"The {name} coefficient of the quadratic expression a*x**2 + b*x + c."
-        return f"The numeric or symbolic operand {name} required by {function_words}."
-    return (
-        f"The value of {lowered.replace('_', ' ')} required by {function_words}; "
-        "use JSON data and SymPy-compatible strings for symbolic mathematics."
-    )
-
-
-def _description(func: Callable[..., Any], function_name: str, module_name: str) -> str:
-    manifest_contract = manifest_contract_for_binding(module_name, function_name)
-    if manifest_contract is not None:
-        return str(manifest_contract.native_tool["function"]["description"])
-    contract = function_tool_contract(func)
-    if contract.complete:
-        return (
-            f"{contract.description.rstrip('.')}. "
-            f"Returns: {contract.returns.rstrip('.')}."
-        )
-    if _exposure_for(module_name, function_name) == "reasoning":
-        raise ValueError(
-            f"Reasoning tool {module_name}.{function_name} must define "
-            "Description, Args, and Returns in its local docstring"
-        )
+def _description(func: Callable[..., Any], function_name: str) -> str:
     doc = inspect.getdoc(func)
-    first_line = doc.splitlines()[0].strip() if doc else ""
-    return native_tool_description(
-        function_name,
-        first_line,
-        module_name=module_name,
-        domains=MODULE_DOMAINS.get(module_name, ()),
-    )
+    if doc:
+        return doc.splitlines()[0].strip()
+    return function_name.replace("_", " ")
 
 
-def _signature_schema(
-    func: Callable[..., Any],
-    function_name: str = "",
-    module_name: str = "",
-) -> dict[str, Any]:
+def _signature_schema(func: Callable[..., Any]) -> dict[str, Any]:
     schema: dict[str, Any] = {}
     try:
         signature = inspect.signature(func)
     except (TypeError, ValueError):
         return schema
-    try:
-        resolved_hints = get_type_hints(func)
-    except (NameError, TypeError):
-        resolved_hints = {}
-    contract = function_tool_contract(func)
-    manifest_contract = manifest_contract_for_binding(
-        module_name or getattr(func, "__module__", ""),
-        function_name or getattr(func, "__name__", ""),
-    )
-    manifest_parameters = (
-        manifest_contract.native_tool["function"]["parameters"]
-        if manifest_contract is not None
-        else {}
-    )
-    manifest_properties = manifest_parameters.get("properties", {})
     for name, parameter in signature.parameters.items():
         if parameter.kind in {
             inspect.Parameter.VAR_POSITIONAL,
@@ -417,40 +288,13 @@ def _signature_schema(
         }
         if parameter.default is not inspect._empty:
             item["default"] = _json_safe_value(parameter.default)
-        annotation = resolved_hints.get(name, parameter.annotation)
-        if annotation is not inspect._empty:
-            item["annotation"] = _annotation_name(annotation)
-        item["json_schema"] = native_parameter_schema(
-            annotation,
-            parameter.default,
-            parameter_name=name,
-            function_name=function_name or getattr(func, "__name__", ""),
-        )
-        manifest_property = manifest_properties.get(name)
-        if isinstance(manifest_property, dict):
-            item["json_schema"] = {
-                key: _json_safe_value(value)
-                for key, value in manifest_property.items()
-                if key not in {"description", "default"}
-            }
-            local_description = str(manifest_property.get("description") or "").strip()
-        else:
-            local_description = contract.parameters.get(name)
-        if not local_description and _exposure_for(module_name, function_name) == "reasoning":
-            raise ValueError(
-                f"Reasoning tool parameter {module_name}.{function_name}.{name} "
-                "must be described in the function's local Args section"
-            )
-        item["description"] = local_description or parameter_description(
-            name,
-            item.get("annotation", ""),
-            function_name=function_name or getattr(func, "__name__", ""),
-            module_name=module_name or getattr(func, "__module__", ""),
-        )
+        if parameter.annotation is not inspect._empty:
+            item["annotation"] = _annotation_name(parameter.annotation)
         schema[name] = item
     return schema
 
 
+<<<<<<< HEAD
 def function_tool_contract(func: Callable[..., Any]) -> FunctionToolContract:
     """Parse a function-owned Description/Args/Returns tool contract."""
 
@@ -649,11 +493,11 @@ def _apply_schema_constraints(
         schema["minimum"] = 1
 
 
+=======
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
 def _annotation_name(annotation: Any) -> str:
     if isinstance(annotation, str):
         return annotation
-    if get_origin(annotation) is not None:
-        return str(annotation)
     name = getattr(annotation, "__name__", "")
     return name or str(annotation)
 
@@ -681,29 +525,29 @@ def _json_safe_value(value: Any) -> Any:
 def _exposure_for(module_name: str, function_name: str) -> str:
     if function_name in VERIFICATION_NAMES:
         return "verification"
-    manifest_contract = manifest_contract_for_binding(module_name, function_name)
-    return manifest_contract.exposure if manifest_contract is not None else "internal"
+    if function_name in REASONING_RULE_NAMES:
+        return "reasoning"
+    if module_name.startswith("math_agent.math_tools.common."):
+        return "internal"
+    if module_name == "math_agent.math_tools.sympy_tools":
+        return "internal"
+    lowered = function_name.lower()
+    if any(part in lowered for part in INTERNAL_NAME_PARTS):
+        return "internal"
+    return "reasoning"
 
 
 def _reliability_for(module_name: str, function_name: str) -> str:
     if _exposure_for(module_name, function_name) == "internal":
         return "internal"
-    if module_name in {
-        "math_agent.math_tools.measure_integration.measure_tools",
-        "math_agent.math_tools.differential_geometry.geometry_tools",
-        "math_agent.math_tools.functional_analysis.functional_tools",
-        "math_agent.math_tools.complex_analysis.complex_tools",
-    }:
+    if module_name == "math_agent.math_tools.advanced_math_tools":
         return "experimental"
     return "stable"
 
 
 def _timeout_for(module_name: str, function_name: str) -> float:
     heavy_markers = ("integral", "series", "fourier", "ode", "jordan", "diagonalize")
-    if module_name in {
-        "math_agent.math_tools.numerical_analysis.numeric_tools",
-        "math_agent.math_tools.ordinary_differential_equations.ode_tools",
-    }:
+    if module_name == "math_agent.math_tools.ode_numeric_tools":
         return 10.0
     if any(marker in function_name for marker in heavy_markers):
         return 10.0
@@ -781,14 +625,11 @@ def _subfields_for_name(function_name: str) -> tuple[str, ...]:
 
 
 __all__ = [
-    "FunctionToolContract",
     "FormulaFunctionSpec",
     "build_formula_catalog",
     "reasoning_formula_catalog",
     "verification_formula_catalog",
     "internal_formula_catalog",
-    "function_tool_contract",
-    "native_tool_description",
-    "native_parameter_schema",
-    "parameter_description",
 ]
+
+

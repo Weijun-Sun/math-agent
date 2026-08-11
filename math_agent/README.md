@@ -4,7 +4,7 @@
 
 ## 目录职责
 
-- `agent_algorithms/`：在线解题算法入口，当前仅保留 `openai_math`。
+- `agent_algorithms/`：不同解题算法的实现入口，当前主用 `drt_math`。
 - `answering/`：答案抽取、编排、兜底恢复。
 - `common/`：通用小工具，如异常、序列化、文本处理。
 - `knowledge/`：题型能力、子领域、技能卡片等知识层定义。

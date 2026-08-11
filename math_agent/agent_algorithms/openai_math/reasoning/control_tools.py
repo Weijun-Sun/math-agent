@@ -8,8 +8,8 @@ from typing import Any, Callable
 CONTROL_TOOL_NAMES = frozenset(
     {
         "submit_answer",
-        "submit_step_result",
         "request_reroute",
+        "handoff_to_fallback",
     }
 )
 
@@ -35,37 +35,6 @@ def submit_answer(final_answer: str, tool_ids: list[str] | None = None) -> dict[
                 "depends_on": [],
             }
         ],
-        "reroute": None,
-    }
-
-
-def submit_step_result(
-    step_id: str,
-    result: str,
-    status: str,
-    proof_artifact: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Commit the result of exactly the currently exposed planned step."""
-
-    current_step_id = str(step_id or "").strip()
-    local_result = str(result or "").strip()
-    local_status = str(status or "").strip().lower()
-    if not current_step_id:
-        raise ValueError("step_id must identify the currently exposed planned step")
-    if not local_result:
-        raise ValueError("result must be a non-empty local conclusion")
-    if local_status not in {"success", "blocked"}:
-        raise ValueError("status must be success or blocked")
-    return {
-        "action": "submit_step_result",
-        "tool_calls": [],
-        "conclusions": [],
-        "step_result": {
-            "step_id": current_step_id,
-            "result": local_result,
-            "status": local_status,
-        },
-        "proof_artifact": _normalize_proof_artifact(proof_artifact),
         "reroute": None,
     }
 
@@ -96,64 +65,24 @@ def request_reroute(
     }
 
 
-_CONTROL_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (
-    {
-        "type": "function",
-        "function": {
-            "name": "submit_step_result",
-            "description": (
-                "Submit exactly the active Step, then stop working on it. Required: the exact "
-                "step_id, a non-empty result, and status. Use success only when the Step's "
-                "success criteria are met; use blocked only when the current premises or method "
-                "cannot complete it. If this is the final planned Step, result may and should be "
-                "the complete mathematical solution required by that Step; the Harness will "
-                "format and submit the final answer later."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "step_id": {
-                        "type": "string",
-                        "description": "Required. Copy the exact active step_id.",
-                    },
-                    "result": {
-                        "type": "string",
-                        "description": (
-                            "Required. Give the complete result demanded by the active Step. Include the "
-                            "proof or calculation needed by its success criteria. A final Step may contain "
-                            "the complete solution, but do not perform final-answer formatting here."
-                        ),
-                    },
-                    "status": {
-                        "type": "string",
-                        "enum": ["success", "blocked"],
-                        "description": "Required. success completes this Step; blocked reports a precise local impasse.",
-                    },
-                    "proof_artifact": {
-                        "type": "object",
-                        "description": (
-                            "Optional proof structure. Include only established claims and list any open obligations."
-                        ),
-                        "properties": {
-                            "main_claim": {"type": "string"},
-                            "assumptions": {"type": "array", "items": {"type": "string"}},
-                            "supporting_claims": {"type": "array", "items": {"type": "string"}},
-                            "argument_steps": {"type": "array", "items": {"type": "string"}},
-                            "used_fact_ids": {"type": "array", "items": {"type": "string"}},
-                            "evidence_ids": {"type": "array", "items": {"type": "string"}},
-                            "case_coverage": {"type": "array", "items": {"type": "string"}},
-                            "unresolved_obligations": {"type": "array", "items": {"type": "string"}},
-                            "obligation_type": {"type": "string"},
-                            "quantifier": {"type": "string"},
-                        },
-                        "additionalProperties": False,
-                    },
-                },
-                "required": ["step_id", "result", "status"],
-                "additionalProperties": False,
-            },
+def handoff_to_fallback(reason: str, current_progress: str = "") -> dict[str, Any]:
+    """Build a request to continue the problem with the fallback reasoning model."""
+
+    handoff_reason = str(reason or "").strip()
+    if not handoff_reason:
+        raise ValueError("reason must be a non-empty string")
+    return {
+        "action": "handoff_to_fallback",
+        "tool_calls": [],
+        "conclusions": [],
+        "reroute": {
+            "reason": handoff_reason,
+            "current_progress": str(current_progress or "").strip(),
         },
-    },
+    }
+
+
+_CONTROL_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (
     {
         "type": "function",
         "function": {
@@ -203,6 +132,28 @@ _CONTROL_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "handoff_to_fallback",
+            "description": "Hand the problem to the fallback model when tools cannot advance the solution.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "type": "string",
+                        "description": "Why fallback reasoning is needed.",
+                    },
+                    "current_progress": {
+                        "type": "string",
+                        "description": "A concise summary of valid progress that should be preserved.",
+                    },
+                },
+                "required": ["reason"],
+                "additionalProperties": False,
+            },
+        },
+    },
 )
 
 
@@ -244,36 +195,10 @@ def _clean_string_list(values: list[str] | None) -> list[str]:
     return list(dict.fromkeys(str(value).strip() for value in values or [] if str(value).strip()))
 
 
-def _normalize_proof_artifact(value: dict[str, Any] | None) -> dict[str, Any]:
-    """Keep the optional proof payload bounded and mechanically inspectable."""
-
-    if not isinstance(value, dict):
-        return {}
-    result: dict[str, Any] = {}
-    scalar_fields = {"main_claim", "obligation_type", "quantifier"}
-    list_fields = {
-        "assumptions", "supporting_claims", "argument_steps", "used_fact_ids",
-        "evidence_ids", "case_coverage", "unresolved_obligations",
-    }
-    for key in scalar_fields:
-        text = str(value.get(key) or "").strip()
-        if text:
-            result[key] = text
-    for key in list_fields:
-        raw = value.get(key, [])
-        if isinstance(raw, str):
-            raw = [raw]
-        if isinstance(raw, list):
-            values = list(dict.fromkeys(str(item).strip() for item in raw if str(item).strip()))
-            if values:
-                result[key] = values
-    return result
-
-
 _CONTROL_TOOL_HANDLERS: dict[str, Callable[..., dict[str, Any]]] = {
     "submit_answer": submit_answer,
-    "submit_step_result": submit_step_result,
     "request_reroute": request_reroute,
+    "handoff_to_fallback": handoff_to_fallback,
 }
 
 
@@ -281,8 +206,8 @@ __all__ = [
     "CONTROL_TOOL_NAMES",
     "control_action_from_call",
     "control_tool_schemas",
+    "handoff_to_fallback",
     "is_control_tool",
     "request_reroute",
     "submit_answer",
-    "submit_step_result",
 ]

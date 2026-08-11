@@ -14,7 +14,6 @@ from ..state import (
     safe_int,
     state_value,
 )
-from ..planning.failure_ledger import record_failed_strategy
 
 
 def proof_recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
@@ -27,8 +26,6 @@ def proof_recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     if fallback_used:
         decision = "proof_finalize"
     elif (
-        not bool(state_value(state, "planning_enabled", False))
-        and
         bool(agent.config.enable_fallback_reason)
         and _system_exception_requires_fallback(agent, state)
         and not _has_finalizable_proof(agent, state)
@@ -44,17 +41,7 @@ def proof_recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         proof_repair_hint=repair_hint,
         proof_recovery_decision=decision,
         round_id=round_id + 1 if decision == "proof_reason" else round_id,
-        current_strategy=str(state_value(state, "current_strategy", "") or ""),
-        active_hypothesis=str(state_value(state, "active_hypothesis", "") or ""),
     )
-    if decision != "proof_finalize" and not _has_runtime_action_error(state):
-        solve_state = _record_failed_strategy(
-            solve_state,
-            strategy=str(state_value(state, "current_strategy", "") or ""),
-            hypothesis=str(state_value(state, "active_hypothesis", "") or ""),
-            reason=repair_hint or decision,
-            round_id=round_id,
-        )
     return {
         "solve_state": solve_state,
         "trace": [
@@ -98,23 +85,6 @@ def _system_exception_requires_fallback(agent: Any, state: Dict[str, Any]) -> bo
     return False
 
 
-def _has_runtime_action_error(state: Dict[str, Any]) -> bool:
-    error = state_value(state, "action_request_error", {}) or {}
-    if not isinstance(error, dict):
-        return False
-    return str(error.get("error_code") or "").strip() in {
-        "PROTOCOL_PARSE_ERROR",
-        "SCHEMA_VALIDATION_FAILED",
-        "INVALID_ACTION",
-        "ACTION_NOT_ALLOWED",
-        "INVALID_ARGUMENTS",
-        "TOOL_NOT_FOUND",
-        "TOOL_NOT_ACTIVE",
-        "BUDGET_EXHAUSTED",
-        "HARNESS_INVARIANT_VIOLATION",
-    }
-
-
 def _has_finalizable_proof(agent: Any, state: Dict[str, Any]) -> bool:
     verified = state_value(state, "verified_conclusions", {}) or {}
     verified_items = verified.values() if isinstance(verified, dict) else verified
@@ -123,6 +93,8 @@ def _has_finalizable_proof(agent: Any, state: Dict[str, Any]) -> bool:
         for item in verified_items
     ):
         return True
+    if bool(agent.config.enable_verifier):
+        return False
     submissions = state_value(state, "proof_submissions", []) or []
     return any(
         isinstance(item, dict)
@@ -162,9 +134,6 @@ def proof_reroute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         route=route_payload,
         active_tools=active_tools,
         loaded_tools=active_tools,
-        plan_status="pending",
-        current_plan_step={},
-        current_plan_step_index=0,
     )
     solve_state["used_reroutes"] = safe_int(solve_state.get("used_reroutes"), 0) + 1
     solve_state = refresh_remaining_budget(solve_state)
@@ -201,37 +170,6 @@ def _error_hint(state: Dict[str, Any]) -> str:
     if not errors or not isinstance(errors[-1], dict):
         return ""
     return str(errors[-1].get("repair_hint") or errors[-1].get("message") or "")
-
-
-def _record_failed_strategy(
-    solve_state: Dict[str, Any],
-    *,
-    strategy: str,
-    hypothesis: str,
-    reason: str,
-    round_id: int,
-) -> Dict[str, Any]:
-    if not strategy and not hypothesis:
-        return solve_state
-    failed_strategies = record_failed_strategy(
-        solve_state.get("failed_strategies", []),
-        method=strategy,
-        hypothesis=hypothesis,
-        reason=reason,
-        round_id=round_id,
-    )
-    ledger = record_failed_strategy(
-        solve_state.get("failed_strategy_ledger", []),
-        method=strategy,
-        hypothesis=hypothesis,
-        reason=reason,
-        round_id=round_id,
-    )
-    return merge_solve_state(
-        solve_state,
-        failed_strategies=failed_strategies,
-        failed_strategy_ledger=ledger,
-    )
 
 
 __all__ = ["after_proof_recover", "proof_recover_node", "proof_reroute_node"]

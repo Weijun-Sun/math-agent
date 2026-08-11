@@ -4,15 +4,28 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from math_agent.schemas.model_response_adapter import (
-    ModelResponse,
-    safe_assistant_history_message,
-)
+from math_agent.schemas.model_response_adapter import ModelResponse
 
 
 def assistant_message(response: ModelResponse) -> dict[str, Any]:
     content_limit = 600 if response.tool_calls else 1600
-    return safe_assistant_history_message(response, content_limit=content_limit)
+    message: dict[str, Any] = {
+        "role": "assistant",
+        "content": _clip_text(response.content, content_limit),
+    }
+    if response.tool_calls:
+        message["tool_calls"] = [
+            {
+                "id": call.call_id,
+                "type": call.tool_type or "function",
+                "function": {
+                    "name": call.name,
+                    "arguments": call.raw_arguments or json.dumps(call.parsed_arguments, ensure_ascii=False),
+                },
+            }
+            for call in response.tool_calls
+        ]
+    return message
 
 
 def append_turn(
@@ -85,40 +98,6 @@ def trim(
     return messages
 
 
-def recent_native_messages(
-    history: list[dict[str, Any]],
-    *,
-    max_rounds: int = 2,
-    max_chars: int = 16 * 1024,
-) -> list[dict[str, Any]]:
-    """Return a compact, JSON-safe view of the latest native message rounds."""
-
-    messages = trim(history, max_messages=max(2, max_rounds * 3), max_chars=max_chars)
-    compact: list[dict[str, Any]] = []
-    for message in messages:
-        role = str(message.get("role") or "")
-        item: dict[str, Any] = {"role": role}
-        if role == "assistant" and message.get("tool_calls"):
-            item["tool_calls"] = [
-                {
-                    "id": str(call.get("id") or ""),
-                    "name": str((call.get("function") or {}).get("name") or ""),
-                    "arguments": _clip_text(
-                        (call.get("function") or {}).get("arguments"), 1600
-                    ),
-                }
-                for call in message.get("tool_calls", [])
-                if isinstance(call, dict)
-            ]
-        else:
-            item["content"] = _clip_text(message.get("content"), 2400)
-        if role == "tool":
-            item["tool_call_id"] = str(message.get("tool_call_id") or "")
-            item["name"] = str(message.get("name") or "")
-        compact.append(item)
-    return compact
-
-
 def diagnostics(history: list[dict[str, Any]]) -> dict[str, int]:
     return {
         "message_count": len(history),
@@ -135,11 +114,4 @@ def _clip_text(value: Any, limit: int) -> str:
     return text if len(text) <= limit else text[:limit] + "..."
 
 
-__all__ = [
-    "append_tool_results",
-    "append_turn",
-    "assistant_message",
-    "diagnostics",
-    "recent_native_messages",
-    "trim",
-]
+__all__ = ["append_tool_results", "append_turn", "assistant_message", "diagnostics", "trim"]

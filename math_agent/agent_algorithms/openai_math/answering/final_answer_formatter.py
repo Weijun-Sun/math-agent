@@ -13,17 +13,8 @@ ANSWER_BEGIN = "[[ANSWER_BEGIN]]"
 ANSWER_END = "[[ANSWER_END]]"
 PART_MARKER = "[[PART_{part_id}]]"
 
-_PLACEHOLDER_ANSWERS = {
-    "最终答案",
-    "答案",
-    "请填写最终答案",
-    "该小问最终答案",
-    "final answer",
-    "answer",
-}
-
 _ANSWER_BLOCK_PATTERN = re.compile(
-    r"(?:\[\[ANSWER_BEGIN\]\]|\[\[ANSWER\]\])(.*?)(?:\[\[ANSWER_END\]\])",
+    r"\[\[ANSWER_BEGIN\]\](.*?)\[\[ANSWER_END\]\]",
     flags=re.IGNORECASE | re.DOTALL,
 )
 _PART_PATTERN = re.compile(r"\[\[PART_(\d+)\]\]", flags=re.IGNORECASE)
@@ -63,23 +54,18 @@ def build_prompt(
     raw_response = str(candidate.get("raw_response") or "")[-6000:]
     current_answer = str(candidate.get("answer") or "")
     if expected_count == 1:
-        part_template = ""
-        part_instruction = "单问题直接在标记之间填写最终答案本身，不要添加 PART 标记或占位词。"
+        part_template = "最终答案"
+        part_instruction = "单问题直接填写最终答案，不要添加 PART 标记。"
     else:
         part_template = "\n".join(
-            f"{PART_MARKER.format(part_id=part_id)}\n"
+            f"{PART_MARKER.format(part_id=part_id)}\n该小问最终答案"
             for part_id in range(1, expected_count + 1)
         )
         part_instruction = "多问题必须按照 PART_n 标记逐个填写，不能遗漏、合并或交换小问。"
     return (
-        "The final planned Step must already contain the mathematical answer. "
-        "Only reorganize and format the supplied artifacts; never infer, solve, "
-        "or fill in missing mathematics.\n"
-        "你是最终答案整理器，不负责重新解题、纠错或引入新的数学事实。\n"
-        "请把已经完成的求解结果整理成可直接提交的完整解答，而不是只抽取最后一个公式。\n"
-        "必须保留回答原题所需的关键推导、证明主链、构造及其条件验证、边界情况和最终结论；"
-        "可以删除重复尝试、失败草稿、工具协议文字和无关诊断。\n"
-        "不要输出置信度、审查意见或候选状态，也不要补写来源中不存在的论证。\n\n"
+        "你是最终答案整理器，不负责重新解题、纠错或补充推导。\n"
+        "请从已经完成的求解结果中原样找出最终答案，保留公式、区间、条件和小问顺序。\n"
+        "不要输出解释、标题、置信度、验证意见或新的计算过程。\n\n"
         f"原题：\n{problem}\n\n"
         f"当前编排答案：\n{current_answer}\n\n"
         f"结构化结论：\n{json.dumps(conclusions, ensure_ascii=False, default=str)}\n\n"
@@ -95,13 +81,9 @@ def extract_marked_parts(text: str, expected_count: int) -> tuple[Dict[int, str]
     if not matches:
         return {}, "answer_markers_missing"
     block = matches[-1].group(1).strip()
-    if expected_count == 1 and _is_placeholder_answer(block):
-        return {}, "placeholder_answer"
     part_matches = list(_PART_PATTERN.finditer(block))
     if not part_matches:
         if expected_count == 1 and block:
-            if _is_placeholder_answer(block):
-                return {}, "placeholder_answer"
             return {1: block}, ""
         return {}, "part_markers_missing"
 
@@ -111,8 +93,6 @@ def extract_marked_parts(text: str, expected_count: int) -> tuple[Dict[int, str]
         start = match.end()
         end = part_matches[index + 1].start() if index + 1 < len(part_matches) else len(block)
         answer = block[start:end].strip()
-        if _is_placeholder_answer(answer):
-            return {}, "placeholder_answer"
         if 1 <= part_id <= expected_count and answer:
             parts[part_id] = answer
 
@@ -120,18 +100,6 @@ def extract_marked_parts(text: str, expected_count: int) -> tuple[Dict[int, str]
     if missing:
         return parts, f"missing_parts:{','.join(str(item) for item in missing)}"
     return parts, ""
-
-
-def _is_placeholder_answer(text: str) -> bool:
-    normalized = " ".join(str(text or "").strip().split()).casefold()
-    if not normalized:
-        return False
-    if normalized in _PLACEHOLDER_ANSWERS:
-        return True
-    return bool(
-        re.fullmatch(r"(?:请\s*)?(?:在此|这里|下方)\s*(?:填写|输入)\s*(?:最终)?答案", normalized)
-        or re.fullmatch(r"(?:final\s*)?answer\s*(?:here)?", normalized)
-    )
 
 
 def _source_conclusions_by_part(

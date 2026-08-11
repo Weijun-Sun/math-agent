@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .problem import ParsedProblem, RootGoalSpec
+from .problem import ParsedProblem
 from .result import FinalResult, StructuredResult
 from .route import MethodRoute, RouteDecision, SkillContext
 from .state import MathState
@@ -13,8 +13,12 @@ __all__ = [
     "MethodRoute",
     "MathState",
     "ParsedProblem",
+<<<<<<< HEAD
     "RootGoalSpec",
     "SkillContext",
+=======
+    "RuleContext",
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     "RouteDecision",
     "StructuredResult",
     "VerificationResult",

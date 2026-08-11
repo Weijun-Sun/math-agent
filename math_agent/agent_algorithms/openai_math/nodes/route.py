@@ -5,7 +5,11 @@ from dataclasses import replace
 from typing import Any, Dict, Iterable
 
 from math_agent.knowledge.taxonomy import route_subject_for_category
+<<<<<<< HEAD
 from math_agent.skills import apply_skill_route, route_skill
+=======
+from math_agent.knowledge.taxonomy import subjects as taxonomy
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
 from math_agent.schemas import ParsedProblem, RouteDecision
 
 from ..state import (
@@ -20,15 +24,15 @@ def build_route_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     """Build and commit the complete route resource for one problem."""
 
     parsed = parsed_problem_from_graph_state(state)
+<<<<<<< HEAD
     routing_enabled = bool(getattr(agent.config, "enable_skill_routing", True))
     route = build_route(agent, state["problem"], parsed) if routing_enabled else build_fixed_initial_route(agent)
+=======
+    route = build_route(agent, state["problem"], parsed)
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     payload = route_to_dict(route)
     active_tools = route.tools
-    reroute_budget = 1 if agent.config.enable_dynamic_tools else 0
-    existing_budget = dict(
-        (state.get("solve_state", {}) or {}).get("remaining_budget", {}) or {}
-    )
-    existing_budget["reroutes"] = reroute_budget
+    reroute_budget = 1 if agent.config.enable_dynamic_tools or agent.config.enable_verifier else 0
     solve_state = merge_solve_state(
         state.get("solve_state", {}),
         current_phase="route",
@@ -37,7 +41,7 @@ def build_route_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         loaded_tools=active_tools,
         active_tools=active_tools,
         max_reroutes=reroute_budget,
-        remaining_budget=existing_budget,
+        remaining_budget={"reroutes": reroute_budget},
         budgets={"reroutes": reroute_budget},
     )
     solve_state = append_route_history(
@@ -50,16 +54,22 @@ def build_route_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "trace": [
             {
                 "step": "route",
+<<<<<<< HEAD
                 "event_type": "route_selected" if routing_enabled else "route_disabled",
                 "content": {
                     **payload,
                     "routing_enabled": routing_enabled,
                 },
+=======
+                "event_type": "route_selected",
+                "content": payload,
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
             }
         ],
     }
 
 
+<<<<<<< HEAD
 def build_fixed_initial_route(agent: Any) -> RouteDecision:
     """Return the small fixed capability set used before routing is enabled."""
 
@@ -114,6 +124,30 @@ def build_route(agent: Any, problem: str, parsed: ParsedProblem | None = None) -
         tools=[],
         task_type=_task_type_from_answer(parsed),
         verifier_profile="llm_judge",
+=======
+def build_route(agent: Any, problem: str, parsed: ParsedProblem | None = None) -> RouteDecision:
+    routing_text = _routing_text(problem, parsed)
+    subject = taxonomy.classify_subject(routing_text)
+    if parsed and parsed.problem_type:
+        category_subject = route_subject_for_category(parsed.problem_type)
+        if category_subject != "general":
+            subject = category_subject
+    subfield = _subfield_from_candidates(parsed, subject)
+    if subfield == "general":
+        subfield = taxonomy.classify_subfield(routing_text, subject)
+    methods = (taxonomy.methods_for_subfield(subfield) or taxonomy.methods_for_subject(subject))[:4]
+    rules = taxonomy.rule_priority_for_subfield(subfield) or taxonomy.rule_priority_for_subject(subject)
+    base_tools = taxonomy.tools_for_subfield(subfield) or taxonomy.tools_for_subject(subject)
+    tool_hints = _unique([*base_tools, *_rule_tool_names(rules)])
+    fallback_methods = taxonomy.fallback_methods_for_subfield(subfield) or taxonomy.fallback_methods(subject)
+    route = RouteDecision(
+        subject=subject,
+        subfield=subfield,
+        methods=methods,
+        fallback_methods=fallback_methods,
+        rules=rules,
+        tools=tool_hints,
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     )
     route = apply_skill_route(base_route, decision)
     route.tools = select_active_tools(agent, route, parsed)
@@ -123,6 +157,7 @@ def build_route(agent: Any, problem: str, parsed: ParsedProblem | None = None) -
 def select_active_tools(agent: Any, route: RouteDecision, parsed: ParsedProblem | None = None) -> list[str]:
     """Expose only the tools relevant to this route through the dispatcher catalog."""
 
+<<<<<<< HEAD
     if not bool(getattr(agent.config, "enable_math_tools", True)):
         return [
             name
@@ -141,6 +176,11 @@ def select_active_tools(agent: Any, route: RouteDecision, parsed: ParsedProblem 
         return ["solve_local_goal"] if agent.tool_dispatcher.has_available_tool("solve_local_goal") else []
 
     hints: list[str] = [route.subject, route.subfield, route.skill_name, route.skill_topic]
+=======
+    hints: list[str] = [route.subject, route.subfield]
+    hints.extend(route.tools)
+    hints.extend(route.rules)
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     hints.extend(route.methods)
     if parsed:
         hints.extend([
@@ -151,10 +191,15 @@ def select_active_tools(agent: Any, route: RouteDecision, parsed: ParsedProblem 
             parsed.domain,
             parsed.answer_type,
         ])
-    # Planning is a graph node, not a normal solving capability.  The planner
-    # runs between context assembly and step selection, so it must never remain
-    # in the executor's native-tool whitelist.
-    selected = agent.tool_dispatcher.active_tool_names(hints, limit=6)
+    selected = agent.tool_dispatcher.active_tool_names(hints, limit=7)
+    # Historical competition logs show that generic ``rule_*`` wrappers fail
+    # more often than concrete deterministic functions.  Keep wrappers as a
+    # fallback capability, but present direct tools first so Intern-S selects
+    # the schema with the least indirection.
+    selected = [
+        *[name for name in selected if not str(name).startswith("rule_")],
+        *[name for name in selected if str(name).startswith("rule_")],
+    ]
     if agent.tool_dispatcher.has_available_tool("solve_local_goal"):
         selected.append("solve_local_goal")
     return list(dict.fromkeys(selected))[:8]
@@ -181,6 +226,7 @@ def route_to_dict(route: RouteDecision) -> Dict[str, Any]:
         "methods": route.methods,
         "fallback_methods": route.fallback_methods,
         "tools": route.tools,
+<<<<<<< HEAD
         "task_type": route.task_type,
         "skill_name": route.skill_name,
         "reference_files": route.reference_files,
@@ -199,19 +245,10 @@ def route_to_dict(route: RouteDecision) -> Dict[str, Any]:
         "derived_skill_candidates": route.derived_skill_candidates,
         "derived_routing_method": route.derived_routing_method,
         "derived_routing_reason": route.derived_routing_reason,
+=======
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     }
 
 
 def _unique(values: Iterable[str]) -> list[str]:
     return list(dict.fromkeys(str(value).strip() for value in values if str(value).strip()))
-
-
-def _task_type_from_answer(parsed: ParsedProblem | None) -> str:
-    if parsed is None:
-        return "compute"
-    answer_type = str(parsed.answer_type or "").strip().lower()
-    return {
-        "proof": "prove",
-        "construction": "construct",
-        "counterexample": "disprove",
-    }.get(answer_type, "compute")

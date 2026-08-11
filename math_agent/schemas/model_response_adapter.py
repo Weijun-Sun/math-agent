@@ -44,6 +44,7 @@ class ModelResponse:
     """Workflow 使用的可序列化统一模型响应。"""
 
     content: str | None = None
+    reasoning_content: str | None = None
     tool_calls: list[ModelToolCall] = field(default_factory=list)
     finish_reason: str | None = None
     usage: ModelUsage = field(default_factory=ModelUsage)
@@ -62,14 +63,76 @@ class ModelResponse:
 
     @property
     def was_truncated(self) -> bool:
-        return self.finish_reason == "length"
+        return self.finish_reason in {"length", "max_tokens"}
 
     @property
     def generation_completed(self) -> bool:
-        return self.finish_reason == "stop"
+        return self.finish_reason in {"stop", "end_turn", "stop_sequence"}
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+def _finish_reason(value: Any) -> str:
+    normalized = str(value or "").strip().lower()
+    return {
+        "max_tokens": "length",
+        "end_turn": "stop",
+        "stop_sequence": "stop",
+        "tool_use": "tool_calls",
+    }.get(normalized, normalized)
+
+
+def _parse_arguments(value: Any) -> tuple[dict[str, Any], str, str | None]:
+    if isinstance(value, Mapping):
+        return dict(value), json.dumps(value, ensure_ascii=False, default=str), None
+    raw = str(value or "")
+    try:
+        parsed = json.loads(raw or "{}")
+        if not isinstance(parsed, dict):
+            raise ValueError("Tool arguments must be a JSON object")
+        return parsed, raw, None
+    except (json.JSONDecodeError, ValueError) as exc:
+        return {}, raw, str(exc)
+
+
+def _content_blocks(value: Any) -> tuple[str | None, str | None, list[ModelToolCall]]:
+    """Flatten OpenAI text or Claude-like thinking/text/tool blocks."""
+
+    if value is None:
+        return None, None, []
+    if isinstance(value, str):
+        return value, None, []
+    if not isinstance(value, list):
+        return str(value), None, []
+    text_parts: list[str] = []
+    thinking_parts: list[str] = []
+    tool_calls: list[ModelToolCall] = []
+    for index, block in enumerate(value, start=1):
+        if not isinstance(block, Mapping):
+            text_parts.append(str(block))
+            continue
+        block_type = str(block.get("type") or "").strip().lower()
+        if block_type in {"thinking", "reasoning"}:
+            thinking_parts.append(str(block.get("thinking") or block.get("text") or ""))
+        elif block_type in {"tool_use", "tool_call"}:
+            parsed, raw, error = _parse_arguments(block.get("input") or block.get("arguments"))
+            tool_calls.append(
+                ModelToolCall(
+                    call_id=str(block.get("id") or f"tool_{index}"),
+                    name=str(block.get("name") or ""),
+                    parsed_arguments=parsed,
+                    raw_arguments=raw,
+                    argument_parse_error=error,
+                )
+            )
+        else:
+            text = block.get("text")
+            if text is not None:
+                text_parts.append(str(text))
+    text = "\n".join(part for part in text_parts if part).strip() or None
+    thinking = "\n".join(part for part in thinking_parts if part).strip() or None
+    return text, thinking, tool_calls
 
 
 def normalize_chat_completion(response: ChatCompletion) -> ModelResponse:
@@ -82,15 +145,9 @@ def normalize_chat_completion(response: ChatCompletion) -> ModelResponse:
     message = choice.message
     tool_calls: list[ModelToolCall] = []
     for call in message.tool_calls or []:
-        raw_arguments = str(call.function.arguments or "")
-        try:
-            parsed_arguments = json.loads(raw_arguments)
-            if not isinstance(parsed_arguments, dict):
-                raise ValueError("Tool arguments must be a JSON object")
-            argument_parse_error = None
-        except (json.JSONDecodeError, ValueError) as exc:
-            parsed_arguments = {}
-            argument_parse_error = str(exc)
+        parsed_arguments, raw_arguments, argument_parse_error = _parse_arguments(
+            call.function.arguments
+        )
 
         tool_calls.append(
             ModelToolCall(
@@ -110,10 +167,13 @@ def normalize_chat_completion(response: ChatCompletion) -> ModelResponse:
         total_tokens=int(raw_usage.total_tokens or 0) if raw_usage else 0,
     )
 
+    content, block_reasoning, block_tools = _content_blocks(message.content)
+    reasoning = getattr(message, "reasoning_content", None) or block_reasoning
     return ModelResponse(
-        content=message.content,
-        tool_calls=tool_calls,
-        finish_reason=choice.finish_reason,
+        content=content,
+        reasoning_content=None if reasoning is None else str(reasoning),
+        tool_calls=[*tool_calls, *block_tools],
+        finish_reason=_finish_reason(choice.finish_reason),
         usage=usage,
     )
 
@@ -123,11 +183,25 @@ def normalize_chat_completion_dict(response: Mapping[str, Any]) -> ModelResponse
 
     choices = response.get("choices")
     if not isinstance(choices, list) or not choices:
-        content = response.get("content")
-        if content is not None:
+        content, reasoning, tool_calls = _content_blocks(response.get("content"))
+        if content is not None or reasoning is not None or tool_calls:
+            raw_usage = response.get("usage")
+            usage_data = raw_usage if isinstance(raw_usage, Mapping) else {}
             return ModelResponse(
-                content=str(content),
-                finish_reason=str(response.get("finish_reason") or "stop"),
+                content=content,
+                reasoning_content=reasoning,
+                tool_calls=tool_calls,
+                finish_reason=_finish_reason(
+                    response.get("finish_reason") or response.get("stop_reason") or "stop"
+                ),
+                usage=ModelUsage(
+                    prompt_tokens=int(usage_data.get("prompt_tokens") or usage_data.get("input_tokens") or 0),
+                    completion_tokens=int(usage_data.get("completion_tokens") or usage_data.get("output_tokens") or 0),
+                    total_tokens=int(
+                        usage_data.get("total_tokens")
+                        or (usage_data.get("input_tokens") or 0) + (usage_data.get("output_tokens") or 0)
+                    ),
+                ),
             )
         raise ValueError("Model response contains no choices")
 
@@ -146,15 +220,9 @@ def normalize_chat_completion_dict(response: Mapping[str, Any]) -> ModelResponse
         function = call.get("function")
         if not isinstance(function, Mapping):
             function = {}
-        raw_arguments = str(function.get("arguments") or "")
-        try:
-            parsed_arguments = json.loads(raw_arguments or "{}")
-            if not isinstance(parsed_arguments, dict):
-                raise ValueError("Tool arguments must be a JSON object")
-            argument_parse_error = None
-        except (json.JSONDecodeError, ValueError) as exc:
-            parsed_arguments = {}
-            argument_parse_error = str(exc)
+        parsed_arguments, raw_arguments, argument_parse_error = _parse_arguments(
+            function.get("arguments")
+        )
         tool_calls.append(
             ModelToolCall(
                 call_id=str(call.get("id") or ""),
@@ -173,11 +241,13 @@ def normalize_chat_completion_dict(response: Mapping[str, Any]) -> ModelResponse
         completion_tokens=int(usage_data.get("completion_tokens") or 0),
         total_tokens=int(usage_data.get("total_tokens") or 0),
     )
-    content = message.get("content")
+    content, block_reasoning, block_tools = _content_blocks(message.get("content"))
+    reasoning = message.get("reasoning_content") or block_reasoning
     return ModelResponse(
-        content=None if content is None else str(content),
-        tool_calls=tool_calls,
-        finish_reason=str(choice.get("finish_reason") or ""),
+        content=content,
+        reasoning_content=None if reasoning is None else str(reasoning),
+        tool_calls=[*tool_calls, *block_tools],
+        finish_reason=_finish_reason(choice.get("finish_reason")),
         usage=usage,
     )
 
@@ -199,56 +269,18 @@ def normalize_model_response(response: Any) -> ModelResponse:
         return normalize_chat_completion(response)
     content = getattr(response, "content", None)
     if content is not None:
+        text, reasoning, tool_calls = _content_blocks(content)
         return ModelResponse(
-            content=str(content),
-            finish_reason=str(getattr(response, "finish_reason", None) or "stop"),
+            content=text,
+            reasoning_content=reasoning,
+            tool_calls=tool_calls,
+            finish_reason=_finish_reason(
+                getattr(response, "finish_reason", None)
+                or getattr(response, "stop_reason", None)
+                or "stop"
+            ),
         )
     raise TypeError(f"Unsupported model response type: {type(response).__name__}")
-
-
-def safe_assistant_history_message(
-    response: Any,
-    *,
-    content_limit: int = 1200,
-) -> dict[str, Any]:
-    """Serialize a model turn without replaying malformed native tool calls."""
-
-    normalized = normalize_model_response(response)
-    message: dict[str, Any] = {
-        "role": "assistant",
-        "content": str(normalized.content or "")[: max(0, int(content_limit))],
-    }
-    discard_tool_calls = normalized.was_truncated or normalized.has_argument_errors
-    serialized_calls: list[dict[str, Any]] = []
-    if normalized.tool_calls and not discard_tool_calls:
-        for call in normalized.tool_calls:
-            raw_arguments = call.raw_arguments or json.dumps(
-                call.parsed_arguments,
-                ensure_ascii=False,
-            )
-            try:
-                parsed_arguments = json.loads(raw_arguments)
-                if not isinstance(parsed_arguments, dict):
-                    raise ValueError("Tool arguments must be a JSON object")
-            except (json.JSONDecodeError, TypeError, ValueError):
-                discard_tool_calls = True
-                serialized_calls = []
-                break
-            serialized_calls.append(
-                {
-                    "id": call.call_id,
-                    "type": call.tool_type or "function",
-                    "function": {
-                        "name": call.name,
-                        "arguments": raw_arguments,
-                    },
-                }
-            )
-    if serialized_calls and not discard_tool_calls:
-        message["tool_calls"] = serialized_calls
-    elif normalized.tool_calls and not str(message["content"]).strip():
-        message["content"] = "A malformed or truncated native tool call was discarded."
-    return message
 
 
 __all__ = [
@@ -258,5 +290,4 @@ __all__ = [
     "normalize_chat_completion",
     "normalize_chat_completion_dict",
     "normalize_model_response",
-    "safe_assistant_history_message",
 ]

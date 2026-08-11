@@ -10,6 +10,7 @@ class ProofPart:
     part_id: int
     statement: str
     proof: str
+    conclusion_id: str = ""
     tool_ids: list[str] = field(default_factory=list)
     depends_on: list[str] = field(default_factory=list)
 
@@ -43,6 +44,7 @@ def proof_parts_from_conclusions(conclusions: Iterable[dict[str, Any]]) -> list[
                 part_id=part_id,
                 statement=statement,
                 proof=proof,
+                conclusion_id=str(conclusion.get("conclusion_id") or "").strip(),
                 tool_ids=[str(item) for item in conclusion.get("tool_ids", []) if str(item).strip()],
                 depends_on=[str(item) for item in conclusion.get("depends_on", []) if str(item).strip()],
             )

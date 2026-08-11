@@ -79,6 +79,7 @@ class OpenAIMathSolver:
     def solve(self, problem: str, metadata: Dict[str, Any] | None = None) -> Dict[str, Any]:
         runtime_metadata = dict(metadata or {})
         graph_state = self._initial_graph_state(problem, runtime_metadata)
+<<<<<<< HEAD
         run_id = str(graph_state["solve_state"].get("run_id") or "run_unknown")
         checkpoint_dir = str(runtime_metadata.get("checkpoint_dir") or getattr(self.config, "checkpoint_dir", "") or "")
         self._environment.workflow_runtime = LocalWorkflowRuntime(
@@ -159,6 +160,19 @@ class OpenAIMathSolver:
                 final_state = self._graph_error_state(exc, restored)
                 self._environment.workflow_runtime.save_final(final_state, node="workflow_error")
                 break
+=======
+        try:
+            # The solving policy is intentionally not capped by a fixed
+            # reasoning/tool-round budget. A later controller will own the
+            # stopping policy; keep only a high graph-level safety ceiling for
+            # the interim implementation.
+            final_state = self._workflow.invoke(
+                graph_state,
+                config={"recursion_limit": 100000},
+            )
+        except Exception as exc:  # noqa: BLE001 - keep per-item execution resilient.
+            final_state = self._graph_error_state(exc, graph_state)
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
         return self._normalize_final_state(final_state)
 
     def _initial_graph_state(self, problem: str, metadata: Dict[str, Any]) -> OpenAIMathGraphState:
@@ -167,13 +181,6 @@ class OpenAIMathSolver:
         problem_id = str(metadata.get("problem_id") or metadata.get("idx") or "problem_unknown")
         runtime_limits = dict(metadata)
         runtime_limits.setdefault("max_reroutes", 1)
-        runtime_limits.setdefault("max_reasoning_rounds", self.config.max_reasoning_rounds)
-        runtime_limits.setdefault(
-            "max_model_request_failures",
-            self.config.max_model_request_failures,
-        )
-        runtime_limits.setdefault("max_replans", self.config.max_replans)
-        runtime_limits.setdefault("planning_requested", self.config.enable_planning)
         return {
             "problem": problem,
             "metadata": dict(metadata),

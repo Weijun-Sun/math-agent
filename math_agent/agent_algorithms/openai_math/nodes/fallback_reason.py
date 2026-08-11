@@ -8,7 +8,7 @@ from math_agent.agent_algorithms.openai_math.answering import compiler as answer
 from math_agent.agent_algorithms.openai_math.reasoning import control_tools, progress_context
 from math_agent.mathmcp import protocol as mathmcp_protocol
 
-from .reason import model_response_trace
+from .reason import complete_prefilled_json, model_response_trace
 from .route import route_to_dict
 from ..state import (
     NodeResult,
@@ -33,13 +33,18 @@ def fallback_reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     response = None
     request_error = ""
     try:
-        response = agent.openai_reason_llm(
+        response = agent.openai_fallback_reason_llm(
             prompt,
-            temperature=min(0.2, float(agent.config.policy_temperature)),
+            temperature=float(agent.config.intern_s_reasoning_temperature),
             max_tokens=max(4096, int(agent.config.fallback_max_tokens)),
-            thinking_mode=bool(getattr(agent.config, "reason_thinking_mode", False)),
-            tools=control_tools.control_tool_schemas(["submit_answer"]),
+            top_p=1.0,
+            top_k=50,
+            min_p=0.0,
+            enable_thinking=True,
+            assistant_prefix="{\n",
         )
+        if not response.tool_calls:
+            response.content = complete_prefilled_json(response.content)
         artifact = _parse_fallback_model_response(response, route)
     except Exception as exc:
         request_error = f"{type(exc).__name__}: {exc}"

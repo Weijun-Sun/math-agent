@@ -28,13 +28,6 @@ def _is_multi_part(route: Any, expected_count: int) -> bool:
     return bool(_value(route, "is_multi_part", False)) or expected_count > 1
 
 
-def _requires_verified_proof_chain(parsed: Any) -> bool:
-    root_goal = _value(parsed, "root_goal_spec", {}) or {}
-    root_answer_type = str(_value(root_goal, "answer_type", "") or "").strip().lower()
-    parsed_answer_type = str(_value(parsed, "answer_type", "") or "").strip().lower()
-    return root_answer_type in {"proof", "proof_and_expression"} or parsed_answer_type == "proof"
-
-
 def _conclusion_answer(conclusion: dict[str, Any]) -> str:
     return str(conclusion.get("content") or "").strip()
 
@@ -162,45 +155,6 @@ def compile_from_verified_conclusions(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     del problem
     conclusion_list = [conclusion for conclusion in list(conclusions or []) if isinstance(conclusion, dict)]
-    if (
-        _part_count(route, parsed) == 1
-        and len(conclusion_list) > 1
-        and _requires_verified_proof_chain(parsed)
-    ):
-        # A single question may still require several verified plan steps
-        # (for example, a termination proof followed by a computation).
-        # Preserve the complete verified chain instead of treating each step
-        # as a competing answer for part 1 and silently keeping only the last.
-        contents = list(dict.fromkeys(
-            content
-            for content in (_conclusion_answer(item) for item in conclusion_list)
-            if content and content.upper() != "UNKNOWN"
-        ))
-        merged = dict(conclusion_list[-1])
-        merged.update(
-            {
-                "part_id": 1,
-                "content": "\n\n".join(contents),
-                "status": (
-                    "verified"
-                    if all(str(item.get("status") or "").lower() == "verified" for item in conclusion_list)
-                    else str(merged.get("status") or "unknown")
-                ),
-                "tool_ids": list(dict.fromkeys(
-                    str(tool_id).strip()
-                    for item in conclusion_list
-                    for tool_id in list(item.get("tool_ids", []) or [])
-                    if str(tool_id).strip()
-                )),
-                "depends_on": list(dict.fromkeys(
-                    str(dependency).strip()
-                    for item in conclusion_list
-                    for dependency in list(item.get("depends_on", []) or [])
-                    if str(dependency).strip()
-                )),
-            }
-        )
-        conclusion_list = [merged]
     return _compile_conclusions(conclusion_list, route=route, parsed=parsed, source="verified_conclusions")
 
 

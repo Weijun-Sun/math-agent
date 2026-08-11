@@ -2,15 +2,17 @@
 from __future__ import annotations
 
 import operator
-from contextvars import ContextVar, Token
 from typing import Annotated, Any, Dict, Iterable, TypedDict
 
 from math_agent.agent_algorithms.openai_math.constants import CONCLUSION_TYPES_REQUIRING_EVIDENCE
-from math_agent.agent_algorithms.openai_math.knowledge_state import empty_solution_graph
 from math_agent.mathmcp import protocol as mathmcp_protocol
+<<<<<<< HEAD
 from math_agent.schemas import MathState, ParsedProblem, RootGoalSpec, RouteDecision, SkillContext
 from math_agent.agent_algorithms.openai_math.planning.models import empty_plan_state
 from math_agent.agent_algorithms.openai_math.runtime.reducers import reduce_solve_state
+=======
+from math_agent.schemas import MathState, ParsedProblem, RouteDecision, RuleContext
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
 
 
 class OpenAIMathGraphState(TypedDict, total=False):
@@ -34,36 +36,6 @@ class OpenAIMathGraphState(TypedDict, total=False):
 NodeResult = Dict[str, Any]
 
 
-_RUNTIME_EVENT_SINK: ContextVar[Any] = ContextVar(
-    "openai_math_runtime_event_sink",
-    default=None,
-)
-
-
-def set_runtime_event_sink(sink: Any) -> Token[Any]:
-    """Install a per-solve live event sink without putting callbacks in graph state."""
-
-    return _RUNTIME_EVENT_SINK.set(sink)
-
-
-def reset_runtime_event_sink(token: Token[Any]) -> None:
-    """Restore the previous live event sink after one solve."""
-
-    _RUNTIME_EVENT_SINK.reset(token)
-
-
-def emit_runtime_event(event_type: str, content: Dict[str, Any] | None = None) -> None:
-    """Forward a compact runtime event; logging must never break solving."""
-
-    sink = _RUNTIME_EVENT_SINK.get()
-    if not callable(sink):
-        return
-    try:
-        sink(str(event_type or "runtime_event"), **dict(content or {}))
-    except Exception:
-        return
-
-
 def safe_int(value: Any, default: int = 1) -> int:
     try:
         return int(value)
@@ -79,12 +51,6 @@ def string_list(value: Any) -> list[str]:
 
 def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[str, Any]:
     max_reroutes = safe_int(metadata.get("max_reroutes"), 0)
-    max_reasoning_rounds = safe_int(metadata.get("max_reasoning_rounds"), 15)
-    max_total_reasoning_rounds = safe_int(
-        metadata.get("max_total_reasoning_rounds"),
-        200,
-    )
-    max_replans = max(0, min(8, safe_int(metadata.get("max_replans"), 8)))
     return {
         "protocol_version": mathmcp_protocol.PROTOCOL_VERSION,
         "session_id": session_id or str(metadata.get("session_id") or ""),
@@ -96,6 +62,7 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "active_tools": [],
         "loaded_tools": [],
         "loaded_skills": [],
+<<<<<<< HEAD
         "planning_requested": bool(metadata.get("planning_requested", False)),
         "planning_enabled": False,
         "plan_state": empty_plan_state(),
@@ -172,37 +139,14 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "unknown_cause": "",
         "unknown_causes": [],
         "context_version": 0,
+=======
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
         "tool_evidence": {},
-        "tool_transactions": {},
-        "tool_transaction_index": {},
-        "tool_transaction_errors": [],
-        "tool_transaction_metrics": {
-            "transaction_count": 0,
-            "successful_count": 0,
-            "failed_count": 0,
-            "materialized_count": 0,
-            "consumed_count": 0,
-            "reuse_count": 0,
-            "real_execution_count": 0,
-            "successful_tool_result_loss": 0,
-            "successful_tool_without_artifact": 0,
-            "unavailable_tool_execution": 0,
-        },
-        "tool_artifacts": {},
-        "fact_ledger": {},
-        "working_fact_ledger": {},
-        "revoked_fact_ids": [],
-        "solution_graph": empty_solution_graph(),
-        "graph_version": 1,
-        "graph_signature": "",
-        "graph_stall_counts": {},
-        "graph_invariant_issues": [],
         "conclusions": {},
         "verified_conclusions": {},
-        "working_conclusions": {},
-        "best_available_candidates": [],
         "failed_conclusions": {},
         "unresolved_conclusions": {},
+<<<<<<< HEAD
         "hard_constraints": [],
         "current_strategy": "",
         "active_hypothesis": "",
@@ -222,29 +166,18 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "step_conflict_arbitrations": {},
         "final_verification_arbitrations": 0,
         "final_verification_panel_state": {},
+=======
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
         "used_tool_calls": 0,
         "used_reasoning_rounds": 0,
-        "model_request_failures": 0,
-        "max_reasoning_rounds": max_reasoning_rounds,
-        "max_model_request_failures": safe_int(
-            metadata.get("max_model_request_failures"), 2
-        ),
-        "step_reasoning_rounds": {},
-        "step_verifier_protocol_failures": {},
-        "max_total_reasoning_rounds": max_total_reasoning_rounds,
-        "max_replans": max_replans,
         "max_reroutes": max_reroutes,
         "used_reroutes": 0,
-        "used_replans": 0,
         "verification_status": "pending",
         "solve_progress": [],
         "_tool_seq": 0,
         "_conclusion_seq": 0,
         "remaining_budget": {
             "reroutes": max_reroutes,
-            "reasoning_rounds": max_reasoning_rounds,
-            "total_reasoning_rounds": max_total_reasoning_rounds,
-            "replans": max_replans,
         },
         "conversation_messages": [],
     }
@@ -277,14 +210,6 @@ def normalize_node_result(
         event.setdefault("event_id", f"event_{previous_count + offset:05d}")
         event.setdefault("node", node)
         events.append(event)
-        emit_runtime_event(
-            str(event.get("event_type") or "node_event"),
-            {
-                "node": event.get("node", node),
-                "step": event.get("step", ""),
-                "content": event.get("content", {}),
-            },
-        )
     normalized["event_log"] = events
     return normalized
 
@@ -328,6 +253,7 @@ def _compact_trace_content(event_type: str, content: Dict[str, Any]) -> Dict[str
             "parse_error",
         ),
         "workflow_selected": ("workflow",),
+<<<<<<< HEAD
         "route_selected": (
             "subject",
             "subfield",
@@ -354,6 +280,10 @@ def _compact_trace_content(event_type: str, content: Dict[str, Any]) -> Dict[str
             "derived_routing_reason",
         ),
         "context_assembled": ("safety_constraint_count", "reference_files"),
+=======
+        "route_selected": ("subject", "subfield", "methods", "fallback_methods", "rules", "tools"),
+        "context_assembled": ("applicable_rules", "forbidden_step_count"),
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
         "action_proposed": ("round", "action", "tool_call_count", "conclusion_count", "error_code"),
         "action_rejected": ("round", "action", "tool_call_count", "error_code"),
         "answer_formatted": ("round", "success", "part_count", "answer", "parse_error"),
@@ -456,6 +386,7 @@ def state_value(state: OpenAIMathGraphState, key: str, default: Any = None) -> A
 
 
 def merge_solve_state(solve_state: Dict[str, Any] | None, **updates: Any) -> Dict[str, Any]:
+<<<<<<< HEAD
     merged = reduce_solve_state(solve_state, updates)
     mapping_fields = {
         "tool_evidence",
@@ -470,6 +401,20 @@ def merge_solve_state(solve_state: Dict[str, Any] | None, **updates: Any) -> Dic
         "failed_conclusions",
         "unresolved_conclusions",
     }
+=======
+    merged = dict(solve_state or {})
+    mapping_fields = {"tool_evidence", "conclusions", "verified_conclusions", "failed_conclusions", "unresolved_conclusions"}
+    for key, value in updates.items():
+        if value is None:
+            continue
+        if key in mapping_fields:
+            current = dict(merged.get(key, {}) or {})
+            if isinstance(value, dict):
+                current.update(value)
+            merged[key] = current
+        else:
+            merged[key] = value
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     for key in mapping_fields:
         merged.setdefault(key, {})
     merged.setdefault("route_history", [])
@@ -480,110 +425,30 @@ def merge_solve_state(solve_state: Dict[str, Any] | None, **updates: Any) -> Dic
     return merged
 
 
-def plan_bank_updates(
-    solve_state: Dict[str, Any] | None,
-    plan_state: Dict[str, Any],
-) -> Dict[str, Any]:
-    """Keep execution progress synchronized with the frozen plan contract."""
-
-    current = dict(solve_state or {})
-    plan = dict(plan_state or {})
-    plan_id = str(plan.get("plan_id") or "").strip()
-    if not plan_id:
-        return {}
-    updates: Dict[str, Any] = {}
-    if str(current.get("active_plan_id") or "") == plan_id:
-        updates["active_plan"] = plan
-    if str(current.get("accepted_plan_id") or "") == plan_id:
-        updates["accepted_plan"] = plan
-    return updates
-
-
 def refresh_remaining_budget(solve_state: Dict[str, Any]) -> Dict[str, Any]:
     refreshed = dict(solve_state or {})
     remaining = dict(refreshed.get("remaining_budget", {}) or {})
-    for key, max_key, used_key in (
-        ("reroutes", "max_reroutes", "used_reroutes"),
-        ("replans", "max_replans", "used_replans"),
-    ):
+    for key, max_key, used_key in (("reroutes", "max_reroutes", "used_reroutes"),):
         if max_key in refreshed:
             remaining[key] = max(0, safe_int(refreshed.get(max_key), 0) - safe_int(refreshed.get(used_key), 0))
-    current_step_id = str(refreshed.get("current_step_id") or "").strip()
-    step_rounds = refreshed.get("step_reasoning_rounds", {}) or {}
-    step_used = safe_int(step_rounds.get(current_step_id), 0) if isinstance(step_rounds, dict) and current_step_id else 0
-    remaining["reasoning_rounds"] = max(
-        0,
-        safe_int(refreshed.get("max_reasoning_rounds"), 0) - step_used,
-    )
-    remaining["total_reasoning_rounds"] = max(
-        0,
-        safe_int(refreshed.get("max_total_reasoning_rounds"), 0)
-        - safe_int(refreshed.get("used_reasoning_rounds"), 0),
-    )
     refreshed["remaining_budget"] = remaining
     return refreshed
-
-
-def record_unknown_cause(
-    solve_state: Dict[str, Any] | None,
-    cause: str,
-    *,
-    detail: str = "",
-) -> Dict[str, Any]:
-    """Record why UNKNOWN was emitted so failures remain diagnosable."""
-
-    updated = merge_solve_state(solve_state)
-    normalized = str(cause or "state_incomplete").strip().lower() or "state_incomplete"
-    record = {
-        "cause": normalized,
-        "detail": str(detail or "").strip(),
-    }
-    causes = list(updated.get("unknown_causes", []) or [])
-    causes.append(record)
-    metrics = dict(updated.get("reliability_metrics", {}) or {})
-    by_cause = dict(metrics.get("unknown_causes", {}) or {})
-    by_cause[normalized] = safe_int(by_cause.get(normalized), 0) + 1
-    metrics["unknown_causes"] = by_cause
-    metrics["unknown_rate_by_cause"] = dict(by_cause)
-    planning_metrics = dict(updated.get("planning_metrics", {}) or {})
-    if normalized in {"plan_invalid", "root_obligation_unclosed", "planner_exhausted"}:
-        try:
-            planning_metrics["unknown_due_to_plan_error"] = int(
-                planning_metrics.get("unknown_due_to_plan_error", 0) or 0
-            ) + 1
-        except (TypeError, ValueError):
-            planning_metrics["unknown_due_to_plan_error"] = 1
-    updated["planning_metrics"] = planning_metrics
-    updated["unknown_causes"] = causes
-    updated["unknown_cause"] = normalized
-    updated["reliability_metrics"] = metrics
-    return updated
 
 
 def commit_tool_evidence(
     solve_state: Dict[str, Any] | None,
     *,
     request_id: str,
-    step_id: str = "",
-    request_key: str = "",
     source: Dict[str, Any],
     status: str,
     result: Any,
-    subproblem: str = "",
     result_type: str = "",
     verified: bool = False,
-    usable: bool = False,
-    result_status: str = "",
     error: str = "",
     error_type: str = "",
     retryable: bool = False,
     phase: str = "",
     count_tool_call: bool = False,
-    artifact_id: str = "",
-    transaction_id: str = "",
-    idempotency_key: str = "",
-    tool_call_id: str = "",
-    error_code: str = "",
 ) -> tuple[Dict[str, Any], Dict[str, Any]]:
     updated = merge_solve_state(solve_state)
     sequence = safe_int(updated.get("_tool_seq"), 0) + 1
@@ -601,16 +466,6 @@ def commit_tool_evidence(
         retryable=retryable,
     ).to_dict()
     tool_record["phase"] = phase
-    tool_record["step_id"] = str(step_id or "").strip()
-    tool_record["request_key"] = str(request_key or "").strip()
-    tool_record["subproblem"] = str(subproblem or "").strip()
-    tool_record["usable"] = bool(usable)
-    tool_record["result_status"] = str(result_status or "").strip().lower()
-    tool_record["artifact_id"] = str(artifact_id or "").strip()
-    tool_record["transaction_id"] = str(transaction_id or "").strip()
-    tool_record["idempotency_key"] = str(idempotency_key or "").strip()
-    tool_record["tool_call_id"] = str(tool_call_id or request_id or "").strip()
-    tool_record["error_code"] = str(error_code or "").strip().upper()
     tool_evidence = dict(updated.get("tool_evidence", {}) or {})
     tool_evidence[tool_record["tool_id"]] = tool_record
     updated["tool_evidence"] = tool_evidence
@@ -618,160 +473,6 @@ def commit_tool_evidence(
         updated["used_tool_calls"] = safe_int(updated.get("used_tool_calls"), 0) + 1
         updated = refresh_remaining_budget(updated)
     return updated, tool_record
-
-
-def commit_verified_fact(
-    solve_state: Dict[str, Any] | None,
-    *,
-    fact_id: str,
-    step_id: str,
-    goal: str,
-    input_text: str,
-    result: str,
-    depends_on_steps: Iterable[str] | None = None,
-    evidence_ids: Iterable[str] | None = None,
-    depends_on_fact_ids: Iterable[str] | None = None,
-    source_artifact_id: str = "",
-    plan_version: int = 0,
-    verification: Dict[str, Any] | None = None,
-    statement: str = "",
-    fact_type: str = "",
-    assumptions: Iterable[str] | None = None,
-    scope: Dict[str, Any] | None = None,
-    quantifier: str = "",
-    proof_artifact: Dict[str, Any] | None = None,
-) -> tuple[Dict[str, Any], Dict[str, Any]]:
-    """Commit one verified fact with its complete dependency and evidence scope."""
-
-    updated = merge_solve_state(solve_state)
-    normalized_id = str(fact_id or "").strip()
-    normalized_result = str(result or "").strip()
-    if not normalized_id:
-        raise ValueError("fact_id is required")
-    if not normalized_result:
-        raise ValueError("verified fact result is required")
-
-    verification_record = dict(verification or {})
-    verification_status = str(
-        verification_record.get("review_status")
-        or verification_record.get("status")
-        or "passed"
-    ).strip().lower()
-    if verification_status not in {"passed", "verified"}:
-        raise ValueError("only passed verification may enter the fact ledger")
-
-    dependency_steps = list(dict.fromkeys(
-        str(item).strip() for item in (depends_on_steps or []) if str(item).strip()
-    ))
-    evidence = list(dict.fromkeys(
-        str(item).strip() for item in (evidence_ids or []) if str(item).strip()
-    ))
-    facts = dict(updated.get("fact_ledger", {}) or {})
-    explicit_dependencies = list(dict.fromkeys(
-        str(item).strip()
-        for item in (depends_on_fact_ids or [])
-        if str(item).strip()
-    ))
-    invalid_fact_dependencies = [
-        fact_id
-        for fact_id in explicit_dependencies
-        if not isinstance(facts.get(fact_id), dict)
-        or str(facts[fact_id].get("status") or "").lower() != "verified"
-        or not bool(facts[fact_id].get("active", True))
-    ]
-    if invalid_fact_dependencies:
-        raise ValueError(
-            "verified fact cites unavailable facts: "
-            + ", ".join(invalid_fact_dependencies)
-        )
-    dependency_fact_ids = []
-    missing_dependencies = []
-    for dependency_step in dependency_steps:
-        matching = [
-            existing_id
-            for existing_id, existing in facts.items()
-            if isinstance(existing, dict)
-            and str(existing.get("status") or "").lower() == "verified"
-            and bool(existing.get("active", True))
-            and str(existing.get("step_id") or "") == dependency_step
-        ]
-        if not matching:
-            missing_dependencies.append(dependency_step)
-        dependency_fact_ids.extend(matching)
-    if missing_dependencies:
-        raise ValueError(
-            "verified fact depends on unavailable steps: "
-            + ", ".join(missing_dependencies)
-        )
-    fact = {
-        "fact_id": normalized_id,
-        "step_id": str(step_id or "").strip(),
-        "goal": str(goal or "").strip(),
-        "input": str(input_text or "").strip(),
-        "result": normalized_result,
-        "statement": str(statement or normalized_result).strip(),
-        "fact_type": str(fact_type or "").strip(),
-        "assumptions": list(dict.fromkeys(
-            str(item).strip() for item in (assumptions or []) if str(item).strip()
-        )),
-        "scope": dict(scope or {}),
-        "quantifier": str(quantifier or "").strip(),
-        "proof_artifact": dict(proof_artifact or {}),
-        "status": "verified",
-        "trust_status": "verified",
-        "verification_strength": str(
-            verification_record.get("verification_type")
-            or verification_record.get("verification_strength")
-            or "deterministic_nonempty"
-        ).strip(),
-        "active": True,
-        "usable_as_premise": True,
-        "depends_on": list(dict.fromkeys([*dependency_fact_ids, *explicit_dependencies])),
-        "depends_on_steps": dependency_steps,
-        "evidence_ids": evidence,
-        "source_artifact_id": str(source_artifact_id or normalized_id).strip(),
-        "plan_version": int(plan_version or 0),
-        "verification": verification_record,
-    }
-
-    fingerprint = _fact_fingerprint(fact)
-    duplicate_id = next(
-        (
-            existing_id
-            for existing_id, existing in facts.items()
-            if isinstance(existing, dict)
-            and str(existing.get("status") or "").lower() == "verified"
-            and _fact_fingerprint(existing) == fingerprint
-        ),
-        "",
-    )
-    if duplicate_id and duplicate_id != normalized_id:
-        existing = dict(facts[duplicate_id])
-        existing["evidence_ids"] = list(dict.fromkeys([
-            *list(existing.get("evidence_ids", []) or []),
-            *evidence,
-        ]))
-        existing["source_artifact_ids"] = list(dict.fromkeys([
-            *list(existing.get("source_artifact_ids", []) or []),
-            str(existing.get("source_artifact_id") or duplicate_id),
-            str(source_artifact_id or normalized_id),
-        ]))
-        facts[duplicate_id] = existing
-        updated["fact_ledger"] = facts
-        return updated, existing
-
-    fact["source_artifact_ids"] = [fact["source_artifact_id"]]
-    facts[normalized_id] = fact
-    updated["fact_ledger"] = facts
-    return updated, fact
-
-
-def _fact_fingerprint(fact: Dict[str, Any]) -> tuple[str, str, tuple[str, ...]]:
-    return (
-        " ".join(str(fact.get("result") or "").casefold().split()),
-        " ".join(str(fact.get("input") or "").casefold().split()),
-        tuple(sorted(str(item).strip() for item in fact.get("depends_on_steps", []) or [])),
-    )
 
 
 def normalize_conclusion_type(value: Any) -> str:
@@ -835,6 +536,7 @@ def route_from_dict(data: Dict[str, Any]) -> RouteDecision:
         methods=string_list(data.get("methods")),
         fallback_methods=string_list(data.get("fallback_methods")),
         tools=string_list(data.get("tools")),
+<<<<<<< HEAD
         task_type=str(data.get("task_type", "compute")),
         skill_name=str(data.get("skill_name", "")),
         reference_files=string_list(data.get("reference_files")),
@@ -855,6 +557,8 @@ def route_from_dict(data: Dict[str, Any]) -> RouteDecision:
         skill_routing_trace=[
             item for item in (data.get("skill_routing_trace") or []) if isinstance(item, dict)
         ],
+=======
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     )
 
 
@@ -875,17 +579,9 @@ def parsed_problem_from_graph_state(state: OpenAIMathGraphState) -> ParsedProble
         subfield_candidates=string_list(data.get("subfield_candidates"))[:5],
         variables=string_list(data.get("variables")),
         conditions=string_list(data.get("conditions")),
-        hard_constraints=string_list(data.get("hard_constraints")),
         target=str(data.get("target", "unknown")),
         domain=str(data.get("domain", "unknown")),
         answer_type=str(data.get("answer_type", "expression")),
-        root_goal_spec=RootGoalSpec(
-            **{
-                key: value
-                for key, value in dict(data.get("root_goal_spec", {}) or {}).items()
-                if key in RootGoalSpec.__dataclass_fields__
-            }
-        ),
     )
 
 
@@ -893,10 +589,17 @@ def skill_context_from_graph_state(state: OpenAIMathGraphState) -> SkillContext:
     data = state_value(state, "skill_context", {}) or {}
     if not isinstance(data, dict):
         data = {}
+<<<<<<< HEAD
     return SkillContext(
         safety_constraints=string_list(data.get("safety_constraints")),
         reference_files=string_list(data.get("reference_files")),
         reference_text=str(data.get("reference_text", "")),
+=======
+    return RuleContext(
+        applicable_rules=list(data.get("applicable_rules", [])),
+        forbidden_steps=list(data.get("forbidden_steps", [])),
+        skills=list(data.get("skills", [])),
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
     )
 
 
@@ -907,7 +610,6 @@ def facts_from_parsed(parsed: ParsedProblem) -> list[str]:
     if parsed.variables:
         facts.append(f"variables={','.join(parsed.variables[:8])}")
     facts.extend(f"condition={condition}" for condition in parsed.conditions[:6])
-    facts.extend(f"hard_constraint={constraint}" for constraint in parsed.hard_constraints[:6])
     if parsed.target:
         facts.append(f"target={parsed.target}")
     if parsed.answer_type:
@@ -919,7 +621,11 @@ def math_state_from_graph_state(state: OpenAIMathGraphState) -> MathState:
     return MathState(
         parsed=dict(state_value(state, "parsed", {}) or {}),
         routes=list(state_value(state, "routes", []) or []),
+<<<<<<< HEAD
         hard_constraints=list(state_value(state, "hard_constraints", []) or []),
+=======
+        rules=list(state_value(state, "rules", []) or []),
+>>>>>>> 39f722a (sync: latest skill pack codebase and evaluation testsets)
         active_tools=list(state_value(state, "active_tools", []) or []),
         capabilities=list(state_value(state, "capabilities", []) or []),
         loaded_tools=list(state_value(state, "loaded_tools", []) or []),
@@ -939,12 +645,6 @@ def math_state_from_graph_state(state: OpenAIMathGraphState) -> MathState:
         policy_plan=list(state_value(state, "policy_plan", []) or []),
         policy_current_step=safe_int(state_value(state, "policy_current_step"), 0),
         policy_decision_summary=str(state_value(state, "policy_decision_summary", "") or ""),
-        current_strategy=str(state_value(state, "current_strategy", "") or ""),
-        active_hypothesis=str(state_value(state, "active_hypothesis", "") or ""),
-        failed_strategies=list(state_value(state, "failed_strategies", []) or []),
-        counterexamples=list(state_value(state, "counterexamples", []) or []),
-        proof_obligations=list(state_value(state, "proof_obligations", []) or []),
-        unresolved_obligations=list(state_value(state, "unresolved_obligations", []) or []),
         tool_feedback=list(state_value(state, "tool_feedback", []) or []),
         errors=list(state_value(state, "errors", []) or []),
     )
@@ -964,7 +664,6 @@ def state_summary(state: MathState | None) -> Dict[str, Any]:
         "attempt_count": len(state.attempts),
         "candidate_pool_count": len(state.candidate_pool),
         "error_count": len(state.errors),
-        "hard_constraints_count": len(state.hard_constraints),
         "has_verified_solution": state.verified_solution is not None,
         "best_observed_candidate_id": (
             state.best_observed_candidate.get("candidate_id") if state.best_observed_candidate else None
@@ -975,9 +674,6 @@ def state_summary(state: MathState | None) -> Dict[str, Any]:
         "verification_report": state.verification_report,
         "budgets": state.budgets,
         "policy_action": state.policy_action,
-        "current_strategy": state.current_strategy,
-        "failed_strategies_count": len(state.failed_strategies),
-        "proof_obligations_count": len(state.proof_obligations),
         "tool_feedback_count": len(state.tool_feedback),
     }
 
@@ -987,21 +683,15 @@ __all__ = [
     "NodeResult",
     "append_route_history",
     "commit_conclusion",
-    "commit_verified_fact",
     "commit_tool_evidence",
     "facts_from_parsed",
     "initial_solve_state",
     "math_state_from_graph_state",
     "merge_solve_state",
-    "plan_bank_updates",
-    "emit_runtime_event",
-    "set_runtime_event_sink",
-    "reset_runtime_event_sink",
     "normalize_conclusion_type",
     "normalize_node_result",
     "parsed_problem_from_graph_state",
     "refresh_remaining_budget",
-    "record_unknown_cause",
     "route_from_dict",
     "route_from_graph_state",
     "render_trace",

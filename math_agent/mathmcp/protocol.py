@@ -11,12 +11,37 @@ PROTOCOL_VERSION = "mathmcp/0.1"
 MODEL_ACTIONS = {
     "call_tools",
     "submit_answer",
-    "submit_step_result",
     "request_reroute",
+    "handoff_to_fallback",
     "stop",
 }
 
 SYSTEM_ACTIONS = {"finalize", "accept_answer"}
+
+MODEL_ACTION_SCHEMA: Dict[str, Any] = {
+    "action": "call_tools | submit_answer | request_reroute | handoff_to_fallback | stop",
+    "tool_calls": [
+        {
+            "request_id": "t1",
+            "tool_name": "registered_tool_name",
+            "arguments": {},
+        }
+    ],
+    "conclusions": [
+        {
+            "conclusion_id": "lemma_1 | final",
+            "part_id": 1,
+            "role": "computed | inferred | logical",
+            "conclusion_type": "numeric | symbolic | equation_solution | matrix_computation | calculus_computation | logical",
+            "content": "mathematical conclusion",
+            "statement": "optional theorem statement for proof problems",
+            "proof": "optional complete proof for proof problems",
+            "tool_ids": [],
+            "depends_on": [],
+        }
+    ],
+    "reroute": {"reason": "why current capabilities are insufficient", "capability": "required capability"},
+}
 
 CONCLUSION_TYPES_REQUIRING_EVIDENCE = {
     "numeric",
@@ -64,7 +89,6 @@ class MathMCPActionRequest(MathMCPMessage):
     tool_calls: List[Dict[str, Any]] = field(default_factory=list)
     conclusions: List[Dict[str, Any]] = field(default_factory=list)
     reroute: Dict[str, Any] | None = None
-    step_result: Dict[str, Any] | None = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -76,7 +100,6 @@ class MathMCPActionRequest(MathMCPMessage):
             "tool_calls": list(self.tool_calls),
             "conclusions": list(self.conclusions),
             "reroute": dict(self.reroute) if isinstance(self.reroute, dict) else None,
-            "step_result": dict(self.step_result) if isinstance(self.step_result, dict) else None,
         }
 
 
@@ -165,11 +188,35 @@ def new_protocol_id(prefix: str) -> str:
 
 
 def canonical_action(action: str) -> str:
-    return str(action or "").strip().lower()
+    text = str(action or "").strip().lower()
+    aliases = {
+        "call_tool": "call_tools",
+        "submit_candidate": "submit_answer",
+    }
+    return aliases.get(text, text)
 
 
 def extract_json_object(text: str) -> Any:
     return answer_extractor.extract_json_object(text)
+
+
+def normalize_policy_action(data: Dict[str, Any], tool_requests: List[Dict[str, Any]]) -> str:
+    action = canonical_action(str(data.get("action") or ""))
+    if action in {"call_tools", "submit_answer", "request_reroute", "handoff_to_fallback", "stop"}:
+        return action
+    if data.get("reroute_request"):
+        return "request_reroute"
+    if tool_requests:
+        return "call_tools"
+    candidate_answer = data.get("candidate_answer")
+    if candidate_answer not in (None, "", [], {}):
+        return "submit_answer"
+    status = str(data.get("status") or "").strip().lower()
+    if status == "blocked":
+        return "stop"
+    if status == "complete":
+        return "submit_answer"
+    return "stop"
 
 
 def build_action_request(
@@ -229,9 +276,6 @@ def build_action_request(
     reroute = data.get("reroute")
     if not isinstance(reroute, dict):
         reroute = data.get("reroute_request")
-    step_result = data.get("step_result")
-    if not isinstance(step_result, dict):
-        step_result = None
     return MathMCPActionRequest(
         session_id=str(session_id or ""),
         message_id=str(message_id or new_protocol_id("action")),
@@ -239,7 +283,6 @@ def build_action_request(
         tool_calls=tool_calls,
         conclusions=conclusions,
         reroute=dict(reroute) if isinstance(reroute, dict) else None,
-        step_result=dict(step_result) if isinstance(step_result, dict) else None,
     )
 
 
@@ -666,6 +709,7 @@ def evidence_gate(
 __all__ = [
     "PROTOCOL_VERSION",
     "MODEL_ACTIONS",
+    "MODEL_ACTION_SCHEMA",
     "SYSTEM_ACTIONS",
     "CONCLUSION_TYPES_REQUIRING_EVIDENCE",
     "ROUTE_CONCLUSION_TYPE_HINTS",
@@ -678,6 +722,7 @@ __all__ = [
     "new_protocol_id",
     "canonical_action",
     "extract_json_object",
+    "normalize_policy_action",
     "build_action_request",
     "normalize_conclusion_type",
     "route_conclusion_type_hint",
