@@ -1,0 +1,43 @@
+﻿{
+    "group":  "group1",
+    "category_count":  6,
+    "question_count":  4288,
+    "categories":  [
+                       {
+                           "order":  1,
+                           "problem_type":  "离散数学",
+                           "count":  2001,
+                           "folder":  "01_离散数学"
+                       },
+                       {
+                           "order":  2,
+                           "problem_type":  "数值分析",
+                           "count":  130,
+                           "folder":  "02_数值分析"
+                       },
+                       {
+                           "order":  3,
+                           "problem_type":  "测度积分",
+                           "count":  104,
+                           "folder":  "03_测度积分"
+                       },
+                       {
+                           "order":  4,
+                           "problem_type":  "微分几何",
+                           "count":  549,
+                           "folder":  "04_微分几何"
+                       },
+                       {
+                           "order":  5,
+                           "problem_type":  "概率论",
+                           "count":  982,
+                           "folder":  "05_概率论"
+                       },
+                       {
+                           "order":  6,
+                           "problem_type":  "抽象代数",
+                           "count":  522,
+                           "folder":  "06_抽象代数"
+                       }
+                   ]
+}

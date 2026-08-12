@@ -1,7 +1,6 @@
 # Runtime dependencies for the competition entrypoint.
 # Keep this file limited to packages imported by the online solver or its
 # deterministic mathematics capabilities.
-openai==2.48.0
 langgraph==1.2.9
 sympy==1.14.0
 numpy==2.2.6

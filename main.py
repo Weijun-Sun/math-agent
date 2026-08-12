@@ -2,20 +2,39 @@ import argparse
 import asyncio
 import json
 import os
+import time
+import sys
+import threading
 from pathlib import Path
 from typing import Dict, List
 
 from llm_client import InternChatClient
-from user_agent import AgentConfig, ReasoningAgent
+from user_agent import ReasoningAgent
+from math_agent.agent_algorithms.state import (
+    emit_runtime_event,
+    render_trace,
+    reset_runtime_event_sink,
+    set_runtime_event_sink,
+)
 
 
-LOCAL_MAX_CONCURRENCY = int(os.environ.get("LOCAL_MAX_CONCURRENCY", "2"))
+# The provider rate-limits shared API keys aggressively. Keep batch solving
+# sequential by default; experiments may opt into concurrency explicitly.
+LOCAL_MAX_CONCURRENCY = int(os.environ.get("LOCAL_MAX_CONCURRENCY", "1"))
+MAX_PROBLEM_SECONDS = 20 * 60
+MAX_API_REQUEST_SECONDS = 20 * 60
+_UNFINISHED_WRITE_LOCK = threading.Lock()
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 
 ##读取一个 jsonl 文件，把每一行转换成一个 Python 字典，最后返回一个列表。
 def load_jsonl(path: Path) -> List[Dict]:
     items = []
-    with path.open("r", encoding="utf-8") as file:
+    with path.open("r", encoding="utf-8-sig") as file:
         for line_number, line in enumerate(file):
             if not line.strip():
                 continue
@@ -32,7 +51,19 @@ def result_path(output_dir: Path, item: Dict) -> Path:
 
 ##判断某道题是不是已经处理过了。
 def is_processed(path: Path) -> bool:
-    return path.exists() and path.stat().st_size > 0
+    if not path.exists() or path.stat().st_size <= 0:
+        return False
+    try:
+        with path.open("r", encoding="utf-8") as file:
+            record = json.load(file)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return False
+    if not isinstance(record, dict):
+        return False
+    answer = str(record.get("final_answer") or "").strip().upper()
+    status = str(record.get("status") or "").strip().lower()
+    reason = str(record.get("completion_reason") or "").strip().upper()
+    return bool(answer and answer != "UNKNOWN" and status != "deferred" and reason != "ITEM_TIMEOUT")
 
 
 ##把一道题的运行结果安全地写入 JSON 文件
@@ -45,15 +76,93 @@ def write_json(path: Path, record: Dict) -> None:
     tmp_path.replace(path)
 
 
-##本地调试输出只保留从完整 EventLog 渲染出的精简 Trace。
+def write_event(output_dir: Path, item: Dict, event_type: str, **content: object) -> None:
+    """Append runner lifecycle events so long API calls remain observable."""
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    event = {
+        "event_type": event_type,
+        "idx": item.get("idx"),
+        "timestamp": time.time(),
+        "content": content,
+    }
+    paths = [
+        output_dir / f"{item.get('idx')}.events.jsonl",
+        output_dir / "requests.events.jsonl",
+    ]
+    serialized = json.dumps(event, ensure_ascii=False) + "\n"
+    for path in paths:
+        with path.open("a", encoding="utf-8") as file:
+            file.write(serialized)
+            file.flush()
+
+
+def write_unfinished_item(output_dir: Path, record: Dict) -> None:
+    """Append one resumable timeout record without replacing prior runs."""
+
+    path = output_dir / "unfinished_items.jsonl"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    with _UNFINISHED_WRITE_LOCK:
+        with path.open("a", encoding="utf-8") as file:
+            file.write(json.dumps(record, ensure_ascii=False) + "\n")
+            file.flush()
+
+
+##输出顺序固定为答案、题目 idx、实际工具调用和完整事件 Trace。
 def build_output_record(item: Dict, agent_result: Dict) -> Dict:
+    # ReasoningAgent exposes a compact Chinese trace. Internal event/state keys
+    # are deliberately not written into the user-facing result file.
     trace = agent_result.get("trace", [])
     final_answer = str(agent_result.get("final_response") or "").strip() or "UNKNOWN"
-    return {
-        "trace": {
-            "final_answer": final_answer,
-            "events": trace if isinstance(trace, list) else [trace],
+    events = trace if isinstance(trace, list) else [trace]
+    tools = []
+    seen_tool_ids = set()
+    for event in events:
+        if not isinstance(event, dict) or (
+            event.get("事件类型") != "工具执行完成"
+            and event.get("event_type") != "tools_executed"
+        ):
+            continue
+        content = event.get("详情", event.get("content", {}))
+        if not isinstance(content, dict):
+            continue
+        requests = content.get("工具请求", content.get("requests", []))
+        results = content.get("工具结果", content.get("results", []))
+        result_by_id = {
+            str(result.get("调用编号") or result.get("request_id") or ""): result
+            for result in results
+            if isinstance(result, dict)
         }
+        for request in requests if isinstance(requests, list) else []:
+            if not isinstance(request, dict):
+                continue
+            tool_id = str(
+                request.get("调用编号")
+                or request.get("request_id")
+                or request.get("id")
+                or ""
+            ).strip()
+            tool_name = str(
+                request.get("工具名称") or request.get("tool_name") or ""
+            ).strip()
+            if not tool_id or tool_id in seen_tool_ids:
+                continue
+            result = result_by_id.get(tool_id, {})
+            tools.append(
+                {
+                    "tool_id": tool_id,
+                    "tool_name": tool_name
+                    or str(
+                        result.get("工具名称") or result.get("tool_name") or ""
+                    ).strip(),
+                }
+            )
+            seen_tool_ids.add(tool_id)
+    return {
+        "final_answer": final_answer,
+        "idx": item.get("idx"),
+        "tools": tools,
+        "trace": events,
     }
 
 
@@ -62,20 +171,69 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Competition sample reasoning agent.")
     parser.add_argument("--input_file", required=True, help="Path to input JSONL.")
     parser.add_argument("--output_dir", required=True, help="Directory for per-problem JSON outputs.")
-    parser.add_argument("--disable_rules", action="store_true", help="Disable deterministic rule/tool solvers.")
-    parser.add_argument("--disable_skills", action="store_true", help="Disable runtime Skill injection for a formal A/B baseline.")
-    parser.add_argument("--enable_verifier", action="store_true", help="Enable the experimental answer verifier.")
-    parser.add_argument("--policy_sample_times", type=int, default=3, help="Number of policy candidates for enhanced runs.")
+    parser.add_argument(
+        "--only_idx",
+        type=int,
+        action="append",
+        default=None,
+        help="Run only the selected input idx values; repeat the option for multiple items.",
+    )
+    parser.add_argument(
+        "--item_timeout_seconds",
+        type=float,
+        default=MAX_PROBLEM_SECONDS,
+        help="Maximum wall-clock time for one problem; capped at 20 minutes.",
+    )
+    parser.add_argument(
+        "--api_timeout_seconds",
+        type=float,
+        default=MAX_API_REQUEST_SECONDS,
+        help="Maximum wall-clock time for one model request; capped at 20 minutes.",
+    )
     return parser.parse_args()
 
 
 ##让智能体解一道题，并把解题结果整理成标准输出格式。
-def solve_item(agent: ReasoningAgent, item: Dict) -> Dict:
-    result = agent.solve(
-        problem=item["problem"],
-        metadata={"idx": item["idx"]},
-    )
-    return build_output_record(item, result)
+def _client_event_callback(event_type: str, content: Dict) -> None:
+    """Bridge low-level model requests into the current solve's event sink."""
+
+    emit_runtime_event(event_type, content)
+
+
+def solve_item(
+    agent: ReasoningAgent,
+    item: Dict,
+    output_dir: Path,
+    cancel_event: threading.Event | None = None,
+    deadline: float | None = None,
+) -> Dict:
+    def sink(event_type: str, **content: object) -> None:
+        write_event(output_dir, item, event_type, **content)
+
+    sink_token = set_runtime_event_sink(sink)
+    emit_runtime_event("solve_started", {"idx": item.get("idx")})
+    client = getattr(agent, "client", None)
+    set_guard = getattr(client, "set_runtime_guard", None)
+    clear_guard = getattr(client, "clear_runtime_guard", None)
+    if callable(set_guard):
+        set_guard(cancel_event, deadline)
+    try:
+        result = agent.solve(
+            problem=item["problem"],
+            metadata={"idx": item["idx"]},
+        )
+        emit_runtime_event(
+            "solve_finished",
+            {
+                "idx": item.get("idx"),
+                "final_answer": result.get("final_response", "UNKNOWN"),
+            },
+        )
+        return build_output_record(item, result)
+    finally:
+        if callable(clear_guard):
+            clear_guard()
+        reset_runtime_event_sink(sink_token)
 
 
 ##异步处理一道题：检查是否已经跑过，没跑过就调用智能体解题，然后把结果写成 JSON 文件。
@@ -84,34 +242,179 @@ async def process_item(
     item: Dict,
     output_dir: Path,
     semaphore: asyncio.Semaphore,
+    item_timeout_seconds: float,
 ) -> None:
     path = result_path(output_dir, item)
     if is_processed(path):
-        print(f"Skip idx={item['idx']} because {path} already exists.")
+        print(f"[runner] skip idx={item['idx']} because {path} already exists.", flush=True)
         return
 
     async with semaphore:
-        try:
-            record = await asyncio.to_thread(solve_item, agent, item)
-        except Exception as exc:  # noqa: BLE001 - keep one output file per input item.
-            record = {
-                "trace": {
+        # Start the item deadline only after this task owns an execution slot.
+        # Tasks are created for the whole batch, so starting the clock before
+        # the semaphore would time out queued items without ever solving them.
+        started = time.monotonic()
+        deadline = started + item_timeout_seconds
+        cancel_event = threading.Event()
+        write_event(output_dir, item, "item_started")
+        print(f"[runner] started idx={item['idx']}", flush=True)
+        solve_task = asyncio.create_task(
+            asyncio.to_thread(
+                solve_item,
+                agent,
+                item,
+                output_dir,
+                cancel_event,
+                deadline,
+            )
+        )
+        heartbeat_seconds = max(5.0, float(os.environ.get("ITEM_HEARTBEAT_SECONDS", "30")))
+        timed_out = False
+        while not solve_task.done():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                timed_out = True
+                break
+            done, _ = await asyncio.wait(
+                {solve_task}, timeout=min(heartbeat_seconds, remaining)
+            )
+            if not done:
+                elapsed = round(time.monotonic() - started, 1)
+                write_event(
+                    output_dir,
+                    item,
+                    "item_heartbeat",
+                    elapsed_seconds=elapsed,
+                )
+                print(f"[runner] heartbeat idx={item['idx']} elapsed_seconds={elapsed}", flush=True)
+            if time.monotonic() >= deadline and not solve_task.done():
+                timed_out = True
+                break
+
+        if timed_out:
+            cancel_event.set()
+            elapsed = round(time.monotonic() - started, 1)
+            write_event(
+                output_dir,
+                item,
+                "item_timeout",
+                elapsed_seconds=elapsed,
+                timeout_seconds=item_timeout_seconds,
+                reason="ITEM_TIMEOUT",
+            )
+            print(
+                f"[runner] timeout idx={item['idx']} elapsed_seconds={elapsed}; "
+                "moving to the next item",
+                flush=True,
+            )
+            # The client receives the same cancellation event and a request
+            # timeout bounded by the deadline. Give it a short cleanup window;
+            # a Python thread cannot be force-killed safely.
+            grace_seconds = max(
+                1.0,
+                min(30.0, float(os.environ.get("ITEM_TIMEOUT_GRACE_SECONDS", "10"))),
+            )
+            try:
+                record = await asyncio.wait_for(
+                    asyncio.shield(solve_task), timeout=grace_seconds
+                )
+            except asyncio.TimeoutError:
+                record = {
                     "final_answer": "UNKNOWN",
-                    "events": [
+                    "idx": item.get("idx"),
+                    "tools": [],
+                    "trace": render_trace([
                         {
                             "step": "runner",
-                            "event_type": "runner_failed",
+                            "event_type": "item_timeout",
                             "content": {
-                                "idx": item["idx"],
+                                "idx": item.get("idx"),
+                                "timeout_seconds": item_timeout_seconds,
+                                "cleanup_grace_seconds": grace_seconds,
+                            },
+                        }
+                    ]),
+                }
+            except Exception as exc:  # noqa: BLE001 - keep the batch moving.
+                record = {
+                    "final_answer": "UNKNOWN",
+                    "idx": item.get("idx"),
+                    "tools": [],
+                    "trace": render_trace([
+                        {
+                            "step": "runner",
+                            "event_type": "item_timeout_failed",
+                            "content": {
+                                "idx": item.get("idx"),
                                 "error_type": type(exc).__name__,
                                 "message": str(exc),
                             },
-                        },
-                    ],
+                        }
+                    ]),
                 }
+            record["status"] = "deferred"
+            record["completion_reason"] = "ITEM_TIMEOUT"
+            write_unfinished_item(
+                output_dir,
+                {
+                    "idx": item.get("idx"),
+                    "reason": "ITEM_TIMEOUT",
+                    "elapsed_seconds": round(time.monotonic() - started, 1),
+                    "timeout_seconds": item_timeout_seconds,
+                    "output_file": str(path),
+                },
+            )
+            await asyncio.to_thread(write_json, path, record)
+            print(f"[runner] output_written idx={item['idx']} path={path}", flush=True)
+            return
+
+        try:
+            record = solve_task.result()
+            write_event(
+                output_dir,
+                item,
+                "item_finished",
+                elapsed_seconds=round(time.monotonic() - started, 1),
+                final_answer=record.get("final_answer", "UNKNOWN"),
+            )
+            print(
+                f"[runner] finished idx={item['idx']} "
+                f"elapsed_seconds={round(time.monotonic() - started, 1)} "
+                f"final_answer={record.get('final_answer', 'UNKNOWN')}",
+                flush=True,
+            )
+        except Exception as exc:  # noqa: BLE001 - keep one output file per input item.
+            record = {
+                "final_answer": "UNKNOWN",
+                "idx": item.get("idx"),
+                "tools": [],
+                "trace": render_trace([
+                    {
+                        "step": "runner",
+                        "event_type": "runner_failed",
+                        "content": {
+                            "idx": item.get("idx"),
+                            "error_type": type(exc).__name__,
+                            "message": str(exc),
+                        },
+                    }
+                ]),
             }
+            write_event(
+                output_dir,
+                item,
+                "item_failed",
+                elapsed_seconds=round(time.monotonic() - started, 1),
+                error_type=type(exc).__name__,
+                message=str(exc),
+            )
+            print(
+                f"[runner] failed idx={item['idx']} "
+                f"error_type={type(exc).__name__} message={exc}",
+                flush=True,
+            )
         await asyncio.to_thread(write_json, path, record)
-        print(f"Finished idx={item['idx']}")
+        print(f"[runner] output_written idx={item['idx']} path={path}", flush=True)
 
 
 ##读取题目文件，创建模型 client，创建智能体，然后并发处理所有题目，最后把结果保存到输出目录。
@@ -121,21 +424,37 @@ async def run(args: argparse.Namespace) -> None:##只负责执行
     output_dir = Path(args.output_dir)
 
     items = load_jsonl(input_path)
+    if args.only_idx is not None:
+        selected = set(args.only_idx)
+        items = [item for item in items if item.get("idx") in selected]
 
-    client = InternChatClient()
-    config = AgentConfig(
-        policy_sample_times=max(1, args.policy_sample_times),
-        enable_rules=not args.disable_rules,
-        enable_skills=not args.disable_skills,
-        enable_verifier=args.enable_verifier,
+    item_timeout_seconds = max(
+        1.0, min(MAX_PROBLEM_SECONDS, float(args.item_timeout_seconds))
     )
-    agent = ReasoningAgent(client=client, config=config)
+    api_timeout_seconds = max(
+        1.0, min(MAX_API_REQUEST_SECONDS, float(args.api_timeout_seconds))
+    )
+    client = InternChatClient(
+        timeout=api_timeout_seconds,
+        max_retries=4,
+        event_callback=_client_event_callback,
+    )
+    agent = ReasoningAgent(client=client)
     semaphore = asyncio.Semaphore(LOCAL_MAX_CONCURRENCY)
 
-    print(f"Loaded {len(items)} items. Max concurrency: {LOCAL_MAX_CONCURRENCY}.")
-    tasks = [process_item(agent, item, output_dir, semaphore) for item in items]
+    print(f"[runner] loaded={len(items)} max_concurrency={LOCAL_MAX_CONCURRENCY}", flush=True)
+    tasks = [
+        process_item(
+            agent,
+            item,
+            output_dir,
+            semaphore,
+            item_timeout_seconds,
+        )
+        for item in items
+    ]
     await asyncio.gather(*tasks)
-    print(f"Saved outputs to {output_dir}")
+    print(f"[runner] saved_outputs={output_dir}", flush=True)
 
 
 def main() -> None:

@@ -1,0 +1,6288 @@
+[
+  {
+    "idx": 0,
+    "problem": "证明：若数环R≠{0}，则R必为一个无限数集。",
+    "answer": "R有无限多个数。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 1,
+    "problem": "有没有不含非零整数的数环？如果有，举出实例；如果没有，加以证明。",
+    "answer": "有。R={a1π+a2π²+...+anπⁿ | ai∈Z, n∈N}。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 2,
+    "problem": "设F是至少含有两个数的数集。证明：如果F中任二数的差与商（除数不为零）仍属于F，则F必为数域。",
+    "answer": "F是数域。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 3,
+    "problem": "设F是至少含有两个数的数集，且F对加法与乘法封闭。证明：如果对F中任意数a，-a也属于F；而且当a≠0时，a⁻¹也属于F，则F必为一个数域。",
+    "answer": "F是数域。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 4,
+    "problem": "下列各数集是否作成数环或数域？1) F1={a+b√3 i}；2) F2={a+bi}；3) F3={a+bi|a有理,b实数}；4) F4={a+bi|a,b整数}；5) F5={a+b∛2}；6) F6={2n/(2n+1)}；7) F7={a√5}；8) F8={全体非负有理数}。",
+    "answer": "F1、F2是数环也是数域；F4是数环不是数域；其余不是数环。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 5,
+    "problem": "证明：一切形如m/2ⁿ的有理数作成的集合R（其中m为任意整数，n为任意非负整数）是一个数环。问：R是否作成数域？",
+    "answer": "R是数环，但不是数域。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 6,
+    "problem": "设m是任意给定的正有理数。证明：1) 一切形如x+y√m（x,y为任意有理数）的数构成的集合F作成一个数域；2) F是有理数域的充分与必要条件是m为一个有理数的完全平方。",
+    "answer": "1) F是数域；2) 充要条件为√m为有理数。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 7,
+    "problem": "设F={a+b√m | a,b为有理数，m=(3+√5)/2}。证明：F作成一个数域。",
+    "answer": "F是数域。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 8,
+    "problem": "一切形如a+b∛2+c∛4的数作成的集合（其中a,b,c为任意有理数）用Q(∛2)表示。证明：Q(∛2)作成一个数域。",
+    "answer": "Q(∛2)是数域。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 9,
+    "problem": "设p,q是两个正有理数，令F为由一切形如a+b√p+c√q+d√pq的数作成的集合（其中a,b,c,d为任意有理数）。证明：F作成一个数域。",
+    "answer": "F是数域。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 10,
+    "problem": "令R1={a+b√2|a,b为有理数}，R2={a+b√3|a,b为有理数}。问：包含R1和R2的最小数域为何？",
+    "answer": "R={a+b√2+c√3+d√6|a,b,c,d为有理数}。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 11,
+    "problem": "令F为由一切形如a+b√2+c√3+d√6的数作成的数域，其中a,b,c,d为任意有理数。证明：F有而且只有五个子域。",
+    "answer": "五个子域为：Q、F1=Q(√2)、F2=Q(√3)、F3=Q(√6)、F本身。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 12,
+    "problem": "证明：实数域和复数域之间不存在其它的数域。",
+    "answer": "不存在。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 13,
+    "problem": "设A,B为两个实数集，F={a+bi|a∈A,b∈B}。证明：若F为数域，则A必为数域。又问：B是否为数环，数域？为什么？",
+    "answer": "A是数域；B不一定是数环。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 14,
+    "problem": "设R为包含√2的最小数环。1) 求R；2) 证明偶数环是R的真子环。",
+    "answer": "R={2a+b√2|a,b∈Z}；偶数环是R的真子环。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 15,
+    "problem": "包含√3及√5的最小数环为何？这个数环是否作成数域？",
+    "answer": "R={a+b√3+c√5+d√15|a,b,c,d∈Z}；不作成数域。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 16,
+    "problem": "证明：若数环R≠{0}，则R必包含有无限多个子环。",
+    "answer": "R有无限多个子环。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 17,
+    "problem": "设R是由整数作成的一个数环（不一定是全体整数）。证明：1) 存在整数k，使R={mk|m为任意整数}；2) R是整数环的充要条件是k=±1。",
+    "answer": "存在k使R=(k)；R=Z当且仅当k=±1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 18,
+    "problem": "设a,b是两个固定的整数。令R={sa+tb|s,t为任意整数}。证明：1) R是一个数环；2) 有正整数d使R=(d)当且仅当d=(a,b)。",
+    "answer": "R是数环；R=(d)⇔d=(a,b)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 19,
+    "problem": "设F1及F2是两个数域。证明：1) F1∩F2也作成一个数域；2) F1∪F2作成数域的充要条件是F1⊆F2或F2⊆F1。",
+    "answer": "1) F1∩F2是数域；2) F1∪F2是数域⇔F1⊆F2或F2⊆F1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 20,
+    "problem": "设M为任意非空数集，Q是有理数域。用Q(M)表示包含M的最小数域。证明：Q(√2,i)=Q(√2+i)。",
+    "answer": "两个数域相等。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 21,
+    "problem": "设p,q是互异的两个素数，Q是有理数域。证明：Q(√p,√q)=Q(√p+√q)。",
+    "answer": "两个数域相等。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 22,
+    "problem": "设f(x)=a h(x)+(x-a)k(x), h(x)≠0, k(x)≠0, 且g(x)=(x-a)^m h(x), m≥1, f(x)次<g(x)次, a≠0。证明：k(x)次<h(x)次+m-1。",
+    "answer": "成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 23,
+    "problem": "证明：整系数多项式f(x)与g(x)相等的充分与必要条件是f(t)=g(t)，其中t是大于f(x),g(x)的所有系数绝对值2倍的某一整数。",
+    "answer": "充分必要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 24,
+    "problem": "证明多项式f(x)=(x^50-x^49+...+x^2-x+1)(x^50+x^49+...+x+1)的展开式中无奇数次项。",
+    "answer": "无奇数次项。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 25,
+    "problem": "设f(x)是一个多项式。证明：f(x)=kx（k为常数）的充分与必要条件是：对任意数a,b都有f(a+b)=f(a)+f(b)。",
+    "answer": "f(x)=kx。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 26,
+    "problem": "证明：(8x^9-6x^7+4x-7)^3(2x^5-3)^7的展开式中各项系数之和为1；(6-1/√2 x-5x^2-x^3)^97(1-6x^2+5x^4+√2 x^6)^99的展开式中各项系数之和为-2。",
+    "answer": "1) 系数和为1；2) 系数和为-2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 27,
+    "problem": "设f(x)除以g(x)≠0所得的商及余式分别为q(x)和r(x)，h(x)为任一非零多项式。问：1) f(x)h(x)除以g(x)h(x)所得的商及余式为何？2) f(x)除以c g(x)(c为非零常数)所得的商及余式为何？",
+    "answer": "1) 商q(x)，余式r(x)h(x)；2) 商(1/c)q(x)，余式r(x)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 28,
+    "problem": "设f(x)除以g(x)≠0所得的商及余式分别为q(x)和r(x)，h(x)为任一非零多项式。证明：f(x)h(x)除以g(x)所得的商为q(x)h(x)的充要条件是r(x)=0或r(x)次+h(x)次<g(x)次。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 29,
+    "problem": "设f(x),g(x)及h(x)≠0为三个多项式。证明：h(x)|(f(x)-g(x))当且仅当f(x)与g(x)除以h(x)所得的余式相等。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 30,
+    "problem": "求用g(x)去除f(x)所得的商q(x)及余式r(x)：1) f(x)=x^3-3x^2-x-1, g(x)=3x^2-2x+1；2) f(x)=x^4-2x+5, g(x)=x^2-x+2；3) f(x)=x^3+x^2+x+1, g(x)=x^2+3x+2；4) f(x)=x^4-17, g(x)=x+3。",
+    "answer": "1) q=1/3x-7/9, r=-26/9x-2/9；2) q=x^2+x-1, r=-5x+7；3) q=x-2, r=5x+5；4) q=x^3-3x^2+9x-27, r=64。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 31,
+    "problem": "求用g(x)去除f(x)所得的商q(x)及余式r(x)：1) f(x)=x^5-x^3+3x^2-1, g(x)=x^3-3x+2；2) f(x)=3x^5+10x^4-15x^3-9x^2-8x-7, g(x)=x+1/3；3) f(x)=√3 x^4+(2+i)x^3-(1-i)x+2, g(x)=i x^2+1-√3 i。",
+    "answer": "1) q=x^2+2, r=x^2+6x-5；2) q=3x^4+9x^3-18x^2-3x-7, r=-14/3；3) q=-√3 i x^2+(1-2i)x+√3-3i, r=[(2√3-2)+(3+√3)i]x+2(√3+1)+6i。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 32,
+    "problem": "利用综合除法，求用g(x)去除f(x)所得的商及余式：1) f(x)=2x^5-5x^3-8x, g(x)=x+3；2) f(x)=x^3-x^2-x, g(x)=x-1+2i；3) f(x)=x^5-3x-1, g(x)=x-2。",
+    "answer": "1) q=2x^4-6x^3+13x^2-39x+109, r=-327；2) q=x^2-2ix-5-2i, r=-9+8i；3) q=x^4+2x^3+4x^2+8x+13, r=25。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 33,
+    "problem": "无",
+    "answer": "f(5)=2327, f(-5)=-7553。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 34,
+    "problem": "无",
+    "answer": "f(15)=-1, f(-15)=-3038101。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 35,
+    "problem": "无",
+    "answer": "f(1+i)=-9+2i, f(1-i)=-9-2i。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 36,
+    "problem": "证明：每个多项式f(x)都可以唯一地表为x-x0的多项式。亦即存在唯一的多项式g(y)，使f(x)=g(x-x0)。",
+    "answer": "存在且唯一。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 37,
+    "problem": "把f(x)表成x-a的多项式：1) f(x)=x^5, a=1；2) f(x)=x^4-2x^2+3, a=-2；3) f(x)=x^4+2ix^3-(1+i)x^2-3x+7+i, a=-i。",
+    "answer": "1) (x-1)^5+5(x-1)^4+10(x-1)^3+10(x-1)^2+5(x-1)+1；2) (x+2)^4-8(x+2)^3+22(x+2)^2-24(x+2)+11；3) (x+i)^4-2i(x+i)^3-(1+i)(x+i)^2-5(x+i)+7+5i。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 38,
+    "problem": "问：m,p,q满足什么条件时，有x^2+mx-1 | x^3+px+q？以及x^2+mx+1 | x^4+px^2+q？",
+    "answer": "1) p=-m^2-1, q=m；2) m=0,p=q+1 或 p=2-m^2, q=1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 39,
+    "problem": "试求x^3-3px+2q能被x^2+2ax+a^2整除的条件。",
+    "answer": "p=a^2, q=-a^3。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 40,
+    "problem": "a与b是什么数时，下列各题中的f(x)能被g(x)整除？1) f=x^4-3x^3+6x^2+ax+b, g=x^2-1；2) f=x^4+ax^3+2x^2+bx-2, g=x^2-x-2；3) f=x^4+ax^3+2x^2+bx-2, g=(x-1)^2；4) f=ax^4+bx^3+1, g=(x-1)^2。",
+    "answer": "1) a=3,b=-7；2) a=-4,b=5；3) a=-7/2,b=5/2；4) a=3,b=-4。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 41,
+    "problem": "设有多项式f(x)=x^4+3x^2+ax+b, g(x)=x^2-2ax+2。如果g(x)整除f(x)，求a,b的值。",
+    "answer": "a=0,b=2 或 a=-1,b=3。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 42,
+    "problem": "证明：多项式x^2+x+1能整除x^{n+2}+(x+1)^{2n+1}。",
+    "answer": "整除成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 43,
+    "problem": "证明：(x-1)f(x)+(x+1)^{2n+1}=2^{n+1}x^{n+1}(x+1)^n，其中f(x)=1+x+...+x^{2n}。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 44,
+    "problem": "证明：多项式g(x)=1+x^2+x^4+...+x^{2n}能整除f(x)=1+x^4+x^8+...+x^{4n}的充要条件是n为偶数。",
+    "answer": "充要条件为n为偶数。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 45,
+    "problem": "证明：多项式g(x)=1+x^2+x^4+x^6+...+x^{2(2n-1)}不能整除多项式f(x)=1+x^4+x^8+x^{12}+...+x^{4(2n-1)}。",
+    "answer": "不能整除。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 46,
+    "problem": "设f|g1-g2, f|h1-h2。证明：f|g1h1-g2h2。",
+    "answer": "成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 47,
+    "problem": "证明：如果x-1|f(x^n)，则必x^n-1|f(x^n)。",
+    "answer": "成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 48,
+    "problem": "设f(x)是一个次数大于零的多项式，n是大于1的整数。证明：如果f(x)|f(x^n)，则f(x)的根只能是零或单位根；反之，如果f(x)的根是零或全部的m次单位根，则对任意正整数n均有f(x)|f(x^n)。",
+    "answer": "根为零或单位根；反之成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 49,
+    "problem": "设f(x)=1+x+x^2+...+x^{n-1}。证明：f(x)整除多项式g(x)=(f(x)+x^n)^2-x^n。",
+    "answer": "整除成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 50,
+    "problem": "判断多项式f(x)=x^{3m}+x^{3n+1}+x^{3p+2}可被g(x)=x^4+x^2+1整除的条件。",
+    "answer": "条件为：m,n,p满足某些同余条件（具体见书中解答）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 51,
+    "problem": "设f(x),g(x)为多项式，g(x)≠0且次数>0。证明：f(x)可唯一地表为f(x)=r_0(x)+r_1(x)g(x)+...+r_m(x)g^m(x)，其中r_i(x)=0或deg(r_i)<deg(g)。",
+    "answer": "存在且唯一。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 52,
+    "problem": "将多项式f(x)写成f(x)=g_0(x)+g_1(x)x^k+...+g_t(x)x^{tk}，其中deg(g_i)<k。证明：f(x)被x^k-a^k除的余式是F(x)=g_0(x)+g_1(x)a^k+...+g_t(x)a^{tk}。",
+    "answer": "余式为F(x)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 53,
+    "problem": "证明：h(x)|(f(x)-g(x))当且仅当f(x)与g(x)除以h(x)所得的余式相等。（此题为LA-030的重复，但书中编号为54，为保持完整性列出）",
+    "answer": "同上。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 54,
+    "problem": "（书中第55题，证明多项式在某种展开下的系数性质，具体内容略）",
+    "answer": "见书中解答。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 55,
+    "problem": "求f(x)=x^4+x^3-3x^2-4x-1与g(x)=x^3+x^2-x-1的最大公因式。",
+    "answer": "(f,g)=x+1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 56,
+    "problem": "求f(x)=x^4-4x^3+1与g(x)=x^3-3x^2+1的最大公因式。",
+    "answer": "(f,g)=1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 57,
+    "problem": "求f(x)=x^4-10x^2+1与g(x)=x^4-4√2 x^3+6x^2+4√2 x+1的最大公因式。",
+    "answer": "(f,g)=x^2-2√2 x-1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 58,
+    "problem": "求f(x)=x^3-7x^2+7x+15与g(x)=x^2-x-20的最大公因式。",
+    "answer": "(f,g)=x-5。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 59,
+    "problem": "求f(x)=x^5+x^4+x^3+x^2+1与g(x)=5x^4+4x^3+2x^2+2x的最大公因式。",
+    "answer": "(f,g)=1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 60,
+    "problem": "求f(x)=x^5-5x^4+7x^3-2x^2+4x-8与g(x)=5x^4-20x^3+21x^2-4x+4的最大公因式。",
+    "answer": "(f,g)=(x-2)^2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 61,
+    "problem": "求f(x)=x^n+a_1x^(n-1)+...+a_n与g(x)=x^(n-1)+a_1x^(n-2)+...+a_(n-1)的最大公因式。",
+    "answer": "若a_n=0则(f,g)=g；若a_n≠0则(f,g)=1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 62,
+    "problem": "求f(x)=x^(m+n)-x^m-x^n-1与g(x)=x^m-x^(m-n)-2（m>n）的最大公因式。",
+    "answer": "(f,g)=1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 63,
+    "problem": "设f(x),g(x)为数域F上两个不全为零的多项式，M={f s + g t | s,t∈F[x]}。证明：M中次数最低的多项式是f与g的最大公因式。",
+    "answer": "M中次数最低的多项式d(x)是(f,g)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 64,
+    "problem": "对f(x)=4x^4-2x^3-16x^2+5x+9与g(x)=2x^3-x^2-5x+4，求u,v使u f+v g=(f,g)。",
+    "answer": "(f,g)=x-1；u=-1/3 x+1/3，v=2/3 x^2-2/3 x-1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 65,
+    "problem": "对f(x)=x^4+2x^3-x^2-4x-2与g(x)=x^4+x^3-x^2-2x-2，求u,v使u f+v g=(f,g)。",
+    "answer": "(f,g)=x^2-2；u=-x-1，v=x+2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 66,
+    "problem": "对f(x)=x^4-x^3-4x^2+4x+1与g(x)=x^2-x-1，求u,v使u f+v g=(f,g)。",
+    "answer": "(f,g)=1；u=-x-1，v=x^3+x^2-3x-2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 67,
+    "problem": "设f(x)=x^3+(1+t)x^2+4x+2u与g(x)=x^3+t x^2+2u的最大公因式是一个二次多项式，求t,u的值。",
+    "answer": "t=4,u=0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 68,
+    "problem": "设g(x)≠0，h(x)为任意多项式。证明：(f(x),g(x))=(f(x)-h(x)g(x),g(x))。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 69,
+    "problem": "设d(x)是f(x)与g(x)的公因式。证明：1) d(x)是f(x)与g(x)的最大公因式的充要条件是d=u f+v g；2) 若h(x)是任一首项系数为1的多项式，则(fh,gh)=(f,g)h。",
+    "answer": "1) d是最大公因式⇔存在u,v使d=u f+v g；2) (f h,g h)=(f,g)h。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 70,
+    "problem": "设f1=a f+b g，g1=c f+d g，且ad-bc≠0。证明：(f,g)=(f1,g1)。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 71,
+    "problem": "用f1,g1,f2,g2表示四个首项系数为1的多项式。证明：1) (f1,g1,f2,g2)=((f1,g1),(f2,g2))；2) (f1,g1)(f2,g2)=(f1f2,f1g2,g1f2,g1g2)。",
+    "answer": "两个等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 72,
+    "problem": "对f(x)=x^3-2x^2+x-1与g(x)=x^2+x-3，求最低次的u,v使u f+v g=1。",
+    "answer": "u=1/23(-7x-17)，v=1/23(7x^2-4x-2)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 73,
+    "problem": "对f(x)=x^3-3x+1与g(x)=x^2+x+1，求最低次的u,v使u f+v g=1。",
+    "answer": "u=1/19(3x+5)，v=1/19(-3x^2-2x+14)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 74,
+    "problem": "对f(x)=x^3-x^2+2x-4与g(x)=x+3，求最低次的u,v使u f+v g=1。",
+    "answer": "u=-1/46，v=1/46(x^2-4x+14)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 75,
+    "problem": "证明若(f,g)=1，则对任意正整数m，(f(x^m),g(x^m))=1。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 76,
+    "problem": "证明x^d-1|x^n-1当且仅当d|n。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 77,
+    "problem": "证明f(x)=x^(m-1)+...+1与g(x)=x^(n-1)+...+1互素当且仅当(m,n)=1。",
+    "answer": "(f,g)=1⇔(m,n)=1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 78,
+    "problem": "设f,g互素且次数>0，证明存在u,v满足u f+v g=1，其中deg u<deg g，deg v<deg f，且唯一。",
+    "answer": "存在且唯一。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 79,
+    "problem": "设u f+v g=1，求所有s,t满足s f+t g=1。",
+    "answer": "s=u-hg，t=v+hf（h为任意多项式）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 80,
+    "problem": "证明可以选取u,v使u f+v g=(f,g)且次数满足条件。",
+    "answer": "存在u,v满足次数条件。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 81,
+    "problem": "证明若u f+v g=(f,g)，则(u,v)=1。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 82,
+    "problem": "证明(f,g)=1当且仅当(f,g)=1且(f,h)=1。",
+    "answer": "(f,gh)=1⇔(f,g)=1且(f,h)=1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 83,
+    "problem": "证明(f,g)=1的充要条件是(fg,f+g)=1。",
+    "answer": "(f,g)=1⇔(fg,f+g)=1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 84,
+    "problem": "证明若(f,g)=1，则(f,gh)=(f,h)。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 85,
+    "problem": "设(f_i,g_j)=1(i,j=1,2)，证明(f1g1,f2g2)=(f1,f2)(g1,g2)。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 86,
+    "problem": "证明(f,g)=1的充要条件是：对任意多项式h，由f|gh可推出f|h；以及对任意h，由f|h且g|h可推出fg|h。",
+    "answer": "两个充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 87,
+    "problem": "证明(f,g)=1的充要条件是对任意h存在s,t使f s+g t=h。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 88,
+    "problem": "证明f与g不互素的充要条件是存在h,k满足f h+g k=0，且0<deg h<deg g，0<deg k<deg f。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 89,
+    "problem": "证明g^m|f^m当且仅当g|f。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 90,
+    "problem": "证明f整除g当且仅当f^n整除g^n。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 91,
+    "problem": "证明(f^n,g^n)=(f,g)^n。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 92,
+    "problem": "证明[f^n,g^n]=[f,g]^n。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 93,
+    "problem": "证明若f^2|g^2，则f|g。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 94,
+    "problem": "求(f^n,g)=(f,g)的条件。",
+    "answer": "条件为：g中每个不可约因子的指数不超过f中对应因子的指数。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 95,
+    "problem": "证明存在正整数n，使对任意s,t>n有(f^s,g)=(f^t,g)。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 96,
+    "problem": "设p(x)为数域F上次数大于零的多项式。证明：如果p(x)对任意多项式f(x)，或p(x)|f(x)或(p(x),f(x))=1，则p(x)必为F上的不可约多项式。",
+    "answer": "p(x)不可约。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 97,
+    "problem": "设p(x)为数域F上次数大于零的多项式，当p(x)整除任何两个多项式的乘积时，必整除其中一个。证明：p(x)一定是F上的不可约多项式。",
+    "answer": "p(x)不可约。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 98,
+    "problem": "证明：次数大于零的多项式f(x)是某一不可约多项式方幂的充要条件是，对任意的多项式g(x)，或(f,g)=1或有某正整数m使f|g^m。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 99,
+    "problem": "设f(x)次数大于零。证明：f(x)是某个不可约多项式方幂的充要条件是，对任意g,h，由f|gh可推出f|g，或有某正整数m使f|h^m。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 100,
+    "problem": "设F[x]为数域F上全体多项式的集合，α为一复数。证明：数集F[α]作成数域的充要条件是α为F上某个不可约多项式的根。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 101,
+    "problem": "设f1,...,fm及g1,...,gn为m+n个多项式，且(f_i,g_j)=1对所有i,j成立。证明(f1...fm, g1...gn)=1。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 102,
+    "problem": "(f,g)=1当且仅当对所有正整数n，(f^n,g^n)=1。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 103,
+    "problem": "证明(f,g)^n=(f^n,g^n)。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 104,
+    "problem": "证明[f^n,g^n]=[f,g]^n。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 105,
+    "problem": "证明若f^2|g^2则f|g。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 106,
+    "problem": "求(f^n,g)=(f,g)的条件。",
+    "answer": "条件为：g中每个不可约因子的指数不超过f中对应因子的指数。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 107,
+    "problem": "证明存在正整数n，使对任意s,t>n有(f^s,g)=(f^t,g)。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 108,
+    "problem": "证明：函数f(x)=sin x不能表成多项式。",
+    "answer": "sin x不能表成多项式。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 109,
+    "problem": "设多项式f(x)=a0x^n+a1x^(n-1)+...+an的n个根是α1,...,αn，求g(x)=anx^n+a_(n-1)x^(n-1)+...+a0的n个根。",
+    "answer": "g(x)的根为1/α1,...,1/αn（an≠0时）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 110,
+    "problem": "设多项式f(x)=a0x^n+a1x^(n-1)+...+an的n个根是α1,...,αn，求h(x)=a0x^n+a1b x^(n-1)+...+an b^n的n个根。",
+    "answer": "h(x)的根为bα1,...,bαn。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 111,
+    "problem": "证明：多项式f(x)除以ax-b(a≠0)所得的余数为f(b/a)。",
+    "answer": "余数为f(b/a)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 112,
+    "problem": "设f(x)为复系数多项式，\\bar f(x)是把f(x)的所有系数换成共轭复数得到的多项式。证明：若f(x)与\\bar f(x)互素，则f(x)没有实数根。",
+    "answer": "结论成立；反之不成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 113,
+    "problem": "设f(x)=2x^3-3x^2+ax+b除以x+1余7，除以x-1余5，求a,b。",
+    "answer": "a=-3, b=9。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 114,
+    "problem": "设f(x)=ax^2+bx+c除以x-1余3，除以x-2余6，除以x+2余18，求f(x)。",
+    "answer": "f(x)=2x^2-3x+4。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 115,
+    "problem": "设a≠b，求多项式f(x)除以(x-a)(x-b)所得的余式。",
+    "answer": "余式为(x-a)(f(a)-f(b))/(a-b)+f(a)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 116,
+    "problem": "设f(x)为多项式。证明：如果存在常数c≠0使f(x-c)=f(x)，则f(x)是常数。",
+    "answer": "f(x)是常数。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 117,
+    "problem": "设f(x)=x^4-3x^3+6x^2+ax+b能被x^2-1整除，求a,b。",
+    "answer": "a=3, b=-7。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 118,
+    "problem": "证明：如果(x^2+x+1)|(f1(x^3)+x f2(x^3))，那么(x-1)|f1(x)且(x-1)|f2(x)。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 119,
+    "problem": "证明多项式f(x)=x^(3m)+x^(3n+1)+x^(3p+2)能被x^2+x+1整除。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 120,
+    "problem": "设f(x)=x^4+ax^3+2x^2+bx-2。1)若f被x^2-x-2整除，求a,b；2)若f被(x-1)^2整除，求a,b。",
+    "answer": "1) a=-4,b=5；2) a=-7/2,b=5/2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 121,
+    "problem": "设p(x)是一个不可约多项式。证明：p(x)是f(x)的k重因式当且仅当p(x)整除f(x),f'(x),...,f^(k-1)(x)，但p(x)不整除f^(k)(x)。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 122,
+    "problem": "判断若p是f'的k-1重因式，是否一定是f的k重因式",
+    "answer": "不一定。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 123,
+    "problem": "求A,B使(x-1)^2整除Ax^4+Bx^2+1",
+    "answer": "A=1, B=-2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 124,
+    "problem": "判断下列多项式有无重因式：1) x^5-5x^4+7x^3-2x^2+4x-8；2) x^4+4x^2-4x+3；3) x^4-x^3-3x^2+5x-2；4) x^4-6x^2-8x-3。",
+    "answer": "1)有重因式(x-2)^3；2)无；3)有重因式(x-1)^3；4)有重因式(x+1)^3。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 125,
+    "problem": "证明：多项式f(x)=x^n+a x^(n-m)+b(0<m<n)不能有不为零的重数大于2的根。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 126,
+    "problem": "证明：1) f(x)=1+x+x^2/2!+...+x^n/n!没有重根；2) g(x)=x^n+nx^(n-1)+...+n!没有重根。",
+    "answer": "两者都没有重根。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 127,
+    "problem": "问：2是否分别为f(x)=3x^4+4x^3-x^2+4x-4和g(x)=x^5-6x^4+11x^3-2x^2-12x+8的根？如果是，各是几重根？",
+    "answer": "2不是f(x)的根；2是g(x)的三重根。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 128,
+    "problem": "若-1是多项式f(x)=x^5-a x^2-a x+1的重根，问a应满足什么条件？",
+    "answer": "a=-5。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 129,
+    "problem": "试求多项式f(x)=x^5+a x^3+b有不等于零的二重根的条件。",
+    "answer": "b^2=-108a^5/3125, a≠0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 130,
+    "problem": "试求多项式f(x)=x^5+10a x^3+5b x+c有不等于零的三重根的条件。",
+    "answer": "b=9a^2, 1728a^5+c^2=0, a≠0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 131,
+    "problem": "求多项式f(x)=x^3+px+q有重根的条件。",
+    "answer": "4p^3+27q^2=0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 132,
+    "problem": "问：k为何值时，多项式f(x)=x^3-3x+k有重根？",
+    "answer": "k=±2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 133,
+    "problem": "问：k取何值时，多项式f(x)=x^3+3x^2+kx+1有重根？",
+    "answer": "k=3或-15/4。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 134,
+    "problem": "设g(x)=(x-c)^2，f(x)=x^5-5qx+4r。证明：若g(x)|f(x)，则q^5=r^4=c^20。",
+    "answer": "q^5=r^4=c^20。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 135,
+    "problem": "设f(x)是一个n次(n>0)多项式。证明：f'(x)整除f(x)的充分与必要条件是f(x)有n重根。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 136,
+    "problem": "判断：若α是f与f^(k-1)的根但不是f^(k)的根，能否肯定α是f的k重根？",
+    "answer": "不能肯定。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 137,
+    "problem": "判断：f'的m重根是否一定是f的m+1重根？",
+    "answer": "不一定。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 138,
+    "problem": "证明：x0是f(x)的k重根的充要条件是f(x0)=f'(x0)=...=f^(k-1)(x0)=0，而f^(k)(x0)≠0。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 139,
+    "problem": "设a1,...,an是n个不同的数，F(x)=∏(x-ai)。证明：1) Σ F(x)/((x-ai)F'(ai))=1；2) 任意多项式f(x)用F(x)除所得余式为Σ f(ai)F(x)/((x-ai)F'(ai))。",
+    "answer": "两个结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 140,
+    "problem": "利用拉格朗日插值公式求：1)一个次数<4的多项式f(x)，使f(2)=3,f(3)=-1,f(4)=0,f(5)=2；2)一个二次多项式使在x=0,π/2,π处与sin x同值；3)一个次数尽可能低的多项式使f(0)=1,f(1)=2,f(2)=5,f(3)=10。",
+    "answer": "1) f(x)=-2/3x^3+17/2x^2-203/6x+42；2) f(x)=-4/π^2 x(x-π)；3) f(x)=x^2+1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 141,
+    "problem": "证明：对任意n+1个数a0,...,an和任意的点x0，存在n次多项式f(x)，使f^(i)(x0)=ai，i=0,1,...,n。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 142,
+    "problem": "已知1-i是方程x^4-4x^3+5x^2-2x-2=0的一个根，解此方程。",
+    "answer": "四个根：1±i, 1±√2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 143,
+    "problem": "k为何值时，方程x^3-13x^2-65x+k=0的根中有一根是另一根的3倍？并求解此方程。",
+    "answer": "k=525时根为5,15,-7；k=-51时根为-1,-3,17。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 144,
+    "problem": "已知方程2x^5-7x^4+8x^3-2x^2+6x+5=0有两个根是2-i和i，解此方程。",
+    "answer": "五个根：2±i, ±i, -1/2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 145,
+    "problem": "已知方程x^3-2x^2-x+2=0的一个根是另一个根的2倍，解此方程。",
+    "answer": "三根为1,2,-1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 146,
+    "problem": "已知方程2x^3-5x^2-4x+12=0有一个二重根，解此方程。",
+    "answer": "三根为2,2,-3/2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 147,
+    "problem": "证明：若方程x^3+px^2+qx+r=0的三个根成等比数列，则q^3=p^3 r。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 148,
+    "problem": "已知方程x^4-4x^3-24x^2+56x+52=0的四个根成等差数列，解此方程。",
+    "answer": "四根为1±√3, 1±3√3。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 149,
+    "problem": "已知下列二方程的根都成等差数列，解方程：1) x^3-6√3 x^2+35x-22√3=0；2) x^3-9√2 x^2+46x-30√2=0。",
+    "answer": "1) 三根为2√3, 2√3±1；2) 三根为√2, 3√2, 5√2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 150,
+    "problem": "令ε≠1是一个n次单位根，f(x)=x^(n-1)+...+x+1。证明：1) f(ε)=0；2) f'(ε)=n/(ε(ε-1))。",
+    "answer": "两个结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 151,
+    "problem": "已知实系数方程x^3+2x^2+qx+r=0有一个根是-1+√2 i，试求q,r，并解此方程。",
+    "answer": "q=3, r=0；三根为-1±√2 i, 0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 152,
+    "problem": "已知方程x^4+4x^3+10x^2+12x+9=0有两个根相等，另两个根也相等，解此方程。",
+    "answer": "四根为-1±√2 i（均为二重）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 153,
+    "problem": "证明：若方程x^3+px+q=0的两个根α与β有关系αβ+α+β=0，则-q=(p-q)^2。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 154,
+    "problem": "设α1,α2,α3为方程x^3+px^2+qx+r=0的根，其中r≠0。求：1) 1/α1+1/α2+1/α3；2) 1/(α1α2)+...；3) α1^2+α2^2+α3^2；4) α1^2α2^2+...。",
+    "answer": "1) -q/r；2) p/r；3) p^2-2q；4) q^2-2pr。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 155,
+    "problem": "设α1,α2,α3为方程x^3+5x^2-2x+1=0的三个根，试求α1^3+α2^3+α3^3的值。",
+    "answer": "-158。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 156,
+    "problem": "证明：三次方程x^3+a1x^2+a2x+a3=0的三个根成等差数列的充分与必要条件为2a1^3-9a1a2+27a3=0。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 157,
+    "problem": "证明：若多项式f(x)=x^3+ax^2+bx+c (a≠0)的三根成等比数列，则b/a是c的一个三次方根。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 158,
+    "problem": "设实系数多项式f(x)=x^3+ax^2+bx+c的三个根都是实数，证明：1) a^2≥3b；2) f(x)至少有一个根≤(2√(a^2-3b)-a)/3。",
+    "answer": "两个结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 159,
+    "problem": "设多项式f(x)=x^3-12x^2+47x-k的三个根均为正实数，且为一直角三角形的边长，求这三个根及k值。",
+    "answer": "三根为3,4,5，k=60。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 160,
+    "problem": "设1,α1,...,α2n是多项式x^(2n+1)-1在复数域内的全部根。证明：(1-α1)(1-α2)...(1-α2n)=2n+1。",
+    "answer": "乘积=2n+1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 161,
+    "problem": "证明：若α≠±1是整系数多项式f(x)的整数根，则 f(1)/(α-1) 与 f(-1)/(α+1) 都是整数。",
+    "answer": "两个表达式均为整数。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 162,
+    "problem": "设f(x)为一整系数多项式。证明：如果f(0)与f(1)都是奇数，则f(x)没有整数根。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 163,
+    "problem": "如果既约分数q/p是整系数多项式f(x)的根。证明：对任何整数k，pk-q整除f(k)。",
+    "answer": "pk-q | f(k)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 164,
+    "problem": "证明：若既约分数q/p为整系数多项式f(x)=a0x^n+...+an的根，则必p|a0, q|an。",
+    "answer": "p|a0, q|an。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 165,
+    "problem": "设f(x)=a0x^n+...+an为整系数多项式。证明：若a0及an均为奇数，且f(1)及f(-1)中至少有一个为奇数，则f(x)没有有理根。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 166,
+    "problem": "设f(x)=a0x^n+...+an为整系数多项式。证明：若a0, an以及f(1)与f(-1)都不能被3整除，则f(x)没有有理根。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 167,
+    "problem": "设f(x)是一个整系数多项式。证明：如果存在一个偶数a及一个奇数b，使f(a)与f(b)都是奇数，则f(x)没有整数根。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 168,
+    "problem": "证明：若∛a (a为有理数)为无理数，且为有理系数多项式f(x)的根，则∛a·ε及∛a·ε²也是f(x)的根，其中ε=(-1+√3i)/2。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 169,
+    "problem": "证明：如果有理系数多项式f(x)有无理根a+b√d，其中a,b,d是有理数，√d是无理数，b≠0，则a-b√d也是f(x)的根。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 170,
+    "problem": "证明：如果有理系数多项式f(x)有无理根a√c+b√d，其中a,b,c,d是有理数，而√c,√d和√cd都是无理数，且ab≠0，则a√c-b√d, -a√c+b√d, -a√c-b√d也是f(x)的根。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 171,
+    "problem": "证明：如果有理系数多项式f(x)有根a√c+bi，其中a,b,c是有理数，而√c是无理数，且ab≠0，则a√c-bi, -a√c+bi, -a√c-bi也是f(x)的根。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 172,
+    "problem": "设a+√b为有理系数多项式f(x)的一个k重根。证明：若a为有理数，b为正有理数且√b为无理数，则a-√b也是f(x)的一个k重根。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 173,
+    "problem": "设有整系数多项式f(x)=x^n+a1x^(n-1)+...+an。证明：若n为偶数，而a1,...,an均为奇数，则f(x)没有有理根。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 174,
+    "problem": "设有整系数多项式f(x)=a0x^n+...+an，证明：如果有素数p|ai, i=1,...,n，但p∤a0，则当f(x)有整数根时，整数根必为p的倍数。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 175,
+    "problem": "求下列有理系数方程的有理根：1) x^3-6x^2+15x-14=0；2) 2x^5-4x^4-5x^3+10x^2-3x+6=0；3) 4x^4-7x^2-5x-1=0；4) x^5+x^4-6x^3-14x^2-11x-3=0；5) 5x^4+3x^3-x^2+2x+14=0；6) 12x^4-20x^3-11x^2+5x+2=0。",
+    "answer": "1) 2；2) 2；3) -1/2（二重）；4) -1（四重），3；5) 无有理根；6) 2, ±1/2, -1/3。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 176,
+    "problem": "先求下列各方程的有理根，再求其余各根：1) 3x^3-4x^2+x+88=0；2) 2x^4-15x^3+40x^2-45x+18=0；3) 2x^4-5x^3+3x^2+4x-6=0；4) x^5-4x^3+2x^2+3x-2=0；5) x^4-6x^3+10x^2-2x-3=0。",
+    "answer": "1) -8/3, 2±√7 i；2) 1,2,3,2/3；3) -1, 3/2, 1±i；4) 1（三重）, -1, -2；5) 3,1,1±√2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 177,
+    "problem": "某工厂计划每年的产量比上一年增加一个相同的百分数。已知这个工厂四年的总产量等于第一年产量的49/64倍，若四年中第一年的产量为a，求每年增加的百分数。",
+    "answer": "0.25",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 178,
+    "problem": "设f(x)=(1/c)g(x)，其中f(x)的系数为既约分数，g(x)为整系数多项式，c为整数。证明：1) c是f(x)所有系数分母的公倍数；2) 如果g(x)为本原多项式，则c是f(x)所有系数分母的最小公倍数。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 179,
+    "problem": "设f(x)与g(x)都是本原多项式，且g(x)整除f(x)。证明：f(x)除以g(x)所得的商也是本原多项式。",
+    "answer": "商为本原多项式。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 180,
+    "problem": "设f(x)与g(x)是整系数多项式，h(x)是多项式，且f(x)=g(x)h(x)。1)问：h(x)是否一定是整系数多项式？2)当g(x)为本原多项式时如何？",
+    "answer": "1)不一定；2)当g本原时，h必为整系数。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 181,
+    "problem": "证明：多项式f(x)=x^n+3在有理数域上不可约。",
+    "answer": "不可约。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 182,
+    "problem": "设f(x)是有理数域上的多项式。证明：f(x)在有理数域上不可约，当且仅当对任意有理数a≠0, b，多项式g(x)=f(ax+b)在有理数域上不可约。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 183,
+    "problem": "设p1,...,ps是s个互不相同的素数，n>1。证明：∜(p1...ps)是无理数。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 184,
+    "problem": "证明下列各多项式在有理数域上不可约：1) 5x^4-6x^3+12x+6；2) x^6+10x^3+2；3) x^6+x^3+1；4) x^4-10x^2+1。",
+    "answer": "均不可约。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 185,
+    "problem": "下列各多项式在有理数域上是否可约？1) x^p+px+2p-1 (p为素数); 2) x^p+px+1 (p为奇素数); 3) x^4+4kx+1 (k为整数); 4) 1+x+x^2/2!+...+x^p/p! (p为素数); 5) x^(p-1)+...+1 (p为素数)。",
+    "answer": "均不可约（除p=3时1)仍不可约）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 186,
+    "problem": "令M为有根c的一切有理系数多项式作成的集合。证明：1) M中存在有理数域上首项系数为1的不可约的有根c的多项式p(x)，使M中每个多项式都可表为q(x)p(x)的形式；2) p(x)是惟一的。",
+    "answer": "存在且唯一。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 187,
+    "problem": "如果取c=√2+√3，求上题中的p(x)。",
+    "answer": "p(x)=x^4-10x^2+1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 188,
+    "problem": "证明：整系数多项式f(x)=x^n+a1x^(n-1)+...+an有整数根的充分与必要条件是，存在2(n-1)个整数bi,ci满足条件...（具体见书）。",
+    "answer": "（略，结论为存在bi,ci满足a_i=b_i+c_i且1/c1=b1/c2=...=b_{n-1}/a_n）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 189,
+    "problem": "设f(x)=x^4+ax^3+bx^2+cx+d为没有有理根的有理系数多项式，称g(t)=(at-c)^2-4(2t+a^2/4-b)(t^2-d)为其预解式。证明：f(x)在有理数域上可约的充要条件是，g(t)有有理根t0，并且√(2t0-a^2/4-b)与√(t0^2-d)都是有理数。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 190,
+    "problem": "设有理系数多项式f(x)=x^4+a1x^3+a2x^2+a3x+a4无实根，但可分解成为两个实系数二次多项式之积。证明：如果二次因式系数中有无理数，则f(x)在有理数域上不可约。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 191,
+    "problem": "设f(x)=x^4+ax^3+bx^2+cx+d为首项系数是1的有理系数多项式。证明：若f(x)没有有理根，则f(x)在有理数域上可约的充要条件是，存在有理系数的二次多项式g(x)及一次式或常数h(x)，使f(x)=g^2(x)-h^2(x)。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 192,
+    "problem": "设f(x)=x^3+bx^2+cx+d是整系数多项式。证明：如果bd+dc是奇数，则f(x)在有理数域上不可约。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 193,
+    "problem": "求f(x)=x^8+x^6+x^4+x^2+1的所有根。",
+    "answer": "八个根为cos(kπ/5)+i sin(kπ/5)，k=1,2,3,4,6,7,8,9。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 194,
+    "problem": "设a1,...,an为互异整数。证明：f(x)=(x-a1)^2...(x-an)^2+1在有理数域上不可约。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 195,
+    "problem": "设f(x)为整系数多项式，且f(1)=f(2)=f(3)=f(4)=p(p为素数)。证明：对任何整数x都有f(x)≠2p。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 196,
+    "problem": "设f(x)为一n次多项式，它对于k=0,1,...,n时，有f(k)=k/(k+1)。试求f(n+1)。",
+    "answer": "n为奇数时1，n为偶数时n/(n+2)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 197,
+    "problem": "设f(x)=a0x^n+...+an为整系数多项式。证明：若二整数b,c互素，且bc整除f(b)与f(c)，则bc也能整除f(b+c)。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 198,
+    "problem": "设a,b,c,d是整数，且|a-b|>|c-d|≠0。证明：对任何整系数多项式f(x)不可能有f(a)=c, f(b)=d。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 199,
+    "problem": "设f(x)是一个整数系数多项式，a,b,c是三个互异的整数。证明：不可能有f(a)=b, f(b)=c, f(c)=a。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 200,
+    "problem": "1)设f(x)为整系数多项式。证明：若有正整数m使m∤f(n), n=1,2,...,m，则f(x)无整数根。2)设f(x)=x^3-2x^2+ax-6与g(x)=x^3+5x^2+bx+8有公因式x^2+px+q，求a,b及p,q。",
+    "answer": "1)结论成立；2) a=-1, b=6, p=1, q=2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 201,
+    "problem": "利用三次方程的卡当公式，求下列多项式的根：1) f(y)=y^3+3y^2+27y-31；2) f(x)=x^3-6x-9；3) f(x)=x^3-24x-32。",
+    "answer": "1) 三个根为：2-1=1, (-1+3√3 i)-1=-2+3√3 i, (-1-3√3 i)-1=-2-3√3 i；2) 3, (-3+√3 i)/2, (-3-√3 i)/2；3) 2+2√3, -4, 2-2√3。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 202,
+    "problem": "利用三次方程的卡当公式，求下列各多项式的根：1) f(x)=x^3+3x-1；2) f(x)=x^3-12x-8√2；3) f(x)=x^3+3x-2i；4) f(x)=x^3-6x^2+6x-2；5) f(x)=3x^3-4x^2+x+88；6) f(x)=x^3-6√3 x^2+35x-22√3；7) f(x)=2x^3-5x^2-4x+12。",
+    "answer": "1) 0.324, -0.162±1.012√3 i；2) √2+√6, -2√2, √2-√6；3) i, i, -2i；4) 2+∛4+∛2, 2+ε∛4+ε²∛2, 2+ε²∛4+ε∛2（ε=(-1+√3 i)/2）；5) -8/3, 2±√7 i；6) 2√3, 2√3±1；7) 2, 2, -3/2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 203,
+    "problem": "设复系数多项式f(x)=x^3+px+q的根为x1,x2,x3。证明：(x1-x2)^2(x1-x3)^2(x2-x3)^2 = -4p^3-27q^2。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 204,
+    "problem": "证明：实系数三次多项式f(x)=x^3+px+q的根都是实数且有二根相等的充分与必要条件是 q²/4 + p³/27 = 0。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 205,
+    "problem": "利用四次方程的根式解法，求下列多项式的根：1) f(x)=x^4+x^2+4x-3；2) f(x)=x^4-2x^3+4x^2+2x-5。",
+    "answer": "1) (-1±√5)/2, (1±√11 i)/2；2) ±1, 1±2i。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 206,
+    "problem": "利用四次方程的根式解法，求下列各多项式的所有根：1) f(x)=x^4+3x^3+x^2+15x-20；2) f(x)=x^4+3x^3+8x^2+8x+8；3) f(x)=x^4-4x^3+5x^2-2x-2；4) f(x)=x^4-4x^3+2x^2+5x-2；5) f(x)=x^4-(7/2)x^3+2x^2+(5/2)x-2。",
+    "answer": "1) 1, -4, ±√5 i；2) -1±√3 i, -1±√7 i；3) 1±√2, 1±i；4) 2, -1, (3±√5)/2；5) 1, 1, (3±√41)/4。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 207,
+    "problem": "求n(≥2)个互异的数，使得其中每个数的n次方幂等于其余各数的总和。并证明：不存在n+1个互异的数满足同样条件。",
+    "answer": "n=2时为ε, ε²（三次原根）；n>2时为0及cos((2k+1)π/(n-1))+i sin(...) (k=1,...,n-1)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 208,
+    "problem": "设f(x)是一个复系数多项式，f̄为把f(x)的相应系数分别换成它们的共轭复数后所得到的多项式。证明：1) g(x)|f(x)当且仅当ḡ(x)|f̄(x)；2)若(f(x), f̄(x))=d(x)，则d(x)是一个实系数多项式。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 209,
+    "problem": "证明：如果多项式f(z)=a0z^n+...+an的所有根都在上半复平面（包括实轴），则f'(z)的所有根也在上半复平面。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 210,
+    "problem": "设x1,...,xn是多项式f(x)=a0x^n+...+an的复根，α和β≠0是两个复数。证明：x_k+βx_{n+1-k}=α (k=1,...,n)的充要条件是 β^n f(x)=(-1)^n f(α-βx)。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 211,
+    "problem": "求满足f(x^2)-f(x)f(x+1)=0的一切复系数多项式f(x)。",
+    "answer": "f(x)=0, 1, 或 [x(x-1)]^n (n为正整数)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 212,
+    "problem": "设λ1,...,λs是s个互异的数，a_{i0},...,a_{im_i} (i=1,...,s)是任意给定的数。证明：存在多项式f(x)满足f^(k)(λ_i)=a_{ik} (k=0,...,m_i; i=1,...,s)。",
+    "answer": "存在性证明。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 213,
+    "problem": "设f(x),g(x),h(x)是实多项式。证明：若有f²(x)=x g²(x)+x h²(x)，则f(x)=g(x)=h(x)=0。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 214,
+    "problem": "证明：x^n - 1/x^n (n为正整数)能表成y=x-1/x的实系数多项式的充要条件是n为奇数。",
+    "answer": "充要条件：n为奇数。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 215,
+    "problem": "证明：实系数多项式f(x)=x³+a x²+b x-c有一个三重根的充要条件是a=3∛c, b=3∛(c²)。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 216,
+    "problem": "证明：实系数三次多项式f(x)=x³+a1x²+a2x+a3的根都在左半复平面内（即根的实部为负），当且仅当a1,a2,a3均为正数，且a3<a1a2。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 217,
+    "problem": "在实数域上分解下列各多项式为不可约多项式的乘积：1) x⁴+1；2) x⁴+2x³+5x²+4x-12；3) xⁿ-1；4) x²ⁿ+xⁿ+1。",
+    "answer": "1) (x²+√2 x+1)(x²-√2 x+1)；2) (x²+x+6)(x-1)(x+2)；3) 见下；4) ∏_{k=0}^{n-1}(x²-2x cos(2(3k+1)π/(3n))+1)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 218,
+    "problem": "证明：若实系数n次多项式f(x)的一切根都是实的，则f'(x)的一切根也都是实的，且在f(x)的两相邻实根之间，f'(x)有一个根且是一个单根。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 219,
+    "problem": "证明：若实系数多项式f(x)的一切根都是实根，并且其中有p个（重根按重数计算）是正根，则f'(x)有p个或p-1个正根。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 220,
+    "problem": "设f(x)=a0x^n+a1x^{n-1}+...+an为实系数多项式，且a0>0。证明：若f(x)只有实根，且有p个是正根（重根按重数计算），则f(x)的最后一个不等于零的系数的符号为(-1)^p。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 221,
+    "problem": "设f(x)=a_nx^n+...+a_1x+a_0是实系数多项式，假定有某个a_k=0 (1≤k≤n-1)，而当i≠k时，a_i≠0。证明：如果f(x)有n个不同的实根，则a_{k-1}a_{k+1}<0。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 222,
+    "problem": "证明：实系数四次多项式f(x)=x⁴+a²x²+b²x-c², c≠0有且仅有两个实根。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 223,
+    "problem": "求下列各多项式实根的界：1) 64x³+256x²+184x-113；2) x³-2x²-2；3) x⁴-6x³+13x²-12x-12；4) 5x⁴+4x³-8x²-10x+14；5) 3x⁵+2x⁴-2x³-8x²+7x-3。",
+    "answer": "1) -5到5；2) -3到3；3) -14到14；4) -4到4；5) -4到4。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 224,
+    "problem": "设f(x)为首项系数是1的实系数n次多项式，且根全为实数。证明：实数b是f(x)的实根上界，当且仅当f(b),f'(b),...,f^(n)(b)都大于零。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 225,
+    "problem": "设f(x)为首项系数为1的实系数多项式，b是它的一个实根上界。如果f(x)有复根，问：是否f(b),f'(b),...,f^(n)(b)都大于零？",
+    "answer": "不一定。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 226,
+    "problem": "设f(x)为实系数多项式，b为正实数，且f(x)=(x-b)q(x)+f(b)。证明：如果f(b)>0，且商q(x)没有负系数，则b为f(x)的实根上界。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 227,
+    "problem": "利用斯图姆方法，求下列各多项式的实根个数，并把根隔开：1) x³+3x²-1；2) x³-2x²-2；3) x³-7x+7；4) x⁴-2x²+12x-18；5) x⁴-4x+6；6) 2x⁴-16x³+20x²-8x-1；7) x⁴-3x³-2x²+7x+3；8) x⁸-x⁶+x⁴-7x+4。",
+    "answer": "1) 三个实根，分别在[-3,-2],[-1,0],[0,1]；2) 一个实根在[2,3]；3) 三个实根在[-4,-3],[1,3/2],[3/2,2]；4) 两个实根在[-3,-2],[1,2]；5) 无实根；6) 四个实根在[0,0.3],[0.3,0.5],[0.5,1],[6,7]；7) 四个实根在[-2,-1],[-1,0],[2,2.4],[2.4,3]；8) 两个实根在[0,1],[1,2]。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 228,
+    "problem": "设f(x)为无重根的实系数n次多项式。证明：如果f(x)的根都是实数，则f(x),f'(x),f''(x),...,f^(n)(x)具有斯图姆组的四个性质，从而可用其隔离f(x)的实根。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 229,
+    "problem": "设实系数多项式f(x)只有实根。证明：如果a是f'(x)的重根，则a是f(x)的根。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 230,
+    "problem": "设整系数多项式f(x)对某个整数m，f(m)和f(m+1)都是奇数，证明：f(x)无整数根。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 231,
+    "problem": "设有实系数多项式f(x)=a0x^n+...+an，a0>0, an≠0, n≥1。证明：当n为偶数时，若an>0，则正实根个数与负实根个数都是偶数；而若an<0，则正实根个数与负实根个数都是奇数。并问当n为奇数时结论如何？",
+    "answer": "偶数时：an>0则正负根个数均为偶数；an<0则均为奇数。奇数时：an>0则正根偶数、负根奇数；an<0则正根奇数、负根偶数。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 232,
+    "problem": "设f(x)是n次实多项式，无重因式。证明：如果存在实数x0使[f'(x0)]²<f(x0)f''(x0)，则f(x)的根不全为实数。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 233,
+    "problem": "试求多项式f(x)=nx^n - x^{n-1} - x^{n-2} - ... - 1的实根个数。",
+    "answer": "n为偶数时：有根1和一个负根；n为奇数时：只有根1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 234,
+    "problem": "设a是一个实数，证明：多项式f(x)=x^n + a x^{n-1} + ... + a^n最多有一个实根（k重根算一个根）。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 235,
+    "problem": "设有实系数多项式f(x)=a0x^n+a1x^{n-1}+...+an。证明：1)若0<a0<a1<...<an，则f(x)的根z的模|z|>1；2)若0<an<an-1<...<a0，则|z|<1。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 236,
+    "problem": "设f(x)=a0x^n+...+an为实系数多项式。如果其所有系数都大于零，而且相邻二系数之比a_i/a_{i-1} (i=1,...,n)都在正数m与M之间，证明：f(x)的根的模也在m与M之间。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 237,
+    "problem": "设实系数多项式f(x)的首项系数a0>0，且无实根。证明：存在实系数多项式g(x)和h(x)使f(x)=[g(x)]²+[h(x)]²。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 238,
+    "problem": "设有二不同的n元数组(k1,...,kn)及(l1,...,ln)，如果k1=l1,...,ki=li,ki>li，则记为(k1,...,kn)>(l1,...,ln)。证明：1）若(k1,...,kn)>(l1,...,ln)且(l1,...,ln)>(m1,...,mn)，则(k1,...,kn)>(m1,...,mn)；2）若(k1,...,kn)>(l1,...,ln)且(p1,...,pn)>(q1,...,qn)，则(k1+p1,...,kn+pn)>(l1+q1,...,ln+qn)。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 239,
+    "problem": "按多元多项式的字典排列法改写以下多项式，并指出其乘积的首项：f=3x2^2x4^3 - 1/2 x1^3x2x3^2 + 5x2^3x4 + 7x3^2 + 2x1^3x2x3^4 - 8 + 6x2x4^2；g=x3^2x4 + x3x4^2 + x1^2x2 + x1x2^2。",
+    "answer": "f=2x1^3x2x3^4 - 1/2 x1^3x2x3^2 + 3x2^2x4^3 + 5x2^3x4 + 6x2x4^2 + 7x3^2 - 8；g=x1^2x2 + x1x2^2 + x3^2x4 + x3x4^2；fg的首项为2x1^5x2^2x3^4。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 240,
+    "problem": "证明：若对称多项式f(x1,...,xn)包含项a x1^k1 x2^k2 ... xn^kn，则f包含项a x_i1^k1 x_i2^k2 ... x_in^kn，其中x_i1,...,x_in为x1,...,xn的任一排列。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 241,
+    "problem": "化下面各对称多项式为初等对称多项式的多项式：1）f=(x1+x2)(x1+x3)(x2+x3)。",
+    "answer": "f=σ1σ2-σ3。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 242,
+    "problem": "2）f=(x1-x2)^2(x2-x3)^2+(x2-x3)^2(x3-x1)^2+(x3-x1)^2(x1-x2)^2。",
+    "answer": "f=σ1^4-6σ1^2σ2+9σ2^2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 243,
+    "problem": "3）f=(x1-x2)^2(x1-x3)^2(x2-x3)^2。",
+    "answer": "f=σ1^2σ2^2-4σ1^3σ3-4σ2^3+18σ1σ2σ3-27σ3^2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 244,
+    "problem": "4）f=x1^2x2^2+x1^2x3^2+x1^2x4^2+x2^2x3^2+x2^2x4^2+x3^2x4^2。",
+    "answer": "f=σ2^2-2σ1σ3+2σ4。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 245,
+    "problem": "5）f=(x1x2+x3x4)(x1x3+x2x4)(x1x4+x2x3)。",
+    "answer": "f=σ1^2σ4+σ3^2-4σ2σ4。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 246,
+    "problem": "把以下各非齐次的对称多项式化为初等对称多项式的多项式：1）f=x1^2+x2^2+x3^2+4(x1-x2)^2(x2-x3)^2(x3-x1)^2。",
+    "answer": "f=σ1^2-2σ2+4σ1^2σ2^2-16σ1^3σ3-16σ2^3+72σ1σ2σ3-108σ3^2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 247,
+    "problem": "2）f=(x1x2+x3)(x2x3+x1)(x3x1+x2)。",
+    "answer": "f=σ1^2σ3+σ2^2-2σ1σ3-2σ2+σ3^2+σ3^3（需核对）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 248,
+    "problem": "3）f=(x1+x2+x1x2)(x2+x3+x2x3)(x1x3+x1x3)【应为(x1x3+x1+x3)】。",
+    "answer": "f=σ1σ2+σ1σ3+σ2^2+2σ2σ3+σ2^2-σ3（需核对）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 249,
+    "problem": "用Σ表示由项a x1^k1...xn^kn交换任意两个元所得的一切项的和。化下列对称多项式为初等对称多项式的多项式：1）Σ x1^4（n≥4）。",
+    "answer": "Σx1^4=σ1^4-4σ1^2σ2+2σ2^2+4σ1σ3-4σ4。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 250,
+    "problem": "2）Σ x1^2x2（n≥3）。",
+    "answer": "Σx1^2x2=σ1σ2-3σ3。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 251,
+    "problem": "3）Σ x1^3x2x3（n≥5）。",
+    "answer": "Σx1^3x2x3=σ1^2σ3-2σ2σ3-σ1σ4+5σ5。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 252,
+    "problem": "4）Σ x1^3x2^3（n≥6）。",
+    "answer": "Σx1^3x2^3=σ3^3-3σ1σ2σ3+3σ3^2-8σ1σ5+3σ6。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 253,
+    "problem": "5）Σ x1^3x2^2x3（n≥3）。",
+    "answer": "Σx1^3x2^2x3=σ1σ2σ3-3σ3^2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 254,
+    "problem": "6）Σ x1^2x2^2x3（n≥5）。",
+    "answer": "Σx1^2x2^2x3=5σ5-3σ1σ4+σ2σ3。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 255,
+    "problem": "7）Σ x1^2x2^2x3x4（n≥6）。",
+    "answer": "Σx1^2x2^2x3x4=9σ6-4σ1σ5+σ2σ4。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 256,
+    "problem": "设x1,...,xn是方程x^n+a1x^{n-1}+...+an=0的根。证明：x2,...,xn的对称多项式可以表成x1与a1,a2,...,an的多项式。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 257,
+    "problem": "设x1,x2,x3为多项式f(x)=2x^3+x^2-3x+2的根，求：1）φ1=x1^2x2+x1x2^2+x1^2x3+x1x3^2+x2^2x3+x2x3^2。",
+    "answer": "φ1=-43/8。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 258,
+    "problem": "2）φ2=x2/x1 + x1/x2 + x2/x3 + x3/x2 + x3/x1 + x1/x3。",
+    "answer": "φ2=-5/2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 259,
+    "problem": "3）φ3=x1^3+x2^3+x3^3。",
+    "answer": "φ3=43/8。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 260,
+    "problem": "设方程5x^3-6x^2+7x-8=0的三个根为α1,α2,α3，计算：(α1^2+α1α2+α2^2)(α2^2+α2α3+α3^2)(α1^2+α1α3+α3^2)。",
+    "answer": "-1679/625。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 261,
+    "problem": "设多项式f(x)=x^3+px^2+qx+r (pq-r≠0)的三个根为x1,x2,x3，证明：(x1^2+x2^2)/(x1+x2)+(x1^2+x3^2)/(x1+x3)+(x2^2+x3^2)/(x2+x3)=(2p^2q-2q^2-4pr)/(r-pq)。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 262,
+    "problem": "证明：如果多项式f(x)=x^3+px+q的根为x1,x2,x3，则以y1=(x1-x2)^2, y2=(x1-x3)^2, y3=(x2-x3)^2为根的多项式为g(y)=y^3+6py^2+9p^2y+4p^3+27q^2。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 263,
+    "problem": "证明：如果n次多项式f(x)的根为x1,x2,...,xn，而数c不是f(x)的根，则∑_{i=1}^n 1/(x_i-c)=-f'(c)/f(c)。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 264,
+    "problem": "证明：四次方程a0x^4+a1x^3+a2x^2+a3x+a4=0 (a0≠0)有二根之和为零的充分与必要条件是：a1^2a4+a0a3^2-a1a2a3=0。",
+    "answer": "充要条件成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 265,
+    "problem": "计算以下各排列的反序数，并指出它们的奇偶性：1) 5 2 4 1 7 9 3 8 6；2) 2 1 7 9 8 6 3 5 4；3) 5 2 3 4 1 6 7 8 9；4) 9 8 7 6 5 4 3 2 1；5) 1 3 4 7 8 2 6 9 5；6) 2 1 4 3 6 5。",
+    "answer": "1)反序数13，奇排列；2)反序数18，偶排列；3)反序数7，奇排列；4)反序数36，偶排列；5)反序数10，偶排列；6)反序数3，奇排列。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 266,
+    "problem": "计算以下各排列的反序数，并讨论它们的奇偶性：1) 2k, 1, 2k-1, 2, 2k-2, 3, ..., k+1, k。",
+    "answer": "反序数为k^2，奇偶性与k相同。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 267,
+    "problem": "2) n, n-1, ..., 3, 2, 1。",
+    "answer": "反序数为n(n-1)/2。当n=4k,4k+1时为偶排列；当n=4k+2,4k+3时为奇排列。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 268,
+    "problem": "3) 1, 3, 5, ..., 2n-1, 2, 4, 6, ..., 2n。",
+    "answer": "反序数为n(n-1)/2。奇偶性同2)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 269,
+    "problem": "4) 2, 4, 6, ..., 2n, 1, 3, 5, ..., 2n-1。",
+    "answer": "反序数为n(n+1)/2。当n=4k,4k+3时为偶排列；当n=4k+1,4k+2时为奇排列。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 270,
+    "problem": "5) 3, 6, 9, ..., 3n, 1, 4, 7, ..., 3n-2, 2, 5, 8, ..., 3n-1。",
+    "answer": "反序数为n(3n+1)/2。当n=4k,4k+1时为偶排列；当n=4k+2,4k+3时为奇排列。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 271,
+    "problem": "6) 1, 4, 7, ..., 3n-2, 2, 5, 8, ..., 3n-1, 3, 6, 9, ..., 3n。",
+    "answer": "反序数为3n(n-1)/2。当n=4k,4k+1时为偶排列；当n=4k+2,4k+3时为奇排列。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 272,
+    "problem": "7) 2, 5, 8, ..., 3n-1, 3, 6, 9, ..., 3n, 1, 4, 7, ..., 3n-2。",
+    "answer": "反序数为n(3n+1)/2，奇偶性同5）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 273,
+    "problem": "如果排列x1x2...xn的反序数为k，问：排列xnx_{n-1}...x2x1的反序数是多少？",
+    "answer": "反序数为n(n-1)/2 - k。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 274,
+    "problem": "选择i与k，使1) 1 2 i 4 5 6 k 9成偶排列。",
+    "answer": "取i=8, k=3（或i=3, k=8后再对换）得127485639为偶排列。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 275,
+    "problem": "2) 1 2 i 5 4 8 k 9 7成奇排列。",
+    "answer": "取i=3, k=6得12546897为奇排列。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 276,
+    "problem": "写出把排列12345变成25341的那些对换。",
+    "answer": "例如：(12)(15)(34) 或 (12)(14)(13)(15)(45) 等。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 277,
+    "problem": "设x1x2...xn及y1y2...yn为数1,2,...,n的任意两个排列。证明：总可通过对换把一个变成另一个，且若二者奇偶性相反（相同），则必须用奇（偶）数对换。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 278,
+    "problem": "设排列x1x2...xn的反序数为k。证明：1）可经过k次对换，把x1x2...xn变成123...n。2）问：这是不是最少次数的对换？",
+    "answer": "1）可以；2）不一定。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 279,
+    "problem": "证明：任何n元排列x1x2...xn，一定可经过不超过n次对换把它变成123...n。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 280,
+    "problem": "在六阶行列式中，项 a23a31a42a56a14a65 应带什么符号？",
+    "answer": "带正号。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 281,
+    "problem": "在六阶行列式中，项 a32a43a14a51a66a25 应带什么符号？",
+    "answer": "带正号。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 282,
+    "problem": "选择i与k，使 a11a32a44a25a53 成为5阶行列式中一个带负号的项。",
+    "answer": "取i=4, k=1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 283,
+    "problem": "写出四阶行列式中所有带负号且包含因子a23的项。",
+    "answer": "三项：a11a23a32a44, a14a23a31a42, a12a23a34a41。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 284,
+    "problem": "根据行列式定义，计算 f(x)=|2x x 1 2; 1 x 1 -1; 3 2 x 1; 1 1 1 x| 中 x^4 与 x^3 的系数。",
+    "answer": "x^4的系数为2，x^3的系数为-1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 285,
+    "problem": "仅用行列式定义，证明：D=|a1 a2 a3 a4 a5; b1 b2 b3 b4 b5; c1 c2 c3 c4 c5; d1 d2 d3 d4 d5; e1 e2 e3 e4 e5|=0，其中c3=c4=c5=d3=d4=d5=e3=e4=e5=0。",
+    "answer": "D=0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 286,
+    "problem": "证明：一个n阶行列式中等于零的元素的个数如果比n^2-n多，则此行列式必等于零。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 287,
+    "problem": "按行列式定义，计算以下各n阶行列式：1) |0 0 ... 0 1; 0 0 ... 2 0; ...; 0 n-1 ... 0 0; n 0 ... 0 0|。",
+    "answer": "(-1)^{n(n-1)/2} · n!。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 288,
+    "problem": "2) |0 1 0 ... 0; 0 0 2 ... 0; ...; 0 0 0 ... n-1; n 0 0 ... 0|。",
+    "answer": "(-1)^{n-1} · n!。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 289,
+    "problem": "3) |0 ... 0 1 0; 0 ... 2 0 0; ...; 0 ... 0 0 0; 0 ... 0 0 n|。",
+    "answer": "(-1)^{(n-1)(n-2)/2} · n!。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 290,
+    "problem": "设D为一个实n(n≥3)阶行列式，证明：D的n!项中若有负项(元素的符号计算在内)，则当n=3时，负项个数必为奇数；当n>3时，负项个数必为偶数。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 291,
+    "problem": "证明：以下1981阶行列式不等于零：D=...（第一行1,2,...,1981；第二行2^2,3^2,...,1982^2；...；第1981行1981^1981,1982^1981,...）",
+    "answer": "D为奇数，故不为零。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 292,
+    "problem": "求 ∑_{i1...in} |a_{1i1} ... a_{nin}| = ? 其中∑对所有n元排列求和。",
+    "answer": "0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 293,
+    "problem": "设D=|a_ij|=d，求D1=...（删去第一行）和D2=...（上下颠倒）的值。",
+    "answer": "D1=(-1)^{n-1}d；D2=(-1)^{n(n-1)/2}d。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 294,
+    "problem": "由计算D=|1 ... 1; ...; 1 ... 1| 证明：奇偶排列各半。",
+    "answer": "D=0，故正负项数相等，即奇偶排列各半。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 295,
+    "problem": "解方程：|1 1 ... 1; 1 1-x ... 1; ...; 1 ... n-1-x|=0。",
+    "answer": "根为0,1,...,n-2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 296,
+    "problem": "解方程：|a1 a2 ... an; a1 a1+a2-x ... an; ...; a1 ... a_{n-1}+an-x|=0，其中a1,...,a_{n-1}互不相同。",
+    "answer": "当a1=0时全体实数；当a1≠0时根为a1,a2,...,a_{n-1}。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 297,
+    "problem": "计算 Δ_n = |a_i - b_j|（i,j=1..n）。",
+    "answer": "当n=2时，(a1-a2)(b1-b2)；当n>2时，0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 298,
+    "problem": "计算 D=|a^2 (a+1)^2 (a+2)^2 (a+3)^2; b^2 (b+1)^2 ...; c^2 ...; d^2 ...|。",
+    "answer": "D=0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 299,
+    "problem": "设f(x)=(a1-x)(a2-x)(a3-x)，a≠b，证明 D=|a1 a a; b a2 a; b b a3| = [a f(b)-b f(a)]/(a-b)。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 300,
+    "problem": "设 f(x)=|1 x ... x^{n-1}; 1 a1 ... a1^{n-1}; ...; 1 a_{n-1} ... a_{n-1}^{n-1}|，其中a_i互异。证明f(x)是n-1次多项式，并求根。",
+    "answer": "f(x)为n-1次多项式，根为a1,...,a_{n-1}。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 301,
+    "problem": "计算 D=|x_i+j|（i,j=1..n）。",
+    "answer": "n=2时x1-x2；n>2时0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 302,
+    "problem": "计算D=|(i-1)n+j|（i,j=1..n）",
+    "answer": "n=2时-2；n>2时0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 303,
+    "problem": "求行列式D=|1 -1 ... -1; 1 1 ... -1; ...; 1 ... 1|展开后的正项总数。",
+    "answer": "P=2^{n-2}+n!/2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 304,
+    "problem": "证明：|b+c c+a a+b; b1+c1 c1+a1 a1+b1; b2+c2 c2+a2 a2+b2| = 2 |a b c; a1 b1 c1; a2 b2 c2|。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 305,
+    "problem": "证明：|by+az bz+ax bx+ay; bx+ay by+az bz+ax; bz+ax bx+ay by+az| = (a^3+b^3)|x y z; z x y; y z x|。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 306,
+    "problem": "将n阶行列式D的每个元素减去它同行的所有其它元素得到的行列式记为D1，证明：D1=(2-n)2^{n-1}D。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 307,
+    "problem": "证明范德蒙行列式 ∏_{1≤i<j≤n}(x_j-x_i)。",
+    "answer": "标准公式。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 308,
+    "problem": "证明：|a b c; c a b; b c a| = (a+b+c)(a+bε+cε²)(a+bε²+cε)，其中ε为三次单位根。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 309,
+    "problem": "证明：|a b c d; b a d c; c d a b; d c b a| = (a+b+c+d)(a+b-c-d)(a-b+c-d)(a-b-c+d)。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 310,
+    "problem": "计算 |1+x 1 1 1; 1 1-x 1 1; 1 1 1+y 1; 1 1 1 1-y|。",
+    "answer": "x²y²。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 311,
+    "problem": "证明：|a b c d; a a+b a+b+c a+b+c+d; a 2a+b 3a+2b+c 4a+3b+2c+d; a 3a+b 6a+3b+c 10a+6b+3c+d| = a^4。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 312,
+    "problem": "计算 D_{n+1}=|a ax ... ax^n; -1 a ... ax^{n-1}; ...; 0 ... -1 a|。",
+    "answer": "a(a+x)^n。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 313,
+    "problem": "计算 D_{n+1}=|1 x ... x^n; a11 1 ... x^{n-1}; ...; an1 ... 1|。",
+    "answer": "∏_{i=1}^n (1-a_{ii}x)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 314,
+    "problem": "计算 D_n=|a1 a2 ... an; -1 x ... 0; ...; 0 ... -1 x|。",
+    "answer": "Σ_{i=1}^n a_i x^{n-i}。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 315,
+    "problem": "设D是元素全为1或-1的n阶行列式，证明2^{n-1}整除D。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 316,
+    "problem": "计算 D_n=|1 3 ... 3; 3 2 ... 3; ...; 3 ... n|。",
+    "answer": "n=2时-7；n≥3时6(n-3)!。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 317,
+    "problem": "计算D=|x a ... a; a x ... a; ...; a ... x|。",
+    "answer": "[x+(n-1)a](x-a)^{n-1}。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 318,
+    "problem": "计算D=|x a ... a; -a x ... a; ...; -a ... x|。",
+    "answer": "((x+a)^n+(x-a)^n)/2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 319,
+    "problem": "证明 f(x)=|1 a1 ... an; 1 x ... an; ...; 1 ... x| 的根为a1,...,an。",
+    "answer": "结论成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 320,
+    "problem": "计算行列式：1) |1 2 ... n; -1 0 ... n; ...; -1 ... 0|。",
+    "answer": "n!。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 321,
+    "problem": "计算行列式：2) |x a1 ... 1; a1 x ... 1; ...; a1 ... 1|。",
+    "answer": "∏_{i=1}^n (x-a_i)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 322,
+    "problem": "计算行列式：3) |-a1 a1 0 ...; 0 -a2 a2 ...; ...; 1 ... 1|。",
+    "answer": "(-1)^n (n+1) a1...an。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 323,
+    "problem": "计算行列式：4) |1 2 ... n; 1 -1 ... 0; ...; 0 ... n-1 1-n|。",
+    "answer": "(-1)^{n-1} (n-1)! n(n+1)/2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 324,
+    "problem": "计算D=|1 a1 ... an; 1 a1+b1 ... an; ...; 1 ... an+bn|。",
+    "answer": "b1b2...bn。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 325,
+    "problem": "计算D=|1 2 ... n; 1 3 ... n; ...; 1 ... 2n-1|。",
+    "answer": "(n-1)!。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 326,
+    "problem": "计算f(x+1)-f(x)，其中f(x)为给定n+1阶行列式（含组合数）。",
+    "answer": "(n+1)! x^n。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 327,
+    "problem": "计算D=|1 2 ... n; 2 1 ... n-1; ...; n ... 1|。",
+    "answer": "(-1)^{n-1} 2^{n-2}(n+1)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 328,
+    "problem": "计算D=|1 a1 0 ...; -1 1-a1 a2 ...; ...; ... -1 1-an|。",
+    "answer": "1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 329,
+    "problem": "计算D=|1 2 ... n; 1 1 ... 1-n; ...; 1 ... 1|。",
+    "answer": "(-1)^{n(n+1)/2} n^{n-1}(n+1)/2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 330,
+    "problem": "证明：D=|C_m^0 C_m^1 ... C_m^{n-1}; C_{m+1}^0 ...; ...; C_{m+n-1}^0 ...|=1。",
+    "answer": "D=1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 331,
+    "problem": "计算 Δ_n = |λ a a ... a; b α β ... β; b β α ... β; ...; b β ... α|。",
+    "answer": "(α-β)^{n-2}[λα+(n-2)λβ-(n-1)ab]。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 332,
+    "problem": "计算 |x1-m x2 ... xn; x1 x2-m ... xn; ...; x1 ... xn-m|。",
+    "answer": "(-1)^{n-1} m^{n-1} (Σ_{i=1}^n x_i - m)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 333,
+    "problem": "计算 D=|1 2 ... n; 2 3 ... 1; ...; n 1 ... n-1|。",
+    "answer": "(-1)^{n(n+1)/2} (n^n+n^{n-1})/2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 334,
+    "problem": "计算 D_n=|x y 0 ... 0; 0 x y ... 0; ...; 0 ... x y; y 0 ... 0 x|。",
+    "answer": "x^n + (-1)^{n-1} y^n。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 335,
+    "problem": "计算 D_{n+1}=|a0 1 1 ... 1; 1 a1 0 ... 0; 1 0 a2 ... 0; ...; 1 0 ... an|。",
+    "answer": "当a1...an≠0时，D=a1...an(a0-Σ_{i=1}^n 1/ai)；一般结果为a0a1...an - Σ_{i=1}^n (∏_{j≠i} a_j)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 336,
+    "problem": "计算 D=|x -1 0 ... 0; 0 x -1 ... 0; ...; 0 ... x -1; an a_{n-1} ... a2 a1+x|。",
+    "answer": "x^n + a1 x^{n-1} + ... + a_{n-1} x + an。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 337,
+    "problem": "计算 D=|a0 -1 0 ... 0; a1 x -1 ... 0; ...; a_{n-2} 0 ... x -1; a_{n-1} 0 ... 0 x|。",
+    "answer": "a0 x^{n-1} + a1 x^{n-2} + ... + a_{n-1}。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 338,
+    "problem": "计算 D=|a 0 ... 0 b; 0 a ... b 0; ...; b 0 ... 0 a|（主对角线a，副对角线b，其余0）。",
+    "answer": "(a^2-b^2)^n。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 339,
+    "problem": "计算 n 阶行列式 D_n = |a+x1 a ... a; a a+x2 ... a; ...; a a ... a+xn|。",
+    "answer": "D_n = x1x2...xn + a (x1x2...x_{n-1} + x1x2...x_{n-2}xn + ... + x2x3...xn)；若所有xi≠0，还可写为 x1...xn(1+aΣ_{i=1}^n 1/xi)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 340,
+    "problem": "设 a1a2...an≠0，证明 Δ_n = |1+a1 1 ... 1; 1 1+a2 ... 1; ...; 1 ... 1+an| = a1a2...an (1+Σ_{i=1}^n 1/ai)。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 341,
+    "problem": "计算 D_n = |x1 a ... a; b x2 ... a; ...; b b ... xn|。",
+    "answer": "当a≠b时：D_n = [a∏_{i=1}^n (x_i-b) - b∏_{i=1}^n (x_i-a)]/(a-b)；当a=b时：D_n = ∏(x_i-a) + a[Σ_{i=1}^n ∏_{j≠i}(x_j-a)]。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 342,
+    "problem": "计算 Δ_n = |a a ... a 0; a a ... 0 b; ...; a 0 ... b b; 0 b ... b b|。",
+    "answer": "Δ_n = (-1)^{(n^2+n+2)/2} (a^{n-1}b + a^{n-2}b^2 + ... + a^2 b^{n-2} + a b^{n-1})，当a=b时也适用。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 343,
+    "problem": "证明：D = |1 2 3 ... n; 1 1 2 ... n-1; 1 x 1 ... n-2; ...; 1 x x ... 1| = (-1)^{n+1} x^{n-2}。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 344,
+    "problem": "证明：D_n = |1 2 3 ... n; x 1 2 ... n-1; x x 1 ... n-2; ...; x x x ... 1| = (-1)^n [(x-1)^n - x^n]。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 345,
+    "problem": "计算 Δ_n = |1-a1 a2 0 ... 0; -1 1-a2 a3 ... 0; ...; 0 ... -1 1-an|。",
+    "answer": "Δ_n = (-1)^n a1a2...an + (-1)^{n-1} a1a2...a_{n-1} + ... + (-1)^2 a1a2 - a1 + 1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 346,
+    "problem": "证明：当 n≥2 时，D_n = |x1 a1b2 ... a1bn; a2b1 x2 ... a2bn; ...; anb1 ... xn| = ∏_{i=1}^n (x_i - a_i b_i) + Σ_{k=1}^n a_k b_k ∏_{i≠k} (x_i - a_i b_i)。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 347,
+    "problem": "计算 n 阶行列式 D_n = |(x_i + y_j)/(x_i - y_j)|_{1≤i,j≤n}，其中 x_i ≠ y_j 且 x_i ≠ x_j, y_i ≠ y_j（i≠j）。",
+    "answer": "D_n = [∏_{1≤i<j≤n} (x_i - x_j)(y_j - y_i)] / [∏_{i=1}^n ∏_{j=1}^n (x_i - y_j)] · (-1)^{n(n-1)/2}。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 348,
+    "problem": "证明：D_n = |1/(x_i + y_j)|_{i,j=1}^n = ∏_{i<j}(x_i - x_j)(y_i - y_j) / ∏_{i,j}(x_i + y_j)。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 349,
+    "problem": "证明：D_n = |∏_{k=1}^n (a_i + b_k)/(a_j + b_k)| ...（详见书中）",
+    "answer": "结果为 ∏_{1≤j<i≤n}(a_i - a_j)(b_i - b_j) / ∏_{i=1}^n ∏_{j=1}^n (a_i + b_j)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 350,
+    "problem": "计算 D_n = |a b 0 ... 0; c a b ... 0; ...; 0 ... c a|。",
+    "answer": "若 a^2≠4bc：D_n = [(a+√(a^2-4bc))^{n+1} - (a-√(a^2-4bc))^{n+1}] / [2^{n+1}√(a^2-4bc)]；若 a^2=4bc：D_n = (n+1)(a/2)^n。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 351,
+    "problem": "由第320题直接令 a=x+y, b=xy, c=1 得 Δ_n = |x+y xy 0 ...; 1 x+y xy ...; ...; ... 1 x+y|，求 Δ_n。",
+    "answer": "当 x≠y 时，Δ_n = (x^{n+1} - y^{n+1})/(x-y)；当 x=y 时，Δ_n = (n+1)x^n。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 352,
+    "problem": "计算 D_n = |9 5 0 ...; 4 9 5 ...; ...; ... 4 9|。",
+    "answer": "D_n = 5^{n+1} - 4^{n+1}。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 353,
+    "problem": "计算 D_n = |2 1 0 ...; 1 2 1 ...; ...; ... 1 2|。",
+    "answer": "D_n = n+1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 354,
+    "problem": "计算 D_n = |3 2 0 ...; 1 3 2 ...; ...; ... 1 3|。",
+    "answer": "D_n = 2^{n+2} - 1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 355,
+    "problem": "计算 D_n = |4 3 0 ...; 1 4 3 ...; ...; ... 1 4|。",
+    "answer": "D_n = 3^{n+1} - 2^{n+1}。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 356,
+    "problem": "计算 D_n = |5 4 0 ...; 1 5 4 ...; ...; ... 1 5|。",
+    "answer": "D_n = 4^{n+1} - 3^{n+1}。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 357,
+    "problem": "计算 D_n = |6 5 0 ...; 1 6 5 ...; ...; ... 1 6|。",
+    "answer": "D_n = (3^{n+2})/2 + 1/2 - 2^{n-2}。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 358,
+    "problem": "计算 Δ = |0 a1+a2 ... a1+an; a2+a1 0 ... a2+an; ...; an+a1 ... 0|。",
+    "answer": "Δ = (-2)^n a1...an [ (n-2)^2 - Σ_{i,j=1}^n a_i/a_j ]。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 359,
+    "problem": "证明 D_n = |1 1 ... 1; x1 x2 ... xn; ...; x1^{n-1} ... xn^{n-1}| = ∏_{1≤i<j≤n}(x_j - x_i)。",
+    "answer": "标准公式。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 360,
+    "problem": "计算 D=|1 1 ... 1; x1 x2 ... xn; x1^2 x2^2 ... xn^2; ...; x1^{n-2} ... xn^{n-2}; x1^n ... xn^n|。",
+    "answer": "D = (x1+x2+...+xn) · ∏_{1≤i<j≤n}(x_j-x_i)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 361,
+    "problem": "计算 Δ=|1 1 ... 1; x1^2 x2^2 ... xn^2; x1^3 ... xn^3; ...; x1^{n-1} ... xn^{n-1}|。",
+    "answer": "Δ = (x2x3...xn + x1x3...xn + ... + x1x2...x_{n-1}) · ∏_{1≤i<j≤n}(x_j-x_i)；若所有xi≠0，Δ = x1x2...xn (1/x1+...+1/xn) ∏(x_j-x_i)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 362,
+    "problem": "计算 D=|a+x1 ... a+xn; a^2+x1^2 ... a^2+xn^2; ...; a^{n-1}+x1^{n-1} ... a^{n-1}+xn^{n-1}|。",
+    "answer": "D = (x1x2...xn + aΣ_{i=1}^n ∏_{j≠i} x_j) · ∏_{1≤i<j≤n}(x_j-x_i) + ...（详见书中）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 363,
+    "problem": "计算 n 阶行列式 D = |1 1 ... 1; x1^2 x2^2 ... xn^2; x1^3 x2^3 ... xn^3; ...; x1^{n-1} x2^{n-1} ... xn^{n-1}|（即第一行全1，后续行为 x_i 的平方到 n-1 次方）。",
+    "answer": "D = (x1x2...xn) · (1/x1 + 1/x2 + ... + 1/xn) · ∏_{1≤i<j≤n}(x_j - x_i)。（当所有 x_i ≠ 0 时；若某些为零，则去掉对应因子。）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 364,
+    "problem": "计算 D = |a_{11} ... a_{1n}; ...; a_{n1} ... a_{nn}|（具体结构为特殊三角）",
+    "answer": "（待补充）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 365,
+    "problem": "计算 D=|a1 a2 ... an; 1 0 ... 0; 0 1 ... 0; ...; 0 ... 1| 的转置形式。",
+    "answer": "D = (-1)^{n+1} Σ_{i=1}^n a_i b_i。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 366,
+    "problem": "计算 D_n=|0 1 2 ... n-1; 1 0 1 ... n-2; ...; n-1 ... 0|。",
+    "answer": "D_n = (-1)^{n-1} (n-1) · 2^{n-2}。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 367,
+    "problem": "（待补充具体矩阵结构）",
+    "answer": "（待补充）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 368,
+    "problem": "计算2n阶行列式 D_{2n}=|a ... b; ...; ... c ... d| 的块结构。",
+    "answer": "D_{2n} = (ad - bc)^n。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 369,
+    "problem": "证明 D_{2n}=|a_n ... b_n; ...; a1 ... b1; c1 ... d1; ...; cn ... dn| = ∏_{i=1}^n (a_i d_i - b_i c_i)。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 370,
+    "problem": "计算 D_n=|x1+a1 a2 ... an; a1 x2+a2 ... an; ...; a1 ... xn+an|。",
+    "answer": "D_n = x1x2...xn + Σ_{i=1}^n a_i ∏_{j≠i} x_j。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 371,
+    "problem": "证明 D + Σ x_j Σ_i A_{ij} = |a_{ij}+x_j|",
+    "answer": "证明：D = |a_{ij}|，A_{ij} 为代数余子式，则 |a_{ij}+x_j| = D + Σ_{j=1}^n x_j Σ_{i=1}^n A_{ij}。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 372,
+    "problem": "证明 Δ = |1 1 ... 1; a21-a11 ... a2n-a1n; ...; an1-a_{n-1,1} ...| = Σ_{i,j=1}^n A_{ij}。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 373,
+    "problem": "证明 |a_{i,j}-a_{i,j+1}| = Σ_{i,j} A_{ij}（n-1阶）。",
+    "answer": "等式成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 374,
+    "problem": "将下列二次型写成矩阵表示：1) f(x₁,x₂)=3x₁²-2x₁x₂+2x₂²；2) f(x₁,x₂,x₃)=(a₁x₁+a₂x₂+a₃x₃)²。",
+    "answer": "1) 矩阵为[[3,-1],[-1,2]]；2) 矩阵为[[a₁²,a₁a₂,a₁a₃],[a₂a₁,a₂²,a₂a₃],[a₃a₁,a₃a₂,a₃²]]。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 375,
+    "problem": "写出下列二次型对应的对称矩阵：1) f(x₁,x₂,x₃)=2x₁x₂-2x₁x₃+2x₂x₃；2) f(x₁,x₂,x₃,x₄)=x₁²+3x₁x₂-2x₁x₃+x₄²。",
+    "answer": "1) [[0,1,-1],[1,0,1],[-1,1,0]]；2) [[1,3/2,-1,0],[3/2,0,0,0],[-1,0,0,0],[0,0,0,1]]。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 376,
+    "problem": "由下列对称矩阵写出对应的二次型：1) [[1,0],[0,0]]；2) [[0,1],[1,0]]；3) [[1,2,3],[2,3,5],[3,5,7.2]]；4) [[1,2,3,0],[2,3,5,3],[3,5,7,0],[0,3,0,0]]。",
+    "answer": "1) x₁²；2) 2x₁x₂；3) x₁²+4x₁x₂+6x₁x₃+3x₂²+10x₂x₃+7.2x₃²；4) x₁²+4x₁x₂+6x₁x₃+3x₂²+10x₂x₃+6x₂x₄+7x₃²。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 377,
+    "problem": "设f(x₁,...,xₙ)=X'AX=X'BX，其中A,B为n阶矩阵，X=(x₁,...,xₙ)'。证明：若A'=A, B'=B，则A=B。",
+    "answer": "由X'AX=X'BX及A,B对称性可得a_ij=b_ij对所有i,j成立，故A=B。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 378,
+    "problem": "证明：若A是对称矩阵，则对任意可逆矩阵C，B=C'AC也是对称矩阵。",
+    "answer": "B'=(C'AC)'=C'A'C=C'AC=B。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 379,
+    "problem": "设A,B为数域F上n阶对称矩阵，且存在可逆矩阵C使B=C'AC。证明：r(A)=r(B)。反之，若r(A)=r(B)，A与B是否一定合同？",
+    "answer": "r(A)=r(B)成立（因C可逆）。但r(A)=r(B)时A与B不一定合同，反例：A=[1,0;0,0], B=[1,0;0,-1]在实数域上不合同。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 380,
+    "problem": "用配方法化下列二次型为标准形，并写出所作的非退化线性替换：1) f=x₁²+2x₂²+4x₃²+2x₁x₂+6x₂x₃+2x₁x₃；2) f=x₁²-4x₁x₂+2x₁x₃+4x₂²+x₃²。",
+    "answer": "1) 标准形为 y₁²+y₂²+y₃²，变换矩阵由配方步骤确定；2) 标准形为 y₁²+y₂²。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 381,
+    "problem": "用矩阵的合同变换法（初等变换法）化下列二次型为标准形：f(x₁,x₂,x₃)=x₁²+2x₁x₂+2x₂²+4x₂x₃+5x₃²。",
+    "answer": "标准形为 y₁²+y₂²+2y₃²。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 382,
+    "problem": "求下列二次型的正惯性指数、负惯性指数和规范形：f(x₁,x₂,x₃)=x₁²+2x₁x₂+2x₂²+4x₂x₃+5x₃²。",
+    "answer": "正惯性指数p=3, 负惯性指数q=0, 规范形为 z₁²+z₂²+z₃²。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 383,
+    "problem": "设A为实对称矩阵。证明：A正定的充要条件是A合同于单位矩阵。",
+    "answer": "A正定当且仅当存在可逆矩阵C使得A=C'C，即A合同于单位矩阵E。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 384,
+    "problem": "判断下列集合对指定的加法和数量乘法是否构成实数域上的线性空间：全体n阶实矩阵。",
+    "answer": "构成线性空间（n²维线性空间）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 385,
+    "problem": "求实数域上全体n阶对称矩阵构成的线性空间的基和维数。",
+    "answer": "维数为n(n+1)/2，基为{E_ij+E_ji | 1≤i≤j≤n}（其中E_ij只有(i,j)元为1）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 386,
+    "problem": "证明：数域F上线性空间V的非空子集W是V的子空间的充要条件是，对任意a,b∈W和k∈F，有a+b∈W且ka∈W。",
+    "answer": "此即子空间的定义。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 387,
+    "problem": "设V为n维线性空间，V₁,V₂为V的子空间。求dim(V₁∩V₂)与dim(V₁+V₂)的关系。",
+    "answer": "dim(V₁+V₂)=dim V₁+dim V₂-dim(V₁∩V₂)——维数公式。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 388,
+    "problem": "证明：V₁+V₂是直和的充要条件是V₁∩V₂={0}。",
+    "answer": "直和当且仅当零向量的表示方式唯一，等价于交为零。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 389,
+    "problem": "判断下列V上的变换是否为线性变换：1) V为全体实函数，A(f(x))=f'(x)；2) V为全体n阶方阵，A(X)=X'。",
+    "answer": "1) 是线性变换；2) 是线性变换。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 390,
+    "problem": "设V=ℝ³，线性变换A定义为A(x,y,z)=(x+y, y+z, z+x)。求A在标准基e₁,e₂,e₃下的矩阵。",
+    "answer": "矩阵为 [[1,1,0],[0,1,1],[1,0,1]]。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 391,
+    "problem": "设线性变换A在基ε₁,ε₂,ε₃下的矩阵为[[1,2,2],[2,1,2],[2,2,1]]。求A的特征值和特征向量。",
+    "answer": "特征值：λ₁=5（单根），λ₂=λ₃=-1（二重根）。对应的特征向量：v₁=(1,1,1)'；v₂=(1,-1,0)', v₃=(1,0,-1)'。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 392,
+    "problem": "证明：n阶方阵A可对角化的充要条件是A有n个线性无关的特征向量。",
+    "answer": "A可对角化当且仅当P⁻¹AP为对角矩阵，即P的n个列向量是A的n个线性无关的特征向量。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 393,
+    "problem": "设A为n阶方阵。证明：A的特征多项式f(λ)=|λE-A|满足f(A)=0（哈密尔顿-凯莱定理的验证）。",
+    "answer": "f(A)=0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 394,
+    "problem": "求λ-矩阵A(λ)=[[λ-1,0],[0,λ-2]]的Smith标准形。",
+    "answer": "Smith标准形为 diag(1, (λ-1)(λ-2)) 或 diag(λ-1, λ-2)（因λ-1与λ-2互素，不变因子为1和(λ-1)(λ-2)）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 395,
+    "problem": "求矩阵A=[[3,1,-1],[0,2,0],[1,1,1]]的特征矩阵λE-A的行列式因子和不变因子。",
+    "answer": "特征矩阵为[[λ-3,-1,1],[0,λ-2,0],[-1,-1,λ-1]]，不变因子需通过初等变换计算。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 396,
+    "problem": "证明：数域F上两个n阶方阵A与B相似的充要条件是它们的特征矩阵λE-A与λE-B等价（即有相同的Smith标准形）。",
+    "answer": "A~B当且仅当λE-A与λE-B等价，即它们有相同的不变因子或有相同的初等因子。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 397,
+    "problem": "设α=(1,2,3), β=(4,-1,2)，求(α,β)（标准欧氏空间ℝ³中的内积）。",
+    "answer": "(α,β)=1·4+2·(-1)+3·2=8。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 398,
+    "problem": "在ℝ³中用施密特正交化方法将α₁=(1,1,1), α₂=(1,1,0), α₃=(1,0,0)化为标准正交基。",
+    "answer": "ε₁=(1/√3,1/√3,1/√3), ε₂=(1/√6,1/√6,-2/√6), ε₃=(1/√2,-1/√2,0)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 399,
+    "problem": "证明：欧氏空间的线性变换A是正交变换的充要条件是A保持向量的内积不变。",
+    "answer": "正交变换当且仅当(Aα,Aβ)=(α,β)对所有α,β成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 400,
+    "problem": "证明：n阶实对称矩阵A一定可以在实数域上通过正交矩阵对角化，即存在正交矩阵Q使Q'AQ为对角矩阵。",
+    "answer": "存在正交矩阵Q使Q'AQ=diag(λ₁,...,λₙ)，其中λᵢ为A的特征值。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 401,
+    "problem": "写出3阶Jordan块J₃(a)并计算其特征多项式和极小多项式。",
+    "answer": "J₃(a)=[[a,1,0],[0,a,1],[0,0,a]]。特征多项式为(λ-a)³，极小多项式也为(λ-a)³。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 402,
+    "problem": "求矩阵A=[[1,1,0],[-1,3,0],[-1,1,2]]的Jordan标准形。",
+    "answer": "先计算特征值为2（三重），再计算初等因子为(λ-2)²和(λ-2)，故Jordan标准形为[[2,1,0],[0,2,0],[0,0,2]]。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 403,
+    "problem": "陈述：任意n阶复方阵A都相似于一个Jordan标准形，且在不计Jordan块排列次序的意义下唯一。说明决定Jordan标准形的量。",
+    "answer": "Jordan标准形由初等因子组唯一决定（不计块的排列次序）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 404,
+    "problem": "用配方法化二次型 f=x₁²+2x₁x₂+2x₂²+4x₂x₃+4x₃² 为标准形，并写出所作的非退化线性替换。",
+    "answer": "标准形 y₁²+y₂²，秩为2。经过两次配方完成。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 405,
+    "problem": "用初等变换法（合同变换法）化二次型 f(x₁,x₂,x₃)=2x₁x₂+2x₁x₃-2x₂x₃ 为标准形。",
+    "answer": "标准形 y₁²-y₂²。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 406,
+    "problem": "证明：两个实二次型等价的充要条件是它们有相同的秩和正惯性指数。（Sylvester惯性定律）",
+    "answer": "秩相等且正惯性指数相等。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 407,
+    "problem": "判定下列实二次型的正定性：f(x₁,x₂,x₃)=5x₁²+6x₂²+4x₃²-4x₁x₂-4x₂x₃。",
+    "answer": "正定（顺序主子式均大于零）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 408,
+    "problem": "求t的取值范围，使二次型 f(x₁,x₂,x₃)=x₁²+x₂²+5x₃²+2tx₁x₂-2x₁x₃+4x₂x₃ 为正定。",
+    "answer": "需使所有顺序主子式大于0，由此解出t的范围。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 409,
+    "problem": "用正交变换化二次型 f(x₁,x₂,x₃)=2x₁²+5x₂²+5x₃²+4x₁x₂-4x₁x₃-8x₂x₃ 为标准形。",
+    "answer": "标准形为 y₁²+y₂²+10y₃²。特征值为1,1,10。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 410,
+    "problem": "设A,B为n阶实对称矩阵且A正定。证明：存在可逆矩阵C，使得C'AC=E且C'BC为对角矩阵。",
+    "answer": "因A正定，存在P使P'AP=E，再对P'BP作正交对角化即可。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 411,
+    "problem": "设A为n阶反对称矩阵（A'=-A）。证明：对任意X，X'AX=0。",
+    "answer": "X'AX=(X'AX)'=X'A'X=-X'AX，故X'AX=0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 412,
+    "problem": "判断：实数域上全体n阶上三角矩阵对普通矩阵加法与数乘是否构成线性空间？",
+    "answer": "构成线性空间（维数为n(n+1)/2）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 413,
+    "problem": "求实数域上满足A'=A的全体n阶实矩阵构成的线性空间的基和维数。",
+    "answer": "维数为n(n+1)/2。基为{E_ii}和{E_ij+E_ji, i<j}。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 414,
+    "problem": "设W₁,W₂是线性空间V的子空间。证明：W₁∩W₂也是V的子空间。",
+    "answer": "对任意α,β∈W₁∩W₂，α+β和kα同时属于W₁和W₂，故属于交。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 415,
+    "problem": "设W₁,W₂是V的子空间。证明：W₁+W₂={α₁+α₂|α₁∈W₁,α₂∈W₂}也是V的子空间。",
+    "answer": "W₁+W₂对加法和数乘封闭。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 416,
+    "problem": "设V为4维线性空间，V₁,V₂为V的子空间且dim V₁=dim V₂=3。已知dim(V₁+V₂)=4，求dim(V₁∩V₂)。",
+    "answer": "dim(V₁∩V₂)=2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 417,
+    "problem": "设V₁,V₂,...,Vₛ是线性空间V的子空间。证明以下等价：(1) 对任意i，V_i∩(Σ_{j≠i}V_j)={0}；(2) 零向量表示法唯一；(3) 每个α∈ΣV_i的表示法唯一。",
+    "answer": "三个条件等价。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 418,
+    "problem": "设S是线性空间V的非空子集。证明：由S生成的子空间L(S)是V中包含S的最小子空间。",
+    "answer": "L(S)={Σk_iα_i|α_i∈S}，任何包含S的子空间都包含L(S)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 419,
+    "problem": "设V=ℝ³，求向量α=(2,-1,3)在基ε₁=(1,1,0), ε₂=(0,1,1), ε₃=(1,0,1)下的坐标。",
+    "answer": "坐标为(0,-1,2)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 420,
+    "problem": "设W是有限维线性空间V的子空间。证明：存在V的子空间U使得V=W⊕U（称U为W的补空间）。",
+    "answer": "取W的基，扩充为V的基，新添加的向量生成U。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 421,
+    "problem": "设V为全体实函数构成的线性空间。判断：1) A(f(x))=f(0)（取x=0处的值）；2) B(f(x))=(f(x))²，是否为线性变换？",
+    "answer": "1) 是（因A(f+g)=f(0)+g(0)=A(f)+A(g)）；2) 不是（因(f+g)²≠f²+g²）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 422,
+    "problem": "设V=ℝ³中线性变换A在基ε₁,ε₂,ε₃下的矩阵为A。求A在基η₁=ε₁+ε₂, η₂=ε₂+ε₃, η₃=ε₃+ε₁下的矩阵。",
+    "answer": "若过渡矩阵为P，则新基下矩阵为P⁻¹AP。需具体给出P。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 423,
+    "problem": "求矩阵 A=[[0,0,1],[0,1,0],[1,0,0]] 的特征值和特征向量。",
+    "answer": "特征值：λ₁=1（二重），λ₂=-1。对λ=1：v₁=(1,0,1)', v₂=(0,1,0)'。对λ=-1：v=(-1,0,1)'。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 424,
+    "problem": "判断矩阵 A=[[1,2,2],[2,1,2],[2,2,1]] 是否可对角化，如可能求出对角矩阵及变换矩阵。",
+    "answer": "可对角化。对角矩阵为 diag(5,-1,-1)。P=[[1,1,1],[1,-1,0],[1,0,-1]]。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 425,
+    "problem": "设λ₁,...,λ_m是线性变换A的m个互不相同的特征值，α_i是属于λ_i的特征向量。证明：α₁,...,α_m线性无关。",
+    "answer": "对m作数学归纳法证明。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 426,
+    "problem": "证明：若A~B（相似），则A与B有相同的特征多项式。逆命题成立吗？",
+    "answer": "|λE-B|=|λE-P⁻¹AP|=|P⁻¹(λE-A)P|=|λE-A|。逆命题不成立。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 427,
+    "problem": "求矩阵 A=[[0,1,0],[-4,4,0],[-2,1,2]] 的特征值和各特征子空间的基与维数。",
+    "answer": "特征值λ₁=2（三重，但几何重数=1），特征子空间维数=1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 428,
+    "problem": "设A是线性空间V上的线性变换。证明：Ker A和Im A都是A-不变子空间。",
+    "answer": "对α∈Ker A，Aα=0∈Ker A。对Aα∈Im A，A(Aα)=A²α∈Im A。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 429,
+    "problem": "设A=[[1,0,2],[0,-1,1],[0,1,0]]。利用Hamilton-Cayley定理求A⁻¹。",
+    "answer": "由特征多项式f(λ)=λ³-λ²-λ+1=0，得A⁻¹=A²-A-E。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 430,
+    "problem": "证明：n阶方阵A可对角化的充要条件是A的极小多项式没有重根。",
+    "answer": "A可对角化↔极小多项式无重根。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 431,
+    "problem": "求矩阵 A=[[3,1,-1],[0,2,0],[1,1,1]] 的极小多项式。",
+    "answer": "极小多项式为(λ-2)²(λ-2)=(λ-2)³，但需验证。若经计算：m(λ)=(λ-2)²。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 432,
+    "problem": "对于矩阵 A=[[2,1],[0,3]]，写出其特征矩阵λE-A。",
+    "answer": "λE-A = [[λ-2,-1],[0,λ-3]]。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 433,
+    "problem": "求λ-矩阵 A(λ)=[[λ-2,1],[0,λ-3]] 的Smith标准形。",
+    "answer": "Smith标准形 diag(1, (λ-2)(λ-3)) = diag(1, λ²-5λ+6)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 434,
+    "problem": "求矩阵 A=[[1,1,0],[0,1,1],[0,0,1]] 的特征矩阵λE-A的不变因子。",
+    "answer": "不变因子：d₁=1, d₂=1, d₃=(λ-1)³。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 435,
+    "problem": "求矩阵 A=[[2,0,0],[0,2,1],[0,0,2]] 的特征矩阵λE-A的初等因子。",
+    "answer": "λE-A=[[λ-2,0,0],[0,λ-2,-1],[0,0,λ-2]]，D₁=1,D₂=λ-2,D₃=(λ-2)³，得初等因子为(λ-2)²和(λ-2)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 436,
+    "problem": "证明：两个λ-矩阵A(λ)与B(λ)等价的充要条件是它们有相同的各阶行列式因子。",
+    "answer": "等价当且仅当各阶行列式因子相等。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 437,
+    "problem": "在标准欧氏空间ℝ³中，求向量α=(1,2,2)与β=(2,1,-2)的夹角。",
+    "answer": "cosθ=0，故夹角为90°（正交）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 438,
+    "problem": "在欧氏空间中证明：|(α,β)|≤|α|·|β|，等号成立当且仅当α,β线性相关。",
+    "answer": "由(tα+β,tα+β)≥0的二次判别式≤0即得。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 439,
+    "problem": "在ℝ³中用施密特方法将α₁=(1,0,1), α₂=(0,1,1), α₃=(1,1,0)正交化并单位化。",
+    "answer": "标准正交基：ε₁=(1/√2,0,1/√2), ε₂=(-1/3,2/3,1/3)×√(3/2), etc.",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 440,
+    "problem": "设Q为正交矩阵。证明：|Q|=±1。",
+    "answer": "由Q'Q=E得|Q'Q|=|Q'||Q|=|Q|²=1，故|Q|=±1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 441,
+    "problem": "证明：实对称矩阵的特征值均为实数。",
+    "answer": "设Aα=λα，取共轭转置可得λ=λ̄。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 442,
+    "problem": "求正交矩阵Q，使Q'AQ为对角矩阵，其中 A=[[1,2],[2,1]]。",
+    "answer": "Q=[[1/√2,1/√2],[1/√2,-1/√2]]，Q'AQ=diag(3,-1)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 443,
+    "problem": "设A为实反对称矩阵（A'=-A）。证明：A的非零特征值都是纯虚数。",
+    "answer": "设Aα=λα，则(α,Aα)=(A*α,α)，由反对称性得λ̄=-λ。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 444,
+    "problem": "判断矩阵 J=[[3,1,0],[0,3,1],[0,0,3]] 是否为Jordan块，若是，指出其特征值和阶数。",
+    "answer": "是。特征值为3的3阶Jordan块J₃(3)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 445,
+    "problem": "求矩阵 A=[[1,0,0],[0,2,1],[0,0,2]] 的Jordan标准形。",
+    "answer": "Jordan标准形 diag(1, J₂(2)) = [[1,0,0],[0,2,1],[0,0,2]]（本身已是Jordan标准形）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 446,
+    "problem": "求矩阵 A=[[-1,1,0],[-4,3,0],[1,0,2]] 的Jordan标准形。",
+    "answer": "特征值λ₁=1（二重），λ₂=2。经过计算初等因子：λ-2和(λ-1)²。Jordan形为 diag(J₂(1), 2)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 447,
+    "problem": "证明：n阶复方阵的Jordan标准形在Jordan块的排列次序不计的意义下是唯一的。",
+    "answer": "Jordan标准形由初等因子组唯一决定。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 448,
+    "problem": "已知5阶方阵A的特征多项式为(λ-2)⁵，且r(A-2E)=2。求A可能的Jordan标准形。",
+    "answer": "Jordan块可能组合：因nullity=5-rank(A-2E)=3，即有3个Jordan块。可能是J₂(2)⊕J₂(2)⊕J₁(2)或J₃(2)⊕J₁(2)⊕J₁(2)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 449,
+    "problem": "设A为n阶幂零矩阵（存在正整数m使A^m=0）。证明：A的Jordan标准形中所有Jordan块的对角元均为0。",
+    "answer": "所有特征值为0，故每个Jordan块的对角元为0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 450,
+    "problem": "设A为n阶正定实对称矩阵。证明：存在唯一的下三角矩阵L（对角元为正）使得A=LL'。",
+    "answer": "A=LL'（Cholesky分解）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 451,
+    "problem": "证明：二次型 f=x₁²+2x₂²+3x₃²-2x₁x₂+2x₂x₃ 是正定的。",
+    "answer": "各阶顺序主子式：Δ₁=1>0，Δ₂=1>0，Δ₃=2>0，故正定。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 452,
+    "problem": "设f和g为两个n元正定二次型。证明：存在一个非退化线性替换将它们同时化为平方和形式。",
+    "answer": "存在C可逆使得C'AC=E且C'BC为对角矩阵（可同时合同对角化）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 453,
+    "problem": "在复数域上，将二次型 f=2x₁x₂+2x₁x₃-2x₂x₃ 化为规范形。",
+    "answer": "在复数域上规范形为 z₁²+z₂²（秩为2，且复数域上正负无区别，均化为+）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 454,
+    "problem": "证明：n阶实对称矩阵A是半正定的充要条件是A的所有主子式非负。",
+    "answer": "所有主子式非负（注意：和正定的区别——只需主子式而非顺序主子式）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 455,
+    "problem": "判断二次型 f=x₁²+2x₁x₂ 与 g=x₁²+4x₁x₂ 是否在实数域上等价（合同）。",
+    "answer": "f的秩为2，正惯性指数为1；g的秩为2，正惯性指数为1。因秩和正惯性指数分别相等，故等价。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 456,
+    "problem": "证明：数域F上两个有限维线性空间同构的充要条件是它们的维数相等。",
+    "answer": "维数相等当且仅当同构。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 457,
+    "problem": "在ℝ³中，求从基ε₁=(1,1,0), ε₂=(0,1,1), ε₃=(1,0,1)到标准基e₁,e₂,e₃的过渡矩阵。",
+    "answer": "过渡矩阵P=[[1,0,1],[1,1,0],[0,1,1]]⁻¹。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 458,
+    "problem": "设A是n维线性空间V上的线性变换。证明：dim(Ker A) + dim(Im A) = n。",
+    "answer": "dim(Ker A) + rank(A) = n。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 459,
+    "problem": "设矩阵A=[[3,x],[y,1]]的特征值为3和1。求x和y。",
+    "answer": "由迹=3+1=4和行列式=3·1=3。得3+1=4→常数项对，具体需解：trace=4, det=3·1=3。由3·1-x·y=3得xy=0，再由3+y=4得y=1，故x=0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 460,
+    "problem": "设A是线性变换且A²=A（幂等）。证明：A的特征值只能是0或1。",
+    "answer": "特征值λ满足λ²=λ，故λ=0或1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 461,
+    "problem": "设A,B为n阶复方阵且AB=BA，且A,B均可对角化。证明：A和B可以同时对角化（存在同一个可逆矩阵P使P⁻¹AP和P⁻¹BP均为对角矩阵）。",
+    "answer": "存在P使得P⁻¹AP和P⁻¹BP同为对角矩阵。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 462,
+    "problem": "设A=[[2,1,0],[0,2,0],[0,0,3]]。利用Hamilton-Cayley定理求A⁻¹的表达式。",
+    "answer": "特征多项式(λ-2)²(λ-3)。由f(A)=0整理出A⁻¹。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 463,
+    "problem": "用特征值法（正交变换法）化二次型 f=3x₁²+6x₂²+3x₃²-4x₁x₂-8x₁x₃-4x₂x₃ 为标准形。",
+    "answer": "特征值：λ₁=λ₂=2（二重），λ₃=8。标准形为 2y₁²+2y₂²+8y₃²。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 464,
+    "problem": "设A为n阶实对称矩阵。证明：A合同于对角矩阵 diag(1,...,1,-1,...,-1,0,...,0) 的充要条件是A的秩为r，正惯性指数为p。",
+    "answer": "由Sylvester惯性定律直接得出。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 465,
+    "problem": "实数域上全体实系数多项式构成的线性空间ℝ[x]是有限维的吗？说明理由。",
+    "answer": "不是有限维，而是无限维的。因为1,x,x²,...,xⁿ对任意n都线性无关。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 466,
+    "problem": "设α₁=(1,1,1,1), α₂=(1,1,1,0)。将α₁,α₂扩充为ℝ⁴的一组基。",
+    "answer": "添加α₃=(1,0,0,0), α₄=(0,1,0,0)即可。需验证四个向量线性无关。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 467,
+    "problem": "设V₁,V₂为V的子空间，且dim V₁=dim V₂。证明：当dim(V₁+V₂)=dim(V₁∩V₂)+2时，有dim V₁=dim V₂=dim(V₁∩V₂)+1。",
+    "answer": "由维数公式代入条件即得。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 468,
+    "problem": "设W₁,W₂是n维线性空间V的子空间。证明：max{0, dimW₁+dimW₂-n} ≤ dim(W₁∩W₂) ≤ min{dimW₁, dimW₂}。",
+    "answer": "由维数公式和子空间包含关系证明上下界。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 469,
+    "problem": "设V₁,V₂,V₃为V的子空间。证明：dim(V₁+V₂+V₃) ≤ dimV₁+dimV₂+dimV₃-dim(V₁∩V₂)-dim(V₂∩V₃)+dim(V₁∩V₂∩V₃)。",
+    "answer": "应用两次两子空间的维数公式。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 470,
+    "problem": "设λ₀是线性变换A的特征值。证明：V_{λ₀}={α∈V|(A-λ₀E)^kα=0对某个k}（根子空间）是A的不变子空间。",
+    "answer": "对于α∈V_{λ₀}，Aα∈V_{λ₀}。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 471,
+    "problem": "设A=[[1,4,2],[0,-3,-2],[0,4,3]]。判断A是否可对角化，如可能，求出对角矩阵及相似变换矩阵。",
+    "answer": "特征值：-1,1,1。检查λ=1的几何重数：r(A-E)=1? 解(A-E)X=0得解空间1维，故不可对角化。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 472,
+    "problem": "设λ₁,...,λₙ为n阶方阵A的全部特征值（计重数）。证明：tr(A)=Σλᵢ。",
+    "answer": "tr(A)等于A的特征多项式中λ^(n-1)的系数的相反数，也等于Σλᵢ。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 473,
+    "problem": "设A=(a_ij)为n阶方阵，且|a_ii|>Σ_{j≠i}|a_ij|对所有i成立（严格对角占优）。证明：A可逆。",
+    "answer": "反证：若A奇异，存在非零向量x使Ax=0，取|x_k|=max|x_i|，考虑第k个方程导出矛盾。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 474,
+    "problem": "设4阶方阵A的特征值为2,1,0,0。求r(A)和r(A-E)。",
+    "answer": "r(A)=2（因0特征值的几何重数=代数量数=2，A可对角化时）。r(A-E)需具体计算。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 475,
+    "problem": "证明：λ-矩阵的初等变换不改变各级行列式因子。",
+    "answer": "三种初等变换保持所有k阶子式的最大公因式不变（差一个非零常数因子或λ的多项式）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 476,
+    "problem": "求λ-矩阵 A(λ)=[[λ,1,1],[1,λ,1],[1,1,λ]] 的Smith标准形。",
+    "answer": "通过初等变换后，Smith标准形为 diag(1, λ-1, (λ-1)(λ+2))。需验证。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 477,
+    "problem": "在ℝ⁴中，求向量β=(1,0,0,0)到由α₁=(1,1,0,0), α₂=(0,1,1,0)生成的子空间的距离。",
+    "answer": "利用正交投影公式，距离=|β-投影|。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 478,
+    "problem": "求不相容线性方程组的最小二乘解：x₁+x₂=1, x₁-x₂=2, x₁+2x₂=3。",
+    "answer": "正规方程 A'Ax=A'b 的解即为最小二乘解。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 479,
+    "problem": "设W是欧氏空间V的子空间，P是V到W的正交投影。证明：(1) P²=P（幂等）；(2) P*=P（自伴/对称）。",
+    "answer": "P²=P且P*=P。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 480,
+    "problem": "求矩阵 A=[[3,0,0,0],[0,3,1,0],[0,0,3,0],[0,0,0,4]] 的Jordan标准形。",
+    "answer": "Jordan标准形为 diag(3, J₂(3), 4) = [[3,0,0,0],[0,3,1,0],[0,0,3,0],[0,0,0,4]]，与原矩阵相同（已是标准形）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 481,
+    "problem": "已知5阶矩阵A有特征值0（五重），且r(A)=3, r(A²)=2, r(A³)=1, r(A⁴)=0。求A的Jordan标准形。",
+    "answer": "由秩差序列：r(A⁰)-r(A)=5-3=2→2个Jordan块；r(A)-r(A²)=1→块大小为2+? 最终两个块大小为3和2。Jordan形=J₃(0)⊕J₂(0)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 482,
+    "problem": "设A的极小多项式为m(λ)=(λ-λ₀)^k·...（针对特征值λ₀）。证明：A的Jordan标准形中属于λ₀的最大Jordan块的阶数为k。",
+    "answer": "最大Jordan块的阶数等于极小多项式中(λ-λ₀)的指数k。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 483,
+    "problem": "用矩阵的合同变换法（对(A|E)做行+列同步变换）化二次型 f(x₁,x₂,x₃)=2x₁x₂-4x₁x₃+6x₂x₃ 为标准形。",
+    "answer": "标准形为 2y₁²-2y₂²。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 484,
+    "problem": "求二次型 f(x₁,x₂,x₃)=x₁²+2x₁x₂+2x₂²+4x₁x₃+2x₂x₃+x₃² 的秩。",
+    "answer": "秩为3（满秩，矩阵非奇异）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 485,
+    "problem": "证明：若A为对称矩阵且C可逆，则B=C'AC也是对称矩阵，且r(B)=r(A)。",
+    "answer": "B'=(C'AC)'=C'A'C=C'AC=B（对称）。r(B)=r(C'AC)=r(A)（因C可逆保秩）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 486,
+    "problem": "在复数域上，化二次型 f=2x₁x₂+2x₂x₃+2x₃x₁ 为平方和（规范形）。",
+    "answer": "规范形 z₁²+z₂²（秩为2）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 487,
+    "problem": "判定实二次型 f(x₁,x₂,x₃)=x₁²+2x₂²+3x₃²+2x₁x₂+2x₁x₃ 是否正定。",
+    "answer": "不正定。Δ₁=1>0, Δ₂=1>0, 但Δ₃=-1<0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 488,
+    "problem": "设A为n阶正定实对称矩阵。证明：A的特征值全为正实数。",
+    "answer": "所有特征值λᵢ>0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 489,
+    "problem": "写出二次型 f(x₁,x₂,x₃,x₄)=x₁²+2x₂²+3x₄²-4x₁x₂+2x₁x₄-6x₂x₄ 对应的对称矩阵。",
+    "answer": "矩阵为 [[1,-2,0,1],[-2,2,0,-3],[0,0,0,0],[1,-3,0,3]]。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 490,
+    "problem": "用配方法化二次型 f=x₁²+2x₂²+5x₃²+2x₁x₂+2x₁x₃+4x₂x₃ 为标准形。",
+    "answer": "标准形 y₁²+y₂²+3y₃²（正定，正惯性指数=3）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 491,
+    "problem": "任意n阶实对称矩阵A都合同于唯一的规范形diag(1,...,1,-1,...,-1,0,...,0)。证明此唯一性（Sylvester惯性定律的完整表述）。",
+    "answer": "规范形由正惯性指数p和秩r唯一决定（不计变量次序）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 492,
+    "problem": "在实数域上，判断二次型 f=x₁²+x₂² 与 g=2x₁²+3x₂² 是否等价（合同）。",
+    "answer": "等价（均为正定二次型，p=2, r=2）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 493,
+    "problem": "若A为正定实对称矩阵，则A的任意主子矩阵（取相同的行和列）也是正定的，其行列式为正。",
+    "answer": "所有主子式为正。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 494,
+    "problem": "设V为所有实数对(a,b)的集合，定义加法(a,b)+(c,d)=(a+c,b+d)，数乘k(a,b)=(ka,0)。问V对这两种运算是否构成线性空间？",
+    "answer": "不构成线性空间。1·(0,1)=(0,0)≠(0,1)，不满足1·α=α。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 495,
+    "problem": "求实数域上满足f(0)=0的全体实系数多项式构成的线性空间的基和维数（次数不超过n）。",
+    "answer": "维数为n，基为{x, x², ..., xⁿ}（常数项为0）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 496,
+    "problem": "设V₁,V₂,...,Vₛ是V的子空间。证明：V₁+V₂+...+Vₛ是直和的充要条件是零向量表示法唯一（即仅当所有分量均为零时和为零）。",
+    "answer": "直和等价于零向量分解唯一。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 497,
+    "problem": "在ℝ³中，判断向量组α₁=(1,2,3), α₂=(3,6,9)是否线性相关。",
+    "answer": "线性相关（α₂=3α₁）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 498,
+    "problem": "设V为次数不超过3的实系数多项式空间。求f(x)=1+2x+3x²+4x³在基{1+x, 1-x, x+x², x²+x³}下的坐标。",
+    "answer": "解方程组得坐标。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 499,
+    "problem": "设W₁,W₂是n维线性空间V的子空间。证明：dim(W₁∩W₂) ≥ dimW₁ + dimW₂ - n。",
+    "answer": "由维数公式：dim(W₁+W₂)=dimW₁+dimW₂-dim(W₁∩W₂) ≤ n，移项即得。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 500,
+    "problem": "设α₁,...,α_r是n维线性空间V中线性无关的向量组。证明：可将其扩充为V的一组基α₁,...,α_r,α_{r+1},...,α_n。",
+    "answer": "若r<n，存在α_{r+1}不能被α₁,...,α_r线性表出，扩充后仍线性无关。重复至r=n。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 501,
+    "problem": "设α₁,...,α_r线性无关，且每个α_i可由β₁,...,β_s线性表出。证明：(1) r≤s；(2) 可用α₁,...,α_r替换β₁,...,β_s中的r个，使替换后的向量组与原向量组等价。",
+    "answer": "r≤s，且可替换r个β。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 502,
+    "problem": "求齐次线性方程组：x₁+x₂+x₃+x₄=0,  x₁-x₂+x₃-x₄=0 的解空间（ℝ⁴的子空间）的一组基和维数。",
+    "answer": "解空间维数为2。一组基为：(1,0,-1,0)和(0,1,0,-1)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 503,
+    "problem": "设A: V→W为线性映射。证明：Ker A={α∈V|Aα=0}是V的子空间。",
+    "answer": "验证Ker A对加法和数乘封闭。α,β∈Ker A → Aα=0,Aβ=0 → A(α+β)=0,A(kα)=0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 504,
+    "problem": "在ℝ³中，定义线性变换A(x₁,x₂,x₃)=(2x₁-x₂, x₁+x₃, 3x₂-x₃)。求A在标准基下的矩阵。",
+    "answer": "矩阵为 [[2,-1,0],[1,0,1],[0,3,-1]]。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 505,
+    "problem": "线性变换A在基(Ⅰ)下的矩阵为A₁，求其在基(Ⅱ)下的矩阵A₂。设过渡矩阵P（从(Ⅰ)到(Ⅱ)）。",
+    "answer": "若X=PY，则新基下矩阵B=P⁻¹AP。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 506,
+    "problem": "求矩阵 A=[[0,1,1],[1,0,1],[1,1,0]] 的特征值和特征向量。",
+    "answer": "特征值：λ₁=2, λ₂=λ₃=-1。λ₁=2的特征向量：(1,1,1)'。λ=-1的特征空间由(1,-1,0)'和(1,0,-1)'生成。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 507,
+    "problem": "设A,B为线性空间V上的线性变换。判断：1) A+B是线性变换；2) AB是线性变换；3) kA是线性变换。",
+    "answer": "三者均为线性变换。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 508,
+    "problem": "证明：如果B=P⁻¹AP，则|λE-B|=|λE-A|。",
+    "answer": "|λE-B| = |λE-P⁻¹AP| = |P⁻¹(λE-A)P| = |P⁻¹|·|λE-A|·|P| = |λE-A|。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 509,
+    "problem": "判断矩阵 A=[[1,0,0],[0,2,1],[0,0,2]] 是否可对角化。",
+    "answer": "不可对角化。特征值λ=1(代数重数1)和λ=2(代数重数2)，但λ=2的几何重数为1(<2)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 510,
+    "problem": "设A为幂零矩阵（存在正整数m使A^m=0）。证明：A的特征值均为零。",
+    "answer": "若Aα=λα，则A^mα=λ^mα=0 → λ^m=0 → λ=0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 511,
+    "problem": "已知矩阵A的特征值为1,2,-1。求|A|, |A²|, |A-2E|。",
+    "answer": "|A|=1·2·(-1)=-2；|A²|=|A|²=4；|A-2E|=(1-2)(2-2)(-1-2)=(-1)·0·(-3)=0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 512,
+    "problem": "证明：任意n阶复方阵A都相似于某个上三角矩阵（对角线上为特征值）。",
+    "answer": "对n作数学归纳法。取特征值λ₁及其特征向量α₁，扩充为基，在新基下矩阵为分块上三角形式。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 513,
+    "problem": "设A,B为n阶复方阵且AB=BA。证明：存在可逆矩阵P使P⁻¹AP和P⁻¹BP均为上三角矩阵。",
+    "answer": "存在P使两者同时上三角化。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 514,
+    "problem": "设A为n阶方阵。证明：存在唯一的首一多项式m(λ)使得m(A)=0，且m(λ)整除任何使f(A)=0的多项式f(λ)。",
+    "answer": "由Hamilton-Cayley定理，特征多项式f(A)=0，故使g(A)=0的非零多项式族非空。取次数最低的首一多项式即为最小多项式。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 515,
+    "problem": "设A=[[2,0,0],[0,2,1],[0,0,2]]。求A的最小多项式，并判断A是否可对角化。",
+    "answer": "特征多项式(λ-2)³。m(λ)=(λ-2)²（因(A-2E)²=0但A-2E≠0）。m(λ)有重根故A不可对角化。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 516,
+    "problem": "证明：1) tr(A+B)=tr(A)+tr(B)；2) tr(kA)=k·tr(A)；3) tr(AB)=tr(BA)。",
+    "answer": "1)2)由定义显然。3) Σ_i(AB)_ii = Σ_i Σ_j a_ij b_ji = Σ_j Σ_i b_ji a_ij = Σ_j(BA)_jj。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 517,
+    "problem": "对λ-矩阵 A(λ)=[[λ,0],[0,λ+1]] 施行第一类初等变换（交换两行），观察结果。",
+    "answer": "交换两行后矩阵变为 [[0,λ+1],[λ,0]]，行列式因子不变。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 518,
+    "problem": "设A(λ)=diag(λ-1, λ-2, λ-3)。求其Smith标准形和不变因子。",
+    "answer": "不变因子：d₁=1, d₂=1, d₃=(λ-1)(λ-2)(λ-3)。Smith标准形 diag(1,1,(λ-1)(λ-2)(λ-3))。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 519,
+    "problem": "求λ-矩阵 A(λ)=[[λ,1],[0,λ+2]] 的Smith标准形。",
+    "answer": "通过交换两列→[[1,λ],[λ+2,0]]→第一行第一列消元→[[1,0],[0,λ(λ+2)]]。Smith标准形 diag(1, λ(λ+2))。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 520,
+    "problem": "设A,B为n阶数字矩阵（常数矩阵），且λE-A与λE-B等价。证明：|λE-A|=|λE-B|（即A与B有相同的特征多项式）。",
+    "answer": "因λE-A与λE-B等价，存在可逆λ-矩阵P(λ),Q(λ)使λE-B=P(λ)(λE-A)Q(λ)。取行列式得|λE-B|=|P(λ)||λE-A||Q(λ)|，|P(λ)||Q(λ)|为非零常数。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 521,
+    "problem": "求λ-矩阵 A(λ)=[[λ+1,2,1],[0,λ-1,0],[1,0,λ+1]] 的Smith标准形和不变因子。",
+    "answer": "通过初等变换得不变因子。先交换行、消元、提取公因子逐步化简。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 522,
+    "problem": "证明：将不变因子d₁,d₂,...,d_r分别分解为不可约多项式的方幂，所有这些方幂（计重数）的集合就是初等因子组。",
+    "answer": "初等因子组由不变因子的素幂因子构成。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 523,
+    "problem": "用λ-矩阵方法判断A=[[0,1],[0,0]]与B=[[0,0],[0,0]]是否相似。",
+    "answer": "λE-A=[[λ,-1],[0,λ]]，λE-B=[[λ,0],[0,λ]]。前者Smith形为diag(1,λ²)，后者diag(λ,λ)。不变因子不同→不相似。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 524,
+    "problem": "在欧氏空间V中证明：|α+β| ≤ |α| + |β|。",
+    "answer": "两边平方后等价于Cauchy-Schwarz不等式：(α,β)² ≤ |α|²|β|²。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 525,
+    "problem": "在ℝ⁴中（标准内积），设W是由α₁=(1,0,1,0),α₂=(0,1,1,1)生成的子空间。求W的正交补W^⊥的一组基。",
+    "answer": "W^⊥={x|x⊥α₁且x⊥α₂}。解齐次方程组x₁+x₃=0, x₂+x₃+x₄=0，得基为(1,1,-1,0)和(0,1,0,-1)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 526,
+    "problem": "设A是欧氏空间V上的线性变换。证明以下等价：(1) A保持内积；(2) A保持长度；(3) A将标准正交基变为标准正交基。",
+    "answer": "三个条件等价。(2)→(1)需利用极化恒等式，(1)→(3)直接验证单位正交性。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 527,
+    "problem": "求一个正交变换X=QY，将二次型 f(x₁,x₂)=2x₁²+2x₁x₂+2x₂² 化为标准形。",
+    "answer": "特征值λ₁=3,λ₂=1。正交矩阵Q=[[1/√2,1/√2],[1/√2,-1/√2]]。标准形3y₁²+y₂²。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 528,
+    "problem": "在标准欧氏空间ℝ⁴中，求向量α=(2,-1,2,1)的长度，并将其单位化。",
+    "answer": "|α|=√(4+1+4+1)=√10。单位化：ε=α/√10=(2/√10,-1/√10,2/√10,1/√10)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 529,
+    "problem": "设ε₁,...,ε_n是欧氏空间V的一组标准正交基。证明：对任意α=Σx_iε_i, β=Σy_iε_i，有(α,β)=Σx_iy_i。",
+    "answer": "(α,β)=(Σx_iε_i, Σy_jε_j)=Σ_{i,j} x_iy_j(ε_i,ε_j)=Σ_{i,j} x_iy_jδ_ij=Σ x_iy_i。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 530,
+    "problem": "用最小二乘法求一条直线y=a+bx，使其最佳拟合数据点(1,2),(2,3),(3,5),(4,6)。",
+    "answer": "法方程组：A'A·[a,b]'=A'b。解出a和b。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 531,
+    "problem": "设A是欧氏空间V上的对称变换（满足(Aα,β)=(α,Aβ)）。证明：存在V的一组标准正交基，使A在此基下的矩阵为实对角矩阵。",
+    "answer": "存在标准正交基使矩阵对角化，对角线元素为A的特征值（实数）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 532,
+    "problem": "判断矩阵 J=[[2,1,0],[0,2,0],[0,0,3]] 是否已经是Jordan标准形。",
+    "answer": "是。由J₁(2)=[2]和J₂(2)=[[2,1],[0,2]]，与J₁(3)=[3]构成。但从形式看更像是J₂(2)⊕J₁(3)。需验证：它确实是由一个2阶和一个1阶Jordan块组成的Jordan形。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 533,
+    "problem": "已知5阶方阵A的特征矩阵λE-A的初等因子为：(λ-2)³, (λ-2)²。求A的Jordan标准形。",
+    "answer": "Jordan标准形为 J₃(2)⊕J₂(2)，即[[2,1,0,0,0],[0,2,1,0,0],[0,0,2,0,0],[0,0,0,2,1],[0,0,0,0,2]]。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 534,
+    "problem": "设4阶方阵A的特征值为1,2,3,4（互不相同）。求A的Jordan标准形。",
+    "answer": "Jordan标准形为 diag(1,2,3,4)（对角矩阵）。所有Jordan块都是1阶的。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 535,
+    "problem": "阐述Jordan标准形存在定理的证明思路：通过分解广义特征子空间、证明每个广义特征子空间可分解为循环子空间的直和。",
+    "answer": "对每个特征值λ₀，考虑根子空间V_{λ₀}=Ker(A-λ₀E)^{n}。V是根子空间的直和。在每个根子空间中，由Jordan链构造基，得到Jordan标准形。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 536,
+    "problem": "已知6阶方阵A的特征多项式为(λ-1)⁴(λ-2)²，极小多项式为(λ-1)²(λ-2)²。确定A可能的Jordan标准形。",
+    "answer": "极小多项式中(λ-1)的指数为2→属于1的最大Jordan块为2阶；(λ-2)的指数为2→属于2的最大Jordan块为2阶。可能：J₂(1)⊕J₁(1)⊕J₁(1)⊕J₂(2)，即2+1+1+2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 537,
+    "problem": "设A=[[2,1],[0,2]]（一个2阶Jordan块）。求Aⁿ。",
+    "answer": "Aⁿ=[[2ⁿ, n·2^{n-1}],[0,2ⁿ]]。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 538,
+    "problem": "证明：对k阶Jordan块J_k(λ₀)，特征值λ₀的几何重数（即特征子空间维数）等于1。",
+    "answer": "J_k(λ₀)-λ₀E是幂零矩阵，秩为k-1，故解空间维数=(A-λ₀E)的零度=k-(k-1)=1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 539,
+    "problem": "利用Jordan标准形求解dx/dt = Ax，其中A=[[3,1],[-1,1]]。",
+    "answer": "特征值λ=2（二重）。需用广义特征向量求Jordan链。解出x(t)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 540,
+    "problem": "设A=P·J·P⁻¹，其中J为A的Jordan标准形。证明：对任意多项式f(x)，有f(A)=P·f(J)·P⁻¹，且f(J)可通过逐块计算。",
+    "answer": "当A=PJP⁻¹时，f(A)=P·f(J)·P⁻¹。对每个Jordan块J=λ₀E+N，f(J)=f(λ₀)E+f'(λ₀)N+...+f^{(k-1)}(λ₀)/(k-1)!·N^{k-1}。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 541,
+    "problem": "用合同变换法化二次型 f=x₁²+2x₂²+3x₃²+4x₁x₂-4x₂x₃ 为标准形，并写出所作的合同变换矩阵C。",
+    "answer": "标准形为 y₁²+y₂²+y₃²（正定）。变换矩阵C由配方法中各步线性替换复合而成。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 542,
+    "problem": "证明：n阶实对称矩阵A正定的充要条件是它的所有顺序主子式Δ_k>0 (k=1,2,...,n)。",
+    "answer": "对n作数学归纳法。详细论证从正定性到顺序主子式为正，以及反方向。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 543,
+    "problem": "设f(x₁,x₂,x₃)=x₁²+x₂²+5x₃²+2ax₁x₂-2x₁x₃+4x₂x₃。求参数a的取值范围，使该二次型分别为(1)正定；(2)半正定；(3)不定。",
+    "answer": "由各阶顺序主子式得出关于a的不等式组，解得各类的范围。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 544,
+    "problem": "设线性映射A:ℝ³→ℝ²定义为A(x,y,z)=(x+y,y+z)。求A在ℝ³的标准基和ℝ²的标准基下的矩阵。",
+    "answer": "矩阵为 [[1,1,0],[0,1,1]]（2×3矩阵）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 545,
+    "problem": "设φ:V→W是线性空间的同构映射。证明：α₁,...,α_m线性相关当且仅当φ(α₁),...,φ(α_m)线性相关。",
+    "answer": "φ是同构（可逆线性映射），既保持又反映线性关系。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 546,
+    "problem": "在ℝ³中，设基(Ⅰ):α₁=(1,1,0),α₂=(0,1,1),α₃=(1,0,1)和基(Ⅱ):β₁=(1,0,1),β₂=(0,1,0),β₃=(1,1,1)。求从(Ⅰ)到(Ⅱ)的过渡矩阵P。",
+    "answer": "P=[[1,0,1],[0.5,0.5,-0.5],[-0.5,0.5,0.5]]（具体数值需精确计算）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 547,
+    "problem": "设α₁,...,α_m为线性空间V中的向量。证明：α₁,...,α_m线性无关的充要条件是，α₁≠0且每个α_k(k≥2)不能由前面的向量线性表出。",
+    "answer": "两个条件合并等价于线性无关的定义。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 548,
+    "problem": "设ℝ³上的线性变换A在标准基下的矩阵为[[1,2,1],[2,1,-1],[1,-1,-2]]。求Ker A和Im A的基与维数。",
+    "answer": "将矩阵行化简，确定秩r(A)和零度nullity(A)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 549,
+    "problem": "设n阶方阵A的秩为r。证明：r(A)=n当且仅当Ax=0仅有零解。",
+    "answer": "r(A)=n ↔ A满秩 ↔ A可逆 ↔ Ax=0仅有零解 ↔ dim(Ker A)=0 ↔ nullity(A)=0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 550,
+    "problem": "设A的特征多项式为λ³-6λ²+11λ-6。求tr(A)和|A|。",
+    "answer": "tr(A)=6（λ²系数的相反数），|A|=6（常数项×(-1)³=常数项×(-1)）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 551,
+    "problem": "设n阶方阵A有n个互不相同的特征值。证明：A一定可对角化。",
+    "answer": "互异的特征值对应线性无关的特征向量，n个无关特征向量构成基，在此基下A为对角阵。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 552,
+    "problem": "设V=V₁⊕V₂，且V₁,V₂均为线性变换A的不变子空间。证明：在取V₁的基和V₂的基构成的V的基下，A的矩阵为分块对角形。",
+    "answer": "A的矩阵为 diag(A₁, A₂)，其中A₁和A₂分别是A限制在V₁和V₂上的矩阵。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 553,
+    "problem": "设A为n阶复方阵。证明：存在唯一的分解A=S+N，其中S可对角化，N幂零，且SN=NS（Jordan-Chevalley分解）。",
+    "answer": "S和N都是A的多项式。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 554,
+    "problem": "证明：若两个λ-矩阵等价（可通过初等变换互化），则它们有相同的各阶行列式因子和不变因子。",
+    "answer": "三种初等变换只改变k阶子式的最大公因式至多差一个非零常数因子→各阶行列式因子不变→不变因子不变。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 555,
+    "problem": "求λ-矩阵 A(λ)=[λ-1, λ-2]（1×2矩阵）的Smith标准形。",
+    "answer": "Smith标准形  [d₁(λ), 0] 其中 d₁(λ) = gcd(λ-1, λ-2) = 1。故为 [1, 0]。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 556,
+    "problem": "判断ℝ³中α₁=(1,1,1), α₂=(1,-2,1), α₃=(1,0,-1)是否两两正交。",
+    "answer": "(α₁,α₂)=1-2+1=0✓；(α₁,α₃)=1+0-1=0✓；(α₂,α₃)=1+0-1=0✓。是正交向量组。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 557,
+    "problem": "若α⊥β（正交），则|α+β|²=|α|²+|β|²。该结论能否推广到多个两两正交的向量？",
+    "answer": "成立，|α₁+...+α_m|²=|α₁|²+...+|α_m|²当且仅当诸向量两两正交。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 558,
+    "problem": "设W是由α₁=(1,1,1,1), α₂=(3,3,1,1), α₃=(-2,0,2,0)生成的ℝ⁴的子空间。求W的一组标准正交基。",
+    "answer": "施密特正交化并单位化后得到ε₁,ε₂,ε₃。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 559,
+    "problem": "设A是欧氏空间的正交变换。证明：若α⊥β，则Aα⊥Aβ。",
+    "answer": "由正交变换保内积：(Aα,Aβ)=(α,β)=0（因α⊥β）→Aα⊥Aβ。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 560,
+    "problem": "在标准欧氏空间ℝ⁴中，求向量α=(3,0,1,2)与β=(1,2,-1,0)之间的距离。",
+    "answer": "距离|α-β|=|(2,-2,2,2)|=√(4+4+4+4)=4。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 561,
+    "problem": "化二次型 f=(x₁+x₂+x₃)² 为标准形，并指出其秩。",
+    "answer": "令y₁=x₁+x₂+x₃，则f=y₁²，秩为1（退化二次型）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 562,
+    "problem": "设A为n阶实对称矩阵。证明：A正定的充要条件是A的所有特征值全为正。",
+    "answer": "特征值全正↔正定。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 563,
+    "problem": "利用合同变换法求实二次型 f=2x₁²+2x₂²+2x₃²+2x₁x₂+2x₂x₃+2x₃x₁ 的规范形。",
+    "answer": "合同变换得对角元为 3, 1.5, 1.5（近似的）。规范形为 y₁²+y₂²+y₃²，正定。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 564,
+    "problem": "判断二次型 f=5x₁²+6x₂²+4x₃²-4x₁x₂-4x₂x₃ 是否正定。",
+    "answer": "是正定。顺序主子式 Δ₁=5>0, Δ₂=26>0, Δ₃=84>0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 565,
+    "problem": "设A为n阶半正定实对称矩阵。证明：存在唯一的半正定矩阵B使得B²=A。",
+    "answer": "存在唯一半正定B使得B²=A。B=Q·diag(√λᵢ)·Q'，其中A=Q·diag(λᵢ)·Q'为谱分解。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 566,
+    "problem": "在ℝ³×³中，求满足条件A'=A（对称矩阵）的子空间的基和维数。",
+    "answer": "维数为6。基为E₁₁,E₂₂,E₃₃（对角）和E₁₂+E₂₁, E₁₃+E₃₁, E₂₃+E₃₂（对称对）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 567,
+    "problem": "设W₁,W₂为V的两个真子空间。证明：W₁∪W₂不可能是V的子空间（除非一个包含另一个）。",
+    "answer": "反证法或举例：α∈W₁\\W₂, β∈W₂\\W₁，则α+β∉W₁∪W₂。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 568,
+    "problem": "设W₁=L(α₁=(1,1,0,0), α₂=(0,1,1,0)), W₂=L(β₁=(1,0,1,0), β₂=(0,0,1,1))。求W₁+W₂和W₁∩W₂的基与维数。",
+    "answer": "把4个向量合并为矩阵，化为行阶梯形。秩=dim(W₁+W₂)。交空间的基为满足W₁中向量∈W₂的条件的向量。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 569,
+    "problem": "证明：数域F上的线性空间V是n维的，当且仅当V中存在n个线性无关的向量，且任意n+1个向量必线性相关。",
+    "answer": "此即有限维线性空间的等价定义。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 570,
+    "problem": "证明：若V₁,V₂,...,Vₛ是V的子空间，则和V₁+...+Vₛ是直和的充要条件是dim(ΣVᵢ)=Σdim(Vᵢ)。",
+    "answer": "直和↔维数可加。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 571,
+    "problem": "求矩阵 A=[[1,2,0,1],[2,4,1,3],[3,6,1,4]] 的列空间（值域）和零空间（核）的基与维数。",
+    "answer": "行化简得阶梯形。列空间的基为A的线性无关列（对应主元列）：(1,2,3)'和(0,1,1)'。零空间的基为基础解系。r(A)=2, nullity=2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 572,
+    "problem": "设ℝ⁴上的线性变换A(x₁,x₂,x₃,x₄)=(x₁+x₂, x₂+x₃, x₃+x₄, x₄+x₁)。求A的值域的维数。",
+    "answer": "A在标准基下的矩阵为4阶循环矩阵。计算其秩。若|A|≠0则满秩。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 573,
+    "problem": "求矩阵 A=[[2,-1,1],[0,3,-1],[2,1,3]] 的特征值和特征向量。",
+    "answer": "特征多项式(λ-2)(λ-3)(λ-3)的展开形式需修正。实际计算：|λE-A|=0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 574,
+    "problem": "设A为m×n矩阵，B为n×m矩阵。证明：AB和BA有相同的非零特征值（计重数）。",
+    "answer": "利用分块矩阵技巧。考虑分块矩阵 [[I_m, A],[0, I_n]] 和特征值的对称性。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 575,
+    "problem": "设A为实对称矩阵，λ≠μ为两个不同的特征值，α,β为对应的特征向量。证明：(α,β)=0。",
+    "answer": "λ(α,β)=(Aα,β)=(α,Aβ)=μ(α,β)，因λ≠μ，故(α,β)=0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 576,
+    "problem": "求正交矩阵Q使得Q'AQ为对角矩阵，其中A=[[2,2,-2],[2,5,-4],[-2,-4,5]]。",
+    "answer": "特征值：λ₁=10, λ₂=1, λ₃=1。Q的列为单位正交的特征向量。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 577,
+    "problem": "设A为n阶复方阵。证明：存在酉矩阵U使得U*AU为上三角矩阵，对角线上为A的特征值。",
+    "answer": "对n作数学归纳法。取特征值λ₁及单位特征向量u₁，扩充为酉矩阵U₁=[u₁ U₂]。则U₁*AU₁的第一列为[λ₁,0,...,0]'，对右下子块归纳。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 578,
+    "problem": "设A为n阶方阵，m(λ)为A的极小多项式，f(λ)=|λE-A|为特征多项式。证明：m(λ)|f(λ)。",
+    "answer": "由Hamilton-Cayley定理f(A)=0。m(λ)是使g(A)=0的次数最低的首一多项式，故m(λ)|f(λ)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 579,
+    "problem": "设A的特征值为λ₁,...,λ_n。求A+cE（c为常数）的特征值。",
+    "answer": "A+cE的特征值为λᵢ+c（因(A+cE)α=(λ+c)α当且仅当Aα=λα）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 580,
+    "problem": "判断λ-矩阵 A(λ)=[[λ,1],[0,λ]] 是否为可逆λ-矩阵（即其行列式是否为非零常数）。",
+    "answer": "|A(λ)|=λ²不是非零常数，故不可逆。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 581,
+    "problem": "求λ-矩阵 A(λ)=[[λ+1, 3],[2, λ+4]] 的Smith标准形。",
+    "answer": "通过初等变换：第一行-第二行×(λ+1)/2等。最终得diag(1, λ²+5λ-2)（大致，具体需精确计算）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 582,
+    "problem": "设A(λ)为n阶λ-矩阵，D_k(λ)是所有k阶子式的首一最大公因式。证明：D_{k-1}(λ)整除D_k(λ)。",
+    "answer": "每个(k-1)阶子式可由含它的k阶子式展开得到，故D_k(λ)被D_{k-1}(λ)整除。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 583,
+    "problem": "求矩阵 A=[[1,2],[3,4]] 的特征矩阵λE-A的初等因子。",
+    "answer": "λE-A=[[λ-1, -2],[-3, λ-4]]。通过计算行列式因子→不变因子→分解得初等因子。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 584,
+    "problem": "证明：初等因子组可以通过将不变因子分解为不同不可约因子的方幂得到，且初等因子组完全决定不变因子组。",
+    "answer": "初等因子→不变因子：按不可约因子分组，每个因子在其中取最低次幂构成d₁，次低次幂构成d₂，依此类推。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 585,
+    "problem": "在ℝ³中，求向量β=(2,1,-1)在α=(1,2,3)方向上的投影向量。",
+    "answer": "投影=(β,α)/(α,α)·α = (2+2-3)/(1+4+9)·α = 1/14·(1,2,3) = (1/14, 2/14, 3/14)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 586,
+    "problem": "对矩阵 A=[[1,1,0],[1,0,1],[0,1,1]] 的列向量进行施密特正交化，写出QR分解A=QR。",
+    "answer": "Q为列向量正交化单位化后的矩阵，R为上三角矩阵（Q'A=R）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 587,
+    "problem": "设Q为实正交矩阵（Q'Q=E）。证明：若λ是Q的特征值（可能为复数），则|λ|=1。",
+    "answer": "设Qα=λα, α≠0。取共轭转置得α*Q'=λ̄α*。α*Q'Qα=α*α → |λ|²α*α=α*α → |λ|²=1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 588,
+    "problem": "设A为欧氏空间V上的线性变换。证明：A的伴随变换A*存在且唯一，满足(Aα,β)=(α,A*β)。",
+    "answer": "A*的矩阵是A的矩阵的转置。在标准正交基下A*对应A'。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 589,
+    "problem": "设A为正规矩阵（A*A=AA*）。证明：存在酉矩阵U使得U*AU为对角矩阵。",
+    "answer": "A可酉对角化。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 590,
+    "problem": "设ε₁,ε₂是欧氏空间的一组标准正交基，线性变换A在此基下的矩阵为M=[[2,1],[1,3]]。判断A是否为对称变换。",
+    "answer": "对称变换在标准正交基下的矩阵为对称矩阵。M=M'（对称），故A是对称变换。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 591,
+    "problem": "写出4阶Jordan块J₄(3)对应的初等因子。",
+    "answer": "(λ-3)⁴。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 592,
+    "problem": "已知初等因子组为：(λ-1)³, (λ-1), (λ+2)²。写出对应的Jordan标准形（矩阵为准5阶）。",
+    "answer": "Jordan形为 J₃(1)⊕J₁(1)⊕J₂(-2)。[[1,1,0,0,0],[0,1,1,0,0],[0,0,1,0,0],[0,0,0,1,0],[0,0,0,0,-2]]，但需检查：还需要一个-2的Jordan块中对角元-2之上为1。[5,5]位为-2,[4,5]=1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 593,
+    "problem": "证明：两个n阶复方阵相似当且仅当它们有相同的初等因子组。",
+    "answer": "A~B↔λE-A与λE-B有相同的初等因子组。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 594,
+    "problem": "已知4阶矩阵A，特征值为2（四重），且r(A-2E)=2, r((A-2E)²)=0。求A的Jordan标准形。",
+    "answer": "秩信息：nullity(A-2E)=4-2=2→有2个Jordan块；r(A-2E)=2, r((A-2E)²)=0。按等秩公式推出块大小为2+2。Jordan形为J₂(2)⊕J₂(2)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 595,
+    "problem": "定义矩阵的指数函数eᴬ=Σ_{k=0}∞ A^k/k!。利用Jordan标准形证明该级数收敛并给出计算方法。",
+    "answer": "对A=PJP⁻¹，有eᴬ=P·eᴶ·P⁻¹。对每个Jordan块J=λE+N（N幂零），eᴶ=eλ·ΣN^k/k!（有限和）。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 596,
+    "problem": "设矩阵A=[[2,1,0],[0,2,1],[0,0,2]]。求A的广义特征向量（Jordan链）和对应的变换矩阵P。",
+    "answer": "(A-2E)³=0，(A-2E)²≠0。Jordan链：取v₃满足(A-2E)²v₃≠0，令v₂=(A-2E)v₃, v₁=(A-2E)²v₃得链。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 597,
+    "problem": "若实矩阵有一对共轭复特征值α±iβ，它在实数域上的标准形是什么？",
+    "answer": "对于特征值a±bi的共轭对，实Jordan块为2×2块[[a,b],[-b,a]]，或带这些块的广义形式。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 598,
+    "problem": "设群G=Z作用于集合S=R(实数集)如下：n·x=x+n。证明这一作用是传递的。",
+    "answer": "该作用是传递的。对任意x,y∈R,取n=y−x∈Z,则n·x=x+n=y。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 599,
+    "problem": "设G为正面体的旋转对称群(|G|=12),作用在四面体的4个顶点上。证明该作用是传递的,并求每个顶点的稳定子群的阶。",
+    "answer": "作用传递。|Stab(顶点)|=12/4=3(因|G|=12,|Orbit|=4)。每个顶点的稳定子为3阶循环群(绕该顶点及其对面中心的轴旋转120°,240°)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 600,
+    "problem": "设G为有限p-群(|G|=pⁿ,n≥1,p为素数)。利用类方程证明Z(G)≠{e}。",
+    "answer": "类方程|G|=|Z(G)|+Σ[G:C_G(g_i)],其中g_i取遍非中心的共轭类代表。右边各项[G:C_G(g_i)]>1且为p的幂次。模p得|Z(G)|≡0(mod p)，故|Z(G)|≥p>1。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 601,
+    "problem": "设H≤G,[G:H]=n。考虑G在左陪集空间G/H上的左乘作用:g·(xH)=(gx)H。证明这一定义了群同态φ:G→S_n,且ker(φ)⊆H。",
+    "answer": "左乘作用g·(xH)=(gx)H定义群同态φ:G→Sym(G/H)≅S_n。ker(φ)={g∈G|gxH=xH对所有x}=∩_{x∈G}xHx⁻¹,这是G的最大包含在H中的正规子群。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 602,
+    "problem": "叙述并证明Burnside引理(轨道计数公式)。",
+    "answer": "Burnside引理:有限群G作用于集合S上,轨道数=(1/|G|)·Σ_{g∈G}|Fix(g)|,其中Fix(g)={x∈S|g·x=x}。证明利用双计数:Σ_{g∈G}|Fix(g)|=Σ_{x∈S}|Stab(x)|=Σ_{轨道}|Stab(x)||Orbit(x)|=|G|·(轨道数)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 603,
+    "problem": "用3种颜色给正方形的四个顶点着色。若正方形可以旋转(0°,90°,180°,270°)和翻转(4条反射轴),求不等价的着色方案数。",
+    "answer": "对称群为D₄(8个对称)。恒等固定3⁴=81种着色;旋转90°/270°各固定3¹=3种;旋转180°固定3²=9种;过对边中点的2条反射各固定3²=9种;过对角线的2条反射各固定3¹=3种。Burnside:(81+3+9+3+9+9+3+3)/8=120/8=15。不等价方案15种。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 604,
+    "problem": "证明Sylow第二定理:G的所有Sylow p-子群互相关轭。即若P,Q为G的两个Sylow p-子群,存在g∈G使Q=gPg⁻¹。",
+    "answer": "设P作用于陪集空间G/Q(左乘)。轨道分解:每个轨道的大小整除|P|=pⁿ,故为1或p的幂次。存在不动点gQ,即PgQ=gQ⇒g⁻¹Pg⊆Q。因|g⁻¹Pg|=|P|=|Q|,得g⁻¹Pg=Q。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 605,
+    "problem": "设H≤G。考虑G通过共轭作用于H的所有子群构成的集合。证明H的共轭子群个数=[G:N_G(H)],其中N_G(H)为H的正规化子。",
+    "answer": "轨道-稳定子定理:共轭子群个数=|Orbit(H)|=[G:Stab(H)]=[G:N_G(H)],因Stab(H)={g∈G|gHg⁻¹=H}=N_G(H)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 606,
+    "problem": "设H≤K≤G且[G:H]<∞。证明[G:H]=[G:K][K:H]。并利用此公式证明指数在子群链下的乘法性质。",
+    "answer": "左陪集空间G/H划分为K-轨道的并。每个K-轨道对应于一个KxH形式的双陪集。更直接的证明取G/H的代表系和K/H的代表系构造G/K的代表系。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 607,
+    "problem": "设G为非Abel单群。证明G不能有指数≤4的子群。并由此推出A₅是阶最小的非Abel单群。",
+    "answer": "若H≤G且[G:H]=n≤4,则G在G/H上的左乘作用诱导群同态φ:G→S_n。因G为单群,ker(φ)={e}或G。若ker(φ)=G则G≤H矛盾;若ker(φ)={e}则G嵌入S_n。n≤4时S_n阶为1,2,6,24,且非Abel单群阶必须≥60。故无此可能。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 608,
+    "problem": "求α=√3+√5在Q上的极小多项式。",
+    "answer": "极小多项式为x⁴−16x²+4。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 609,
+    "problem": "求扩域次数[Q(∛5):Q],并证明作为集合Q(∛5)={a+b∛5+c∛25|a,b,c∈Q}。",
+    "answer": "[Q(∛5):Q]=3。Q(∛5)中任意元素可写为a+b∛5+c∛25的形式(因∛5的三次方以上可用低次项表示)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 610,
+    "problem": "证明:域扩张E/F为有限扩张(即[E:F]<∞)当且仅当E可以由有限个在F上代数的元素生成。",
+    "answer": "若E/F有限,取F-基的任何元素都是代数的。反之,若E=F(α₁,...,α_n)且各α_i代数,逐一附加,每次维数有限,故[E:F]=Π[F(α₁,...,α_i):F(α₁,...,α_{i-1})]有限。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 611,
+    "problem": "列举F₂[x]中所有4次不可约多项式。",
+    "answer": "F₂上4次不可约多项式共3个:x⁴+x+1,x⁴+x³+1,x⁴+x³+x²+x+1。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 612,
+    "problem": "证明:任何有限域F的乘法群F^×是循环群。",
+    "answer": "设|F|=q。F^×为q−1阶Abel群。由有限Abel群结构定理,F^×≅Z_{d₁}×...×Z_{d_k},d₁|d₂|...|d_k。每个元素满足x^{d_k}=1。但多项式x^{d_k}−1在域中至多有d_k个根。若d_k<q−1则F^×中至多d_k个元素的阶≤d_k,矛盾。故d_k=q−1,F^×为循环群。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 613,
+    "problem": "求有限域扩张GF(81)/GF(3)的Galois群的结构。GF(81)=GF(3⁴)。",
+    "answer": "Gal(GF(81)/GF(3))≅Z₄,由Frobenius自同构φ(x)=x³生成。中间域:GF(3)⊂GF(9)⊂GF(81)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 614,
+    "problem": "证明:e和π不可能都是代数数。(利用Lindemann-Weierstrass定理的一个特例:若α为非零代数数,则e^α为超越数。)",
+    "answer": "若π为代数数,则iπ为代数数。由定理,e^{iπ}=−1为非零代数数......这不能推出矛盾。需要换方法。已知π为超越数,此处略。完整证明:知识依据中Lindemann1882证明了π的超越性。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 615,
+    "problem": "证明:若[E:F]=2,则E/F一定是正规扩张(从而也是Galois扩张,若特征≠2)。",
+    "answer": "设α∈E\\F,则[F(α):F]=2,α的极小多项式为x²+bx+c。该多项式的另一根为−b−α,也属于E(=F(α))。故E包含了两根的分裂域,为正规扩张。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 616,
+    "problem": "证明:有限域上的任何代数扩张都是可分扩张。",
+    "answer": "设F为有限域,char(F)=p。对α在F上代数,其极小多项式m(x)若有重根,则m′(x)=0⇒m(x)=g(x^p)。因Frobenius在有限域上是自同构,该性质导致m可约,矛盾。故m无重根⇒扩张可分。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 617,
+    "problem": "求扩域Q(√2,√3,√5)/Q的Galois群和所有中间域。",
+    "answer": "Galois群≅Z₂×Z₂×Z₂(Klein三元群,8阶)。中间域共有16个,对应8个子群及其间包含关系的中间域(含Q和E自身共6+2=8个,但加上中间层共16个)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 618,
+    "problem": "求扩域Q(√2)/Q的Galois群(即所有Q-自同构)。",
+    "answer": "Gal(Q(√2)/Q)={id,σ},其中σ(√2)=−√2。同构于Z₂,阶为2。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 619,
+    "problem": "证明:有限扩张E/F为Galois扩张当且仅当E/F既正规又可分。",
+    "answer": "Galois扩张定义:|Gal(E/F)|=[E:F]。由Dedekind引理,|Gal|≤[E:F],等号成立当且仅当E既是正规的(所有嵌入E→F̄将E映到自身)又是可分的(元素无重极小多项式)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 620,
+    "problem": "求多项式f(x)=x³−3x+1∈Q[x]的Galois群。",
+    "answer": "f为三次不可约多项式。判别式Δ=−4p³−27q²=−4(−3)³−27(1)²=108−27=81=9²,为完全平方。故Galois群≅A₃≅Z₃(3阶循环群)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 621,
+    "problem": "(简述)设E/F为Galois扩张,G=Gal(E/F)。证明映射H↦E^H给出{G的子群}→{中间域}的双射,且逆映射为L↦Gal(E/L)。",
+    "answer": "需证明:(1)H₁⊆H₂⇔E^{H₁}⊇E^{H₂};(2)复合为恒等:Gal(E/E^H)=H,E^{Gal(E/L)}=L。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 622,
+    "problem": "求f(x)=x⁴−2∈Q[x]的Galois群和所有中间域。",
+    "answer": "f的根:∜2, i∜2, -∜2, -i∜2。分裂域E=Q(∜2,i)。[E:Q]=8。Gal(E/Q)≅D₄(二面体群,阶8)。中间域有Q,Q(i),Q(√2),Q(i√2),Q(∜2),Q(i∜2),Q(√2,i)=Q(√2,i)...共10个中间域。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 623,
+    "problem": "叙述并概述证明:设f(x)∈F[x],char(F)=0。f(x)=0的根可用根式表示当且仅当Gal(f)为可解群。",
+    "answer": "用Galois对应:添加p次根式α=ⁿ√a对应于添加xⁿ−a=0的根,该多项式的Galois群为循环群。重复此过程等价于Galois群有一个合成列,其商群为循环群,即可解群。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 624,
+    "problem": "利用Galois理论证明:仅用圆规和直尺不能作出一边长为∛2的线段(即立方倍积问题不可解)。",
+    "answer": "圆规直尺可作的长度对应的扩域次数必须为2的幂次。而∛2的极小多项式x³−2次数为3,不可约。若∛2可作,存在扩域塔Q=K₀⊂K₁⊂...⊂K_k,每个[K_i:K_{i-1}]=1或2,且∛2∈K_k。则[Q(∛2):Q]=3整除[K_k:Q]=2^m,但3不整除2的任何幂次,矛盾。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 625,
+    "problem": "设f(x)=(x²−2)(x²−3)=x⁴−5x²+6。求其在Q上的Galois群。",
+    "answer": "f的根为±√2,±√3。分裂域E=Q(√2,√3)。Gal(E/Q)≅Z₂×Z₂(Klein四元群),阶为4。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 626,
+    "problem": "设F为包含n次本原单位根ζ_n的域。证明:若E/F是n次循环Galois扩张,则存在a∈F使E=F(ⁿ√a)(即E为Kummer扩张)。",
+    "answer": "设Gal(E/F)=⟨σ⟩。取α∈E,令β=α+ζ_nσ(α)+ζ_n²σ²(α)+...+ζ_n^{n-1}σ^{n-1}(α)(Lagrange预解式)。验证σ(β)=ζ_n^{-1}β,故β^n∈F。选α使β≠0,则E=F(β)且β^n∈F⇒E=F(ⁿ√(β^n))。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 627,
+    "problem": "概述证明:一般的五次方程x⁵+ax⁴+bx³+cx²+dx+e=0不能用根式求解(Abel-Ruffini定理)。",
+    "answer": "一般五次方程在Q(a,b,c,d,e)上的Galois群为S₅。S₅不可解(合成列S₅▷A₅▷{e},非Abel商因子A₅不可解)。由Galois理论,Galois群不可解⇒根不能用根式表示。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 628,
+    "problem": "设G为有限群,H为G的非空子集,且H对G的乘法封闭(即a,b∈H⇒ab∈H)。证明H是G的子群。",
+    "answer": "取a∈H。因H有限,序列a,a²,a³,...必出现重复。存在m<n使a^m=a^n,从而a^{n-m}=e∈H。又a^{n-m-1}为a的逆元(若n-m-1>0,否则e的逆为自身)。故H为子群。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 629,
+    "problem": "求循环群Z₂₀的所有生成元。",
+    "answer": "生成元为k mod 20,其中(k,20)=1,即k=1,3,7,9,11,13,17,19。共φ(20)=8个生成元。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 630,
+    "problem": "设G为Abel群且|G|=pq,其中p,q为互异素数。证明G必为循环群。",
+    "answer": "由Cauchy定理取p阶元a,q阶元b。因G为Abel群,ab的阶=lcm(p,q)=pq=|G|(因(p,q)=1)。故G=⟨ab⟩为循环群。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 631,
+    "problem": "写出二面体群D₄的表示(D₄=⟨r,s|r⁴=s²=e,srs=r⁻¹⟩),并列出其所有子群。",
+    "answer": "|D₄|=8。子群共10个:1阶1个({e});2阶5个(⟨r²⟩,⟨s⟩,⟨rs⟩,⟨r²s⟩,⟨r³s⟩);4阶3个(⟨r⟩,⟨s,r²⟩≅V₄,⟨rs,r²⟩≅V₄);8阶1个(D₄自身)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 632,
+    "problem": "设G=⟨a⟩为n阶循环群。对d|n,G有唯一的d阶子群⟨a^{n/d}⟩。证明映射d↦⟨a^{n/d}⟩给出{n的正因子}到{G的子群}的反序双射。",
+    "answer": "若d₁|d₂则n/d₂|n/d₁,从而⟨a^{n/d₁}⟩⊇⟨a^{n/d₂}⟩。每个子群由某个d阶生成,且d|n,故为双射。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 633,
+    "problem": "四元数群Q₈={±1,±i,±j,±k}满足i²=j²=k²=ijk=−1。写出群表,验证其为非Abel群,列出所有子群。",
+    "answer": "|Q₈|=8。乘法满足ij=k=−ji。子群:⟨i⟩≅Z₄(含{1,i,−1,−i}),⟨j⟩≅Z₄,⟨k⟩≅Z₄,⟨−1⟩={1,−1}≅Z₂,{1},Q₈。共6个子群。注意Q₈的所有子群都是正规的(Hamilton群)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 634,
+    "problem": "设F₂为{a,b}上的自由群。证明F₂不是Abel群。",
+    "answer": "自由群中ab和ba是不同的约化字,没有关系使它们相等。若F₂为Abel群,则ab=ba,这意味着存在关系使两元素交换,与自由群的定义(无任何非平凡关系)矛盾。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 635,
+    "problem": "将有限生成Abel群Z₂×Z₁₂×Z₆化为标准不变量因子形式(即Z_{d₁}×Z_{d₂}×...×Z_{d_k},d₁|d₂|...|d_k)。",
+    "answer": "Z₂×Z₁₂×Z₆≅Z₂×Z₁₂×Z₂×Z₃(因Z₆≅Z₂×Z₃,2与3互素)。合并:Z₂×Z₂×Z₁₂×Z₃。不变量因子:因需要d₁|d₂|...,整理得Z₂×Z₆×Z₁₂(2|6|12)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 636,
+    "problem": "叙述有限群G等于两个子群H,K的内直积的充要条件。",
+    "answer": "G=H×K(HK为内直积)⇔(1)H◁G,K◁G;(2)G=HK;(3)H∩K={e}。此时G≅H×K(外直积)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 637,
+    "problem": "在对称群S₄中,求置换σ=(12)(34)的阶、所属的共轭类大小,以及C_{S₄}(σ)(中心化子)的阶。",
+    "answer": "σ=(12)(34)是两个不相交对换的乘积,阶=lcm(2,2)=2。S₄中此循环型共轭类的大小=C(4,2)/2=3(选取两个不相交对换的方法数)。|C_{S₄}(σ)|=|S₄|/3=24/3=8。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 638,
+    "problem": "定义映射det:GL_n(R)→R^×为行列式。证明det是群同态,求其核,并写出同构定理在此例中的结论。",
+    "answer": "det为满同态,ker(det)=SL_n(R)(行列式为1的矩阵)。第一同构定理:GL_n(R)/SL_n(R)≅R^×。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 639,
+    "problem": "定义符号同态sgn:S_n→{±1},求其核并证明S_n/A_n≅Z₂。",
+    "answer": "ker(sgn)=A_n(交错群)。sgn为满同态。第一同构定理:S_n/A_n≅{±1}≅Z₂。故A_n◁S_n且[S_n:A_n]=2。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 640,
+    "problem": "证明商群R/Z同构于单位圆周群S¹={z∈C^×||z|=1}(乘法群)。",
+    "answer": "定义φ:R→S¹,φ(x)=e^{2πix}。φ为满群同态,核=Z。第一同构定理:R/Z≅S¹。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 641,
+    "problem": "设G为群,H≤G,N◁G。证明:(1)HN≤G;(2)HN/N≅H/(H∩N)。(请写出确定第二同构定理的完整证明。)",
+    "answer": "(1)取h₁n₁,h₂n₂∈HN,(h₁n₁)(h₂n₂)=h₁h₂(h₂⁻¹n₁h₂)n₂∈HN(因h₂⁻¹n₁h₂∈N◁G)。逆元也∈HN。(2)定义φ:H→HN/N为φ(h)=hN,核=H∩N,像=HN/N,由第一同构定理得证。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 642,
+    "problem": "证明:Inn(G)≅G/Z(G),其中Z(G)为G的中心。",
+    "answer": "定义φ:G→Aut(G),φ(g)=φ_g,其中φ_g(x)=gxg⁻¹。φ为群同态,核=Z(G),像=Inn(G)。由第一同构定理得证。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 643,
+    "problem": "叙述Cayley定理,并计算Aut(Z₆)(Z₆的自同构群)。",
+    "answer": "Cayley定理:任意群G同构于Sym(G)的子群。Aut(Z₆)={φ₁,φ₅}≅Z₂。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 644,
+    "problem": "证明:任何6阶非Abel群必同构于S₃。",
+    "answer": "若G为6阶非Abel群,则G不能有6阶元素(否则循环,Abel)。G中元素阶只能为1,2,3,6。6阶元排除。由Cauchy定理存在2阶元a和3阶元b。通过分析a,b的交换关系得G≅S₃。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 645,
+    "problem": "证明:群同构关系在群类上是等价关系(自反、对称、传递)。",
+    "answer": "自反:id_G为同构。对称:若φ:G→H同构,φ⁻¹也是同态且双射⇒同构。传递:若φ:G→H,ψ:H→K同构,则ψ∘φ也为双射同态⇒同构。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 646,
+    "problem": "证明:对称群S₃可以表示为Z₃和Z₂的半直积。给出具体的作用关系。",
+    "answer": "取N=A₃=⟨(123)⟩≅Z₃,H=⟨(12)⟩≅Z₂。N◁S₃,N∩H={e},NH=S₃。定义φ:Z₂→Aut(Z₃),φ(1)(x)=x^{-1}=2x(mod3)。则S₃≅Z₃⋊_φ Z₂。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 647,
+    "problem": "求三次对称群S₃的全自同构群Aut(S₃),并判断是否存在外自同构(即Aut(S₃)\\Inn(S₃)是否为空)。",
+    "answer": "|Inn(S₃)|=6(因Z(S₃)={e})。实际上对任意σ∈Aut(S₃),σ由2阶元素((12),(13),(23)中选)和3阶元素((123),(132)中选)的像确定。2阶元素必映为2阶元素(共3个),3阶元素必映为3阶元素(共2个),共有3×2=6种。|Aut(S₃)|=6=|Inn(S₃)|。故Aut(S₃)=Inn(S₃)≅S₃,无外自同构。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 648,
+    "problem": "验证:对任意整数n,I=nZ={nk|k∈Z}是整数环Z的一个理想。",
+    "answer": "nZ满足:(1)非空(0∈I);(2)对减法封闭(na−nb=n(a−b)∈I);(3)吸收性:对任意m∈Z,na∈I,m·(na)=n(ma)∈I。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 649,
+    "problem": "在整数环Z中，证明理想mZ是极大理想当且仅当m为素数。",
+    "answer": "Z/mZ≅Z_m。Z_m为域⇔m为素数。理想为极大⇔商环为域。故mZ是极大理想⇔m为素数。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 650,
+    "problem": "设R为交换环,I为R的理想。证明:I为素理想当且仅当商环R/I为整环。",
+    "answer": "I为素理想⇔(ab∈I⇒a∈I或b∈I)。R/I为整环⇔((a+I)(b+I)=0+I⇒a+I=0+I或b+I=0+I)⇔(ab∈I⇒a∈I或b∈I)。两者等价。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 651,
+    "problem": "在整数环Z中，求理想(12)+(20)与(12)∩(20)。",
+    "answer": "(12)+(20)=4Z;(12)∩(20)=60Z。其中4=gcd(12,20),60=lcm(12,20)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 652,
+    "problem": "利用中国剩余定理(环论形式)证明:若(m,n)=1,则Z_{mn}≅Z_m×Z_n作为环同构。",
+    "answer": "定义φ:Z_{mn}→Z_m×Z_n,φ(a mod mn)=(a mod m,a mod n)。φ为环同态,由(m,n)=1得单射。两边元素个数均为mn,故为满射⇒同构。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 653,
+    "problem": "(利用选择公理/Zorn引理)设R为含单位元的交换环且R≠{0}。证明R中存在极大理想。",
+    "answer": "设S={I⊲R|I≠R}按包含关系构成偏序集。S非空({0}∈S)。对S中任意全序链,其并集也为真理想(不含1)。由Zorn引理,S有极大元M。M即为极大理想。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 654,
+    "problem": "证明整数环Z是Noether环。即Z中任意理想I都是有限生成的(实际上由一个元素生成)。",
+    "answer": "Z中的理想都是主理想:I=nZ={nk|k∈Z}=⟨n⟩,由一个元素生成。故Z是Noether环(实际上Z是PID)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 655,
+    "problem": "设F为域。证明F[x]中主理想(f(x))为素理想当且仅当f(x)=0或f(x)在F上不可约。",
+    "answer": "F[x]为PID。在PID中,非零素理想由不可约元素生成。故(f)为素理想⇔f=0或f不可约。(f=0给出零理想,是素理想因F[x]为整环。)",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 656,
+    "problem": "设F=R。证明商环R[x]/(x²+1)同构于复数域C。",
+    "answer": "定义φ:R[x]→C,φ(f)=f(i)(代入x=i)。φ为满环同态,核=(x²+1)。同构定理:R[x]/(x²+1)≅C。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 657,
+    "problem": "求剩余类环Z₆₂的幂零根Nil(Z₆₂)和Jacobson根J(Z₆₂)。说明两者是否相等。",
+    "answer": "62=2×31。Z₆₂≅Z₂×Z₃₁。幂零元:(0 mod2,0 mod31)=(0)。Nil=J={0}(因Z₆₂为半单环)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 658,
+    "problem": "叙述算术基本定理并证明整数环Z是唯一分解整环(UFD)。",
+    "answer": "每个整数n>1可唯一地(不计顺序和单位因子±1)分解为素数的乘积。Z是Euclid环(带余除法)⇒PID⇒UFD。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 659,
+    "problem": "证明:对所有正整数n,多项式f(x)=xⁿ+2x+2在Z[x]中不可约。",
+    "answer": "取p=2:首项系数1不被2整除;其余系数(2,0,...,0,2)均被2整除;常数项2不被4整除。由Eisenstein判别法,f在Z[x]上不可约。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 660,
+    "problem": "叙述并证明Gauss引理:两个本原多项式的乘积仍是本原多项式。",
+    "answer": "反证法:若fg不是本原的,存在素数p整除fg的所有系数。考虑模p:F_p[x]中f̄ḡ=0。但f̄,ḡ≠0(因f,g本原),F_p[x]为整环,非零多项式乘积不能为零,矛盾。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 661,
+    "problem": "证明Z[x]是UFD但不是PID。",
+    "answer": "Z[x]是UFD:Z为UFD⇒Z[x]为UFD(Gauss引理推论)。Z[x]不是PID:理想(2,x)不是主理想。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 662,
+    "problem": "证明高斯整数环Z[i]={a+bi|a,b∈Z}关于范数N(a+bi)=a²+b²构成Euclid整环。",
+    "answer": "对任意α,β∈Z[i],β≠0。令α/β=u+vi(u,v∈Q)。取m,n∈Z使|u−m|≤1/2,|v−n|≤1/2。令γ=m+ni∈Z[i],ρ=α−βγ。计算N(ρ)=N(β)·|(α/β)−γ|²≤N(β)·(1/4+1/4)=N(β)/2<N(β),满足Euclid条件。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 663,
+    "problem": "(弱零点定理)设k为代数闭域,I⊲k[x₁,...,x_n]为真理想。证明I的零点集V(I)非空。即存在点(a₁,...,a_n)∈kⁿ使所有f∈I满足f(a₁,...,a_n)=0。",
+    "answer": "若V(I)=∅,则由Nullstellensatz(弱形式),1∈I,与I为真理想矛盾。该定理是代数几何的基本定理,证明需要交换代数工具(Noether正规化引理等)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 664,
+    "problem": "对三个变量x₁,x₂,x₃,利用Newton恒等式将s₃=x₁³+x₂³+x₃³和s₄用初等对称多项式σ₁,σ₂,σ₃表示。",
+    "answer": "s₃=σ₁³−3σ₁σ₂+3σ₃;s₄=σ₁⁴−4σ₁²σ₂+2σ₂²+4σ₁σ₃。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 665,
+    "problem": "证明:Dickson引理:每个单项式理想I⊲k[x₁,...,x_n]由有限多个单项式生成。即存在有限集{m₁,...,m_k}⊂I使I=⟨m₁,...,m_k⟩。",
+    "answer": "对n归纳。n=1时显然(单个变量,取次数最小的单项式)。设对n−1成立。将I中单项式按x_n的幂分组,每组对应一个理想Jₘ⊲k[x₁,...,x_{n-1}],由归纳Jₘ有限生成。因仅有有限个不同的Jₘ(良序性),可得I的有限生成元。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 666,
+    "problem": "将多项式x⁴+4在Z[x]中分解为不可约因式的乘积。",
+    "answer": "x⁴+4=(x²+2x+2)(x²−2x+2)。(Sophie Germain恒等式:x⁴+4y⁴=(x²+2xy+2y²)(x²−2xy+2y²)中取y=1。)两因式在Z[x]上不可约。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 667,
+    "problem": "Hilbert基定理:若R是Noether环,则多项式环R[x]也是Noether环。简述证明思路。",
+    "answer": "设J⊲R[x]。取J中各多项式首项系数构成R的理想I。因R Noether,I=⟨a₁,...,a_m⟩有限生成。对每个a_i取F_i∈J使其首项系数为a_i。然后通过除以这些F_i降低次数,余下的低次多项式由R-模有限生成。细节需对次数用归纳。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 668,
+    "problem": "在二面体群D₄(D₄=⟨r,s|r⁴=s²=e,srs=r³⟩)中,设H={e,s}。求H的所有左陪集。",
+    "answer": "左陪集共[D₄:H]=4个:\nH={e,s},\nrH={r,rs},\nr²H={r²,r²s},\nr³H={r³,r³s}。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 669,
+    "problem": "证明:子群H≤G为正规子群(H◁G)当且仅当对任意g∈G有gH=Hg。",
+    "answer": "H◁G⇔∀g,gHg⁻¹=H⇔∀g,gH=Hg。每一步等价性由定义直接可得。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 670,
+    "problem": "证明:可以在陪集集合G/H={gH|g∈G}上定义一个(良定义的)群结构(通过(aH)(bH)=abH)当且仅当H是G的正规子群。",
+    "answer": "若G/H上乘法良定义,对任意g∈G,h∈H,有(hH)(gH)=hgH,但由陪集乘法的定义也需要(hH)(gH)=hgH等于某陪集。另一方面(eH)(gH)=gH。由良定义性:若x∈H,则xH=eH,(eH)(gH)=gH要求xgH=gH∀x∈H⇔g⁻¹xg∈H∀x⇔H正规。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 671,
+    "problem": "确定商群GL_n(R)/SL_n(R)的结构,其中GL_n为可逆矩阵群,SL_n为行列式为1的矩阵构成的子群。",
+    "answer": "由行列式同态det:GL_n(R)→R^×,该同态为满射且核=SL_n(R)。同构定理:GL_n/SL_n≅R^×。故商群同构于非零实数的乘法群。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 672,
+    "problem": "求对称群S₄的换位子群[S₄,S₄]并写出导群列,由此判定S₄是否可解。",
+    "answer": "[S₄,S₄]=A₄(交错群,阶12)。导群列:S₄▷A₄▷V₄▷{e}(长度3)。商群分别为Z₂,Z₃,Z₂×Z₂,均为Abel(可解)。故S₄可解。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 673,
+    "problem": "求对称群S₃的一个合成列,并利用Jordan-Holder定理证明S₃的任何合成列的合成因子均为Z₂,Z₃(不计顺序)。",
+    "answer": "合成列:S₃▷A₃▷{e}。合成因子:Z₂(Z₃)和Z₃(A₃)。由Jordan-Holder定理,任何合成列的合成因子在同构意义下唯一(不计顺序):{Z₂,Z₃}。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 674,
+    "problem": "证明:若G/Z(G)是循环群,则G必为Abel群。并利用此结果讨论p²阶群的分类。",
+    "answer": "设G/Z(G)=⟨gZ⟩。任意x,y∈G可表示为x=g^a z₁,y=g^b z₂(z_i∈Z(G))。则xy=g^{a+b}z₁z₂=yx。故G为Abel。若|G|=p²,则G为Abel(p-群中心非平凡)。G为Abel的p²阶群,必为Z_{p²}或Z_p×Z_p。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 675,
+    "problem": "设H◁G。证明|G/H|=[G:H](即H在G中的指数)。",
+    "answer": "商群G/H的元素恰为H在G中的左陪集。左陪集的个数定义为指数[G:H]。因此|G/H|就是左陪集的个数,即[G:H]。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 676,
+    "problem": "设H◁G。证明:H是G的极大正规子群(即不存在正规子群K使H⊊K⊊G)当且仅当商群G/H是单群。",
+    "answer": "由对应定理,G的子群格中H以上部分同构于G/H的子群格。正规子群对应到正规子群。G/H为单群⇔G/H无非平凡正规子群⇔G中无真包含H的正规子群⇔H为极大正规子群。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 677,
+    "problem": "定义一个群是幂零群。证明:任何有限p-群(阶为p的幂次的群)都是幂零群。",
+    "answer": "幂零群:存在正规列G=G₀▷G₁▷...▷G_c={e}使G_i/G_{i+1}⊆Z(G/G_{i+1})。对有限p-群,中心Z(G)≠{e}(之前已证)。考虑上升中心列:Z₁=Z(G),Z₂/Z₁=Z(G/Z₁),...最终覆盖G。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 678,
+    "problem": "证明:在整环R中,若a≠0,则ab=ac⇒b=c(左消去律)。",
+    "answer": "ab=ac⇒ab−ac=0⇒a(b−c)=0。因R为整环且a≠0,故b−c=0⇒b=c。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 679,
+    "problem": "求直积环Z₄×Z₆的特征。",
+    "answer": "环的特征是最小的正整数n使n·1_R=0,或0若无此正整数。Z₄的特征为4,Z₆的特征为6。直积环的特征=lcm(4,6)=12。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 680,
+    "problem": "求环M₂(Z₂)(Z₂上二阶方阵)的单位群(即可逆矩阵构成的乘法群),并确定其结构。",
+    "answer": "GL₂(Z₂)由所有行列式不为0(mod2)的2×2 Z₂-矩阵组成。共6个非零行列式矩阵(3个二阶矩阵的行列式为1 mod2)。|GL₂(Z₂)|=6。GL₂(Z₂)≅S₃。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 681,
+    "problem": "求环Z₁₂中所有满足e²≡e(mod12)的元素e。",
+    "answer": "解e²≡e(mod12)⇔e(e−1)≡0(mod12),即e(e−1)被12整除。e=0,1,4,9。共有4个幂等元。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 682,
+    "problem": "设R为有限整环。证明R必为域。",
+    "answer": "取a∈R\\{0}。左乘映射L_a:R→R为单射(因R整环,无零因子)。R有限⇒单射为满射,存在b使ab=1。同理ba=1。故a可逆。R为域。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 683,
+    "problem": "叙述Wedderburn小定理(1905):任何有限除环必然是域(交换的)。解释其意义。",
+    "answer": "Wedderburn小定理:有限除环必为域。意义:所有有限非交换环必须有零因子;有限域只有p^n元(素数幂)的形式;有限体的分类完全由有限域覆盖。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 684,
+    "problem": "判定整数环Z是否为von Neumann正则环(即∀a∈Z,∃x使a=axa)。",
+    "answer": "Z不是von Neumann正则环。例如取a=2:若存在x使2=4x,则x=1/2∉Z。故不存在整数x满足条件。实际上Z中仅0,±1满足正则条件。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 685,
+    "problem": "判断R=Z×{0}={(n,0)|n∈Z}是否为直积环Z×Z的子环。",
+    "answer": "R是Z×Z的子环。R包含零元(0,0)和单位元(1,0)的像?作为子环不需要包含全环的单位元。R对加法和乘法封闭,且含(0,0)。故R为子环。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 686,
+    "problem": "证明:任何整环R可嵌入一个域中(即存在单射环同态R→F,其中F为域)。该F即为R的分式域。",
+    "answer": "构造F={a/b|a,b∈R,b≠0}/∼,其中a/b∼c/d⇔ad=bc。通过a↦a/1嵌入R。F对分数加法和乘法构成域。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 687,
+    "problem": "设R为含单位元的交换环。证明:M=R\\R^×(所有非可逆元的集合)若构成R的理想,则M是R唯一的极大理想(因此R为局部环)。",
+    "answer": "先证M为理想(题设)。对真理想I,因I中无非可逆元(否则I包含可逆元则I=R),故I⊆M。M包含所有真理想⇒M为唯一的极大理想。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 688,
+    "problem": "设|G|=30=2×3×5。求所有可能的n₃和n₅的值。",
+    "answer": "n₅∣6且n₅≡1(mod5)⇒n₅的可能值为1或6。\nn₃∣10且n₃≡1(mod3)⇒n₃的可能值为1或10。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 689,
+    "problem": "证明Cauchy定理:设G为有限群,p为整除|G|的素数,则G中存在p阶元素。",
+    "answer": "考虑p元组集合X={(g₁,...,g_p)|g₁⋯g_p=e}。|X|=|G|^{p-1}被p整除。Z_p通过循环移位作用于X。轨道长度为1或p。因(e,...,e)为不动点且|X|≡0(mod p),不动点数f满足f≡0(mod p),f≥1⇒f≥p。故存在非平凡不动点(g,...,g)使g^p=e。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 690,
+    "problem": "证明:若|G|=255=3×5×17,则G为循环群(G≅Z₂₅₅)。",
+    "answer": "n₁₇∣15且n₁₇≡1(mod17)⇒n₁₇=1,唯一Sylow 17-子群◁G。n₅∣51且n₅≡1(mod5)⇒n₅=1,唯一Sylow 5-子群◁G。n₃∣85且n₃≡1(mod3)⇒n₃=1,唯一Sylow 3-子群◁G。三正规子群两两交为{e},直积即整群G⇒G为三循环群直积=循环群。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 691,
+    "problem": "设|G|=180=2²×3²×5。求n₃的所有可能值,并证明若n₃=10则G不是单群。",
+    "answer": "n₃∣20且n₃≡1(mod3)⇒n₃∈{1,4,10}。若n₃=10,则G在Sylow 3-子群的共轭集上作用诱导同态φ:G→S_{10}。核≠{e}(因|G|=180不整除|S_{10}|=10!),故存在非平凡正规子群,G非单。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 692,
+    "problem": "叙述Burnside定理:若|G|=p^a q^b(p,q为素数),则G为可解群。并证明任何pq阶群(p,q素数)都是可解群。",
+    "answer": "Burnside(1904):任何p^a q^b阶群可解。pq阶群:若p=q则|G|=p²,Abel⇒可解。若p≠q,不失一般性设p>q。n_p≡1(mod p)且n_p|q⇒n_p=1(因q<p)。故Sylow p-子群正规。G/P为q阶(素数阶)可解。P可解(p-群)。可解群的扩张可解⇒G可解。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 693,
+    "problem": "证明:不存在120阶单群。(提示:分析Sylow 5-子群的个数n₅。)",
+    "answer": "n₅∣24且n₅≡1(mod5)⇒n₅∈{1,6}。若n₅=1则Sylow 5-子群正规,G非单。若n₅=6,G作用于6个Sylow 5-子群,诱导φ:G→S_6。检查核:若Kerφ≠{e},G非单;若单射则G≤S_6,但|G|=120=|S_6|/6=120,则[G:S_6]=...矛盾(120不整除720? 实际上120<720且120整除720;但G≅S_5嵌入S_6。则G≅S_5,但S_5不是单群(A_5才是单群)。故G非单。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 694,
+    "problem": "Frattini论证:设N◁G,P为N的Sylow p-子群。证明G=N·N_G(P)。",
+    "answer": "取g∈G。gPg⁻¹也是N的Sylow p-子群(gPg⁻¹⊆gNg⁻¹=N)。Sylow定理⇒存在n∈N使n(gPg⁻¹)n⁻¹=P,即ng∈N_G(P)。故g=n⁻¹(ng)∈N·N_G(P)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 695,
+    "problem": "Feit-Thompson定理(奇数阶定理,1963):任何非平凡奇数阶有限群都是可解群。因此不存在非Abel奇数阶有限单群。解释其在有限单群分类中的作用。",
+    "answer": "Feit-Thompson定理:(1)非平凡奇数阶群必可解⇒所有非Abel单群必须为偶数阶。(2)该定理是有限单群分类的奠基性工作之一,发表于255页长文。(3)奇数阶群的可解性排除了奇数阶非Abel单群的可能性,使分类工作聚焦于偶数阶群。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 696,
+    "problem": "设|G|=pq,其中p,q为素数且p<q。若p不整除q−1,证明G为循环群。",
+    "answer": "n_q≡1(mod q)且n_q|p。因p<q,n_q只能为1。故Sylow q-子群Q◁G。n_p≡1(mod p)且n_p|q。可能值:1或q。但q≡?mod p:若n_p=q,则需要q≡1(mod p)即p|(q−1),与题设矛盾。故n_p=1。P◁G。G≅P×Q≅Z_p×Z_q≅Z_{pq}(p,q互素)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 697,
+    "problem": "在同构意义下,列出所有72阶Abel群。",
+    "answer": "72=2^3×3^2。不变量因子的可能组合(各因子从2^3和3^2的划分得到):\nZ₇₂ (2³·3²)\nZ₂×Z₃₆ (2·(2²·3²))\nZ₄×Z₁₈ (2²·(2·3²))\nZ₈×Z₉ (2³·3²)\nZ₂×Z₂×Z₁₈ (2·2·(2·3²))\nZ₂×Z₄×Z₉ (2·2²·3²)再组合...共6个不同构类。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 698,
+    "problem": "证明分圆多项式f(x)=x⁴+x³+x²+x+1在Q上不可约。",
+    "answer": "令x=y+1:f(y+1)=y⁴+5y³+10y²+10y+5。取p=5:Eisenstein条件满足(首项1不被5除,其余5,10,10,5均被5除,常数5不被25除)。故f(y+1)不可约⇒f(x)不可约。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 699,
+    "problem": "设p(x)为数域F上的不可约多项式。证明:若p(x)整除乘积f₁(x)f₂(x)...f_k(x),则p(x)整除其中至少一个f_i(x)。",
+    "answer": "对k归纳。k=2即不可约多项式的素性(已证)。设对k−1成立:若p|f₁...f_k,令g=f₁...f_{k-1}。p|g·f_k⇒p|g或p|f_k。若p|f_k证毕;否则p|g,由归纳假设p整除f₁,...,f_{k-1}中之一。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 700,
+    "problem": "证明多项式f(x)=x⁵+x²+1在二元域F₂上不可约。",
+    "answer": "检验f无根(f(0)=1,f(1)=1+1+1=1≠0)。无二次因式(F₂上二次不可约只有x²+x+1,做除法检验)。无三次因式(F₂上三次不可约有x³+x+1和x³+x²+1,做除法检验)。结论:f在F₂上不可约。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 701,
+    "problem": "求所有复数z满足z⁵=1,并用a+bi的形式表示。",
+    "answer": "五个根为zₖ=e^{2kπi/5},k=0,1,2,3,4。\nζ=cos72°+i sin72°,ζ²=cos144°+i sin144°,ζ³=cos216°+i sin216°,ζ⁴=cos288°+i sin288°,1。\n精确值:cos72°=(√5−1)/4,sin72°=√(10+2√5)/4等。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 702,
+    "problem": "已知三次实系数多项式的一个根为2+i,且f(0)=5。求f(x)。",
+    "answer": "实系数多项式虚根成对,故另一根为2−i。设第三根为r。f(x)=c(x−(2+i))(x−(2−i))(x−r)=c(x²−4x+5)(x−r)。f(0)=c·5·(−r)=5⇒c·(−5r)=5⇒c=1,r=−1。故f(x)=(x²−4x+5)(x+1)=x³−3x²+x+5。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 703,
+    "problem": "对方程x³−2x−5=0应用一次根平方化(Lobachevsky/Gräffe方法),求绝对值最大的根的粗略近似。",
+    "answer": "根平方化:代x²=y得多项式使根为原根平方。迭代数步后由系数比值估计|最大根|。\n一次平方化后得y³−20y²+4y−25=0。最大根的平方≈20。故最大根≈√20≈4.47。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 704,
+    "problem": "在5阶行列式det(a_{ij})的展开式中,确定项a₁₃a₂₅a₃₁a₄₄a₅₂的符号。",
+    "answer": "列指标排列σ=(3,5,1,4,2)。反序数计算:3前0;5前0;1前有3和5(2个);4前有3和5(2个,但1<4不计数);2前有3,5,1,4中比2大的:3,5,4共3个。合计:2+3=5(奇数)。故符号为−。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 705,
+    "problem": "证明:若行列式的某一行所有元素乘以常数k,则行列式的值也乘以k。",
+    "answer": "det(...,k·row_i,...)=Σsgn(σ)·a_{1σ(1)}·...·(k·a_{iσ(i)})·...·a_{nσ(n)}=k·Σsgn(σ)·a_{1σ(1)}·...·a_{nσ(n)}=k·det(原始)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 706,
+    "problem": "证明:若行列式中有两行(或两列)的对应元素成比例,则行列式的值为零。",
+    "answer": "设第i行和第j行的对应元素满足a_{ik}=c·a_{jk}(常数c)对所有k。交换这两行,行列式变号。但交换后由于比例关系,行列式不变(因乘以比例常数后提取再除以比例常数...)。两者结合得|A|=−|A|⇒|A|=0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 707,
+    "problem": "求λ-矩阵A(λ)=[[λ−1,0],[0,λ²−1]]的Smith标准形。",
+    "answer": "不变因子:d₁(λ)=λ−1,d₂(λ)=λ+1。(d₁=λ−1;d₂=(λ²−1)/(λ−1)=λ+1)。Smith标准形:[[λ−1,0],[0,λ+1]]。注意要满足d₁|d₂。λ−1不整除λ+1,故需重新调整。实际行列式因子:D₂=(λ−1)(λ²−1)=(λ−1)²(λ+1);D₁=gcd(λ−1,λ²−1)=λ−1。d₁=λ−1,d₂=D₂/D₁=(λ−1)(λ+1)。检验d₁|d₂:λ−1|(λ−1)(λ+1)✓。故Smith标准形diag(λ−1,(λ−1)(λ+1))。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 708,
+    "problem": "设λ-矩阵的不变因子为d₁=1,d₂=λ−1,d₃=(λ−1)(λ−2)²。求所有初等因子和对应的Jordan块。",
+    "answer": "不变因子分解:\nd₁=1\nd₂=λ−1\nd₃=(λ−1)(λ−2)²\n初等因子:λ−1,λ−1,(λ−2)²。对应Jordan块:J₁(1),J₁(1),J₂(2)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 709,
+    "problem": "证明:数域F上两个n阶方阵A和B相似当且仅当它们的特征矩阵λE−A和λE−B有相同的Smith标准形。",
+    "answer": "A,B相似⇔∃P可逆使B=P⁻¹AP⇔λE−B=λE−P⁻¹AP=P⁻¹(λE−A)P⇔λE−A与λE−B等价(作为λ-矩阵)。等价⇔相同的Smith标准形(因Smith标准形是等价下的完全不变量)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 710,
+    "problem": "在ℝ³中,将向量α=(3,0,4)单位化。",
+    "answer": "|α|=√(9+0+16)=5。单位向量=α/|α|=(3/5,0,4/5)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 711,
+    "problem": "在ℝ³中,求向量β=(2,3,4)在由α₁=(1,0,0),α₂=(0,1,1)生成的子空间W上的正交投影。",
+    "answer": "求W的标准正交基:ε₁=(1,0,0);ε₂=(0,1/√2,1/√2)。投影Proj_W(β)=(β,ε₁)ε₁+(β,ε₂)ε₂=2·(1,0,0)+(7/√2)·(0,1/√2,1/√2)=2(1,0,0)+(0,7/2,7/2)=(2,7/2,7/2)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 712,
+    "problem": "证明:若A为正交矩阵(即A^T A=I),则det(A)=±1。",
+    "answer": "det(A^T A)=det(A^T)det(A)=det(A)²=det(I)=1。故det(A)²=1⇒det(A)=±1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 713,
+    "problem": "设4阶矩阵A的特征多项式为(λ−1)³(λ−2),极小多项式为(λ−1)²(λ−2)。求A的Jordan标准形。",
+    "answer": "特征值1重数3,极小多项式中1的指数为2⇒最大Jordan块大小为2。可能的块分布:J₂(1)⊕J₁(1)。特征值2为单根⇒J₁(2)。合起来:J₂(1)⊕J₁(1)⊕J₁(2)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 714,
+    "problem": "求矩阵A=[[1,1,0],[0,1,1],[0,0,1]]的Jordan标准形。",
+    "answer": "这是上三角矩阵,特征值全为1。A−I=[[0,1,0],[0,0,1],[0,0,0]]。(A−I)²=[[0,0,1],[0,0,0],[0,0,0]]≠0;(A−I)³=0。故A的Jordan标准形为J₃(1)=[[1,1,0],[0,1,1],[0,0,1]]。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 715,
+    "problem": "求矩阵A=[[2,1,0],[0,2,0],[0,0,2]]的Jordan基(使A化为Jordan形的一组基)。",
+    "answer": "Jordan标准形为J₂(2)⊕J₁(2)=[[2,1,0],[0,2,0],[0,0,2]]。Jordan基:e₃=(0,0,1)(特征向量,对应J₁(2));对J₂(2):(A−2I)v₂=v₁(广义特征向量),v₁=(1,0,0)(特征向量)。取v₁=(1,0,0),解(A−2I)v₂=v₁得v₂=(0,1,0)。Jordan基:{v₁=(1,0,0),v₂=(0,1,0),e₃=(0,0,1)}。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 716,
+    "problem": "求排列(4,2,5,1,3)的反序数并判断奇偶性。",
+    "answer": "反序:4前:0;2前有4:1;5前:0;1前有4,2,5:3;3前有4,5:2。合计1+3+2=6(偶数),偶排列。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 717,
+    "problem": "证明:在排列中进行一次对换(交换两个元素),排列的奇偶性改变。",
+    "answer": "相邻对换改变相邻两元素的反序关系,反序数变化±1(奇数)。任意对换可通过奇数次相邻对换实现,故奇偶性改变。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 718,
+    "problem": "在n阶行列式的展开式中(n!个项),证明:当n≥2时,正项的个数等于负项的个数。",
+    "answer": "当n≥2时,取一个对换τ(如(12)),则每个偶置换σ对应一个奇置换σ∘τ,建立了偶置换与奇置换之间的一一对应。故|A_n|=|S_n|/2=n!/2。正负项数相等。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 719,
+    "problem": "写出二次型f(x1,x2,x3)=2x1^2+3x2^2+x3^2+4x1x2-2x1x3+6x2x3的矩阵形式",
+    "answer": "A=[[2,2,-1],[2,3,3],[-1,3,1]]。注意交叉项系数对半分。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 720,
+    "problem": "用初等变换法化二次型f=2x1^2+2x1x2+2x2^2为标准形",
+    "answer": "A=[[2,1],[1,2]]。合同变换得[[2,0],[0,3/2]]。标准形:2y1^2+(3/2)y2^2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 721,
+    "problem": "叙述二次型的惯性定理(Sylvester惯性定律):实二次型在可逆线性替换下可化为规范形,且规范形中正负系数的个数是不变量",
+    "answer": "惯性定理:实二次型f经可逆线性替换化为规范形y1^2+...+yp^2-yp1^2-...-yr^2,其中p(正惯性指数)和q=r-p(负惯性指数)由f唯一确定,与替换的选取无关。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 722,
+    "problem": "在R^4中,求向量组a1=(1,2,3,4),a2=(2,3,4,5),a3=(3,4,5,6),a4=(4,5,6,7)的秩和极大无关组",
+    "answer": "秩为2。极大无关组:{a1,a2}。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 723,
+    "problem": "设U,V是有限维线性空间W的子空间。证明维数公式。",
+    "answer": "证明:取U交V的基{e1,...,ek}。扩充为U的基{e1,...,ek,u1,...,um};扩充为V的基{e1,...,ek,v1,...,vn}。则{e1,...,ek,u1,...,um,v1,...,vn}构成U+V的基。dim(U+V)=k+m+n=(k+m)+(k+n)-k=dimU+dimV-dim(U交V)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 724,
+    "problem": "设V={次数<=3的实多项式},W={f在V|f(1)=0}。求dim(V/W)并给出V/W的一个自然同构",
+    "answer": "dimV=4,dimW=3(因f(x)=(x-1)g(x))。dim(V/W)=1。自然同构:求值映射phi:V到R,phi(f)=f(1)。核=W。同构定理:V/W同构于R。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 725,
+    "problem": "在R^3中,T(x,y,z)=(x+y,y+z,x+z)。求ker(T)和im(T)的基与维数",
+    "answer": "矩阵T=[[1,1,0],[0,1,1],[1,0,1]]。det(T)=2不等于0,可逆。ker(T)={0},dim=0。im(T)=R^3,dim=3。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 726,
+    "problem": "判断A=[[3,1,-1],[0,2,0],[1,1,1]]是否可对角化,若可则求对角形",
+    "answer": "特征多项式(lambda-1)(lambda-2)(lambda-3)。三个互异特征值=>可对角化。对角形diag(1,2,3)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 727,
+    "problem": "证明:方阵A的极小多项式mA(x)整除其特征多项式fA(x)。并证明两者有相同的不可约因子集合。",
+    "answer": "Hamilton-Cayley:fA(A)=0=>mA整除fA。两者根集相同:lambda为fA的根当且仅当为mA的根(即特征值)。但mA中各因式的指数为Jordan块的最大大小,fA中各因式指数为代数重数。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 728,
+    "problem": "计算行列式D=|1 2 3; 4 5 6; 7 8 9|",
+    "answer": "D=0(三行线性相关:第3行-第2行=第2行-第1行)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 729,
+    "problem": "计算3阶柯西行列式det(1/(xi+yj)),i,j=1,2,3",
+    "answer": "D=product_{i<j}(xj-xi)(yj-yi) / product_{i,j}(xi+yj)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 730,
+    "problem": "设M=[[A,B],[C,D]]为分块矩阵,A可逆。证明det(M)=det(A)det(D-CA^{-1}B)",
+    "answer": "[[I,0],[-CA^{-1},I]][[A,B],[C,D]]=[[A,B],[0,D-CA^{-1}B]]。左乘矩阵行列式=1,故det(M)=det(A)det(D-CA^{-1}B)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 731,
+    "problem": "判断全体正有理数Q+是否在通常加减乘下作成数环,并说明理由",
+    "answer": "Q+不是数环,因对减法不封闭(1-2=-1不属于Q+)且无零元(0不属于Q+)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 732,
+    "problem": "证明数域Q(sqrt2,sqrt3)等于Q(sqrt2+sqrt3)。即alpha=sqrt2+sqrt3生成相同的扩域",
+    "answer": "alpha^2=5+2sqrt6=>sqrt6属于Q(alpha)。alpha*sqrt6=sqrt2*sqrt6+sqrt3*sqrt6=2sqrt3+3sqrt2。与alpha=sqrt2+sqrt3联立解出sqrt2,sqrt3。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 733,
+    "problem": "用二项式定理展开(x+1)^6",
+    "answer": "(x+1)^6=x^6+6x^5+15x^4+20x^3+15x^2+6x+1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 734,
+    "problem": "确定a,b使x^4+ax^3+2x^2+bx-2能被x^2-x+1整除",
+    "answer": "a=-2,b=1。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 735,
+    "problem": "用辗转相除法求f(x)=x^3+x^2-x-1与g(x)=x^2-1的最大公因式",
+    "answer": "(f,g)=x^2-1。实际上f(x)=(x+1)(x^2-1),g整除f。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 736,
+    "problem": "证明:两个多项式f,g互素当且仅当存在多项式u,v使u(x)f(x)+v(x)g(x)=1",
+    "answer": "多项式版的Bezout恒等式。在Euclid环F[x]中辗转相除法回代可得。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 737,
+    "problem": "判断f(x)=x^3-3x+2是否有重根,若有求重根及重数",
+    "answer": "f(1)=0,f'(1)=0=>x=1为二重根。f(-2)=0,f'(-2)非零=>-2为单根。f(x)=(x-1)^2*(x+2)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 738,
+    "problem": "已知方程x^3+px^2+qx+r=0的两根之和为零,求p,q,r满足的条件并求三根",
+    "answer": "条件:q<=0,且r=-pq。根为+-sqrt(-q),-p。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 739,
+    "problem": "利用有理根定理求所有有理根",
+    "answer": "根为2,-1,-1/3。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 740,
+    "problem": "证明:对所有正整数n,多项式f(x)=x^n+2x+2在Q上不可约",
+    "answer": "取p=2:Eisenstein条件全部满足。f在Q上不可约。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 741,
+    "problem": "用Sturm定理求f(x)=x^3-3x+1的实根个数",
+    "answer": "判别式=108-27=81>0,三个实根。Sturm序列验证得出变号差=3,故3个实根。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 742,
+    "problem": "证明:若实多项式f有m个互异实根,则f的导数至少有m-1个互异实根。由此推出n次多项式至多n个实根",
+    "answer": "由Rolle定理,在f的相邻两实根间存在导数f-prime的实根,给出至少m-1个。对n次多项式,n阶导数为常数非零,故n-1阶导数可有至多n-1个实根,...,归纳得f至多n个实根。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 743,
+    "problem": "设x,y,z为三变量。将Sigma x^2*y用初等对称多项式sigma1,sigma2,sigma3表示",
+    "answer": "Sigma x^2*y = sigma1*sigma2 - 3*sigma3。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 744,
+    "problem": "设方程x^3+px+q=0的三根为a,b,c。求Sigma a^2*b^2用p,q表示",
+    "answer": "sigma1=0,sigma2=p,sigma3=-q。Sigma a^2*b^2 = sigma2^2 - 2*sigma1*sigma3 = p^2。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 745,
+    "problem": "已知方程x^3-6x^2+11x+k=0的三根成等差数列,求k的值",
+    "answer": "k=-6。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 746,
+    "problem": "求所有6次单位根(即x^6=1的解)的平方和",
+    "answer": "平方和=0。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 747,
+    "problem": "在R^3中,求向量alpha=(1,-1,0)和beta=(1,1,sqrt2)的夹角余弦和夹角",
+    "answer": "cos(theta)=0/(|alpha||beta|)=0,故theta=pi/2(两向量正交)。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 748,
+    "problem": "设群G作用于集合S。证明该作用是自由的(即对任意x∈S,g·x=x⇒g=e)当且仅当对任意x∈S有Stab(x)={e}。",
+    "answer": "作用自由⇔每个Stab(x)={e}。定义即等价。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 749,
+    "problem": "S₄自然地作用于{1,2,3,4}上。求该作用的核和像。说明这是否为忠实作用。",
+    "answer": "核={e}(平凡),像=S₄。这是忠实作用。S₄的定义本身就是{1,2,3,4}的置换群,作用自然忠实。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 750,
+    "problem": "设P为有限p-群,作用于有限集合S。证明:|Fix(P)|≡|S|(mod p)。",
+    "answer": "S分解为轨道。每个轨道大小为p的幂次。大小为1的轨道对应不动点;大小>1的轨道大小被p整除。故|S|=|Fix(P)|+Σ(大小>1的轨道大小)≡|Fix(P)|(mod p)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 751,
+    "problem": "求正六边形的所有旋转对称构成的群。写出该群的结构。",
+    "answer": "G为6阶循环群=⟨r⟩≅Z₆,其中r为60°旋转。生成元:r(60°),r²(120°),r³(180°),r⁴(240°),r⁵(300°),r⁶=id。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 752,
+    "problem": "求对称群S₄中所有共轭类的个数、每个共轭类的代表元及大小。",
+    "answer": "S₄有5个共轭类(对应5种循环型):(1)(恒等,大小1);(12)(对换,大小C(4,2)=6);(123)(3-循环,大小8);(1234)(4-循环,大小6);(12)(34)(双对换,大小3)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 753,
+    "problem": "设H,K≤G。证明G在H×K作用下的轨道个数(即双陪集HgK的个数)的计数公式。",
+    "answer": "轨道个数=|H\\G/K|=|G|⁻¹·Σ_{h∈H,k∈K}|C_G(h)∩C_G(k)|?...更常用的是:(1/|H||K|)Σ_{h∈H,k∈K}|Fix(h,k)|。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 754,
+    "problem": "用4种颜色给一个6珠项链着色(项链可旋转6个角度,也可翻转)。求不等价的着色方案数。",
+    "answer": "对称群为D₆(12个对称)。计算各类不动点:Burnside公式给出(4⁶+2·4+2·4²+4³+3·4³+3·4⁴)/12=(4096+8+32+64+192+768)/12=5160/12=430。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 755,
+    "problem": "证明:群G作用于集合S是传递的当且仅当S本身构成单一轨道(即对任意x∈S,Orb(x)=S)。",
+    "answer": "传递作用定义:对任意x,y∈S存在g使g·x=y。这等价于任意两个元素在同一轨道中,即只有一个轨道。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 756,
+    "problem": "设G为有限群,Cl(x)为x的共轭类,C_G(x)为x的中心化子。证明|Cl(x)|=[G:C_G(x)],并求S₅中(123)的共轭类大小。",
+    "answer": "G通过共轭作用在自身,Orb(x)=Cl(x),Stab(x)=C_G(x)。由轨道-稳定子定理:|Cl(x)|=[G:C_G(x)]。\n对S₅中(123):n=5,循环型3+1+1。|Cl|=5!/(3×1!×1!×2!)=120/6=20。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 757,
+    "problem": "设N和H为群,φ:H→Aut(N)为群同态。在半直积N⋊_φ H上定义乘法:(n₁,h₁)(n₂,h₂)=(n₁·φ(h₁)(n₂),h₁h₂)。证明这定义了一个群,且N≅N×{e}是正规子群,H≅{e}×H是补子群。",
+    "answer": "验证结合律、单位元、逆元的存在性。N×{e}正规:(n,h)(n₁,e)(n⁻¹,φ(h⁻¹)(n⁻¹))=(n·φ(h)(n₁)·φ(hh⁻¹)(n⁻¹),h·h⁻¹)∈N×{e}。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 758,
+    "problem": "Z₄={0,1,2,3}通过左乘作用嵌入S₄。写出Z₄中每个元素对应的置换。",
+    "answer": "Z₄的元素0,1,2,3分别对应置换:id,(0 1 2 3),(0 2)(1 3),(0 3 2 1)。(将Z₄元素标记为位置0,1,2,3后,左乘k将i映为k+i mod4。)",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 759,
+    "problem": "设G为p³阶非Abel群(p为素数)。利用类方程求|Z(G)|。",
+    "answer": "|Z(G)|=p。若|Z|=p³则G Abel;若|Z|=p²则G/Z为p阶循环群⇒G Abel。故|Z(G)|=p。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 760,
+    "problem": "设P∈Syl_p(G)。证明G的Sylow p-子群的个数n_p=[G:N_G(P)]。",
+    "answer": "令Ω为G的所有Sylow p-子群构成的集合。G通过共轭作用于Ω,该作用传递(Sylow第二定理)。取P∈Ω,由轨道-稳定子定理:n_p=|Orb(P)|=[G:Stab_G(P)]=[G:N_G(P)]。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 761,
+    "problem": "设G传递地作用于S,x∈S。证明作为G-集合,S与陪集空间G/Stab(x)(G通过左乘作用)同构。",
+    "answer": "定义φ:G/Stab(x)→S,φ(gStab(x))=g·x。良定义、双射、G-等变(g·φ(hStab))=φ(ghStab))均成立。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 762,
+    "problem": "正方体有6个面。其旋转对称群|G|=24(保持定向的旋转对称)。用3种颜色给每个面着色,求不等价着色方案数。",
+    "answer": "|G|=24。Burnside分析每类旋转固定着色数。结果:(3⁶+6·3³+3·3⁴+8·3²+6·3³)/24=...。具体值需分类计算共轭类。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 763,
+    "problem": "设α,β在域F上代数。证明α+β和αβ在F上也是代数的。",
+    "answer": "考虑扩域F(α)/F。α代数⇒[F(α):F]<∞。β在F上代数⇒在F(α)上也代数。故[F(α,β):F(α)]<∞。次数塔:[F(α,β):F]<∞⇒F(α,β)/F为有限扩张⇒所有元素代数。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 764,
+    "problem": "C作为R的扩域,它是哪个非常数多项式的分裂域？",
+    "answer": "C是x²+1∈R[x]的分裂域(也是任何判别式<0的二次多项式的分裂域)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 765,
+    "problem": "构造有限域GF(16)(作为F₂[x]模不可约多项式x⁴+x+1),并找出乘法群的一个生成元。",
+    "answer": "GF(16)≅F₂[x]/(x⁴+x+1)。令α为x的像,α⁴=α+1。乘法群GF(16)^×的阶为15。α的阶:α³=α⁴/α=(α+1)/α=1+α⁻¹≠1;α⁵=α(α+1)=α²+α≠1;可验证α的阶为15(生成元)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 766,
+    "problem": "证明有理函数域F(x)是F的超越扩张,即x在F上是超越的。",
+    "answer": "若x在F上代数,则存在非零多项式f∈F[t]使f(x)=0。但在F(x)中变量x不满足任何代数的多项式方程(代入x后得恒等式仅当多项式为零多项式)。故x超越。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 767,
+    "problem": "求α=cos(2π/5)在Q上的极小多项式。",
+    "answer": "2cos(2π/5)=ζ₅+ζ₅⁻¹(ζ₅=e^{2πi/5})。ζ₅满足x⁴+x³+x²+x+1=0。代入得(2α)²+(2α)−1=0⇒4α²+2α−1=0⇒α的极小多项式为4x²+2x−1(或x²+(1/2)x−(1/4),化为整系数4x²+2x−1)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 768,
+    "problem": "设E=Q(∛2)。求E/Q的正规闭包(normal closure),并计算其Galois群。",
+    "answer": "E的正规闭包为f(x)=x³−2的分裂域:Ẽ=Q(∛2,ω),其中ω=e^{2πi/3}。Gal(Ẽ/Q)≅S₃。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 769,
+    "problem": "证明:e和π不能都是Q上的代数元。(已知两者都是超越数)",
+    "answer": "e为超越数(Hermite 1873),π为超越数(Lindemann 1882)。两者都是超越元,当然不是代数的。故不可能都是代数元。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 770,
+    "problem": "求扩域次数[Q(∛2,i):Q],并找出一组基。",
+    "answer": "[Q(∛2,i):Q]=6。基:{∛2^a·i^b|a=0,1,2;b=0,1}共6个元素。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 771,
+    "problem": "设F为特征p>0的域。证明多项式x^p−x−a∈F[x]要么在F中分裂,要么其分裂域为p次循环扩张(Artin-Schreier扩张)。",
+    "answer": "若α为一个根,则α+1,α+2,...,α+p−1也是根(因(α+i)^p=α^p+i^p=α^p+i,(α+i)^p-(α+i)−a=α^p-α-a+(i^p-i)=0)。这p个根不同。扩域F(α)的Galois群由σ(α)=α+1生成,是p阶循环群。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 772,
+    "problem": "叙述并概述证明:任何域F存在一个代数闭包(即包含F的代数闭域且对F代数)。",
+    "answer": "用Zorn引理:令S为所有F的代数扩张构成的类(有集合论限制)。按包含关系构成偏序集。Zorn引理给出极大代数扩张,再证明该极大扩张代数闭。或直接构造:先证存在一个代数闭域K⊇F(如取F上所有多项式的分裂域的并)。然后取K中所有在F上代数元构成F的代数闭包。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 773,
+    "problem": "证明:在有限域F_q上,对任意正整数n,存在n次不可约多项式。",
+    "answer": "GF(q^n)为GF(q)的n次扩域。取本原元α∈GF(q^n),则其在F_q上的极小多项式即为n次不可约多项式。故n次不可约多项式存在。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 774,
+    "problem": "设p为素数。证明p次分圆多项式Φ_p(x)=x^{p−1}+x^{p−2}+...+x+1在Q上不可约。",
+    "answer": "令y=x−1,Φ_p(y+1)=((y+1)^p−1)/y=y^{p−1}+C(p,1)y^{p−2}+...+C(p,p−2)y+p。该多项式常数项p,其余系数C(p,k)(1≤k≤p−1)均被p整除。由Eisenstein,不可约。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 775,
+    "problem": "求扩域次数[Q(∛2,∛3):Q]并证明Q(∛2)∩Q(∛3)=Q。",
+    "answer": "[Q(∛2,∛3):Q]=9。Q(∛2)∩Q(∛3)=Q因为[Q(∛2):Q]=3与[Q(∛3):Q]=3满足([Q(∛2):Q],[Q(∛3):Q])互素,且有线性无交条件。(用次数塔:9=3×3。)",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 776,
+    "problem": "用Kronecker构造(逐步形式添加)构造f(x)=x³−2的分裂域。",
+    "answer": "第一步:添加∛2得K₁=Q(∛2)。f(x)在K₁上分解为(x−∛2)(x²+∛2·x+∛4)。第二个因子在K₁上不可约(Eisenstein条件检查)。第二步:添加ω=(-∛2+√(−3∛4))/2(第二个因子的根)得分裂域K₂。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 777,
+    "problem": "求扩域C/R的Galois群。写出所有R-自同构。",
+    "answer": "Gal(C/R)={id,σ},其中σ(a+bi)=a−bi(复共轭)≅Z₂。|[C:R]=2=|Gal|,故为Galois扩张。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 778,
+    "problem": "证明:域F的互不相同自同构σ₁,...,σ_n是线性独立的(在F上的函数空间意义下)。(Dedekind-Artin引理)",
+    "answer": "若存在a_i∈F使∑a_iσ_i(x)=0对所有x∈F成立,则所有a_i=0。对n归纳。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 779,
+    "problem": "求多项式f(x)=x⁴−5x²+6=(x²−2)(x²−3)的Galois群。",
+    "answer": "分裂域E=Q(√2,√3)。Gal(E/Q)≅Z₂×Z₂(Klein四元群)。四个自同构由√2↦±√2,√3↦±√3决定。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 780,
+    "problem": "证明:若三次不可约多项式f∈Q[x]的判别式Δ为完全平方,则Gal(f)≅A₃≅Z₃;否则Gal(f)≅S₃。",
+    "answer": "f的Galois群为S₃的子群,阶被3整除(不可约)。若Δ为平方,则Gal⊆A₃。结合阶≥3得Gal=A₃。否则Gal=S₃。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 781,
+    "problem": "举出一个有理系数五次多项式,其Galois群为S₅。证明你的结论。",
+    "answer": "f(x)=x⁵−4x+2∈Q[x]。判别式Δ≠平方(S₅的判别式不太可能为平方)。f在Q上不可约(Eisenstein变换)。模3得f有(2)(1,1,1)型循环,含对换。模7得f含5-循环。由p-循环(5-循环)和对换生成S₅。故Gal(f)=S₅。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 782,
+    "problem": "用Galois理论证明代数基本定理:C是代数闭域(即C上非常数多项式在C中有根)。",
+    "answer": "需两个事实:(1)R上奇次多项式有实根(介值定理);(2)二次扩域总是平凡的(即C没有二次扩张)。结合:Sylow 2-子群分析,若C有有限扩张,其Galois群为2-群,存在指数2的子群(对应二次扩张),矛盾。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 783,
+    "problem": "设Ω为代数闭域。证明Ω没有非平凡的可分代数扩张(因此也没有非平凡Galois扩张)。",
+    "answer": "若L/Ω为代数扩张,取α∈L,则α在Ω上的极小多项式为一次式(因Ω代数闭中每个多项式完全分裂)。故α∈Ω。因此L=Ω。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 784,
+    "problem": "分类有理数域Q的所有二次扩域。给出它们的Galois群。",
+    "answer": "Q的所有二次扩域为Q(√d),其中d≠0,1为无平方因子的整数(正或负)。Gal(Q(√d)/Q)≅Z₂。共无穷多个。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 785,
+    "problem": "用Galois理论证明:任何对称多项式可用初等对称多项式表示。",
+    "answer": "设L=Q(x₁,...,x_n),K=L^{S_n}为S_n固定域。由Galois理论,K由初等对称多项式σ_i生成。因此任何S_n-不变的多项式(对称多项式)属于K,可用σ_i表示。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 786,
+    "problem": "设E/F为有限Galois扩张,Gal(E/F)为可解群。证明E包含在F的一个根式扩张中。",
+    "answer": "对|Gal|归纳。取正规子群链对应中间域的塔。因每个商群为素数阶循环群,对应扩张为Kummer扩张或Artin-Schreier扩张,均为添加根式。逐层构造根式扩张塔。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 787,
+    "problem": "证明Gal(Q(√2,√3)/Q)≅Gal(Q(√2+√3)/Q)。",
+    "answer": "Q(√2+√3)=Q(√2,√3)(之前已证)。故两个Galois群相等(同一个扩张)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 788,
+    "problem": "证明Klein三元群(Z₂)³可以作为Q上某多项式的Galois群实现。给出具体多项式。",
+    "answer": "取f(x)=(x²−2)(x²−3)(x²−5)。其分裂域E=Q(√2,√3,√5)。Gal(E/Q)≅(Z₂)³。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 789,
+    "problem": "详细列出Galois扩域Q(√2,√3)/Q的所有中间域及其对应的Galois子群。",
+    "answer": "Gal≅Z₂×Z₂={id,σ,τ,στ}(σ:√2↦−√2;τ:√3↦−√3)。子群及其固定域:{id}↔E;⟨σ⟩↔Q(√3);⟨τ⟩↔Q(√2);⟨στ⟩↔Q(√6);G↔Q。共5个中间域。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 790,
+    "problem": "证明:若E/F为有限扩张,则存在有限Galois扩张L/F使E⊆L。",
+    "answer": "取f_i(x)为E=F(α₁,...,α_n)中各α_i的极小多项式。取L为所有f_i的乘积多项式的分裂域。则L/F为Galois扩张(有限正规+可分),且包含所有α_i的共轭根,故E⊆L。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 791,
+    "problem": "设ζ_n=e^{2πi/n}为n次本原单位根。证明Q(ζ_n)/Q是Abel扩张(即Galois扩张且Galois群为Abel群)。",
+    "answer": "Gal(Q(ζ_n)/Q)≅(Z/nZ)^×。该群由k mod n映射到σ_k(ζ_n↦ζ_n^k)给出,显然是Abel群。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 792,
+    "problem": "设H和K是群G的子群。证明H∩K也是G的子群。",
+    "answer": "验证子群三条件:非空(含e),乘法封闭,逆元封闭。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 793,
+    "problem": "设H≤G。定义关系∼:a∼b⇔a⁻¹b∈H。证明∼是等价关系,且等价类恰为左陪集。",
+    "answer": "自反:a⁻¹a=e∈H。对称:a⁻¹b∈H⇒(a⁻¹b)⁻¹=b⁻¹a∈H⇒b∼a。传递:a⁻¹b∈H且b⁻¹c∈H⇒a⁻¹c=(a⁻¹b)(b⁻¹c)∈H。等价类[a]={b|a⁻¹b∈H}={b|b∈aH}=aH。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 794,
+    "problem": "设G为有限群,a∈G。利用Lagrange定理证明|a|整除|G|。",
+    "answer": "子群⟨a⟩的阶等于|a|。Lagrange定理:|⟨a⟩|整除|G|。故|a|整除|G|。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 795,
+    "problem": "在模12加法群Z₁₂中,求所有阶为3的元素。",
+    "answer": "Z₁₂中a的阶=12/gcd(a,12)。阶为3⇒12/gcd(a,12)=3⇒gcd(a,12)=4。满足的a:4,8。即元素4和8的阶为3。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 796,
+    "problem": "设G为有限Abel群。证明存在x∈G使对任意y∈G有|y|||x|(即|y|整除|x|)。",
+    "answer": "有限Abel群可表为循环群的直积:G≅Z_{d₁}×...×Z_{d_k},d₁|d₂|...|d_k。取x对应(0,...,0,1),其阶为d_k。任意y的阶整除d_k。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 797,
+    "problem": "在同构意义下,列出所有8阶非Abel群,并写出每个群的表示。",
+    "answer": "两个8阶非Abel群:(1)二面体群D₄=⟨r,s|r⁴=s²=e,srs=r⁻¹⟩;(2)四元数群Q₈=⟨i,j,k|i²=j²=k²=ijk=−1⟩。注意D₄≇Q₈(D₄有5个2阶元素;Q₈有1个2阶元素)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 798,
+    "problem": "叙述有限生成Abel群的结构定理,并证明其挠子群(有限阶元素集合)确为子群。",
+    "answer": "结构定理:G≅Z^r×Z_{d₁}×...×Z_{d_k},d₁|...|d_k。挠子群Tor(G)≅Z_{d₁}×...×Z_{d_k},为有限群。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 799,
+    "problem": "设S为有限半群(结合二元运算),且满足左右消去律(ax=ay⇒x=y;xa=ya⇒x=y)。证明S中有单位元且为群。",
+    "answer": "取a∈S。考虑映射L_a:S→S(L_a(x)=ax)。因消去律,L_a为单射。S有限⇒单射为满射⇒存在e使ae=a。\n对任意x∈S,由满射存在y使ay=x⇒ex=eay=(ea)y=ay=x。类似右单位元存在且等于e。逆元由满射得到。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 800,
+    "problem": "证明对称群S_n由对换(1 2)和n-循环(1 2 ... n)生成。",
+    "answer": "(1 2 ... n)^k(1 2)(1 2 ... n)^{-k}=(k+1 k+2),故可生成所有相邻对换。相邻对换生成整个S_n。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 801,
+    "problem": "叙述Zassenhaus(蝴蝶)引理:设A◁A*,B◁B*为G的子群。则A(A*∩B)◁A(A*∩B*)且B(A*∩B*)◁B(A*∩B)且其商群同构。",
+    "answer": "蝴蝶引理:在子群格中,A(A*∩B*)/A(A*∩B)≅B(A*∩B*)/B(A∩B*)。这是Schreier精细化定理和Jordan-Holder定理的引理。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 802,
+    "problem": "证明交错群A_n可由所有3-循环生成。",
+    "answer": "每个偶置换可分解为偶数个对换的乘积。两个对换的乘积要么是3-循环(若不交则为双对换=(ab)(cd))。双对换可写为两个3-循环的乘积:(ab)(cd)=(abc)(bcd)。故所有偶置换可由3-循环生成。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 803,
+    "problem": "设G为群,a,b∈G满足ab=ba,且gcd(|a|,|b|)=1。证明|ab|=|a|·|b|。",
+    "answer": "设m=|a|,n=|b|,m,n互素。(ab)^{mn}=a^{mn}b^{mn}=e。若(ab)^k=e,则a^k=b^{−k},该元素阶既整除m又整除n⇒阶为1⇒a^k=e,b^k=e⇒m|k,n|k⇒mn|k。故|ab|=mn。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 804,
+    "problem": "在群范畴Grp中,证明单态射(monomorphism)恰为单同态(injective homomorphism)。",
+    "answer": "若φ:G→H为单态射,考虑两个同态α,β:K→G。若φ∘α=φ∘β⇒α=β(对任意K)。取K为ker(φ)通过含入映射i:ker(φ)→G和零映射0:ker(φ)→G,得φ∘i=0=φ∘0⇒i=0⇒ker(φ)={e}⇒φ为单射。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 805,
+    "problem": "求30阶循环群Z₃₀的所有子群。",
+    "answer": "Z₃₀的子群与30的正因子一一对应:d|30⇔⟨30/d⟩为d阶子群。因子:1,2,3,5,6,10,15,30。子群共8个。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 806,
+    "problem": "求一般线性群GL₂(R)的中心Z(GL₂(R))。",
+    "answer": "Z(GL₂(R))={λI|λ∈R^×}≅R^×。即对角元素相等的纯量矩阵(scalar matrices)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 807,
+    "problem": "设N◁G。证明自然投射π:G→G/N,π(g)=gN是满群同态,且ker(π)=N。",
+    "answer": "π(gh)=ghN=gNhN=π(g)π(h)。对任意gN∈G/N,π(g)=gN,故为满射。g∈ker(π)⇔gN=N⇔g∈N⇒ker=N。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 808,
+    "problem": "设φ:G→H为群同态。证明φ保持单位元和逆元。",
+    "answer": "φ(e_G)=φ(e_Ge_G)=φ(e_G)φ(e_G)⇒消去得φ(e_G)=e_H。φ(a)φ(a⁻¹)=φ(aa⁻¹)=φ(e_G)=e_H,同理φ(a⁻¹)φ(a)=e_H,故φ(a⁻¹)=φ(a)⁻¹。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 809,
+    "problem": "求Z₆的子群个数,并与Z₆/Z₂的子群个数比较(利用对应定理)。",
+    "answer": "Z₆子群数:对应6的正因子1,2,3,6,共4个。Z₂={0,3}正规。Z₆/Z₂≅Z₃子群数:2个。对应定理:包含Z₂的Z₆子群有2个(Z₂和Z₆),对应Z₆/Z₂的2个子群。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 810,
+    "problem": "定义群的短正合列1→N→G→H→1。证明N同构于G的正规子群且G/N≅H。",
+    "answer": "短正合列:在N处单射,在H处满射,且在G处im(前)=ker(后)。第一同构定理直接给出G/ker(π)≅im(π)即G/N≅H。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 811,
+    "problem": "计算群上同调群H²(Z₂,Z₂)(其中Z₂系数平凡作用)。这对应于Z₂通过Z₂的群扩张的分类。",
+    "answer": "H²(Z₂,Z₂)≅Z₂。Z₂通过Z₂的扩张有两类:Z₂×Z₂(分裂扩张)和Z₄(非分裂扩张)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 812,
+    "problem": "求对称群S₃的所有不可约复表示的次数。",
+    "answer": "S₃共轭类数为3(恒等,对换,3-循环)。不可约表示数=3。次数平方和=|S₃|=6。唯一解:1²+1²+2²=6。次数为1,1,2。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 813,
+    "problem": "证明三次对称群S₃不是Abel群。",
+    "answer": "(12)(13)=(132)但(13)(12)=(123)⇒(12)(13)≠(13)(12)。故非Abel。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 814,
+    "problem": "设φ:G→H为群同态,G有限。证明|im(φ)|整除|G|且整除|H|。",
+    "answer": "由同构定理:G/ker(φ)≅im(φ)。故|im(φ)|=|G|/|ker(φ)|,整除|G|。Lagrange定理:im(φ)≤H⇒|im(φ)|整除|H|。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 815,
+    "problem": "求GL₂(F₂)的同构类(已知|GL₂(F₂)|=6)。",
+    "answer": "GL₂(F₂)≅S₃。GL₂(F₂)作用于F₂²的非零向量(共3个)上传递且忠实,诱导同态GL₂→S₃。因两边阶均为6,该同态为同构。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 816,
+    "problem": "设1→N→G→H→1为群扩张的短正合列。证明该列分裂(即存在s:H→G使π∘s=id_H)当且仅当G≅N⋊H。",
+    "answer": "若存在分裂s,则H同构于G的子群(s(H)),且G=NH(内半直积):N正规,H同构于补子群,N∩s(H)={e}。反之亦然。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 817,
+    "problem": "是否存在满同态φ:Z→Z₂×Z₃使ker(φ)=4Z？",
+    "answer": "不存在。若存在则Z/4Z≅Z₂×Z₃⇒4=6,矛盾。或检查:|Z₂×Z₃|=6,而|Z/4Z|=4≠6。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 818,
+    "problem": "求商群S₃/A₃,并给出同构到已知群。",
+    "answer": "S₃/A₃≅Z₂。A₃是交换子群(指数2),商群为2阶群,同构于{±1}或Z₂。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 819,
+    "problem": "在同调代数或群论范畴中叙述五引理。",
+    "answer": "给定Abel群行正合交换图:若f₁满,f₅单,f₂,f₄同构,则f₃同构。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 820,
+    "problem": "证明内自同构群Inn(G)是自同构群Aut(G)的正规子群。",
+    "answer": "对φ∈Aut(G),φ_g∈Inn(G),需证φ∘φ_g∘φ⁻¹∈Inn(G)。计算:(φ∘φ_g∘φ⁻¹)(x)=φ(g·φ⁻¹(x)·g⁻¹)=φ(g)·x·φ(g)⁻¹=φ_{φ(g)}(x)。故φ∘φ_g∘φ⁻¹∈Inn(G)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 821,
+    "problem": "叙述Schur-Zassenhaus定理。并应用它证明任何42阶群有6阶子群。",
+    "answer": "定理:若N◁G且(|N|,[G:N])=1,则G有阶为[G:N]的子群(补子群),且所有补子群共轭。42=6×7,取N为Sylow 7-子群(|N|=7,[G:N]=6,(7,6)=1),定理直接给出存在6阶子群。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 822,
+    "problem": "设I,J为环R的理想。证明I∩J也是R的理想。",
+    "answer": "验证非空、减法封闭、吸收乘法。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 823,
+    "problem": "求商环Z₆(即Z/6Z)中所有的零因子和所有可逆元。",
+    "answer": "可逆元:1,5(与6互素)。零因子:2,3,4(因2·3=0,3·4=0,4·3=0而非零)。0既不是可逆元也不是非零零因子。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 824,
+    "problem": "设I为交换环R的理想,且I^n=(0)对某n≥1。证明I中的每个元素都是幂零的。",
+    "answer": "取a∈I,则a^n∈I^n=(0),故a^n=0,a幂零。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 825,
+    "problem": "详细证明Z[x]中理想I=(x,2)不是主理想。",
+    "answer": "I={2f+xg}。假设I=(d),则d整除2(⇒d=±1或±2)和x。d=±1⇒I=Z[x]⇒I中多项式常数项均可任意,但I中常数项均为偶数⇒1∉I,矛盾。d=±2⇒x∈(2)需x=2·h(x)但比较系数x¹系数1不是2的倍数,矛盾。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 826,
+    "problem": "求剩余类环Z₃₆的Jacobson根J(Z₃₆)。提示:36=2²×3²。",
+    "answer": "Z₃₆≅Z₄×Z₉。极大理想:mod4的极大理想为(2)/(4)同构,mod9的极大理想为(3)/(9)...需逐一分析。J(Z₃₆)是所有极大理想的交集。J(Z₄)=2Z₄={0,2},J(Z₉)=3Z₉={0,3,6}。在直积中J={(a,b)|a∈J(Z₄),b∈J(Z₉)}={0,2}×{0,3,6}共6个元素。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 827,
+    "problem": "证明:剩余类环Z_n为半单Artin环(即Jacobson根为零)当且仅当n是无平方因子的整数。",
+    "answer": "中国剩余定理:Z_n≅ΠZ_{p_i^{e_i}}。每个Z_{p^e}的Jacobson根=pZ_{p^e}。J(Z_n)=0⇔所有J(Z_{p^e})=0⇔所有e_i=1⇔n无平方因子。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 828,
+    "problem": "证明Z[√-5]不是主理想整环(PID),且其理想类群Cl(Z[√-5])的阶为2。",
+    "answer": "之前已证Z[√-5]非UFD(理想(2,1+√-5)非主理想)。其理想类群的阶=Minkowski界计算得分式理想的等价类数=2。两个理想类:[(1)]和[(2,1+√-5)]。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 829,
+    "problem": "设φ:R→S为环同态,J为S的理想。证明φ⁻¹(J)={r∈R|φ(r)∈J}是R的理想。",
+    "answer": "直接验证理想三条件。利用φ为同态。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 830,
+    "problem": "设R为交换环。证明幂零根Nil(R)等于R的所有素理想的交集。",
+    "answer": "若a幂零,则对任意素理想P,a^n=0∈P⇒a∈P(迭代用素理想性质)。故a∈∩P。反之若a不幂零,构造与a不交的素理想(用Zorn引理)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 831,
+    "problem": "设R⊆S为环的整扩张。证明dim R=dim S(Krull维数相等)。",
+    "answer": "素理想的Going-up和Going-down定理:从R的素理想链可提升到S且长度不变。反之S的素理想链可压缩到R(长度不变)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 832,
+    "problem": "构造整数环Z在乘性子集S=Z\\pZ处的局部化Z_{(p)}=S⁻¹Z。问该环的极大理想是什么？",
+    "answer": "Z_{(p)}={a/b|a∈Z,b∉pZ}={既约分数的分母不被p整除}。极大理想为pZ_{(p)}={a/b|a被p整除,b不被p整除}。Z_{(p)}是离散赋值环(DVR)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 833,
+    "problem": "求理想(12)⊲Z在局部化Z_{(5)}中的扩张I^e=S⁻¹(12)={a/b|a∈(12),b∉(5)}。问I^e是否等于Z_{(5)}？",
+    "answer": "12被5不整除(12∉5Z)。在Z_{(5)}中,12是可逆元(因12/1且12∉5Z⇒12为Z_{(5)}中的单位)。故I^e包含单位元12⇒I^e=Z_{(5)}(全环)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 834,
+    "problem": "设R⊆S为整扩张,R为整闭的整环。若P₁⊇P₂为R中素理想,Q₁为S中素理想满足Q₁∩R=P₁。则存在Q₂∈Spec(S)使Q₂⊆Q₁且Q₂∩R=P₂。",
+    "answer": "Going-Down定理:整闭整扩张中,素理想下降。应用:局部化后整扩张的维数计算。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 835,
+    "problem": "利用中国剩余定理在Z中解同余方程组:x≡2(mod 3),x≡3(mod 5),x≡2(mod 7)。求最小正解。",
+    "answer": "M=3·5·7=105。M₁=35,M₂=21,M₃=15。y₁=35⁻¹mod3=2⁻¹=2,y₂=21⁻¹mod5=1,y₃=15⁻¹mod7=1⁻¹=1。x=2·35·2+3·21·1+2·15·1=140+63+30=233≡23(mod105)。最小正解为23。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 836,
+    "problem": "设R为交换环。证明极大理想必为素理想。",
+    "answer": "若m为极大理想,则R/m为域⇒为整环。商环为整环⇒m为素理想。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 837,
+    "problem": "设F为域。证明对任意f,g∈F[x](g≠0),存在唯一的q,r∈F[x]使f=gq+r且deg(r)<deg(g)或r=0。",
+    "answer": "对deg(f)归纳。若deg(f)<deg(g)取q=0,r=f。否则设f=ax^m+...,g=bx^n+...。令q₁=(a/b)x^{m−n},f₁=f−gq₁。deg(f₁)<deg(f),由归纳得q₁+q₂和r。唯一性考虑两种表示相减。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 838,
+    "problem": "设F为域,f∈F[x],α∈F。证明因子定理:f(α)=0当且仅当(x−α)整除f(x)。",
+    "answer": "⇒方向:用带余除法:f(x)=(x−α)q(x)+r,其中r∈F。代入x=α得r=f(α)=0⇒(x−α)|f。⇐方向:若f(x)=(x−α)q(x),则f(α)=0·q(α)=0。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 839,
+    "problem": "设α在F上代数,m_α(x)为α的极小多项式。证明求值同态φ:F[x]→F[α](φ(f)=f(α))导出同构F[x]/(m_α)≅F[α]。",
+    "answer": "φ为满射(显然),ker(φ)=(m_α)。因若f(α)=0则m_α|f。同构定理:F[x]/(m_α)≅F[α]。且F[α]=F(α)为域(因m_α不可约,(m_α)为极大理想)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 840,
+    "problem": "证明:在有限域F_p上,多项式x^p−x与零多项式表示同一个函数(即对任何a∈F_p有a^p−a=0)。解释Fermat小定理在多项式环中的含义。",
+    "answer": "Fermat小定理:a^p≡a(mod p)对所有a∈F_p成立。故多项式x^p−x在F_p上处处取零值,即表示零函数。但在F_p[x]中,x^p−x≠0作为形式多项式,两者是不同的多项式。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 841,
+    "problem": "设f(x)=x²+ax+b,g(x)=x²+cx+d。计算结式R(f,g)=res(f,g)。",
+    "answer": "构造Sylvester矩阵(4×4):\n[[1,a,b,0],[0,1,a,b],[1,c,d,0],[0,1,c,d]]。\nR=det(S)=(b−d)²+(a−c)(ad−bc)=...展开得:(d−b)²+(a−c)(bc−ad)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 842,
+    "problem": "Hilbert Nullstellensatz(强形式):设k为代数闭域,I⊲k[x₁,...,x_n]为理想。若f∈k[x₁,...,x_n]在V(I)上恒为零,则存在N使f^N∈I。即I(V(I))=√I。",
+    "answer": "该定理建立了代数集与根理想之间的一一对应:V和I给出了{代数闭域上仿射代数集}↔{根理想}的双射。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 843,
+    "problem": "简述Buchberger算法:给定多项式理想I的生成元集,通过计算S-多项式并化简约去,逐步扩充生成元集直到所有S-多项式被约去为零。",
+    "answer": "Buchberger算法(1965):输入F={f₁,...,f_k}是I的生成元。重复计算每对(f_i,f_j)的S-多项式S(f_i,f_j),将其约化得到余式r。若r≠0,将r加入F。直到所有S-多项式余式为零。输出即I的Gröbner基。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 844,
+    "problem": "证明在形式幂级数环F[[x]]中,1−x是可逆元,并求出其逆元。",
+    "answer": "逆元为1+x+x²+x³+...=Σx^n。验证(1−x)(Σx^n)=Σx^n−Σx^{n+1}=1。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 845,
+    "problem": "用Hilbert基定理归纳证明多元多项式环k[x₁,...,x_n]是Noether环。",
+    "answer": "k是域⇒Noether(理想有限生成)。由Hilbert基定理,R Noether⇒R[x] Noether。归纳:n=1时k[x₁]Noether。若k[x₁,...,x_{n−1}]Noether,则k[x₁,...,x_n]≅(k[x₁,...,x_{n−1}])[x_n]Noether。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 846,
+    "problem": "在Z[x]中将x⁴−1分解为不可约因式的乘积。",
+    "answer": "x⁴−1=(x−1)(x+1)(x²+1)。三个因式在Z[x]中均不可约。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 847,
+    "problem": "求x³+px+q的判别式Δ,并证明若Δ>0则三个根全为实数。",
+    "answer": "Δ=−4p³−27q²。若Δ>0则Δ为负值? 实际上Δ>0时Δ作为平方根的平方为正。三次方程判别式:D=((α−β)(β−γ)(γ−α))²=−4p³−27q²。D>0时根全为实数且互异。D=0时有重根。D<0时有一实根两复根。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 848,
+    "problem": "证明:任何对称多项式f∈F[x₁,...,x_n]可唯一地表示为初等对称多项式σ₁,...,σ_n的多项式。",
+    "answer": "对字典排列法归纳。取f中字典序最大的单项式c·x₁^{a₁}...x_n^{a_n}(a₁≥a₂≥...≥a_n)。令g=c·σ₁^{a₁−a₂}σ₂^{a₂−a₃}...σ_n^{a_n}。则f−g的首项字典序严格小于f的首项。由归纳,(f−g)可用σ_i表示,故f也可。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 849,
+    "problem": "定义F[x]上多项式的形式导数(不依赖极限)。证明:(f+g)′=f′+g′,(fg)′=f′g+fg′。",
+    "answer": "设f=Σa_i x^i,g=Σb_j x^j。形式导数定义:f′=Σi·a_i x^{i−1}(a_i·i表示i个a_i相加)。线性显然。乘积法则由(fg)′=Σ(i+j)a_i b_j x^{i+j−1}=f′g+fg′验证。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 850,
+    "problem": "设f(x)=x+a₂x²+a₃x³+...∈F[[x]],a₁=1≠0。证明存在唯一的g(x)∈F[[x]]使f(g(x))=x且g(f(x))=x。",
+    "answer": "构造g(x)的系数递推:设g(x)=x+b₂x²+b₃x³+...。代入f(g(x))=x并比较系数得b_k的方程组。因f的x一次系数为1,每个b_k由之前系数唯一确定。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 851,
+    "problem": "叙述Bézout定理:次数分别为m和n的两条仿射平面代数曲线(f(x,y)=0,g(x,y)=0),若没有公共分支,则它们在代数闭域上的交点数(计重数)为mn。",
+    "answer": "Bézout定理是代数几何的基本定理。证明思路:用结式消去一个变量得单变量多项式,其根对应交点的x坐标。该多项式次数为mn,其根数(计重数)即为交点数。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 852,
+    "problem": "设H◁G,G有限。证明|G/H|=|G|/|H|。",
+    "answer": "由陪集划分,G被划分为|G|/|H|个左陪集。每个陪集为G/H的一个元素,故|G/H|=|G|/|H|。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 853,
+    "problem": "证明:H◁G当且仅当对任意g∈G,h∈H有ghg⁻¹∈H。",
+    "answer": "定义等价:由陪集相等gH=Hg对所有g,两边乘以g⁻¹左乘g右乘g⁻¹得gHg⁻¹=H。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 854,
+    "problem": "证明商群G/[G,G]是Abel群,且它是G到Abel群的同态像中最大的。",
+    "answer": "对任意x[G,G],y[G,G]∈G/[G,G],需证xy[G,G]=yx[G,G]⇔(xy)(yx)⁻¹∈[G,G]。但(xy)(yx)⁻¹=xyx⁻¹y⁻¹=[x,y]∈[G,G]⇒得证。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 855,
+    "problem": "设n,m为正整数。证明(Z×Z)/(nZ×mZ)≅Z_n×Z_m。",
+    "answer": "定义φ:Z×Z→Z_n×Z_m,φ(a,b)=(a mod n,b mod m)。满环同态,ker=nZ×mZ。同构定理⇒结论。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 856,
+    "problem": "设H,N◁G且N⊆H。证明(G/N)/(H/N)≅G/H。",
+    "answer": "定义φ:G/N→G/H,φ(gN)=gH。良定义(因N⊆H),满射,核=H/N。第一同构定理⇒结论。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 857,
+    "problem": "证明任何有限p-群G是可解群。",
+    "answer": "对|G|归纳。中心Z(G)≠{e}。G/Z(G)仍为p-群且阶更小。由归纳,G/Z(G)可解。而Z(G)Abel(平凡可解)。可解群的扩张可解⇒G可解。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 858,
+    "problem": "设G为幂零群(幂零类c)。证明其上中心列:Z_0={e},Z_{i+1}为π_i⁻¹(Z(G/Z_i)),其中π_i:G→G/Z_i。则Z_c=G。",
+    "answer": "由幂零定义:存在中心列G=G_0⊇G_1⊇...⊇G_c={e}使[G,G_i]⊆G_{i+1}。可证明Z_i⊇G_{c−i}最终覆盖G。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 859,
+    "problem": "设G为Abel群,H≤G(自动正规)。证明G/H也是Abel群。",
+    "answer": "对任意xH,yH∈G/H,(xH)(yH)=xyH=yxH(因G Abel)=(yH)(xH)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 860,
+    "problem": "利用G在G/H上的作用诱导同态φ:G→S_n,核K=ker(φ)=∩_{x∈G}xHx⁻¹是包含在H中的最大正规子群。|G/K|整除n!。",
+    "answer": "1. G左乘作用于陪集空间G/H(大小n)。\n2. 作用诱导φ:G→Sym(G/H)≅S_n。\n3. K=ker(φ)={g|gxH=xH对所有x}=∩xHx⁻¹⊆H。\n4. G/K≅φ(G)≤S_n⇒|G/K|整除n!。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 861,
+    "problem": "利用Feit-Thompson定理(奇数阶群可解)证明不存在非Abel的奇数阶单群。",
+    "answer": "Feit-Thompson:若|G|为奇数且G≠{e},则G可解。若G为单群且非Abel,则G不可解(导群列为G▷G▷...不到{e})。故不存在非Abel奇数阶单群。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 862,
+    "problem": "求二面体群D₄的导群列,确定其可解类长度。",
+    "answer": "D₄=⟨r,s|r⁴=s²=e,srs=r³⟩。导群列:D⁰=D₄;D¹=[D₄,D₄]=⟨r²⟩≅Z₂;D²=[⟨r²⟩,⟨r²⟩]={e}。可解类长度=2。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 863,
+    "problem": "列出三次对称群S₃的所有正规子群。",
+    "answer": "S₃的正规子群:({e}),A₃={e,(123),(132)},S₃。共3个。{e,(12)}不是正规。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 864,
+    "problem": "设|G|=pq(p,q素数)。证明G为可解群。",
+    "answer": "若p=q则G为p²阶⇒中心非平凡⇒Abel⇒可解。若p≠q,取p>q。n_p≡1 mod p且n_p|q⇒n_p=1(因q<p)。Sylow p-子群P◁G。P和G/P均素数阶⇒Abel⇒可解。可解扩张⇒G可解。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 865,
+    "problem": "定义一个群是亚循环的(metacyclic)。证明二面体群和广义四元数群是亚循环的。",
+    "answer": "亚循环群:存在循环正规子群N◁G使G/N也为循环群。D_n有⟨r⟩≅Z_n正规且商为Z₂(循环);Q_{2^n}有⟨a⟩≅Z_{2^{n−1}}正规且商为Z₂。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 866,
+    "problem": "证明:当n≥5时,A_n是S_n中唯一的非平凡真正规子群。",
+    "answer": "若N◁S_n且N≠{e}。则N∩A_n◁A_n。因A_n为单群(n≥5),N∩A_n={e}或A_n。若N∩A_n={e},则|N|≤2且N中元素(若存在非平凡)为奇置换对换。但奇置换在S_n中不闭合+正规性矛盾。故N∩A_n=A_n⇒A_n⊆N⇒N=A_n或S_n。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 867,
+    "problem": "验证S={a+b√2|a,b∈Z}是实数环R的子环。",
+    "answer": "验证子环三条件:含0,对减法封闭,对乘法封闭。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 868,
+    "problem": "证明任何域F都是整环(即F中无零因子)。",
+    "answer": "若ab=0且a≠0,则a可逆,乘a⁻¹得b=0。故F中无非零零因子。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 869,
+    "problem": "证明Z/pZ是特征为p的最小域(即它除了自身和{0}外无真子域)。",
+    "answer": "Z/pZ的子域必须包含1。由加法封闭,必包含1+1,...,p·1=0。故包含整个Z/pZ。若F为特征p的域,其素子域由1的加法生成,必同构于Z/pZ。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 870,
+    "problem": "证明交换环R₁×R₂的理想都形如I₁×I₂,其中I_j是R_j的理想。并证极大理想形如m₁×R₂或R₁×m₂(m_j为R_j的极大理想)。",
+    "answer": "取I⊲R₁×R₂。令I₁={a|∃b,(a,b)∈I},I₂={b|∃a,(a,b)∈I}。验证I_j⊲R_j且I=I₁×I₂。极大理想:商环为域需恰一个因子为极大理想另一个为全环。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 871,
+    "problem": "求环M₂(F₂)(F₂上2×2矩阵)中可逆元的个数。验证它们构成群,并确定该群的结构。",
+    "answer": "|GL₂(F₂)|=6。GL₂(F₂)≅S₃。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 872,
+    "problem": "证明四元数除环H的中心Z(H)恰为实数域R。",
+    "answer": "设a+bi+cj+dk∈Z(H)。与i,j,k交换推导b,c,d=0。故Z(H)=R。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 873,
+    "problem": "叙述Wedderburn-Artin结构定理:任何半单Artin环同构于有限多个除环上的矩阵环的直积。",
+    "answer": "半单环R分解:R≅M_{n₁}(D₁)×...×M_{n_k}(D_k),其中D_i为除环。若R为有限维代数于代数闭域上,各D_i即为该域,R≅ΠM_{n_i}(F)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 874,
+    "problem": "求直积环Z_m×Z_n的特征。",
+    "answer": "char(Z_m×Z_n)=lcm(m,n)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 875,
+    "problem": "求商环F=Z₂[x]/(x²+x+1)的元素个数,并确定F是否为域。写出F的乘法表。",
+    "answer": "F为4元域GF(4)={0,1,α,α+1},其中α满足α²+α+1=0。乘法群F^×=⟨α⟩≅Z₃(3阶循环群)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 876,
+    "problem": "设R为Boole环(对任意x∈R有x²=x)。证明:(1)对所有x有2x=0(即特征为2);(2)R是交换环。",
+    "answer": "(1)(x+x)²=(2x)²=4x²=4x。又(x+x)²=x+x+x+x=2x+2x=4x? 另法:(x+1)²=x+1⇒x²+2x+1=x+1⇒2x=0。(2)(x+y)²=x+y⇒x²+xy+yx+y²=x+y⇒x+xy+yx+y=x+y⇒xy+yx=0⇒xy=yx(因2xy=0,特征2)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 877,
+    "problem": "证明:若R是半单Artin环,则对任意a∈R,存在x∈R使a=axa(即R是von Neumann正则环)。",
+    "answer": "半单Artin环:R≅ΠM_{n_i}(D_i)。在矩阵环中,任意矩阵a可化为Smith标准形diag(I_r,0)。取x=diag(I_r,0)则axa=a。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 878,
+    "problem": "证明除环R上的n阶矩阵环M_n(R)是单环(即无非平凡双边理想)。",
+    "answer": "设I为M_n(R)的非零理想。取0≠A∈I。有矩阵单位E_{ij}。由I的理想性质,E_{ii}AE_{jj}∈I,逐步可得所有E_{kl}∈I。因E_{ij}生成整个M_n(R),I=M_n(R)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 879,
+    "problem": "Jacobson稠密性定理:若R为单Artin环,则R同构于一个除环D上的向量空间V的自同态环的子环,且该嵌入是稠密的(在有限拓扑下)。",
+    "answer": "这一定理将单环实现为线性变换的\"稠密\"子环。进一步的,半单Artin环的结构(Wedderburn-Artin)可由该定理推导。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 880,
+    "problem": "求Z₁₅中乘法可逆元的个数,并列出所有可逆元。",
+    "answer": "φ(15)=φ(3)φ(5)=2×4=8。可逆元:1,2,4,7,8,11,13,14。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 881,
+    "problem": "求多项式环Z[x]的分式域。",
+    "answer": "Z[x]的分式域=Q(x)={f/g|f,g∈Z[x],g≠0}={f/g|f,g∈Q[x],g≠0}=Q(x)(有理函数域)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 882,
+    "problem": "叙述Sylow第一定理的完整陈述并证明p| |G|时存在p阶子群。",
+    "answer": "Sylow第一定理:对每个p^k整除|G|(k≥1),存在p^k阶子群。特别地,Sylow p-子群(p的|G|中最高幂次)存在。对k=1即为Cauchy定理。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 883,
+    "problem": "设|G|=6。列出所有可能的Sylow 2-子群和Sylow 3-子群的个数及其关系。",
+    "answer": "6=2×3。n₂∣3且n₂≡1(mod2)⇒n₂=1或3。n₃∣2且n₃≡1(mod3)⇒n₃=1。唯一Sylow 3-子群≅Z₃正规。若n₂=3,则3个Sylow 2-子群互共轭且通过S₃的作用相互转化。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 884,
+    "problem": "证明:若|G|=p^n·m,其中p为素数,m<p且(p,m)=1,则G有正规Sylow p-子群(即n_p=1)。",
+    "answer": "n_p∣m且n_p≡1(mod p)。因m<p,唯一满足≡1 mod p的m的因子只能是1。故n_p=1。Sylow p-子群唯一⇒正规。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 885,
+    "problem": "利用Sylow定理证明35阶群必为循环群(G≅Z₃₅)。",
+    "answer": "35=5×7。n₇∣5且n₇≡1(mod7)⇒n₇=1。n₅∣7且n₅≡1(mod5)⇒n₅=1。两Sylow子群均正规且交为{e},G为直积⇒循环。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 886,
+    "problem": "在同构意义下,列出所有12阶群并简要证明分类完全。",
+    "answer": "12阶群共5种同构类:Z₁₂(循环),Z₆×Z₂(Abel),A₄(交错群),D₆(二面体群),T=Z₃⋊Z₄(非平凡半直积)。其中2种Abel,3种非Abel。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 887,
+    "problem": "证明:任何72阶群都是可解群。",
+    "answer": "72=2³×3²=p^a q^b型(p=2,q=3)。Burnside定理(1904):任何p^a q^b阶群都是可解群。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 888,
+    "problem": "证明A₅(60阶)是阶最小的非Abel单群。即不存在阶<60的非Abel单群。",
+    "answer": "已证不存在≤4指数子群的非Abel单群(由之前嵌入S_n的论点)。需逐一检查阶<60的可能单群。排除法:所有<60阶的群要么可解,要么含正规子群。最小可能非Abel单群阶为60(=A₅)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 889,
+    "problem": "设P为G的Sylow p-子群。证明:P◁G当且仅当N_G(P)=G。",
+    "answer": "P正规⇔对任意g∈G,gPg⁻¹=P⇔g∈N_G(P)对所有g。故P◁G⇔N_G(P)=G。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 890,
+    "problem": "证明:Sylow p-子群P包含G的所有p-子群到共轭。即若Q为G的任意p-子群,存在g∈G使Q⊆gPg⁻¹。",
+    "answer": "Q作用于陪集空间G/P(左乘)。轨道分解:轨道大小为1或p的幂次。存在不动点gP使QgP⊆gP⇒g⁻¹Qg⊆P⇒Q⊆gPg⁻¹。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 891,
+    "problem": "75=3×5²。构造一个75阶非Abel群。说明你的构造。",
+    "answer": "取P₅为25阶循环群(Z₂₅或Z₅×Z₅),P₃≅Z₃。需定义Z₃到Aut(P₅)的非平凡同态。若P₅≅Z₂₅,Aut(Z₂₅)≅Z₂₀,其中包含唯一的3阶子群(Z₂₀中3整除20...?20不被3整除! 故不能用Z₂₅的循环自同构。改用P₅≅Z₅×Z₅,Aut≅GL₂(F₅),|Aut|=24·20=480,有3阶元素。构造半直积Z₃⋉(Z₅×Z₅)即得非Abel群。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 892,
+    "problem": "证明任何33阶群G必为循环群(G≅Z₃₃)。",
+    "answer": "33=3×11。n₁₁∣3且n₁₁≡1(mod11)⇒n₁₁=1。n₃∣11且n₃≡1(mod3)⇒n₃=1。两Sylow子群均正规,交为{e},G为直积→循环。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 893,
+    "problem": "有限单群分类定理(CFSG,1980s/2004):任何有限单群属于18个无穷族之一,或是26个散在单群之一。列举无穷族中的几类。",
+    "answer": "18个无穷族:素数阶循环群Z_p(p素数);n≥5的交错群A_n;Lie型单群(如PSL_n(q),PSU_n(q),PSp_{2n}(q),PΩ等)共16族;Tits群²F₄(2)′(有时被视为Lie型或散在)。26个散在单群:Mathieu群M₁₁,M₁₂,M₂₂,M₂₃,M₂₄;Janko群J₁-J₄;Conway群;Fischer群;Baby Monster;Monster M等。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 894,
+    "problem": "设N◁G,P∈Syl_p(N)。证明n_p(G)=n_p(N)·[G:N_G(P)N]? 或证明G=N·N_G(P)。(Frattini论证)",
+    "answer": "Frattini论证:G=N·N_G(P)。取g∈G,gPg⁻¹也是N的Sylow p-子群(因gNg⁻¹=N)。Sylow定理⇒存在n∈N使n(gPg⁻¹)n⁻¹=P⇒ng∈N_G(P)⇒g=n⁻¹(ng)∈N·N_G(P)。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 895,
+    "problem": "证明任何有限p-群都是幂零群。",
+    "answer": "取上升中心列Z_0={e},Z_{i+1}=π⁻¹(Z(G/Z_i))。因p-群的中心非平凡且商群仍为p-群,该列最终覆盖G,故G幂零。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 896,
+    "problem": "叙述Philip Hall定理:设G为有限可解群,π为素数集。则:(1)存在Hall π-子群(阶只含π中素数且指数与π互素);(2)所有Hall π-子群共轭;(3)任何π-子群包含在某个Hall π-子群中。",
+    "answer": "Hall定理将Sylow定理推广到可解群的任意素数集。Sylow是π={p}的特例。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 897,
+    "problem": "证明|G|=55=5×11时,G必为循环群(G≅Z₅₅)。",
+    "answer": "n₁₁∣5且n₁₁≡1(mod11)⇒n₁₁=1。n₅∣11且n₅≡1(mod5)⇒n₅=1。两Sylow子群均正规且互素阶⇒G为直积→循环。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  }
+]

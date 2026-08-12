@@ -1,0 +1,702 @@
+[
+  {
+    "idx": 0,
+    "problem": "设 $A$ 为 $n$ 阶复方阵，且 $A$ 的极小多项式的次数等于 $A$ 的阶数 $n$。证明：$A$ 相似于一个友矩阵（companion matrix）。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 1,
+    "problem": "设 $T_1,T_2,\\ldots,T_k$ 为有限维复线性空间 $V$ 上的两两可交换的线性变换。证明：存在 $V$ 的一组基，使得所有 $T_i$ 在这组基下的矩阵均为上三角矩阵。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 2,
+    "problem": "设 $A,B$ 为 $n$ 阶复方阵。证明：$\\operatorname{rank}(AB-I)\\le\\operatorname{rank}(A-I)+\\operatorname{rank}(B-I)$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 3,
+    "problem": "计算 $n$ 阶行列式 $D_n=\\det(a_{ij})$，其中 $a_{ij}=\\frac{1}{x_i+y_j}$，$x_i,y_j$ 为给定复数且 $x_i+y_j\\neq 0$（Cauchy 行列式）。",
+    "answer": "$D_n=\\frac{\\prod_{1\\le i<j\\le n}(x_j-x_i)(y_j-y_i)}{\\prod_{i=1}^n\\prod_{j=1}^n(x_i+y_j)}$",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 4,
+    "problem": "设 $A$ 为 $n$ 阶可逆实矩阵。证明：存在唯一的正交矩阵 $Q$ 和上三角矩阵 $R$（对角元为正）使得 $A=QR$（QR分解）。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 5,
+    "problem": "设 $A=(a_{ij})$ 为 $n$ 阶实对称矩阵。证明：$A$ 正定的充要条件是 $A$ 的所有顺序主子式大于零（Sylvester准则）。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 6,
+    "problem": "设 $A$ 为 $n$ 阶复方阵。证明：$A$ 与 $A^T$（$A$ 的转置）相似。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 7,
+    "problem": "设 $V$ 为有限维线性空间，$U,W$ 为 $V$ 的子空间。证明：$(U+W)/W\\cong U/(U\\cap W)$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 8,
+    "problem": "设 $V$ 为域 $\\mathbb{F}$ 上的有限维线性空间，$V^*$ 为其对偶空间，$V^{**}$ 为 $V^*$ 的对偶空间。证明：映射 $\\Phi:V\\to V^{**}$ 定义为 $\\Phi(v)(f)=f(v)$ 是自然同构。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 9,
+    "problem": "设 $a_1,a_2,\\ldots,a_n$ 和 $b_1,b_2,\\ldots,b_n$ 为复数。证明存在一个 $n$ 次多项式 $p(z)$ 满足 $p(z)=0$ 当且仅当 $z=a_i+b_j$（$i,j=1,\\ldots,n$），并给出其系数用 $a_i,b_j$ 的对称函数表示的公式。",
+    "answer": "A. $p(z)=\\prod_{i=1}^n\\prod_{j=1}^n(z-a_i-b_j)$。系数为 $a_i$ 和 $b_j$ 的初等对称多项式的多项式。",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 10,
+    "problem": "设 $A$ 为 $m\\times n$ 实矩阵。证明：方程组 $Ax=b$ 有解的充要条件是 $b$ 与 $A^Ty=0$ 的所有解 $y$ 正交（Fredholm择一性）。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 11,
+    "problem": "设 $A,B$ 为 $n$ 阶复方阵且满足 $AB=BA$。证明：$e^{A+B}=e^A e^B$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 12,
+    "problem": "设 $G$ 为有限群，$p$ 为素数。若 $G$ 的每个 Sylow $p$-子群都是正规子群，证明 $G$ 是 $p$-幂零群。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 13,
+    "problem": "设 $G$ 为 $n$ 阶有限群，$X$ 为有限 $G$-集。证明：$G$ 在 $X$ 上的轨道数等于 $\\frac{1}{|G|}\\sum_{g\\in G}|\\operatorname{Fix}(g)|$（Burnside 引理）。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 14,
+    "problem": "设 $G$ 为有限生成 Abel 群。证明：$G$ 的挠子群 $\\operatorname{Tor}(G)=\\{g\\in G:ng=0\\text{ 对某个 }n>0\\}$ 是 $G$ 的有限子群。",
+    "answer": "不一定有限。反例：$\\bigoplus_{n=1}^\\infty\\mathbb{Z}/n\\mathbb{Z}$ 的挠子群无限。正确陈述：$G$ 是有限生成的，故挠子群有限。",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 15,
+    "problem": "证明 Hilbert 基定理：若 $R$ 为 Noether 环，则多项式环 $R[x]$ 也是 Noether 环。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 16,
+    "problem": "设 $\\mathbb{F}_q$ 为 $q$（$q=p^n$）元有限域。证明 Frobenius 映射 $\\varphi:\\mathbb{F}_q\\to\\mathbb{F}_q$，$\\varphi(x)=x^p$ 是 $\\mathbb{F}_q/\\mathbb{F}_p$ 的 Galois 群的生成元。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 17,
+    "problem": "设 $C_n$ 为 $n$ 阶循环群。证明：对 $n$ 的每个正因子 $d$，$C_n$ 恰有一个 $d$ 阶子群，且该子群也是循环群。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 18,
+    "problem": "设 $f(x)=x^5-4x+2\\in\\mathbb{Q}[x]$。证明：$f(x)$ 的 Galois 群为 $S_5$，从而方程 $f(x)=0$ 不可用根式求解。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 19,
+    "problem": "设 $R$ 为唯一分解整环（UFD）。证明：$R[x]$ 也是 UFD。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 20,
+    "problem": "设 $R$ 为非零含幺交换环。证明 $R$ 中每个真理想都包含于某个极大理想中（利用 Zorn 引理）。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 21,
+    "problem": "设 $G$ 为群，$H\\le G$ 且 $[G:H]=2$。证明：$H\\trianglelefteq G$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 22,
+    "problem": "证明 $S^1$ 的基本群为 $\\mathbb{Z}$。即 $\\pi_1(S^1,1)\\cong\\mathbb{Z}$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "拓扑学",
+    "source": "math_kb"
+  },
+  {
+    "idx": 23,
+    "problem": "设 $X$ 为紧致空间，$Y$ 为 Hausdorff 空间，$f:X\\to Y$ 为连续双射。证明：$f$ 是同胚映射。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "拓扑学",
+    "source": "math_kb"
+  },
+  {
+    "idx": 24,
+    "problem": "设 $X$ 为拓扑空间，$A,B\\subseteq X$ 为连通子集，且 $A\\cap B\\neq\\emptyset$。证明 $A\\cup B$ 连通。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "拓扑学",
+    "source": "math_kb"
+  },
+  {
+    "idx": 25,
+    "problem": "陈述并证明 Urysohn 引理：在正规空间 $X$ 中，对任意不相交的闭集 $A,B$，存在连续函数 $f:X\\to[0,1]$ 使 $f|_A\\equiv 0$，$f|_B\\equiv 1$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "拓扑学",
+    "source": "math_kb"
+  },
+  {
+    "idx": 26,
+    "problem": "设 $(X,d)$ 为完备度量空间。证明：$X$ 不能表示为可数个无处稠密子集的并（Baire 范畴定理）。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "拓扑学",
+    "source": "math_kb"
+  },
+  {
+    "idx": 27,
+    "problem": "设 $\\{X_\\alpha\\}_{\\alpha\\in I}$ 为一族拓扑空间。证明乘积拓扑是使所有投射 $\\pi_\\beta:\\prod X_\\alpha\\to X_\\beta$ 连续的最粗拓扑。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "拓扑学",
+    "source": "math_kb"
+  },
+  {
+    "idx": 28,
+    "problem": "设 $f:D^n\\to D^n$ 为 $n$ 维闭单位球到自身的连续映射。证明 $f$ 存在不动点，即存在 $x\\in D^n$ 使 $f(x)=x$（Brouwer不动点定理）。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "拓扑学",
+    "source": "math_kb"
+  },
+  {
+    "idx": 29,
+    "problem": "设 $X$ 为拓扑空间，$A\\subseteq X$。证明 $\\partial A=\\overline{A}\\cap\\overline{X\\setminus A}$，其中 $\\partial A$ 为 $A$ 的边界。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "拓扑学",
+    "source": "math_kb"
+  },
+  {
+    "idx": 30,
+    "problem": "设 $\\mathcal{S}$ 为集合 $X$ 上的一个子集族，且覆盖 $X$。证明以 $\\mathcal{S}$ 为子基生成的拓扑由 $\\mathcal{S}$ 中有限个集合的交的任意并构成。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "拓扑学",
+    "source": "math_kb"
+  },
+  {
+    "idx": 31,
+    "problem": "设空间曲线 $\\gamma(t)=(a\\cos t,a\\sin t,bt)$（$a>0$，$b\\neq 0$）为圆柱螺旋线。求该曲线的曲率 $\\kappa$ 和挠率 $\\tau$。",
+    "answer": "$\\kappa=\\frac{a}{a^2+b^2}$，$\\tau=\\frac{b}{a^2+b^2}$",
+    "subject": "微分几何",
+    "source": "math_kb"
+  },
+  {
+    "idx": 32,
+    "problem": "设 $S$ 为 $\\mathbb{R}^3$ 中的曲面，$p\\in S$。若 $p$ 是脐点（两个主曲率相等），证明：$p$ 处的 Gauss 曲率 $K$ 和平均曲率 $H$ 满足 $K=H^2$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "微分几何",
+    "source": "math_kb"
+  },
+  {
+    "idx": 33,
+    "problem": "设 $S$ 为 $\\mathbb{R}^3$ 中的紧致可定向曲面。用 Gauss-Bonnet 定理证明：$\\int_S K\\,dA=2\\pi\\chi(S)$，其中 $K$ 为 Gauss 曲率，$\\chi(S)$ 为 Euler 示性数。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "微分几何",
+    "source": "math_kb"
+  },
+  {
+    "idx": 34,
+    "problem": "设 $S_1$ 和 $S_2$ 为两个曲面。证明：若存在等距映射 $f:S_1\\to S_2$（保长度），则 $S_1$ 和 $S_2$ 有相同的第一基本形式（在对应的局部坐标系下）。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "微分几何",
+    "source": "math_kb"
+  },
+  {
+    "idx": 35,
+    "problem": "在 Riemann 流形 $(M,g)$ 上，推导测地线方程 $\\ddot{x}^k+\\Gamma_{ij}^k\\dot{x}^i\\dot{x}^j=0$（使用变分原理或协变导数）。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "微分几何",
+    "source": "math_kb"
+  },
+  {
+    "idx": 36,
+    "problem": "设 $\\omega$ 为 $\\mathbb{R}^n$ 上的光滑 $k$-形式且 $d\\omega=0$。证明存在光滑 $(k-1)$-形式 $\\eta$ 使 $d\\eta=\\omega$（Poincaré 引理的 $\\mathbb{R}^n$ 版本）。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "微分几何",
+    "source": "math_kb"
+  },
+  {
+    "idx": 37,
+    "problem": "推导 Riemann 流形上 Levi-Civita 联络的 Koszul 公式：$2\\langle\\nabla_XY,Z\\rangle=X\\langle Y,Z\\rangle+Y\\langle Z,X\\rangle-Z\\langle X,Y\\rangle+\\langle[X,Y],Z\\rangle-\\langle[Y,Z],X\\rangle+\\langle[Z,X],Y\\rangle$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "微分几何",
+    "source": "math_kb"
+  },
+  {
+    "idx": 38,
+    "problem": "设 $M$ 为 $n$ 维拓扑流形，$\\{(U_\\alpha,\\varphi_\\alpha)\\}$ 和 $\\{(V_\\beta,\\psi_\\beta)\\}$ 为 $M$ 的两个 $C^\\infty$ 图册。证明它们定义相同的微分结构当且仅当它们的光滑图册的并仍是 $C^\\infty$ 图册。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "微分几何",
+    "source": "math_kb"
+  },
+  {
+    "idx": 39,
+    "problem": "计算积分 $\\int_0^\\infty\\frac{\\sin x}{x}\\,dx$。",
+    "answer": "$\\frac{\\pi}{2}$",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 40,
+    "problem": "设 $f$ 在开圆盘 $D=\\{z:|z|<1\\}$ 上连续且在 $D\\setminus\\{0\\}$ 上全纯。证明 $f$ 在 $D$ 上全纯。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 41,
+    "problem": "用 Liouville 定理证明代数基本定理：任意非常数复系数多项式 $p(z)$ 在 $\\mathbb{C}$ 中至少有一个根。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 42,
+    "problem": "设 $f$ 在 $0<|z-a|<R$ 上全纯。证明：$a$ 为可去奇点 $\\iff$ $\\lim_{z\\to a}(z-a)f(z)=0$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 43,
+    "problem": "计算积分 $I=\\int_0^{2\\pi}\\frac{d\\theta}{a+b\\cos\\theta}$，其中 $a>b>0$。",
+    "answer": "$\\frac{2\\pi}{\\sqrt{a^2-b^2}}$",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 44,
+    "problem": "陈述 Riemann 映射定理：任意非空单连通真子区域 $D\\subsetneq\\mathbb{C}$ 都共形等价于单位圆盘。并给出上半平面 $\\mathbb{H}=\\{z:\\Im z>0\\}$ 到单位圆盘的共形映射。",
+    "answer": "$f(z)=\\frac{z-i}{z+i}$（Cayley变换），将 $\\mathbb{H}$ 映到单位圆盘。",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 45,
+    "problem": "设 $f$ 在 $\\mathbb{D}=\\{z:|z|<1\\}$ 上全纯，在 $\\overline{\\mathbb{D}}$ 上连续，且 $|f(z)|=1$ 对 $|z|=1$ 成立。证明 $f$ 是有限 Blaschke 乘积：$f(z)=e^{i\\theta}\\prod_{k=1}^n\\frac{z-a_k}{1-\\overline{a_k}z}$，其中 $|a_k|<1$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 46,
+    "problem": "用 Rouché 定理证明：$z^8+3z^3+7z+5$ 在圆环 $1<|z|<2$ 内恰有 $3$ 个零点。",
+    "answer": "在 $|z|<2$ 内 $8$ 个零点；在 $|z|\\le 1$ 内 $5$ 个零点；故 $1<|z|<2$ 内恰 $3$ 个零点。",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 47,
+    "problem": "陈述并证明 Hahn-Banach 延拓定理：设 $X$ 为实线性空间，$p:X\\to\\mathbb{R}$ 为次线性泛函，$Y\\subseteq X$ 为子空间，$f:Y\\to\\mathbb{R}$ 线性且 $f(y)\\le p(y)$。则存在线性延拓 $F:X\\to\\mathbb{R}$ 使 $F|_Y=f$ 且 $F(x)\\le p(x)$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 48,
+    "problem": "设 $X,Y$ 为 Banach 空间，$T:X\\to Y$ 为有界线性算子且为满射。证明：存在常数 $c>0$ 使得对每个 $y\\in Y$，存在 $x\\in X$ 满足 $Tx=y$ 且 $\\|x\\|\\le c\\|y\\|$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 49,
+    "problem": "陈述并证明一致有界原理（Banach-Steinhaus定理）：设 $\\{T_\\alpha\\}$ 为从 Banach 空间 $X$ 到赋范空间 $Y$ 的一族有界线性算子。若对每个 $x\\in X$，$\\sup_\\alpha\\|T_\\alpha x\\|<\\infty$，则 $\\sup_\\alpha\\|T_\\alpha\\|<\\infty$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 50,
+    "problem": "设 $T:H\\to H$ 为 Hilbert 空间上的紧算子。证明：对任意 $\\lambda\\neq 0$，$\\lambda I-T$ 的像为闭集（Fredholm 择一性的部分结论）。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 51,
+    "problem": "设 $H$ 为 Hilbert 空间，$M\\subseteq H$ 为闭子空间。证明 $H=M\\oplus M^\\perp$，即每个 $x\\in H$ 可唯一表为 $x=m+n$（$m\\in M$，$n\\in M^\\perp$）。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 52,
+    "problem": "设 $T$ 为 Banach 空间上的有界线性算子。证明谱半径公式：$r(T)=\\lim_{n\\to\\infty}\\|T^n\\|^{1/n}$（Gelfand公式）。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 53,
+    "problem": "叙述并证明 Lebesgue 控制收敛定理：设 $f_n\\to f$ a.e.，且 $|f_n|\\le g$ a.e.（$g$ 可积）。则 $\\int f_n\\to\\int f$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 54,
+    "problem": "设 $p,q>1$ 且 $1/p+1/q=1$。证明 Hölder 不等式：$\\int|fg|\\le(\\int|f|^p)^{1/p}(\\int|g|^q)^{1/q}$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 55,
+    "problem": "陈述 Tonelli 定理和 Fubini 定理的区别，并用其中一个计算 $\\int_0^\\infty\\frac{e^{-ax}-e^{-bx}}{x}\\,dx$（$a,b>0$）。",
+    "answer": "$\\ln(b/a)$",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 56,
+    "problem": "证明：非负可测函数 $f$ 可表示为单调递增的简单函数序列的逐点极限。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 57,
+    "problem": "陈述 Radon-Nikodym 定理：设 $\\mu,\\nu$ 为 $\\sigma$-有限测度且 $\\nu\\ll\\mu$。则存在可测函数 $f\\ge 0$ 使 $\\nu(E)=\\int_E f\\,d\\mu$ 对所有可测集 $E$ 成立。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 58,
+    "problem": "设 $A,B$ 为 $n$ 阶复方阵，满足 $AB=BA$ 且 $A$ 为幂零矩阵。证明 $\\det(A+B)=\\det B$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 59,
+    "problem": "设 $A$ 为 $n$ 阶复矩阵且 $AA^*=A^*A$（正规矩阵）。证明 $A$ 酉相似于对角矩阵。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 60,
+    "problem": "设 $V$ 为 $3$ 维实线性空间，$\\{e_1,e_2,e_3\\}$ 和 $\\{f_1,f_2,f_3\\}$ 为两组基，满足 $f_1=e_1+e_2$，$f_2=e_2+e_3$，$f_3=e_1+e_3$。求从 $\\{e_i\\}$ 到 $\\{f_i\\}$ 的过渡矩阵及其逆矩阵。",
+    "answer": "过渡矩阵 $P=\\begin{pmatrix}1&0&1\\\\1&1&0\\\\0&1&1\\end{pmatrix}$，$P^{-1}=\\frac{1}{2}\\begin{pmatrix}1&1&-1\\\\-1&1&1\\\\1&-1&1\\end{pmatrix}$",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 61,
+    "problem": "求实二次型 $Q(x_1,x_2,x_3)=x_1^2+2x_2^2+3x_3^2+2x_1x_2+2x_1x_3+4x_2x_3$ 的标准形和惯性指数。",
+    "answer": "标准形：$y_1^2+y_2^2+3y_3^2$；惯性指数：正惯性指数 $3$，负惯性指数 $0$（正定）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 62,
+    "problem": "证明：$\\mathbb{R}^n$ 中的每个正交变换可表示为至多 $n$ 个镜面反射（Householder 变换）的复合。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 63,
+    "problem": "设 $T:V\\to V$ 为有限维复线性空间上的线性变换。证明 $V=\\ker T^n\\oplus\\operatorname{Im}T^n$（Fitting 分解），且两个直和项都是 $T$-不变的。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 64,
+    "problem": "计算 $n$ 阶三对角行列式 $D_n=\\begin{vmatrix}2&1&0&\\cdots&0\\\\1&2&1&\\cdots&0\\\\0&1&2&\\cdots&0\\\\\\vdots&\\vdots&\\vdots&\\ddots&\\vdots\\\\0&0&0&\\cdots&2\\end{vmatrix}$。",
+    "answer": "$D_n=n+1$",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 65,
+    "problem": "设 $p(x)=x^n+a_{n-1}x^{n-1}+\\cdots+a_0$ 为实系数多项式，且 $p(x)>0$ 对所有 $x\\in\\mathbb{R}$ 成立。证明 $n$ 为偶数。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "高等代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 66,
+    "problem": "设 $G$ 为有限群，$|G|=p^2q$（$p,q$ 为互异素数）。证明 $G$ 有正规 Sylow 子群。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 67,
+    "problem": "设 $R$ 为含幺交换环。证明 $R$ 是 Noether 环的充要条件是 $R$ 的每个理想都是有限生成的。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 68,
+    "problem": "用 $n$ 种颜色的珠子串成 $6$ 颗珠子的项链（可旋转和翻转），求不同的项链数。",
+    "answer": "$\\frac{1}{12}(n^6+3n^4+4n^3+2n^2+2n)$",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 69,
+    "problem": "证明本原元定理：若 $E/F$ 为有限可分扩张，则存在 $\\alpha\\in E$ 使 $E=F(\\alpha)$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 70,
+    "problem": "设 $p$ 为素数。证明分圆多项式 $\\Phi_p(x)=x^{p-1}+x^{p-2}+\\cdots+x+1$ 在 $\\mathbb{Q}[x]$ 上不可约。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "抽象代数",
+    "source": "math_kb"
+  },
+  {
+    "idx": 71,
+    "problem": "叙述 Tietze 扩张定理：设 $X$ 为正规空间，$A\\subseteq X$ 为闭集，$f:A\\to[a,b]$ 连续。则存在连续延拓 $F:X\\to[a,b]$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "拓扑学",
+    "source": "math_kb"
+  },
+  {
+    "idx": 72,
+    "problem": "计算 $\\pi_1(S^1\\vee S^1)$（两个圆周在一点相粘的空间的基本群），并证明其同构于两个生成元的自由群 $F_2$。",
+    "answer": "$\\pi_1(S^1ee S^1)\\cong\\mathbb{Z}*\\mathbb{Z}=F_2$（两个生成元的自由群）",
+    "subject": "拓扑学",
+    "source": "math_kb"
+  },
+  {
+    "idx": 73,
+    "problem": "叙述 Tychonoff 定理：任意一族紧致空间的乘积在乘积拓扑下仍为紧致空间。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "拓扑学",
+    "source": "math_kb"
+  },
+  {
+    "idx": 74,
+    "problem": "证明：道路连通空间必为连通空间。逆命题是否成立？给出反例。",
+    "answer": "逆不成立。反例：拓扑学家正弦曲线 $T=\\{0\\}\times[-1,1]\\cup\\{(x,\\sin(1/x)):x>0\\}$ 连通但不道路连通。",
+    "subject": "拓扑学",
+    "source": "math_kb"
+  },
+  {
+    "idx": 75,
+    "problem": "陈述 Urysohn 度量化定理：每个具有可数基的正则 $T_1$ 空间可度量化。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "拓扑学",
+    "source": "math_kb"
+  },
+  {
+    "idx": 76,
+    "problem": "证明实投影空间 $\\mathbb{R}P^n$ 同胚于 $S^n/(x\\sim -x)$（$n$ 维球面模对径点等同）。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "拓扑学",
+    "source": "math_kb"
+  },
+  {
+    "idx": 77,
+    "problem": "设 $S^2=\\{(x,y,z):x^2+y^2+z^2=1\\}$。用球极投影 $(\\theta,\\phi)$ 参数化给出 $S^2$ 上的诱导度量，并求 Gauss 曲率。",
+    "answer": "$ds^2=d\\theta^2+\\sin^2\\theta\\,d\\phi^2$（纬度-经度），Gauss 曲率 $K\\equiv 1$",
+    "subject": "微分几何",
+    "source": "math_kb"
+  },
+  {
+    "idx": 78,
+    "problem": "设 $\\gamma(s)$ 为 $\\mathbb{R}^3$ 中以弧长为参数的曲线。证明：$\\gamma$ 为直线的充要条件是曲率 $\\kappa(s)\\equiv 0$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "微分几何",
+    "source": "math_kb"
+  },
+  {
+    "idx": 79,
+    "problem": "叙述 Gauss 绝妙定理（Theorema Egregium）：曲面的 Gauss 曲率 $K$ 仅依赖于第一基本形式，即 $K$ 是内蕴几何量。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "微分几何",
+    "source": "math_kb"
+  },
+  {
+    "idx": 80,
+    "problem": "设 $f:\\mathbb{R}^{n+1}\\to\\mathbb{R}$ 为光滑函数，$a$ 为正则值（即对任意 $x\\in f^{-1}(a)$，$\\nabla f(x)\\neq 0$）。证明 $f^{-1}(a)$ 是 $n$ 维光滑子流形。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "微分几何",
+    "source": "math_kb"
+  },
+  {
+    "idx": 81,
+    "problem": "设 $S$ 为 $\\mathbb{R}^3$ 中的曲面。证明 $S$ 为极小曲面（平均曲率 $H\\equiv 0$）当且仅当其面积泛函的 Euler-Lagrange 方程为零。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "微分几何",
+    "source": "math_kb"
+  },
+  {
+    "idx": 82,
+    "problem": "设 $S$ 为 $\\mathbb{R}^3$ 中的紧致无边界可定向曲面，且 Gauss 曲率 $K>0$ 处处成立。证明 $S$ 同胚于球面 $S^2$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "微分几何",
+    "source": "math_kb"
+  },
+  {
+    "idx": 83,
+    "problem": "用微分形式的语言叙述并证明 $\\mathbb{R}^3$ 中的散度定理（Gauss 定理）：$\\int_{\\partial\\Omega}\\mathbf{F}\\cdot\\mathbf{n}\\,dS=\\int_\\Omega\\nabla\\cdot\\mathbf{F}\\,dV$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "微分几何",
+    "source": "math_kb"
+  },
+  {
+    "idx": 84,
+    "problem": "设 $p$ 为奇素数。定义 Legendre 符号 $(\\frac{a}{p})=1$ 若 $a$ 为模 $p$ 的二次剩余（$a\\not\\equiv 0\\pmod{p}$），$-1$ 否则。证明：$(\\frac{-1}{p})=(-1)^{(p-1)/2}$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 85,
+    "problem": "用容斥原理推导 $n$ 元集合的错位排列数 $D_n$（所有元素都不在其原始位置的排列数）的公式。",
+    "answer": "$D_n=n!\\sum_{k=0}^n\\frac{(-1)^k}{k!}$",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 86,
+    "problem": "叙述并证明 Mantel 定理（Turán 定理的特例）：$n$ 个顶点的图中若不包含三角形（$K_3$），则边数至多为 $\\lfloor n^2/4\\rfloor$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 87,
+    "problem": "求解常微分方程 $y''-3y'+2y=e^x$ 的通解。",
+    "answer": "$y=C_1e^x+C_2e^{2x}-xe^x$",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 88,
+    "problem": "用分离变量法求解一维热传导方程的初边值问题：$u_t=u_{xx}$（$0<x<\\pi$，$t>0$），$u(0,t)=u(\\pi,t)=0$，$u(x,0)=\\sin x$。",
+    "answer": "$u(x,t)=e^{-t}\\sin x$",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 89,
+    "problem": "设 $a,n$ 为正整数且 $\\gcd(a,n)=1$。证明 $a^{\\varphi(n)}\\equiv 1\\pmod{n}$（Euler 定理）。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 90,
+    "problem": "(Monty Hall问题变体)三扇门后分别有汽车和两只山羊。你选一扇门，主持人（知道门后内容）打开另一扇有山羊的门。你是否应该换到剩下的那扇门？求换与不换的获胜概率。",
+    "answer": "不换获胜概率为 $1/3$；换门获胜概率为 $2/3$。应该换。",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 91,
+    "problem": "设 $X_1,X_2,\\ldots$ 为独立同分布随机变量，$E[X_1]=\\mu$，$\\operatorname{Var}(X_1)=\\sigma^2<\\infty$。令 $S_n=\\frac{1}{n}\\sum_{i=1}^n X_i$。证明：对任意 $\\varepsilon>0$，$\\lim_{n\\to\\infty}P(|S_n-\\mu|\\ge\\varepsilon)=0$（弱大数定律）。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 92,
+    "problem": "设 $f$ 为概率分布的特征函数。证明 $|f(t)|\\le 1$ 对所有 $t$ 成立，且 $f(0)=1$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 93,
+    "problem": "考虑简单对称随机游走 $S_n=\\sum_{i=1}^n X_i$，$X_i=\\pm 1$ 等可能。设 $T$ 为首次到达 $a$ 或 $-b$ 的时间（$a,b>0$）。证明 $E[T]=ab$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 94,
+    "problem": "一个 Markov 链有状态 $\\{1,2,3\\}$，转移概率矩阵 $P=\\begin{pmatrix}0.5&0.5&0\\\\0.3&0.3&0.4\\\\0&0.5&0.5\\end{pmatrix}$。求平稳分布。",
+    "answer": "$\\pi=(\\frac{3}{11},\\frac{5}{11},\\frac{3}{11})$",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 95,
+    "problem": "(Ballot 问题) 选举中候选人 A 得 $p$ 票，B 得 $q$ 票（$p>q$）。在计票过程中 A 的票数始终领先于 B 的概率是多少？",
+    "answer": "$\\frac{p-q}{p+q}$",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 96,
+    "problem": "用 d'Alembert 公式求解一维波动方程的 Cauchy 问题：$u_{tt}=c^2u_{xx}$（$x\\in\\mathbb{R}$，$t>0$），$u(x,0)=f(x)$，$u_t(x,0)=g(x)$。",
+    "answer": "$u(x,t)=\\frac{1}{2}[f(x+ct)+f(x-ct)]+\\frac{1}{2c}\\int_{x-ct}^{x+ct}g(s)ds$（d'Alembert 公式）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 97,
+    "problem": "设 $u$ 为 $\\mathbb{R}^n$ 上的有界调和函数（$\\Delta u=0$）。证明 $u$ 为常数（调和函数的 Liouville 定理）。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 98,
+    "problem": "证明 Dijkstra 算法在边权非负时能找到从源点 $s$ 到所有其他顶点的最短路径，并分析时间复杂度。",
+    "answer": "Dijkstra 算法正确性由贪心选择性质和最优子结构保证。使用二叉堆实现复杂度为 $O((V+E)\\log V)$。",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  },
+  {
+    "idx": 99,
+    "problem": "叙述线性规划的弱对偶定理和强对偶定理：(P) $\\min c^Tx$ s.t. $Ax=b,x\\ge 0$ 和 (D) $\\max b^Ty$ s.t. $A^Ty\\le c$。证明弱对偶：对任何可行解 $x,y$，$c^Tx\\ge b^Ty$。",
+    "answer": "证明完成（见解题步骤）",
+    "subject": "非基础及进阶课程",
+    "source": "math_kb"
+  }
+]

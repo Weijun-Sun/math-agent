@@ -1,0 +1,43 @@
+﻿{
+    "group":  "group3",
+    "category_count":  6,
+    "question_count":  4223,
+    "categories":  [
+                       {
+                           "order":  1,
+                           "problem_type":  "偏微分方程",
+                           "count":  108,
+                           "folder":  "01_偏微分方程"
+                       },
+                       {
+                           "order":  2,
+                           "problem_type":  "非基础及进阶课程",
+                           "count":  888,
+                           "folder":  "02_非基础及进阶课程"
+                       },
+                       {
+                           "order":  3,
+                           "problem_type":  "高等代数",
+                           "count":  849,
+                           "folder":  "03_高等代数"
+                       },
+                       {
+                           "order":  4,
+                           "problem_type":  "运筹学",
+                           "count":  310,
+                           "folder":  "04_运筹学"
+                       },
+                       {
+                           "order":  5,
+                           "problem_type":  "数学分析",
+                           "count":  1191,
+                           "folder":  "05_数学分析"
+                       },
+                       {
+                           "order":  6,
+                           "problem_type":  "拓扑学",
+                           "count":  877,
+                           "folder":  "06_拓扑学"
+                       }
+                   ]
+}

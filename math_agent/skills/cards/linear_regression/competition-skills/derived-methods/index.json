@@ -1,4 +1,0 @@
-{
-  "parent": "linear-regression",
-  "method_skills": ["linear-algebraic-invariants", "optimization-duality-certificates", "threshold-asymptotic-analysis"]
-}

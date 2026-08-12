@@ -1,4 +1,0 @@
-{
-  "parent": "measure-integration",
-  "method_skills": ["threshold-asymptotic-analysis", "existence-uniqueness-obstructions"]
-}
