@@ -71,8 +71,8 @@
     <g transform="translate(98,502)">
       <rect width="430" height="90" rx="14" fill="#f3eefb" stroke="#8971b5" stroke-width="2"/>
       <circle cx="34" cy="45" r="20" fill="#7657a6"/><text x="34" y="51" text-anchor="middle" class="num">3</text>
-      <text x="66" y="37" class="node-title">工作流选择</text>
-      <text x="66" y="64" class="node-text">证明 / 构造 / 反例 → proof；其余 → general</text>
+      <text x="66" y="37" class="node-title">进入统一工作流</text>
+      <text x="66" y="64" class="node-text">当前所有题型统一进入 general</text>
     </g>
     <path d="M313 592 V618" stroke="#46627a" stroke-width="2.5" marker-end="url(#arrow)"/>
 
@@ -169,12 +169,12 @@
     <g transform="translate(640,434)">
       <rect width="1080" height="206" rx="16" fill="#fbf9fd" stroke="#d2c5e6"/>
       <rect width="12" height="206" rx="6" fill="#7657a6"/>
-      <text x="34" y="34" class="card-title">③④ Workflow、Context 与 Planner：决定“整题怎么推进”</text>
+      <text x="34" y="34" class="card-title">③④ General Workflow、Context 与 Planner：决定“整题怎么推进”</text>
       <text x="34" y="65" class="card-sub">具体实现</text>
-      <text x="132" y="65" class="card-text">answer_type 决定 proof / general；Context 加安全约束与可用工具；Planner 生成最多 8 步的短计划并做结构校验。</text>
-      <text x="34" y="92" class="card-sub">两条拓扑</text>
-      <text x="132" y="92" class="card-text">general：reason 循环；proof：增加 proof_reason、proof_precheck、proof_recover、proof_finalize。</text>
-      <text x="34" y="122" class="code">workflows/routed.py:40,48　workflows/selector.py:13　workflows/general.py:24</text>
+      <text x="132" y="65" class="card-text">所有 answer_type 统一进入 general；Context 加安全约束与可用工具；Planner 生成最多 8 步的短计划并做结构校验。</text>
+      <text x="34" y="92" class="card-sub">当前拓扑</text>
+      <text x="132" y="92" class="card-text">Extract → Initialize → Context → Plan → Step Loop → Verify → Finalize；证明专用拓扑已移除，后续重新设计。</text>
+      <text x="34" y="122" class="code">workflows/routed.py:38,45　workflows/general.py:24</text>
       <text x="34" y="147" class="code">workflows/proof.py:28　nodes/context.py:17　nodes/plan.py:39,573</text>
       <rect x="34" y="164" width="1016" height="28" rx="8" fill="#fff2d8"/>
       <text x="46" y="184" class="small">现状提醒：skill_library.py:413 已有分层 route_skill()，但在线主链无调用点；context.py:18 明确“不执行能力路由”，当前 skill_name 为空。</text>
@@ -255,7 +255,7 @@
       <text x="24" y="61" class="card-text">Skills 决定怎么想；Tools 决定哪些机械工作交给程序；</text>
       <text x="24" y="84" class="card-text">Specialized Workflows 决定整题以什么结构推进。</text>
       <text x="24" y="112" class="code">skill_library.py　math-agent-capabilities/skills/</text>
-      <text x="24" y="135" class="small">当前在线：Tools + general/proof 已接；分层 Skill Route 尚待重新接回主链。</text>
+      <text x="24" y="135" class="small">当前在线：Tools + general 已接；证明专用 Workflow 与分层 Skill Route 待后续接入。</text>
     </g>
   </g>
 

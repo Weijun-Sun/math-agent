@@ -1,4 +1,4 @@
-"""抽取后按题型分派到完整子工作流。"""
+"""先抽取题意，再统一进入通用求解工作流。"""
 
 from __future__ import annotations
 
@@ -11,8 +11,6 @@ from math_agent.agent_algorithms.nodes import initialize_problem as node_initial
 from math_agent.agent_algorithms.state import InternGraphState, merge_solve_state
 from math_agent.agent_algorithms.workflows.general import build_general_workflow
 from math_agent.agent_algorithms.workflows.logged_node import build_logged_node
-from math_agent.agent_algorithms.workflows.proof import build_proof_workflow
-from math_agent.agent_algorithms.workflows.selector import select_workflow
 
 
 def build_extract_workflow(agent: Any):
@@ -37,13 +35,12 @@ def build_extract_workflow(agent: Any):
     return graph.compile()
 
 
-class RoutedInternWorkflow:
-    """执行一次题目抽取，然后交给唯一一个完整子工作流。"""
+class GeneralInternWorkflow:
+    """执行一次题目抽取，然后统一交给通用工作流。"""
 
     def __init__(self, agent: Any) -> None:
         self.extract = build_extract_workflow(agent)
         self.general = build_general_workflow(agent)
-        self.proof = build_proof_workflow(agent)
 
     def invoke(
         self,
@@ -56,10 +53,9 @@ class RoutedInternWorkflow:
         else:
             extracted = self.extract.invoke(state, config=config)
 
-        workflow_name = select_workflow(extracted)
         solve_state = merge_solve_state(
             extracted.get("solve_state", {}),
-            selected_workflow=workflow_name,
+            selected_workflow="general",
         )
         routed_state = {
             **extracted,
@@ -71,12 +67,11 @@ class RoutedInternWorkflow:
                     "node": "workflow",
                     "step": "workflow_select",
                     "event_type": "workflow_selected",
-                    "content": {"workflow": workflow_name},
+                    "content": {"workflow": "general"},
                 },
             ],
         }
-        workflow = self.proof if workflow_name == "proof" else self.general
-        return workflow.invoke(routed_state, config=config)
+        return self.general.invoke(routed_state, config=config)
 
 
-__all__ = ["RoutedInternWorkflow"]
+__all__ = ["GeneralInternWorkflow"]

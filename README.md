@@ -81,9 +81,10 @@ Critic LLM 阻断计划，计划只经过确定性结构检查，避免审查器
 `UNKNOWN`。中间 Step 结果保留原文，不经过有损格式化；只有最终整体答案经过
 答案整理 LLM。
 
-证明型 Step 走证明工作流，计算、枚举和数值 Step 走通用工作流。所有 Step 都
-携带抽取出的 `conditions` 和 `hard_constraints`。原题的完整文本不作为中间
-局部求解器的主要输入，局部求解器只接收当前 Step、相关条件和已准入的前置事实。
+当前所有题型统一走通用工作流；证明专用工作流暂未接入。证明型 Step 仍保留
+`task_type=prove`、证明义务和 Proof Artifact 等通用数据契约，方便后续重新接入专用流程。
+所有 Step 都携带抽取出的 `conditions` 和 `hard_constraints`。原题的完整文本不作为
+中间局部求解器的主要输入，局部求解器只接收当前 Step、相关条件和已准入的前置事实。
 
 ## Solve Graph
 

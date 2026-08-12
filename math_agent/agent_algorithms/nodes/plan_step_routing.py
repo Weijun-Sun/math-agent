@@ -57,9 +57,8 @@ class StepRoute:
 def classify_step(step: Any, *, unknown_reasoner: str = "reason") -> StepRoute:
     """在不拒绝不完整规划元数据的前提下对步骤分类。
 
-    明确的计算任务优先于外观类似证明的义务元数据；证明义务会把原本含糊的
-    derive、verify 或 unknown 步骤提升为证明模式。未知元数据沿用调用方现有工作流，
-    因此分类不会成为新的阻塞门禁。
+    该分类只描述数学任务类别。当前没有证明专用工作流，所有类别都交给通用
+    ``reason`` 节点执行，因此分类不会成为新的阻塞门禁。
     """
 
     task_type = _field(step, "task_type").lower() or "unknown"
@@ -68,12 +67,12 @@ def classify_step(step: Any, *, unknown_reasoner: str = "reason") -> StepRoute:
     if task_type in CALCULATION_TASK_TYPES:
         return StepRoute("calculation", "reason", task_type, obligation_type, "task_type")
     if task_type in PROOF_TASK_TYPES:
-        return StepRoute("proof", "proof_reason", task_type, obligation_type, "task_type")
+        return StepRoute("proof", "reason", task_type, obligation_type, "task_type")
     if obligation_type in PROOF_OBLIGATION_TYPES and task_type in {
         "unknown", "derive", "verify"
     }:
         return StepRoute(
-            "proof", "proof_reason", task_type, obligation_type, "obligation_type"
+            "proof", "reason", task_type, obligation_type, "obligation_type"
         )
     if task_type == "derive":
         return StepRoute("calculation", "reason", task_type, obligation_type, "task_type")
@@ -86,8 +85,7 @@ def classify_step(step: Any, *, unknown_reasoner: str = "reason") -> StepRoute:
     if task_type in EXPLORATION_TASK_TYPES:
         return StepRoute("exploration", "reason", task_type, obligation_type, "task_type")
 
-    default_reasoner = "proof_reason" if unknown_reasoner == "proof_reason" else "reason"
-    return StepRoute("unknown", default_reasoner, task_type, obligation_type, "workflow_default")
+    return StepRoute("unknown", "reason", task_type, obligation_type, "workflow_default")
 
 
 def active_step_route(

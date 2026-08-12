@@ -22,7 +22,6 @@ from math_agent.agent_algorithms.nodes.final_answer_formatter import (
     FINAL_ANSWER_FORMATTER_PROMPT,
 )
 from math_agent.agent_algorithms.nodes.plan_step_planner import STEP_PLANNER_SYSTEM_PROMPT
-from math_agent.agent_algorithms.nodes.proof_reason import PROOF_REASON_PROMPT
 from math_agent.agent_algorithms.nodes.reason import (
     REASON_SYSTEM_PROMPT,
     STAGED_REASON_SYSTEM_PROMPT,
@@ -169,9 +168,6 @@ class InternEnvironment:
         )
         self.intern_answer_formatter_llm = InternModelAgent(
             client, FINAL_ANSWER_FORMATTER_PROMPT, "intern_answer_formatter_llm"
-        )
-        self.intern_proof_reason_llm = InternModelAgent(
-            client, PROOF_REASON_PROMPT, "intern_proof_reason_llm"
         )
         self.tool_dispatcher = ModelToolDispatcher(
             helper_llm=self.helper_llm,

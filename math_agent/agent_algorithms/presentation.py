@@ -22,7 +22,6 @@ EVENT_LABELS: dict[str, str] = {
     "accepted_plan_restored": "已恢复可用计划",
     "plan_step_selected": "已选择计划步骤",
     "action_proposed": "已提出求解动作",
-    "proof_action_proposed": "已提出证明动作",
     "action_rejected": "求解动作被拒绝",
     "tools_executed": "工具执行完成",
     "plan_step_committed": "计划步骤已提交",
@@ -40,12 +39,7 @@ EVENT_LABELS: dict[str, str] = {
     "answer_formatted": "答案整理完成",
     "answer_finalized": "最终答案已生成",
     "answer_unavailable": "没有可提交答案",
-    "proof_prechecked": "证明预检完成",
-    "proof_finalized": "最终证明已生成",
-    "proof_finalization_rejected": "最终证明被拒绝",
-    "proof_recovery_selected": "已选择证明恢复路线",
     "recovery_selected": "已选择恢复路线",
-    "proof_route_adjusted": "证明能力路由已调整",
     "route_adjusted": "能力路由已调整",
     "checkpoint_restored": "已从检查点恢复",
     "workflow_failed": "解题流程异常终止",
@@ -66,7 +60,6 @@ STEP_LABELS: dict[str, str] = {
     "plan": "解题规划",
     "select_step": "步骤选择",
     "reason": "分步推理",
-    "proof_reason": "证明推理",
     "execute": "工具执行",
     "commit_step": "步骤提交",
     "verify_step": "步骤检查",
@@ -74,12 +67,8 @@ STEP_LABELS: dict[str, str] = {
     "integrate": "答案整合",
     "format_answer": "答案整理",
     "finalize": "答案终结",
-    "proof_finalize": "证明终结",
-    "proof_precheck": "证明预检",
     "recover": "异常恢复",
-    "proof_recover": "证明异常恢复",
     "reroute": "重新路由",
-    "proof_reroute": "证明重新路由",
     "workflow": "解题流程",
     "graph_error": "流程异常处理",
     "runner": "本地运行器",
@@ -315,17 +304,14 @@ ACTION_LABELS: dict[str, str] = {
 }
 
 
-WORKFLOW_LABELS = {"general": "通用求解流程", "proof": "证明求解流程"}
+WORKFLOW_LABELS = {"general": "通用求解流程"}
 
 
 SOURCE_LABELS = {
     "reason": "主推理模型",
-    "proof_reason": "证明推理模型",
     "answer_formatter": "答案整理器",
     "formatted_answer": "已整理答案",
-    "formatted_proof": "已整理证明",
     "verified_conclusions": "已验证结论",
-    "verified_proof": "已验证证明",
     "best_effort_answer": "当前最佳答案",
     "best_available_candidate": "当前最佳候选答案",
     "answer_unavailable": "无可用答案",
@@ -357,7 +343,6 @@ TASK_TYPE_LABELS = {
 METHOD_LABELS = {
     "llm_generate_verify": "模型推理与结果检查",
     "answer_formatter": "答案整理器",
-    "proof_workflow": "证明求解流程",
 }
 
 
@@ -501,9 +486,6 @@ def localize_step(step: str) -> str:
     normalized = str(step or "").strip()
     if normalized in STEP_LABELS:
         return STEP_LABELS[normalized]
-    match = re.fullmatch(r"proof_reason_(\d+)", normalized)
-    if match:
-        return f"证明推理第 {match.group(1)} 轮"
     match = re.fullmatch(r"step_(\d+)", normalized)
     if match:
         return f"计划步骤 {match.group(1)}"

@@ -10,7 +10,7 @@
 官方入口
 → 题意抽取
 → Root Obligations / Solve Graph 初始化
-→ proof / general 工作流选择
+→ 进入统一 general 工作流
 → 上下文与短计划
 → 确定性选择当前 Step
 → Controller 提出 Action
@@ -39,8 +39,11 @@ Candidate Artifact ≠ Fact
 当前确实在线运行的数学能力主要是：
 
 - 固定暴露的 `solve_local_goal` 与 `solve_code_agent`；
-- `general` 与 `proof` 两条工作流；
+- 当前唯一的 `general` 通用工作流；
 - Planner、Controller、Tool Transaction、Artifact/Fact、Root Closure 和答案整理链。
+
+证明专用工作流及其 `proof_*` 节点已移除。证明、构造和反例任务当前也走通用流程；
+底层证明义务和 Proof Artifact 数据契约继续保留，供后续重新实现证明工作流时使用。
 
 ## 文件说明
 

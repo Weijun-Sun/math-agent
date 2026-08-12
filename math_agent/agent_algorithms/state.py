@@ -411,20 +411,6 @@ def _compact_trace_content(event_type: str, content: Dict[str, Any]) -> Dict[str
             "final_answer",
         ),
         "answer_unavailable": ("source", "verification_status", "final_answer"),
-        "proof_finalized": (
-            "source",
-            "conclusions_count",
-            "verification_status",
-            "answer_valid",
-            "final_answer",
-        ),
-        "proof_finalization_rejected": (
-            "source",
-            "conclusions_count",
-            "verification_status",
-            "answer_valid",
-            "final_answer",
-        ),
     }
     if event_type == "tools_executed":
         requests = [
