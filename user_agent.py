@@ -1,255 +1,34 @@
-"""Competition entrypoint and solver assembly.
-
-The official runner imports ``ReasoningAgent`` from this file. Keep that
-external contract stable; place the real parsing, routing, tool execution,
-MathMCP state control, verification, and answer compilation inside
-``math_agent``.
-"""
+"""竞赛平台的官方推理代理入口。"""
 
 from __future__ import annotations
 
-import importlib
-import json
-import traceback
-from dataclasses import dataclass
-from typing import Any, Mapping
-
-from math_agent.agent_algorithms.openai_math.config import AgentConfig
-
-
-DEFAULT_ALGORITHM = "openai_math"
-
-
-@dataclass(frozen=True)
-class _SolverSpec:
-    """Declarative description of an available online solving algorithm."""
-
-    version: str
-    target: str
-    description: str = ""
-
-
-@dataclass(frozen=True)
-class _EntryConfig:
-    """Settings for the competition entry layer only."""
-
-    algorithm: str = DEFAULT_ALGORITHM
-    fail_softly: bool = True
-    emit_algorithm_info: bool = True
-
-
-_ALGORITHM_REGISTRY: dict[str, _SolverSpec] = {
-    "openai_math": _SolverSpec(
-        version="1.0",
-        target="math_agent.agent_algorithms.openai_math.solver:OpenAIMathSolver",
-        description="Tool-augmented mathematical reasoning through the official competition client.",
-    ),
-}
-
-_ALGORITHM_ALIASES: dict[str, str] = {
-    "default": "openai_math",
-    "openai": "openai_math",
-}
-
-
-def _load_object(target: str) -> Any:
-    module_name, _, object_name = target.partition(":")
-    if not module_name or not object_name:
-        raise ValueError(f"Invalid solver target: {target}")
-    module = importlib.import_module(module_name)
-    return getattr(module, object_name)
-
-
-def _as_config(config: AgentConfig | Mapping[str, Any] | None) -> AgentConfig:
-    if config is None:
-        return AgentConfig()
-    if isinstance(config, AgentConfig):
-        return config
-    if isinstance(config, Mapping):
-        allowed = set(AgentConfig.__dataclass_fields__)
-        filtered = {key: value for key, value in config.items() if key in allowed}
-        return AgentConfig(**filtered)
-    raise TypeError("config must be AgentConfig, mapping, or None")
-
-
-def _normalize_algorithm_name(value: str | None) -> str:
-    cleaned = (value or DEFAULT_ALGORITHM).strip().lower().replace("-", "_")
-    return _ALGORITHM_ALIASES.get(cleaned, cleaned)
-
-
-def _select_algorithm(requested: str | None, entry_config: _EntryConfig) -> str:
-    return _normalize_algorithm_name(requested or entry_config.algorithm)
-
-
-def _build_solver(client: Any, config: AgentConfig, spec: _SolverSpec) -> Any:
-    solver_class = _load_object(spec.target)
-    return solver_class(client=client, config=config)
-
-
-def _json_safe(value: Any) -> Any:
-    try:
-        return json.loads(json.dumps(value, ensure_ascii=False, default=str))
-    except Exception:  # noqa: BLE001 - final output must stay serializable.
-        return str(value)
+from math_agent.agent_algorithms.pipeline import InternSolve
 
 
 class ReasoningAgent:
-    """Official competition-facing agent.
+    """平台使用的唯一官方求解类。"""
 
-    This class is deliberately only an assembly and safety boundary. It accepts
-    the platform ``client``, chooses the configured solver, delegates solving,
-    then normalizes the returned record so ``final_response`` is always present.
-    """
-
-    def __init__(
-        self,
-        client: Any,
-        *args: Any,
-        **kwargs: Any,
-    ) -> None:
-        # Keep the official ``client, *args, **kwargs`` entry contract while
-        # preserving the project's optional local configuration knobs.
-        config = kwargs.pop("config", args[0] if len(args) > 0 else None)
-        entry_config = kwargs.pop(
-            "entry_config", args[1] if len(args) > 1 else None
-        )
-        algorithm = kwargs.pop("algorithm", args[2] if len(args) > 2 else None)
+    def __init__(self, client, *args, **kwargs):
+        if not callable(getattr(client, "chat", None)):
+            raise TypeError("ReasoningAgent 需要平台官方的 client.chat() 方法。")
         self.client = client
-        self.config = _as_config(config)
-        self.entry_config = self._as_entry_config(entry_config)
-        self.algorithm_name = _select_algorithm(algorithm, self.entry_config)
-        self.algorithm_spec = self._get_algorithm_spec(self.algorithm_name)
-        self.algorithm_version = self.algorithm_spec.version
-        self.algorithm_description = self.algorithm_spec.description
-        # The selected algorithm is fixed for this agent instance. ``solve``
-        # only delegates to this assembled solver and never reselects one.
-        self._solver = _build_solver(self.client, self.config, self.algorithm_spec)
+        self._pipeline = InternSolve(client)
 
     def solve(self, problem: str, metadata: dict) -> dict:
-        runtime_metadata = dict(metadata or {})
+        idx = metadata.get("idx") if isinstance(metadata, dict) else None
         try:
-            result = self._solver.solve(problem, runtime_metadata)
-        except Exception as exc:  # noqa: BLE001 - one failed problem must not break the batch.
-            if not self.entry_config.fail_softly:
-                raise
-            result = self._fallback_result(exc)
-
-        normalized = self._normalize_result(result)
-        if self.entry_config.emit_algorithm_info:
-            normalized["algorithm_name"] = self.algorithm_name
-            normalized["algorithm_version"] = self.algorithm_version
-            normalized["algorithm_description"] = self.algorithm_description
-            entry_event = {
-                "event_id": "event_entry",
-                "node": "entry",
-                "step": "entry",
-                "event_type": "algorithm_selected",
-                "content": {
-                    "algorithm": self.algorithm_name,
-                    "version": self.algorithm_version,
-                    "target": self.algorithm_spec.target,
-                },
-            }
-            event_log = normalized.get("event_log")
-            if isinstance(event_log, list):
-                normalized["event_log"] = [entry_event, *event_log]
-            normalized["trace"] = self._prepend_entry_trace(normalized.get("trace", []))
-        return _json_safe(normalized)
-
-    @classmethod
-    def available_algorithms(cls) -> list[str]:
-        return sorted(_ALGORITHM_REGISTRY)
-
-    @staticmethod
-    def _as_entry_config(config: _EntryConfig | Mapping[str, Any] | None) -> _EntryConfig:
-        if config is None:
-            return _EntryConfig()
-        if isinstance(config, _EntryConfig):
-            return config
-        if isinstance(config, Mapping):
-            allowed = set(_EntryConfig.__dataclass_fields__)
-            filtered = {key: value for key, value in config.items() if key in allowed}
-            return _EntryConfig(**filtered)
-        raise TypeError("entry_config must be EntryConfig, mapping, or None")
-
-    @staticmethod
-    def _get_algorithm_spec(algorithm: str) -> _SolverSpec:
-        spec = _ALGORITHM_REGISTRY.get(algorithm)
-        if spec is None:
-            available = ", ".join(sorted(_ALGORITHM_REGISTRY))
-            raise ValueError(f"Unsupported algorithm '{algorithm}'. Available: {available}")
-        return spec
-
-    @staticmethod
-    def _normalize_result(result: Any) -> dict:
-        if not isinstance(result, dict):
+            return self._pipeline.solve(problem, metadata)
+        except Exception as exc:  # noqa: BLE001 - 平台要求单题异常结构化返回。
             return {
-                "final_response": str(result).strip() or "UNKNOWN",
-                "structured_result": {},
-                "trace": [
-                    {
-                        "step": "entry",
-                        "event_type": "result_normalized",
-                        "content": "solver returned a non-dict result",
-                    }
-                ],
+                "idx": idx,
+                "status": "error",
+                "final_response": "",
+                "error": {
+                    "type": type(exc).__name__,
+                    "message": str(exc),
+                },
+                "trace": [],
             }
 
-        normalized = dict(result)
-        final_response = normalized.get("final_response", "")
-        if not isinstance(final_response, str):
-            final_response = str(final_response)
-        normalized["final_response"] = final_response.strip() or "UNKNOWN"
 
-        trace = normalized.get("trace", [])
-        normalized["trace"] = trace if isinstance(trace, list) else [trace]
-
-        structured_result = normalized.get("structured_result", {})
-        normalized["structured_result"] = structured_result if isinstance(structured_result, dict) else {}
-        return normalized
-
-    def _prepend_entry_trace(self, trace: list[Any]) -> list[Any]:
-        return [
-            {
-                "step": "entry",
-                "event_type": "algorithm_selected",
-                "content": {
-                    "algorithm": self.algorithm_name,
-                    "version": self.algorithm_version,
-                    "target": self.algorithm_spec.target,
-                },
-            },
-            *trace,
-        ]
-
-    def _fallback_result(self, exc: Exception) -> dict:
-        return {
-            "final_response": "UNKNOWN",
-            "structured_result": {
-                "source": "entry_fallback",
-                "confidence": 0.0,
-                "metadata": {
-                    "algorithm": self.algorithm_name,
-                    "algorithm_version": self.algorithm_version,
-                    "error": f"{type(exc).__name__}: {exc}",
-                },
-            },
-            "trace": [
-                {
-                    "step": "entry",
-                    "event_type": "error",
-                    "content": {
-                        "algorithm": self.algorithm_name,
-                        "algorithm_version": self.algorithm_version,
-                        "error_type": type(exc).__name__,
-                        "message": str(exc),
-                        "traceback": traceback.format_exc(limit=8),
-                    },
-                }
-            ],
-        }
-
-__all__ = [
-    "AgentConfig",
-    "ReasoningAgent",
-]
+__all__ = ["ReasoningAgent"]

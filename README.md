@@ -1,7 +1,7 @@
 # Challenge Cup 2026 数学推理智能体
 
 本项目是面向数学竞赛题的工具增强推理智能体。当前在线算法为
-`OpenAI-Math`，主链由确定性 Harness 管理，LLM 负责提出计划、局部推理和
+`Intern`，主链由确定性 Harness 管理，LLM 负责提出计划、局部推理和
 候选结果，工具负责可执行计算，最终答案由统一答案整理模块输出。
 
 ## 参赛接口
@@ -49,7 +49,7 @@ python -m pip install -r requirements.txt
 
 ```text
 INTERN_API_KEY=your_api_key
-INTERN_OPENAI_BASE_URL=https://chat.intern-ai.org.cn/api/v1/
+INTERN_BASE_URL=https://chat.intern-ai.org.cn/api/v1/
 INTERN_MODEL=Intern-S2-Preview-397B
 ```
 
@@ -100,13 +100,11 @@ Critic LLM 阻断计划，计划只经过确定性结构检查，避免审查器
 
 - `math_agent/agent_algorithms/openai_math/SOLVE_GRAPH_V1.md`
 - `math_agent/agent_algorithms/openai_math/reasoning/TOOL_TRANSACTION_V1.md`
-- `math_agent/agent_algorithms/openai_math/error_contract/README.md`
 
 ## 工具与代码助手
 
-确定性数学工具优先于通用代码助手。`solve_local_goal` 将一个局部任务交给
-Helper LLM；当局部任务需要有限计算时，Helper 在私有上下文中调用
-`solve_code_agent`。
+`solve_local_goal` 将一个局部数学任务交给 Helper LLM；当任务需要有限计算时，
+Helper 在私有上下文中调用 `solve_code_agent`。主链只注册这两个模型辅助工具。
 
 代码助手链路为：
 
@@ -144,8 +142,7 @@ git diff --check
 ```powershell
 python main.py `
   --input_file "data\test\math_kb_8.4.jsonl" `
-  --output_dir "outputs\math_kb_test" `
-  --max_reasoning_rounds 5
+  --output_dir "outputs\math_kb_test"
 ```
 
 只测试前五题：
@@ -153,14 +150,6 @@ python main.py `
 ```powershell
 python main.py --input_file "data\test\math_kb_8.4.jsonl" `
   --output_dir "outputs\front5" `
-  --only_idx 0 --only_idx 1 --only_idx 2 --only_idx 3 --only_idx 4
-```
-
-只开放 Helper、Code Agent 和控制工具进行链路实验：
-
-```powershell
-python main.py --input_file "data\test\math_kb_8.4.jsonl" `
-  --output_dir "outputs\code_helper_test" --code_helper_only `
   --only_idx 0 --only_idx 1 --only_idx 2 --only_idx 3 --only_idx 4
 ```
 
@@ -177,12 +166,12 @@ python main.py --input_file "data\test\math_kb_8.4.jsonl" `
 ```text
 user_agent.py                         比赛固定入口
 main.py                               本地批量运行器
-llm_client.py                         官方 OpenAI 兼容 Client 封装
+llm_client.py                         本地 Intern 调试 Client
 math_agent/agent_algorithms/openai_math/ 当前在线算法
-math_agent/mathmcp/                   工具协议、Dispatcher 和代码助手
-math_agent/math_tools/                确定性数学工具
+math_agent/agent_algorithms/openai_math/reasoning/                   工具动作协议与状态事务
+math_agent/agent_algorithms/openai_math/tool_agents/                 Helper、Code Agent 与模型工具调度
 math_agent/schemas/                   公共结构化数据
-math_agent/knowledge/                 题型分类和 Skill
+math_agent/math-agent-capabilities/   当前数学能力卡与方法卡库
 tests/                                离线测试
 scripts/                              真实 API 和专项实验脚本
 data/                                 测试数据

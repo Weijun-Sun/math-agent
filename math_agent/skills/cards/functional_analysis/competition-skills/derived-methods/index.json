@@ -1,4 +1,0 @@
-{
-  "parent": "functional-analysis",
-  "method_skills": ["spectral-minimax-energy", "threshold-asymptotic-analysis", "existence-uniqueness-obstructions", "optimization-duality-certificates"]
-}

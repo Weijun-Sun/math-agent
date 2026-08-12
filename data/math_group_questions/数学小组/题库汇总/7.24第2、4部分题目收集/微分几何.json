@@ -1,0 +1,156 @@
+{
+  "idx": 0,
+  "problem": "设γ(s)为R³中的正则单位速度曲线，证明曲率κ(s)=|γ''(s)|。",
+  "answer": "因为γ(s)是单位速度曲线，所以|γ'(s)|=1。令T(s)=γ'(s)。由内积关系γ'(s)·γ'(s)=1，两边求导得到2γ'(s)·γ''(s)=0，因此γ''(s)垂直于切向量T。根据Frenet公式T'=κN，而T'=γ''(s)，所以γ''(s)=κN。由于N为单位向量，因此|γ''(s)|=κ。",
+  "subject": "曲线论",
+  "source": "math_kb"
+}
+{"idx": 1, "problem": "求直线γ(t)=(at+b, ct+d, et+f)的曲率。", "answer": "γ'(t)=(a,c,e)，γ''(t)=0。曲率公式κ=|γ'×γ''|/|γ'|³。因为γ''=0，所以分子为0，因此κ=0。直线没有弯曲。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 2, "problem": "求半径为R的圆γ(t)=(R cos t, R sin t)的曲率。", "answer": "计算γ'=(-R sin t, R cos t)，速度|γ'|=R。γ''=(-R cos t, -R sin t)。由于平面曲线曲率κ=|γ''|/|γ'|²（单位化后），所以κ=R/R²=1/R。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 3, "problem": "将曲线γ(t)=(cos t, sin t, t)重新参数化为弧长参数。", "answer": "首先计算速度γ'(t)=(-sin t, cos t, 1)，速度大小为√2。因此弧长s=√2 t，得到t=s/√2。代入原函数即可得到弧长参数形式γ(s)=(cos(s/√2), sin(s/√2), s/√2)。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 4, "problem": "求圆柱螺旋线γ(t)=(a cos t, a sin t, bt)的曲率。", "answer": "γ'=(-a sin t, a cos t, b)，速度平方=a²+b²。γ''=(-a cos t, -a sin t, 0)。计算叉积γ'×γ''，模长为a√(a²+b²)。代入公式κ=|γ'×γ''|/|γ'|³，得到κ=a/(a²+b²)。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 5, "problem": "求圆柱螺旋线γ(t)=(a cos t, a sin t, bt)的挠率。", "answer": "使用空间曲线挠率公式τ=((γ'×γ'')·γ''')/|γ'×γ''|²。计算γ'''=(a sin t, -a cos t, 0)，代入公式后分子为ab(a²+b²)，分母为a²(a²+b²)，化简得到τ=b/(a²+b²)。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 6, "problem": "证明正则单位速度曲线的T,N,B构成正交标架。", "answer": "由T·T=1求导得到T·T'=0，所以T与N正交。定义B=T×N，因此B同时垂直T和N。叉乘性质保证|B|=1，所以三者构成标准正交基。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 7, "problem": "证明平面曲线若曲率恒定κ≠0，则为圆。", "answer": "平面单位速度曲线满足T'=κN。若κ为常数，则法向变化固定。由Frenet公式积分可得曲线中心γ+(1/κ)N为常数，因此所有点到固定点距离为1/κ，所以曲线是圆。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 8, "problem": "推导平面曲线Frenet公式T'=κN，N'=-κT。", "answer": "因为T为单位向量，所以T'垂直T，因此存在κ使T'=κN。再对T·N=0求导：T'·N+T·N'=0。代入T'=κN得到κ+T·N'=0，因此N'沿T方向，结合单位长度条件得到N'=-κT。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 9, "problem": "证明若空间曲线κ/τ为常数，则曲线为一般螺旋线。", "answer": "设κ/τ=c。由Frenet公式构造向量D=(τT+κB)/√(κ²+τ²)。求导得到D'=0，因此D为固定向量。又因为T·D=τ/√(κ²+τ²)为常数，所以切向量与固定方向夹角恒定，因此曲线为一般螺旋线。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 10, "problem": "证明：给定连续函数κ(s)>0和τ(s)，存在唯一（差一个刚性运动）的空间曲线具有该曲率和挠率。", "answer": "由Frenet公式构造微分方程组：T'=κN，N'=-κT+τB，B'=-τN。该方程组满足线性常微分方程存在唯一性条件，因此存在唯一正交标架。积分γ'=T得到曲线。若两个曲线具有相同κ和τ，则其Frenet系统相同，只差初始刚体变换。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 11, "problem": "求曲线y=x²在点(0,0)处的曲率圆。", "answer": "对于平面曲线y=f(x)，曲率κ=|y''|/(1+y'^2)^(3/2)。这里y'=2x，y''=2。在x=0处κ=2，因此曲率半径ρ=1/κ=1/2。法向方向为正y方向，所以圆心为(0,1/2)。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 12, "problem": "求圆的渐开线参数方程。", "answer": "圆的渐开线由一条绷紧线绕圆展开得到。设切点为(R cos t, R sin t)，展开长度为Rt。沿切向量方向移动Rt，得到γ(t)=R(cos t, sin t)+Rt(sin t, -cos t)，整理即得γ(t)=R(cos t+t sin t, sin t-t cos t)。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 13, "problem": "求曲线y=x^(3/2)，x∈[0,4]的弧长。", "answer": "弧长公式L=∫√(1+(dy/dx)^2)dx。dy/dx=3√x/2，因此积分化为∫₀⁴√(1+9x/4)dx。令u=4+9x，积分得到L=(1/3)(17√17-1)。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 14, "problem": "判断γ(t)=(t²,t³)是否为正则曲线。", "answer": "γ'(t)=(2t,3t²)。当t≠0时导数不为零。当t=0时γ'(0)=(0,0)，所以曲线在原点不是正则点。因此t≠0时正则，t=0非正则。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 15, "problem": "求曲线γ(t)=(cos t, sin t, t)在任意点切向量与z轴夹角。", "answer": "切向量γ'=(-sin t, cos t, 1)，模长√2。z轴方向向量为e₃=(0,0,1)。内积γ'·e₃=1，因此cosθ=1/√2，夹角恒定。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 16, "problem": "证明平面曲线曲率公式κ=|x'y''-y'x''|/(x'^2+y'^2)^(3/2)。", "answer": "设速度v=√(x'^2+y'^2)，单位切向量T=(x',y')/v。计算T对弧长s的导数：dT/ds=(1/v)dT/dt。计算其长度即可得到κ=|x'y''-y'x''|/v³。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 17, "problem": "证明τ=0的正则空间曲线一定为平面曲线。", "answer": "由Frenet公式B'=-τN。当τ=0时B'=0，因此副法向量B为固定向量。因为γ'(s)·B=0，所以γ(s)始终垂直于固定方向B，即位于一个固定平面。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 18, "problem": "求γ(t)=(cos t, sin t, t)的T,N,B。", "answer": "计算γ'=(-sin t, cos t, 1)，速度√2，所以T=γ'/√2=(-sin t, cos t, 1)/√2。求T'并归一化得到N=(-cos t, -sin t, 0)。最后计算B=T×N=(sin t, -cos t, 1)/√2。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 19, "problem": "证明正则空间曲线κ=0当且仅当曲线为直线。", "answer": "κ=|T'|。若κ=0，则T'=0，所以T为常向量。由于γ'=T，因此积分得到γ(s)=sT+C，为直线。反之直线切向量恒定，所以曲率为0。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 20, "problem": "求半径R圆γ(s)=(R cos(s/R), R sin(s/R))的Frenet公式。", "answer": "计算T=γ'=(-sin(s/R), cos(s/R), 0)。求导得到T'=(-cos(s/R)/R, -sin(s/R)/R, 0)，故κ=1/R，N=(-cos(s/R), -sin(s/R), 0)。B=T×N=(0,0,1)，所以τ=0。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 21, "problem": "将γ(t)=(t,t²,t³)转换为弧长参数形式（局部）。", "answer": "速度为γ'=(1,2t,3t²)，所以ds/dt=√(1+4t²+9t⁴)。积分得到弧长函数s(t)=∫√(1+4t²+9t⁴)dt。一般情况下无法初等反解，因此采用局部参数表示。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 22, "problem": "证明曲率在保向重参数化下保持不变。", "answer": "设新参数u=u(t)，曲率公式κ=|γ'×γ''|/|γ'|³。代入链式法则：dγ/dt=(dγ/du)(du/dt)，二阶导数展开后叉积中高阶项消失，剩余因子与分母完全抵消，因此κ保持不变。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 23, "problem": "计算单位圆一周的总曲率。", "answer": "单位圆半径1，曲率κ=1，弧长L=2π。因此总曲率为∫κds=1×2π=2π。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 24, "problem": "判断γ(t)=(t,t²,t³)是否为平面曲线。", "answer": "计算γ'=(1,2t,3t²)，γ''=(0,2,6t)，γ'''=(0,0,6)。挠率分子(γ'×γ'')·γ'''不恒为0，因此τ≠0，不是平面曲线。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 25, "problem": "判断参数曲面X(u,v)=(u,v,u²+v²)是否为正则曲面。", "answer": "计算Xu=(1,0,2u)，Xv=(0,1,2v)。叉积Xu×Xv=(-2u,-2v,1)。其长度平方为4u²+4v²+1>0，因此任意点均线性无关，为正则曲面。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 26, "problem": "求曲面z=x²+y²在点(1,2,5)处的切平面。", "answer": "令F(x,y,z)=x²+y²-z=0。梯度∇F=(2x,2y,-1)。在(1,2,5)处法向量为(2,4,-1)。切平面满足2(x-1)+4(y-2)-(z-5)=0，整理得z=2x+4y-5。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 27, "problem": "求参数曲面X(u,v)=(u cos v, u sin v, v)的第一基本形式。", "answer": "计算Xu=(cos v, sin v, 0)，Xv=(-u sin v, u cos v, 1)。内积得到E=Xu·Xu=1，F=0，G=u²+1。因此第一基本形式为I=du²+(u²+1)dv²。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 28, "problem": "求抛物面X(u,v)=(u,v,u²+v²)的第二基本形式。", "answer": "计算单位法向量N=(-2u,-2v,1)/√(1+4u²+4v²)。二阶导数Xuu=(0,0,2)，Xuv=0，Xvv=(0,0,2)。分别与N作内积得到e=2/√(1+4u²+4v²)，f=0，g=2/√(1+4u²+4v²)。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 29, "problem": "求单位球面的Gauss映射。", "answer": "单位球面S²上的外法向量等于点的位置向量。因此Gauss映射N:S²→S²满足N(p)=p，是恒等映射。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 30, "problem": "求单位球面的形算子。", "answer": "单位球面法向量N=p。对于切向量v，有dN(v)=v。形算子定义S=-dN，因此S(v)=-v，即S=-I。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 31, "problem": "求单位球面的主曲率。", "answer": "由形算子S=-I，任意切方向都是特征向量，特征值均为-1。因此两个主曲率均为-1。若取内法向，则符号相反。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 32, "problem": "计算抛物面z=x²+y²在原点的Gauss曲率。", "answer": "在原点第一基本形式E=G=1，F=0。第二基本形式e=g=2，f=0。因此K=(eg-f²)/(EG-F²)=4。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 33, "problem": "计算单位球面的平均曲率。", "answer": "主曲率k1=k2=-1，因此平均曲率H=(k1+k2)/2=-1。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 34, "problem": "证明平面曲面的Gauss曲率恒为0。", "answer": "平面单位法向量N为常向量，因此dN=0，形算子S=0。两个主曲率均为0，所以K=k1k2=0。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 35, "problem": "求圆柱面X(u,v)=(cos u, sin u, v)的Gauss曲率。", "answer": "计算第一基本形式：E=1，F=0，G=1。单位法向量N=(cos u, sin u, 0)。二阶导数Xuu=(-cos u, -sin u, 0)，Xuv=Xvv=0，因此e=-1，f=g=0。由K=(eg-f²)/(EG-F²)，得到K=0。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 36, "problem": "求旋转曲面X(u,v)=(f(u)cos v, f(u)sin v, g(u))的第一基本形式。", "answer": "计算Xu=(f'cos v, f'sin v, g')，Xv=(-f sin v, f cos v, 0)。内积得到E=f'²+g'²，F=0，G=f²。因此第一基本形式为I=(f'²+g'²)du²+f²dv²。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 37, "problem": "证明球面上的大圆是测地线。", "answer": "单位球面上的大圆可表示为γ(s)=(cos s, sin s, 0)。其二阶导数γ''=-γ。由于球面法向量N=γ，所以γ''平行于N，不存在切向加速度，因此为测地线。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 38, "problem": "求单位圆柱面上一条水平圆周的测地曲率。", "answer": "圆柱水平圆周的空间曲率κ=1。其曲率向量完全沿圆柱法向方向，因此切平面内投影为0，所以测地曲率kg=0。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 39, "problem": "利用Gauss-Bonnet计算单位球面的Euler示性数。", "answer": "单位球面K=1，面积为4π。由闭曲面Gauss-Bonnet公式：∫_{S²}K dA=2πχ(S²)。因此4π=2πχ，得到χ=2。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 40, "problem": "证明圆柱面可以局部展开为平面。", "answer": "圆柱参数化X(u,v)=(R cos(u/R), R sin(u/R), v)。第一基本形式为du²+dv²，与平面参数化(u,v)具有相同度量，因此局部等距。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 41, "problem": "证明半径R的球面具有恒定Gauss曲率K=1/R²。", "answer": "球面单位外法向N=p/R。对任意切向量v，有dN(v)=v/R。形算子S=-dN，因此两个主曲率均为-1/R。由Gauss曲率定义K=k1k2，得到K=1/R²。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 42, "problem": "求半径R圆柱面的两个主曲率。", "answer": "圆柱沿圆周方向的法曲率为圆曲率1/R；沿母线方向法向量不变化，因此曲率为0。两个方向互相正交，因此即为主曲率k1=1/R，k2=0。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 43, "problem": "求球面半径R的面积。", "answer": "球面参数化X=(R sinθ cosφ, R sinθ sinφ, R cosθ)。第一基本形式给出E=R²，G=R²sin²θ。面积元素R²sinθdθdφ。积分得到A=4πR²。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 44, "problem": "证明局部等距映射保持曲面面积。", "answer": "局部等距意味着第一基本形式相同，因此面积元素dA=√(EG-F²)dudv保持不变。积分得到面积保持。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 45, "problem": "证明R^n是光滑流形。", "answer": "取单一坐标卡(U,φ)，其中U=R^n，φ=id:R^n→R^n。由于恒等映射光滑，且坐标转换均为恒等映射，因此满足光滑流形定义，R^n是n维光滑流形。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 46, "problem": "证明单位球面S^n={x∈R^{n+1}:|x|=1}是n维光滑流形。", "answer": "定义F(x)=|x|²-1，则S^n=F^{-1}(0)。梯度∇F=2x，在球面上不为0，因此0是正则值。由正则值定理，S^n为嵌入子流形。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 47, "problem": "证明光滑流形一点处切空间是向量空间。", "answer": "定义切向量为点p处满足Leibniz法则的导子。两个导子的线性组合仍满足线性和Leibniz性质，因此构成向量空间。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 48, "problem": "求单位球面S²在点p=(x,y,z)处的切空间。", "answer": "球面由函数F(x,y,z)=x²+y²+z²-1定义。梯度为∇F=(2x,2y,2z)。切空间为梯度向量的正交补，因此T_pS²={(a,b,c)∈R³: xa+yb+zc=0}。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 49, "problem": "若c是光滑映射F:M→N的正则值，证明F^{-1}(c)为光滑子流形。", "answer": "由于c为正则值，所以所有p∈F^{-1}(c)处微分dF_p满射。由秩定理，局部坐标下F等价于投影，因此逆像由固定坐标得到，是嵌入子流形，维数为dimM-dimN。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 50, "problem": "判断f:R→R²，f(t)=(cos t, sin t)是否为浸入。", "answer": "df/dt=(-sin t, cos t)，其长度恒为1，不为零。因此微分df_t:R→R²始终为单射，所以f是浸入。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 51, "problem": "判断f:R→R²，f(t)=(t,t²)是否为嵌入。", "answer": "f是浸入，因为导数(1,2t)不为0。同时f为单射且逆映射在像空间上连续，因此为光滑嵌入。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 52, "problem": "设F:R²→R²，F(x,y)=(x²+y, xy)，求F在点(1,2)处的微分矩阵。", "answer": "计算Jacobian矩阵。第一分量为x²+y，偏导为(2x,1)。第二分量为xy，偏导为(y,x)。代入(1,2)得到矩阵[[2,1],[2,1]]。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 53, "problem": "计算向量场X=x∂/∂y与Y=y∂/∂x的李括号。", "answer": "使用坐标公式[X,Y]^i=X(Y^i)-Y(X^i)。对于x分量，有X(y)=x。对于y分量，有-Y(x)=-y。因此得到[X,Y]=x∂/∂x-y∂/∂y。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 54, "problem": "证明向量场李括号满足Jacobi恒等式。", "answer": "将李括号定义展开，每一项均产生三阶复合微分项。利用普通函数乘积展开和结合律，各项相互抵消，最终得到Jacobi恒等式[X,[Y,Z]]+[Y,[Z,X]]+[Z,[X,Y]]=0。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 55, "problem": "定义光滑流形M上一点p处的余切空间。", "answer": "切空间T_pM是所有切向量组成的向量空间。余切空间定义为其对偶空间，即所有线性映射ω:T_pM→R组成的空间，记为T_p^*M=(T_pM)^*。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 56, "problem": "设ω=xdy+ydx，计算ω作用于向量X=a∂/∂x+b∂/∂y。", "answer": "根据线性性质，有dx(X)=a，dy(X)=b。因此ω(X)=xdy(X)+ydx(X)=xb+ya。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 57, "problem": "证明外微分算子满足d(dω)=0。", "answer": "局部坐标下，二阶导数项为∂²f/∂x^i∂x^j dx^i∧dx^j。由于二阶偏导对称，而外积反对称，两者相乘为零，因此d²=0。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 58, "problem": "判断形式ω=df是否为闭形式。", "answer": "由于外微分满足d²=0，有dω=d(df)=0，因此任何恰当形式一定是闭形式。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 59, "problem": "写出流形上的广义Stokes公式。", "answer": "设M为带边定向n维光滑流形，ω为紧支撑(n-1)形式，则∫_M dω=∫_{∂M}ω。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 60, "problem": "利用Stokes定理证明Green公式。", "answer": "取1形式ω=Pdx+Qdy。计算dω=(∂Q/∂x-∂P/∂y)dx∧dy。由Stokes公式得到∫_D(∂Q/∂x-∂P/∂y)dxdy=∮_{∂D}Pdx+Qdy。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 61, "problem": "证明S^n是可定向流形。", "answer": "球面可利用外法向量场定义方向。对于每一点p，单位法向量取为p本身。该连续法向量场诱导一致定向，因此球面可定向。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 62, "problem": "证明无边界紧流形上顶维形式积分的外微分积分为零。", "answer": "由广义Stokes公式，有∫_M dω=∫_{∂M}ω。因为M无边界，所以∂M=∅，右侧积分为0，因此得到∫_M dω=0。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 63, "problem": "设黎曼流形(M,g)，写出其度量张量的坐标表达式。", "answer": "在局部坐标(x¹,...,x^n)下，度量张量可写为g=g_{ij}dx^i⊗dx^j，其中g_{ij}=g(∂/∂x^i, ∂/∂x^j)。", "subject": "黎曼几何", "source": "math_kb"}
+{"idx": 64, "problem": "定义Levi-Civita联络。", "answer": "Levi-Civita联络是唯一满足无挠(∇_XY-∇_YX=[X,Y])且度量相容(∇g=0)的仿射联络。", "subject": "黎曼几何", "source": "math_kb"}
+{"idx": 65, "problem": "写出测地线方程。", "answer": "测地线方程为d²x^k/dt²+Γ^k_{ij}(dx^i/dt)(dx^j/dt)=0，其中Γ^k_{ij}为Christoffel符号。", "subject": "黎曼几何", "source": "math_kb"}
+{"idx": 66, "problem": "定义指数映射exp_p(v)。", "answer": "指数映射定义为exp_p(v)=γ(1)，其中γ为满足γ(0)=p，γ'(0)=v的唯一测地线。", "subject": "黎曼几何", "source": "math_kb"}
+{"idx": 67, "problem": "定义Riemann曲率张量R(X,Y)Z。", "answer": "Riemann曲率张量定义为R(X,Y)Z=∇_X∇_YZ-∇_Y∇_XZ-∇_{[X,Y]}Z。", "subject": "黎曼几何", "source": "math_kb"}
+{"idx": 68, "problem": "写出Bianchi第一恒等式。", "answer": "Bianchi第一恒等式（代数Bianchi恒等式）为R(X,Y)Z+R(Y,Z)X+R(Z,X)Y=0。", "subject": "黎曼几何", "source": "math_kb"}
+{"idx": 69, "problem": "定义Ricci曲率。", "answer": "Ricci曲率定义为Ric(X,Y)=trace(Z↦R(Z,X)Y)，即Riemann曲率张量的迹。", "subject": "黎曼几何", "source": "math_kb"}
+{"idx": 70, "problem": "定义标量曲率。", "answer": "标量曲率定义为Ricci曲率的迹：S=trace_g(Ric)=g^{ij}Ric_{ij}。", "subject": "黎曼几何", "source": "math_kb"}
+{"idx": 71, "problem": "判断曲率K=0的二维黎曼流形局部与什么空间等距。", "answer": "曲率K=0的二维黎曼流形局部等距于欧氏平面R²。", "subject": "黎曼几何", "source": "math_kb"}
+{"idx": 72, "problem": "陈述Hopf-Rinow定理。", "answer": "Hopf-Rinow定理指出：对于黎曼流形，测地完备与作为度量空间的完备等价。特别地，若流形完备，则任意两点可由最短测地线连接。", "subject": "黎曼几何", "source": "math_kb"}
+{"idx": 73, "problem": "定义Morse函数。", "answer": "Morse函数是光滑函数f:M→R，其所有临界点都是非退化的，即在每个临界点处Hessian矩阵可逆（非奇异）。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 74, "problem": "定义Sard定理。", "answer": "Sard定理指出：光滑映射f:M→N的临界值集合在N中的测度为零。特别地，正则值在N中稠密。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 75, "problem": "定义横截性。", "answer": "两个子流形A,B在交点p处横截，若T_pA+T_pB=T_pM。即它们的切空间张成整个流形的切空间。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 76, "problem": "陈述Whitney嵌入定理。", "answer": "Whitney嵌入定理指出：任意n维光滑流形可以光滑嵌入到R^{2n}中。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 77, "problem": "定义纤维丛。", "answer": "纤维丛是四元组(E,B,π,F)，其中π:E→B为连续满射，且每个点有邻域U使得π^{-1}(U)同胚于U×F。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 78, "problem": "定义向量丛的截面。", "answer": "向量丛的截面是光滑映射s:M→E使得π∘s=id_M，即在每一点选择该点纤维中的一个向量。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 79, "problem": "定义主丛。", "answer": "主丛是带有自由且传递的李群G右作用的纤维丛P→M，使得局部平凡化与G作用相容。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 80, "problem": "定义Chern类。", "answer": "Chern类是复向量丛的示性类，通常用c_i(E)∈H^{2i}(M;Z)表示，满足自然性、乘积公式和标准化公理。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 81, "problem": "证明任意闭正则空间曲线的总曲率不小于2π（Fenchel定理）。", "answer": "设T(s)为曲线的单位切向量，则T(s)在单位球面S²上形成球面曲线（切向像）。曲线总长度等于∫|T'(s)|ds=∫κds。单位球面上闭曲线长度至少为2π，因此得到总曲率∫κds≥2π。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 82, "problem": "计算简单闭平面曲线的切向量旋转次数（旋转指标）。", "answer": "单位切向量T(s)=(cosθ(s),sinθ(s))。当曲线绕行一次时，θ变化量为±2π。因此旋转指标ind(T)=Δθ/(2π)=±1。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 83, "problem": "证明严格凸闭平面曲线满足∫κds=2π。", "answer": "凸闭曲线的单位切向量连续覆盖单位圆一次。曲率κ=dθ/ds，因此积分得到∫κds=∫dθ=2π。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 84, "problem": "求γ(t)=(e^t cos t, e^t sin t, e^t)的曲率和挠率。", "answer": "先计算一阶、二阶、三阶导数；代入空间曲线曲率公式κ=|γ'×γ''|/|γ'|³，τ=((γ'×γ'')·γ''')/|γ'×γ''|²。该题主要考察Frenet公式综合应用。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 85, "problem": "证明具有相同κ(s)、τ(s)的两条曲线仅相差刚体运动。", "answer": "两条曲线对应Frenet标架满足相同微分方程：T'=κN，N'=-κT+τB，B'=-τN。由ODE唯一性，两组标架只差一个固定正交变换。积分γ'=T，得到两曲线相差平移和旋转。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 86, "problem": "给定单位速度曲线γ(s)，定义β(s)=γ(s)+aN(s)，求β'(s)。", "answer": "求导：β'=γ'+a'N+aN'=T+a'N+a(-κT+τB)。整理得到β'=(1-aκ)T+a'N+aτB。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 87, "problem": "证明曲率函数κ(s)唯一确定平面曲线（差刚体运动）。", "answer": "由Frenet公式T'=κN。给定κ(s)，可通过积分求切向角θ(s)=∫κds，再得到T(s)=(cosθ,sinθ)。最后积分γ'=T得到曲线。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 88, "problem": "求圆锥螺旋线γ(t)=(at cos t, at sin t, bt)的曲率。", "answer": "计算γ'=(a cos t-at sin t, a sin t+at cos t, b)，γ''=(-2a sin t-at cos t, 2a cos t-at sin t, 0)。代入空间曲率公式κ=|γ'×γ''|/|γ'|³得到结果。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 89, "problem": "证明单位球面上的大圆具有常曲率κ=1。", "answer": "大圆可表示为γ(s)=(cos s, sin s, 0)。其二阶导数γ''=-γ，故|γ''|=1。因为为单位速度曲线，κ=|γ''|=1。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 90, "problem": "判断γ(t)=(cos t, sin t, t)的挠率符号。", "answer": "由γ'×γ''计算得到方向与γ'''内积为正，代入τ=((γ'×γ'')·γ''')/|γ'×γ''|²，结果为正，因此曲线沿正方向扭转。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 91, "problem": "证明非平面正则曲线的Frenet标架唯一。", "answer": "切向量T由单位速度唯一确定；主法向量N由T'/|T'|唯一确定；副法向量B=T×N唯一确定。因此当κ≠0时Frenet标架唯一。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 92, "problem": "构造具有κ=1，τ=0的空间曲线。", "answer": "由基本定理，κ=1，τ=0确定平面圆。取γ(s)=(cos s, sin s, 0)，速度为1，曲率为1，挠率为0，满足条件。", "subject": "曲线论", "source": "math_kb"}
+{"idx": 93, "problem": "证明曲面上一点沿任意切方向的法曲率满足欧拉公式。", "answer": "取主方向e₁,e₂作为正交基，任意单位切向量v=cosθe₁+sinθe₂。由于形算子在主方向下对角化，有S(v)=k₁cosθe₁+k₂sinθe₂。计算第二基本形式得到kn=<S(v),v>=k₁cos²θ+k₂sin²θ。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 94, "problem": "证明两个局部等距曲面具有相同Gauss曲率（Gauss绝妙定理）。", "answer": "局部等距保持第一基本形式，因此保持Levi-Civita联络。由Gauss方程，曲率张量由第一基本形式决定，因此Gauss曲率不变。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 95, "problem": "证明若曲面平均曲率H=0，则面积泛函的一阶变分为零。", "answer": "面积的一阶变分公式为δA=-2∫Hf dA，其中f为变分函数。当H=0时，δA=0。因此平均曲率为零的曲面是极小曲面。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 96, "problem": "证明悬链面是极小曲面（H=0）。", "answer": "悬链面参数化为X(u,v)=(a cosh(u/a)cos v, a cosh(u/a)sin v, u)。计算第一、第二基本形式，代入H=(eG-2fF+gE)/(2(EG-F²))，化简得到H=0。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 97, "problem": "证明曲面的Gauss曲率只由第一基本形式决定。", "answer": "通过计算Christoffel符号Γ以及Riemann曲率张量，得到Gauss方程。曲率张量完全由第一基本形式决定，因此K=(R₁₂₁₂)/(EG-F²)也只依赖第一基本形式。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 98, "problem": "证明曲面上一条单位速度曲线是测地线当且仅当其加速度向量垂直于切平面。", "answer": "单位速度曲线满足α''=κn。将曲率向量分解为切向分量与法向分量：α''=(α'')^T+(α'')^⊥。测地线定义为切向加速度为0，因此α''完全位于曲面法向方向，即垂直切平面。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 99, "problem": "求球面纬线的测地曲率。", "answer": "半径为1的球面纬线参数化为γ(v)=(sinθcos v, sinθsin v, cosθ)。计算单位切向量和曲率向量，将曲率向量分解为法向和切向部分，得到kg=|cosθ|/sinθ。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 100, "problem": "证明局部Gauss-Bonnet公式。", "answer": "对于参数域D，考虑边界曲线的转角变化。利用曲面上的切向旋转公式，将边界转角变化表示为Gauss曲率积分与测地曲率积分之和，得到∫_D KdA+∫_{∂D} kgds=2π。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 101, "problem": "计算环面T²的Euler示性数。", "answer": "环面可以由一个四边形粘合得到。经过识别后V=1，E=2，F=1，因此χ=V-E+F=0。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 102, "problem": "证明局部等距映射保持测地线。", "answer": "局部等距保持第一基本形式，因此保持Levi-Civita联络。测地线满足∇_TT=0，而联络保持，所以映射后的曲线仍满足该方程。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 103, "problem": "证明极小曲面面积泛函的一阶变分为零等价于平均曲率H=0。", "answer": "面积变分公式为δA=-2∫_Σ Hf dA，其中f为法向变分函数。如果对任意f均有δA=0，则积分中的H必须恒为0。反之H=0显然使一阶变分消失。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 104, "problem": "求悬链面X(u,v)=(cosh u cos v, cosh u sin v, u)的平均曲率。", "answer": "计算Xu、Xv得到第一基本形式E=cosh²u，G=cosh²u。计算单位法向量后求第二基本形式系数e,g。代入H=(eG+gE)/(2EG)，化简得到H=0，因此悬链面是极小曲面。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 105, "problem": "说明K>0、K<0、K=0三种点的几何意义。", "answer": "若两个主曲率同号，则K>0，法截面均向同侧弯曲，为椭圆点；异号时K<0，为双曲点；一个为零时K=0，为抛物点。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 106, "problem": "证明正交参数曲面的面积元素dA=√EG dudv。", "answer": "一般面积元素为dA=√(EG-F²)dudv。正交参数满足F=0，因此化为dA=√EG dudv。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 107, "problem": "证明Gauss曲率是内蕴量（Gauss绝妙定理）。", "answer": "由Gauss方程，Riemann曲率张量可以由Christoffel符号表示，而Christoffel符号完全由第一基本形式及其导数确定。因此K由度量决定，不依赖曲面嵌入空间方式。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 108, "problem": "证明给定第一基本形式和第二基本形式满足Gauss-Codazzi方程时，存在局部曲面实现。", "answer": "曲面基本定理指出，若I、II满足Gauss方程与Codazzi方程，则存在局部浸入X使其具有给定基本形式。证明通过构造Gauss-Weingarten方程组，将其转化为兼容的一阶偏微分方程组，再利用Frobenius定理得到积分曲面。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 109, "problem": "验证平面曲面的Gauss-Codazzi方程。", "answer": "平面第一基本形式E=1，F=G=0，第二基本形式e=f=g=0。Gauss方程左右均为0，Codazzi方程中第二基本形式导数也均为0，因此满足。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 110, "problem": "证明主方向积分曲线为曲率线。", "answer": "曲率线定义为曲面上一族曲线，其切向量始终为形算子的特征方向。若v为主方向，则S(v)=kv，因此对应曲线的法曲率达到极值，为曲率线。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 111, "problem": "证明负Gauss曲率点存在两条渐近方向。", "answer": "渐近方向满足II(v,v)=0。若K<0，则两个主曲率异号。二次型k₁x²+k₂y²=0存在两个不同实解，因此存在两条渐近线方向。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 112, "problem": "证明K>0时不存在渐近方向。", "answer": "渐近方向要求II(v,v)=0。若K>0，则k₁,k₂同号，第二基本形式正定或负定。因此除v=0外不可能为0。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 113, "problem": "求曲面z=x²-y²在原点的Gauss曲率。", "answer": "在原点E=G=1，F=0。第二基本形式e=2，f=0，g=-2。因此K=(eg-f²)/(EG-F²)=-4。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 114, "problem": "分析标准环面的Gauss曲率分布。", "answer": "标准环面参数化X=((R+r cosu)cosv, (R+r cosu)sinv, r sinu)。计算主曲率可得K=cosu/(r(R+r cosu))。因此外侧K>0，内侧K<0，顶部底部K=0。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 115, "problem": "证明Gauss映射面积缩放因子等于Gauss曲率。", "answer": "Gauss映射微分dN与形算子相关：S=-dN。其行列式为两个主曲率乘积，即det(S)=k₁k₂=K。因此Gauss映射局部面积变化率等于|K|。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 116, "problem": "证明球面是唯一具有正恒定曲率且完备单连通曲面（局部）。", "answer": "由Bonnet定理和曲面基本定理，完备单连通且K=c>0的曲面具有与半径1/√c球面相同的度量。由唯一性定理，二者只差刚体运动。", "subject": "曲面论", "source": "math_kb"}
+{"idx": 117, "problem": "证明矩阵群GL(n,R)是光滑流形。", "answer": "GL(n,R)={A∈M_n(R): det A≠0}。因为行列式函数连续，GL(n,R)=det^{-1}(R\{0})，是M_n(R)中的开集。开集自然继承光滑结构。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 118, "problem": "证明光滑映射复合保持光滑。", "answer": "设f:M→N，g:N→P均光滑。在局部坐标下表示为欧氏空间光滑函数。欧氏空间中光滑函数复合仍光滑，因此坐标表示满足定义。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 119, "problem": "证明切丛是光滑流形。", "answer": "取M上的坐标卡(U,φ)。任意切向量可写成(x^i,v^i)形式，因此诱导切丛坐标(x¹,...,xⁿ,v¹,...,vⁿ)。坐标转换由原坐标转换的Jacobian决定，仍然光滑，因此TM为光滑流形。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 120, "problem": "设F:M→N为光滑映射，定义切空间之间的推前映射。", "answer": "设v是M上点p处切向量。对于N上的光滑函数g，定义F_*(v)作用为v(g∘F)。因为复合函数光滑，并且满足Leibniz规则，所以得到N上的切向量。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 121, "problem": "证明光滑流形M上的向量场等价于切丛TM上的光滑截面。", "answer": "设X为向量场，则对于每个p∈M有X_p∈T_pM，因此得到映射X:M→TM。由于π(X_p)=p，满足截面条件。反过来任意光滑截面均给出每一点处的切向量，因此得到向量场。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 122, "problem": "设X=x∂/∂x+y∂/∂y，求X作用于函数f(x,y)=x²+y²的结果。", "answer": "由向量场作用定义，X(f)=x∂f/∂x+y∂f/∂y。计算偏导得到∂f/∂x=2x，∂f/∂y=2y。代入得到X(f)=2x²+2y²。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 123, "problem": "证明两个光滑向量场的李括号仍然是光滑向量场。", "answer": "定义[X,Y](f)=X(Y(f))-Y(X(f))。由于光滑函数经过光滑向量场作用后仍为光滑函数，所以右侧仍满足Leibniz法则。因此对应唯一切向量场。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 124, "problem": "证明向量场李括号反对称性：[X,Y]=-[Y,X]。", "answer": "对于任意光滑函数f，根据定义有[X,Y](f)=X(Y(f))-Y(X(f))。交换X与Y得到[Y,X](f)=Y(X(f))-X(Y(f))。两式相加为零，因此得到[X,Y]=-[Y,X]。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 125, "problem": "定义光滑向量场的局部流并说明其满足的微分方程。", "answer": "向量场积分曲线满足常微分方程γ'(t)=X(γ(t))。根据常微分方程局部存在唯一性，得到依赖初值的光滑映射φ_t(p)，称为向量场的局部流，满足d/dt φ_t(p)=X(φ_t(p))。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 126, "problem": "证明紧光滑流形上的任意光滑向量场都是完备的。", "answer": "设积分曲线不能无限延拓，则有限时间内离开所有紧子集。但由于流形紧，积分曲线始终存在于紧集合中，与不能延拓矛盾。因此解可以延拓到任意时间。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 127, "problem": "判断光滑分布D可积的充要条件。", "answer": "由Frobenius定理，D可积当且仅当对任意X,Y∈D有[X,Y]∈D。即该分布关于李括号封闭。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 128, "problem": "判断由向量场X=∂/∂x+y∂/∂z生成的一维分布是否可积。", "answer": "一维分布由单个向量场生成。由于[X,X]=0，自动满足Frobenius闭合条件，因此局部存在积分曲线，是可积的。", "subject": "微分拓扑", "source": "math_kb"}
+{"idx": 129, "problem": "求Rⁿ中标准坐标对应的余切基。", "answer": "在标准坐标(x¹,...,xⁿ)下，切空间基为{∂/∂x^i}。定义余切基满足dx^i(∂/∂x^j)=δ^i_j，因此得到标准余切基{dx¹,...,dxⁿ}。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 130, "problem": "定义光滑流形上的微分1形式。", "answer": "微分1形式是余切丛的光滑截面。在每一点p∈M，1形式ω给出一个余切向量ω_p∈T_p^*M。若映射p→ω_p光滑，则称为光滑1形式。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 131, "problem": "定义微分形式之间的外积。", "answer": "对于p形式ω和q形式η，外积定义为反对称化张量积：(ω∧η)(v₁,...,v_{p+q})等于所有排列符号加权求和。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 132, "problem": "证明微分形式满足ω∧η=(-1)^{pq}η∧ω。", "answer": "由于外积定义采用完全反对称化操作，交换p阶形式和q阶形式需要交换pq次向量位置，每次交换产生负号，因此得到(-1)^{pq}。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 133, "problem": "定义微分形式的外微分算子d。", "answer": "外微分将k形式映射为(k+1)形式。局部表达式为dω=∑∂f/∂x^i dx^i。其满足线性、Leibniz法则以及d²=0。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 134, "problem": "说明Poincare引理的内容。", "answer": "Poincare引理指出，在欧氏空间中的星形区域内，如果微分形式满足dω=0，则存在形式η使得ω=dη。即闭形式局部可写为全微分（恰当形式）。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 135, "problem": "定义光滑流形M上的de Rham复形。", "answer": "de Rham复形为0→Ω⁰(M)→Ω¹(M)→...→Ωⁿ(M)→0，由不同阶微分形式空间组成。外微分算子d满足d²=0，因此相邻映射复合为零，构成链复形结构。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 136, "problem": "定义第k阶de Rham上同调群。", "answer": "令Z^k(M)=ker(d:Ω^k→Ω^{k+1})表示闭形式空间，B^k(M)=Im(d:Ω^{k-1}→Ω^k)表示恰当形式空间。de Rham上同调群定义为H^k_{dR}(M)=Z^k(M)/B^k(M)。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 137, "problem": "求Rⁿ的de Rham上同调群。", "answer": "H⁰_{dR}(Rⁿ)=R，H^k_{dR}(Rⁿ)=0(k>0)。由于Rⁿ是可缩空间，根据Poincare引理，所有闭的正阶微分形式均为恰当形式。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 138, "problem": "定义流形上顶维微分形式积分。", "answer": "设ω为紧支撑n形式。在每个定向坐标卡中写成ω=f dx¹∧...∧dxⁿ，定义积分为欧氏空间积分，再利用分区单位求和得到∫_Mω。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 139, "problem": "证明微分形式积分满足坐标变换公式。", "answer": "设F:M→N为保持方向的微分同胚。利用欧氏空间积分换元公式以及拉回定义，可以证明∫_M F^*ω=∫_N ω，即积分在定向保持映射下不变。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 140, "problem": "定义可定向流形。", "answer": "若光滑流形存在一个坐标图册，使任意两个坐标卡之间转换映射Jacobian行列式均为正，则称流形可定向。", "subject": "微分形式", "source": "math_kb"}
+{"idx": 141, "problem": "证明Riemann曲率张量的对称性R_{ijkl}=-R_{jikl}。", "answer": "由Riemann曲率张量定义R(X,Y)Z=-R(Y,X)Z，在坐标分量上即有R_{ijkl}=-R_{jikl}。这直接来自曲率张量的反对称性。", "subject": "黎曼几何", "source": "math_kb"}
+{"idx": 142, "problem": "证明Bianchi第二恒等式（微分Bianchi恒等式）。", "answer": "微分Bianchi恒等式为∇_X R(Y,Z)+∇_Y R(Z,X)+∇_Z R(X,Y)=0（作用于W）。可由曲率张量的定义和Levi-Civita联络的无挠性证明。", "subject": "黎曼几何", "source": "math_kb"}
+{"idx": 143, "problem": "定义截面曲率。", "answer": "截面曲率定义为K(X,Y)=⟨R(X,Y)Y,X⟩/(|X|²|Y|²-⟨X,Y⟩²)，其中X,Y线性无关的切向量。", "subject": "黎曼几何", "source": "math_kb"}
+{"idx": 144, "problem": "定义Weyl曲率张量。", "answer": "Weyl张量是Riemann曲率张量中去除Ricci部分后的分量，在n≥3时定义。它是Riemann张量的迹零部分，在共形变换下不变。", "subject": "黎曼几何", "source": "math_kb"}
+{"idx": 145, "problem": "定义Einstein流形。", "answer": "Einstein流形是Ricci曲率与度量成比例的黎曼流形，即Ric=λg，其中λ为常数。", "subject": "黎曼几何", "source": "math_kb"}
+{"idx": 146, "problem": "定义平坦流形。", "answer": "平坦流形是指Riemann曲率张量恒为零的黎曼流形，即R=0。", "subject": "黎曼几何", "source": "math_kb"}
+{"idx": 147, "problem": "陈述Cartan-Hadamard定理。", "answer": "Cartan-Hadamard定理指出：完备单连通且截面曲率K≤0的黎曼流形，其指数映射exp_p:T_pM→M是微分同胚。", "subject": "黎曼几何", "source": "math_kb"}
+{"idx": 148, "problem": "陈述Bonnet-Myers定理。", "answer": "Bonnet-Myers定理指出：若完备n维黎曼流形满足Ric≥(n-1)kg（k>0），则流形紧致且直径≤π/√k。", "subject": "黎曼几何", "source": "math_kb"}
+{"idx": 149, "problem": "定义Ricci流。", "answer": "Ricci流是度量张量g(t)满足演化方程∂g/∂t=-2Ric(g(t))的一族黎曼度量。它是由Hamilton引入的几何演化方程。", "subject": "黎曼几何", "source": "math_kb"}

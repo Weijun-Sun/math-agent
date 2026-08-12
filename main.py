@@ -9,9 +9,10 @@ from pathlib import Path
 from typing import Dict, List
 
 from llm_client import InternChatClient
-from user_agent import AgentConfig, ReasoningAgent
-from math_agent.agent_algorithms.openai_math.state import (
+from user_agent import ReasoningAgent
+from math_agent.agent_algorithms.state import (
     emit_runtime_event,
+    render_trace,
     reset_runtime_event_sink,
     set_runtime_event_sink,
 )
@@ -109,39 +110,51 @@ def write_unfinished_item(output_dir: Path, record: Dict) -> None:
 
 ##输出顺序固定为答案、题目 idx、实际工具调用和完整事件 Trace。
 def build_output_record(item: Dict, agent_result: Dict) -> Dict:
-    # Keep the complete event stream in the public trace so every model/tool
-    # interaction remains available for debugging. Older solver results can
-    # still fall back to their compact trace.
-    trace = agent_result.get("event_log") or agent_result.get("trace", [])
+    # ReasoningAgent exposes a compact Chinese trace. Internal event/state keys
+    # are deliberately not written into the user-facing result file.
+    trace = agent_result.get("trace", [])
     final_answer = str(agent_result.get("final_response") or "").strip() or "UNKNOWN"
     events = trace if isinstance(trace, list) else [trace]
     tools = []
     seen_tool_ids = set()
     for event in events:
-        if not isinstance(event, dict) or event.get("event_type") != "tools_executed":
+        if not isinstance(event, dict) or (
+            event.get("事件类型") != "工具执行完成"
+            and event.get("event_type") != "tools_executed"
+        ):
             continue
-        content = event.get("content", {})
+        content = event.get("详情", event.get("content", {}))
         if not isinstance(content, dict):
             continue
-        requests = content.get("requests", [])
-        results = content.get("results", [])
+        requests = content.get("工具请求", content.get("requests", []))
+        results = content.get("工具结果", content.get("results", []))
         result_by_id = {
-            str(result.get("request_id") or ""): result
+            str(result.get("调用编号") or result.get("request_id") or ""): result
             for result in results
             if isinstance(result, dict)
         }
         for request in requests if isinstance(requests, list) else []:
             if not isinstance(request, dict):
                 continue
-            tool_id = str(request.get("request_id") or request.get("id") or "").strip()
-            tool_name = str(request.get("tool_name") or "").strip()
+            tool_id = str(
+                request.get("调用编号")
+                or request.get("request_id")
+                or request.get("id")
+                or ""
+            ).strip()
+            tool_name = str(
+                request.get("工具名称") or request.get("tool_name") or ""
+            ).strip()
             if not tool_id or tool_id in seen_tool_ids:
                 continue
             result = result_by_id.get(tool_id, {})
             tools.append(
                 {
                     "tool_id": tool_id,
-                    "tool_name": tool_name or str(result.get("tool_name") or "").strip(),
+                    "tool_name": tool_name
+                    or str(
+                        result.get("工具名称") or result.get("tool_name") or ""
+                    ).strip(),
                 }
             )
             seen_tool_ids.add(tool_id)
@@ -158,45 +171,12 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Competition sample reasoning agent.")
     parser.add_argument("--input_file", required=True, help="Path to input JSONL.")
     parser.add_argument("--output_dir", required=True, help="Directory for per-problem JSON outputs.")
-    parser.add_argument("--disable_rules", action="store_true", help="Disable deterministic rule/tool solvers.")
-    parser.add_argument(
-        "--disable_math_tools",
-        action="store_true",
-        help="Hide all deterministic mathematical tools; keep only helper, code, and control tools.",
-    )
-    parser.add_argument(
-        "--enable_math_tools",
-        action="store_true",
-        help="Explicitly expose deterministic mathematical tools for comparison runs.",
-    )
-    parser.add_argument(
-        "--disable_planning",
-        action="store_true",
-        help="Skip the staged planning node for an ablation run.",
-    )
-    parser.add_argument(
-        "--helper_only",
-        action="store_true",
-        help="Expose only solve_local_goal; disable all deterministic math tools for ablation tests.",
-    )
-    parser.add_argument(
-        "--code_helper_only",
-        action="store_true",
-        help="Expose only solve_code_agent, solve_local_goal, and host control tools.",
-    )
-    parser.add_argument("--policy_sample_times", type=int, default=3, help="Number of policy candidates for enhanced runs.")
     parser.add_argument(
         "--only_idx",
         type=int,
         action="append",
         default=None,
         help="Run only the selected input idx values; repeat the option for multiple items.",
-    )
-    parser.add_argument(
-        "--max_reasoning_rounds",
-        type=int,
-        default=None,
-        help="Optional per-step reasoning cap for controlled experiments; default keeps AgentConfig.",
     )
     parser.add_argument(
         "--item_timeout_seconds",
@@ -343,7 +323,7 @@ async def process_item(
                     "final_answer": "UNKNOWN",
                     "idx": item.get("idx"),
                     "tools": [],
-                    "trace": [
+                    "trace": render_trace([
                         {
                             "step": "runner",
                             "event_type": "item_timeout",
@@ -353,14 +333,14 @@ async def process_item(
                                 "cleanup_grace_seconds": grace_seconds,
                             },
                         }
-                    ],
+                    ]),
                 }
             except Exception as exc:  # noqa: BLE001 - keep the batch moving.
                 record = {
                     "final_answer": "UNKNOWN",
                     "idx": item.get("idx"),
                     "tools": [],
-                    "trace": [
+                    "trace": render_trace([
                         {
                             "step": "runner",
                             "event_type": "item_timeout_failed",
@@ -370,7 +350,7 @@ async def process_item(
                                 "message": str(exc),
                             },
                         }
-                    ],
+                    ]),
                 }
             record["status"] = "deferred"
             record["completion_reason"] = "ITEM_TIMEOUT"
@@ -408,7 +388,7 @@ async def process_item(
                 "final_answer": "UNKNOWN",
                 "idx": item.get("idx"),
                 "tools": [],
-                "trace": [
+                "trace": render_trace([
                     {
                         "step": "runner",
                         "event_type": "runner_failed",
@@ -418,7 +398,7 @@ async def process_item(
                             "message": str(exc),
                         },
                     }
-                ],
+                ]),
             }
             write_event(
                 output_dir,
@@ -459,21 +439,7 @@ async def run(args: argparse.Namespace) -> None:##只负责执行
         max_retries=4,
         event_callback=_client_event_callback,
     )
-    config = AgentConfig(
-        policy_sample_times=max(1, args.policy_sample_times),
-        enable_rules=not args.disable_rules,
-        enable_math_tools=bool(args.enable_math_tools and not args.disable_math_tools),
-        enable_routing=True,
-        enable_planning=not args.disable_planning,
-        helper_only=args.helper_only,
-        code_helper_only=args.code_helper_only,
-        **(
-            {"max_reasoning_rounds": args.max_reasoning_rounds}
-            if args.max_reasoning_rounds is not None
-            else {}
-        ),
-    )
-    agent = ReasoningAgent(client=client, config=config)
+    agent = ReasoningAgent(client=client)
     semaphore = asyncio.Semaphore(LOCAL_MAX_CONCURRENCY)
 
     print(f"[runner] loaded={len(items)} max_concurrency={LOCAL_MAX_CONCURRENCY}", flush=True)

@@ -1,0 +1,144 @@
+﻿{
+    "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\merged_math_test_set_deduplicated.jsonl",
+    "extractions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\outputs\\merged_8.9_all.jsonl",
+    "output_dir":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type",
+    "total_questions":  9489,
+    "written_questions":  9489,
+    "id_sequence_errors":  0,
+    "category_count":  19,
+    "categories":  [
+                       {
+                           "problem_type":  "离散数学",
+                           "folder":  "离散数学",
+                           "count":  2001,
+                           "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\离散数学\\questions.jsonl",
+                           "extracted_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\离散数学\\extracted\\extracted_info.jsonl"
+                       },
+                       {
+                           "problem_type":  "数学分析",
+                           "folder":  "数学分析",
+                           "count":  1191,
+                           "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\数学分析\\questions.jsonl",
+                           "extracted_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\数学分析\\extracted\\extracted_info.jsonl"
+                       },
+                       {
+                           "problem_type":  "概率论",
+                           "folder":  "概率论",
+                           "count":  982,
+                           "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\概率论\\questions.jsonl",
+                           "extracted_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\概率论\\extracted\\extracted_info.jsonl"
+                       },
+                       {
+                           "problem_type":  "非基础及进阶课程",
+                           "folder":  "非基础及进阶课程",
+                           "count":  888,
+                           "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\非基础及进阶课程\\questions.jsonl",
+                           "extracted_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\非基础及进阶课程\\extracted\\extracted_info.jsonl"
+                       },
+                       {
+                           "problem_type":  "拓扑学",
+                           "folder":  "拓扑学",
+                           "count":  877,
+                           "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\拓扑学\\questions.jsonl",
+                           "extracted_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\拓扑学\\extracted\\extracted_info.jsonl"
+                       },
+                       {
+                           "problem_type":  "高等代数",
+                           "folder":  "高等代数",
+                           "count":  849,
+                           "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\高等代数\\questions.jsonl",
+                           "extracted_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\高等代数\\extracted\\extracted_info.jsonl"
+                       },
+                       {
+                           "problem_type":  "微分几何",
+                           "folder":  "微分几何",
+                           "count":  549,
+                           "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\微分几何\\questions.jsonl",
+                           "extracted_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\微分几何\\extracted\\extracted_info.jsonl"
+                       },
+                       {
+                           "problem_type":  "抽象代数",
+                           "folder":  "抽象代数",
+                           "count":  522,
+                           "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\抽象代数\\questions.jsonl",
+                           "extracted_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\抽象代数\\extracted\\extracted_info.jsonl"
+                       },
+                       {
+                           "problem_type":  "运筹学",
+                           "folder":  "运筹学",
+                           "count":  310,
+                           "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\运筹学\\questions.jsonl",
+                           "extracted_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\运筹学\\extracted\\extracted_info.jsonl"
+                       },
+                       {
+                           "problem_type":  "general",
+                           "folder":  "general",
+                           "count":  243,
+                           "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\general\\questions.jsonl",
+                           "extracted_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\general\\extracted\\extracted_info.jsonl"
+                       },
+                       {
+                           "problem_type":  "统计推断",
+                           "folder":  "统计推断",
+                           "count":  180,
+                           "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\统计推断\\questions.jsonl",
+                           "extracted_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\统计推断\\extracted\\extracted_info.jsonl"
+                       },
+                       {
+                           "problem_type":  "常微分方程",
+                           "folder":  "常微分方程",
+                           "count":  176,
+                           "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\常微分方程\\questions.jsonl",
+                           "extracted_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\常微分方程\\extracted\\extracted_info.jsonl"
+                       },
+                       {
+                           "problem_type":  "复分析",
+                           "folder":  "复分析",
+                           "count":  156,
+                           "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\复分析\\questions.jsonl",
+                           "extracted_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\复分析\\extracted\\extracted_info.jsonl"
+                       },
+                       {
+                           "problem_type":  "数值分析",
+                           "folder":  "数值分析",
+                           "count":  130,
+                           "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\数值分析\\questions.jsonl",
+                           "extracted_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\数值分析\\extracted\\extracted_info.jsonl"
+                       },
+                       {
+                           "problem_type":  "偏微分方程",
+                           "folder":  "偏微分方程",
+                           "count":  108,
+                           "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\偏微分方程\\questions.jsonl",
+                           "extracted_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\偏微分方程\\extracted\\extracted_info.jsonl"
+                       },
+                       {
+                           "problem_type":  "测度积分",
+                           "folder":  "测度积分",
+                           "count":  104,
+                           "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\测度积分\\questions.jsonl",
+                           "extracted_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\测度积分\\extracted\\extracted_info.jsonl"
+                       },
+                       {
+                           "problem_type":  "泛函分析",
+                           "folder":  "泛函分析",
+                           "count":  85,
+                           "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\泛函分析\\questions.jsonl",
+                           "extracted_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\泛函分析\\extracted\\extracted_info.jsonl"
+                       },
+                       {
+                           "problem_type":  "随机过程",
+                           "folder":  "随机过程",
+                           "count":  81,
+                           "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\随机过程\\questions.jsonl",
+                           "extracted_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\随机过程\\extracted\\extracted_info.jsonl"
+                       },
+                       {
+                           "problem_type":  "线性回归",
+                           "folder":  "线性回归",
+                           "count":  57,
+                           "questions_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\线性回归\\questions.jsonl",
+                           "extracted_file":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\线性回归\\extracted\\extracted_info.jsonl"
+                       }
+                   ]
+}

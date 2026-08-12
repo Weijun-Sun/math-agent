@@ -1,8 +1,7 @@
-"""Intern OpenAI SDK compatible client.
+"""本地调试用 Intern Client。
 
-This module is responsible only for constructing requests and returning the
-native OpenAI SDK response. Response parsing, tool execution, conversation
-state, and answer extraction belong to the upper layers.
+正式评测时平台会把官方 client 注入 ``ReasoningAgent``；这个文件只服务本地
+``main.py`` 跑题、批测和调试。它只认 Intern 配置，不再保留第三方环境变量别名。
 """
 
 from __future__ import annotations
@@ -15,33 +14,18 @@ import time
 from contextlib import contextmanager
 from typing import Any, Callable
 
-from openai import OpenAI
-from openai.types.chat import ChatCompletion
+try:
+    from openai import OpenAI as InternSDKClient
+    from openai.types.chat import ChatCompletion
+except ImportError:  # 本地调试壳可选，正式平台使用注入的 client
+    InternSDKClient = None
+    ChatCompletion = Any
 
 from math_agent.request_contract import build_chat_request, request_summary, validate_chat_request
 
 
 DEFAULT_BASE_URL = "https://chat.intern-ai.org.cn/api/v1/"
 DEFAULT_MODEL = "Intern-S2-Preview-397B"
-
-
-def _is_transient_provider_error(exc: Exception) -> bool:
-    """Identify provider overload responses that are safe to retry."""
-
-    text = str(exc).lower()
-    return "-20014" in text or "过于火爆" in text or "too busy" in text
-
-
-def _is_transient_provider_error(exc: Exception) -> bool:
-    """Identify overload and rate-limit responses that are safe to retry."""
-
-    text = str(exc).lower()
-    return (
-        "-20014" in text
-        or "-20048" in text
-        or "too busy" in text
-        or "request too frequent" in text
-    )
 
 
 ERROR_CATEGORIES = {"protocol_error", "rate_limit", "transport_error", "timeout", "math_error"}
@@ -87,14 +71,14 @@ class RequestController:
     """Process-wide request gate shared by every model role and API client."""
 
     def __init__(self) -> None:
-        self.max_concurrency = max(1, int(os.environ.get("LLM_MAX_CONCURRENCY", "1")))
+        self.max_concurrency = max(1, int(os.environ.get("INTERN_MAX_CONCURRENCY", "1")))
         self._semaphore = threading.BoundedSemaphore(self.max_concurrency)
         self._lock = threading.Lock()
         self._cooldown_until = 0.0
         self._circuit_open_until = 0.0
         self._consecutive_rate_limits = 0
-        self._breaker_threshold = max(1, int(os.environ.get("LLM_RATE_LIMIT_BREAKER", "3")))
-        self._base_delay = max(0.0, float(os.environ.get("LLM_RATE_LIMIT_BASE_DELAY", "2")))
+        self._breaker_threshold = max(1, int(os.environ.get("INTERN_RATE_LIMIT_BREAKER", "3")))
+        self._base_delay = max(0.0, float(os.environ.get("INTERN_RATE_LIMIT_BASE_DELAY", "2")))
 
     @contextmanager
     def slot(self):
@@ -165,7 +149,7 @@ def _load_dotenv(path: Path | None = None) -> None:
 
 
 class InternChatClient:
-    """Intern OpenAI SDK client responsible only for model communication."""
+    """只负责本地 Intern 模型通信的 Client。"""
 
     def __init__(
         self,
@@ -176,27 +160,27 @@ class InternChatClient:
         max_retries: int = 4,
         event_callback: Callable[[str, dict[str, Any]], None] | None = None,
     ) -> None:
+        if InternSDKClient is None:
+            raise RuntimeError(
+                "本地 InternChatClient 需要额外安装 openai；正式评测请直接使用平台注入的 client。"
+            )
         _load_dotenv()
 
         resolved_api_key = (
             api_key
             or os.environ.get("INTERN_API_KEY")
-            or os.environ.get("OPENAI_API_KEY")
         )
         if not resolved_api_key:
-            raise RuntimeError("Missing API key. Set INTERN_API_KEY or OPENAI_API_KEY.")
+            raise RuntimeError("Missing API key. Set INTERN_API_KEY.")
 
         self.model = (
             model
             or os.environ.get("INTERN_MODEL")
-            or os.environ.get("INTERN_OPENAI_MODEL")
-            or os.environ.get("OPENAI_MODEL")
             or DEFAULT_MODEL
         )
         resolved_base_url = (
             base_url
-            or os.environ.get("INTERN_OPENAI_BASE_URL")
-            or os.environ.get("OPENAI_BASE_URL")
+            or os.environ.get("INTERN_BASE_URL")
             or DEFAULT_BASE_URL
         )
         resolved_timeout = max(
@@ -208,7 +192,7 @@ class InternChatClient:
             min(4, int(os.environ.get("INTERN_MAX_RETRIES", max_retries))),
         )
 
-        self.client = OpenAI(
+        self.client = InternSDKClient(
             api_key=resolved_api_key,
             base_url=resolved_base_url,
             timeout=resolved_timeout,
@@ -424,11 +408,4 @@ def _response_summary(response: Any) -> dict[str, Any]:
     }
 
 
-__all__ = [
-    "ClassifiedRequestError",
-    "ERROR_CATEGORIES",
-    "InternChatClient",
-    "RequestController",
-    "classify_error",
-    "get_request_controller",
-]
+__all__ = ["InternChatClient"]
