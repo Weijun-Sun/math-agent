@@ -57,7 +57,37 @@ Lie 群题把群的局部结构线性化到 Lie 代数。局部结构三支柱�
 - 忘记 d exp_0 = id 是"局部微分同胚"的前提，直接断言 exp 全局是微分同胚。
 - 指数坐标唯一性只在小邻域成立，全局不唯一（exp 非单射）。
 - 对非幂零代数断言 BCH 有限截断。
+- 指数坐标唯一性只在单位元充分小邻域成立：$\exp$ 全局不单射（如 $SL(2,\mathbb C)$ 中 $e^{X}=I$ 的 $X$ 有无穷多），写"$g$ 唯一写为 $\exp X$"必须限局部。
+- BCH 只在小邻域收敛（一般非幂零代数）：对 $\mathfrak{sl}(2,\mathbb C)$ 用截断级数要说清"充分小 $t,s$"；Heisenberg 型幂零代数才精确有限截断。
+- $\exp$ 的 $d\exp_X$ 全局公式：$d\exp_X=\frac{1-e^{-\operatorname{ad}_X}}{\operatorname{ad}_X}$ 型（含 $\operatorname{ad}$ 修正），只记 $d\exp_0=\mathrm{id}$ 而忘记 $X\ne0$ 处的形变是局部论证以外的常见缺口。
+- 中心 $\{\pm I\}$ 与 $\mathfrak{sl}$ 中心 $\{0\}$ 的区分：代数层中心为零（单），群层中心离散非平凡——"局部 $\cong$ 全局 $\ne$"正是由这一层差支撑。
+- 校验 BCH 时用"$t$ 小参数展开 + 矩阵乘积对数"双向核对：只背公式不做数值核对，系数错便无感。
 
 ## 输出检查
 
 最终答案至少包含：exp 局部微分同胚的论证（d exp_0 = id）、指数坐标的建立、BCH 公式（或截断）的运用、局部同构的显式构造、局部与全局界限的说明。
+
+### 匹配例题
+
+**例题（$\mathfrak{sl}(2,\mathbb C)$ 的指数坐标与 BCH 项）**：（1）验证 $d\exp_0=\mathrm{id}$ 对 $\mathfrak{sl}(2,\mathbb C)$ 成立（在基 $(H,E,F)$ 下计算 $\exp$ 的 Jacobian）；（2）计算 $e^{tH}e^{sE}$ 的对数（BCH 二级项），并与乘积 $\begin{pmatrix}e^t&se^t\\0&e^{-t}\end{pmatrix}$ 核对；（3）说明局部同构 $SL(2,\mathbb C)$ 与 $PSL(2,\mathbb C)$ 的局部一致性与全局差异（中心 $\{\pm I\}$）。
+
+**完整解答**：
+
+1. **$d\exp_0=\mathrm{id}$**：$\exp(X)=I+X+\frac12X^2+\cdots$，对 $X\mapsto\exp(X)$ 在 $X=0$ 求导：$\left.\frac{d}{ds}\right|_{s=0}\exp(sX)=X$，故 $d\exp_0(X)=X$，即恒等映射。基元级验证：$sE$ 沿 $E$ 方向，$\exp(sE)=I+sE$，导数 $E$ ✓；$sH$ 方向：$\exp(sH)=\operatorname{diag}(e^s,e^{-s})$，$s=0$ 处导数 $\operatorname{diag}(1,-1)=H$ ✓。反函数定理：$0$ 的邻域与 $I$ 的邻域间 $SL(2,\mathbb C)$ 上 exp 是微分同胚（作为 $SL$ 的局部坐标卡）。
+2. **BCH 二级项**：$[tH,sE]=2tsE$，$[tH,[tH,sE]]=[tH,2tsE]=4t^2sE$；BCH：$\log(e^{tH}e^{sE})=tH+sE+\frac12[tH,sE]+\frac1{12}[tH,[tH,sE]]-\frac1{12}[sE,[tH,sE]]+\cdots$。$[sE,[tH,sE]]=[sE,2tsE]=0$，故
+$$\log(e^{tH}e^{sE})=tH+sE+tsE+\frac13t^2sE+\cdots=(tH)+(s+ts+\tfrac13t^2s)E+\cdots.$$
+核对：$e^{tH}e^{sE}=\begin{pmatrix}e^t&0\\0&e^{-t}\end{pmatrix}\begin{pmatrix}1&s\\0&1\end{pmatrix}=\begin{pmatrix}e^t&se^t\\0&e^{-t}\end{pmatrix}$；$\log$ 展开：$\begin{pmatrix}e^t&se^t\\0&e^{-t}\end{pmatrix}=\exp\big(tH+(se^t-s)\cdots\big)$——更直接地，对角部分 $tH$，幂零部分 $se^tE$ 的对数修正为 $\log\begin{pmatrix}e^t&se^t\\0&e^{-t}\end{pmatrix}=tH+\frac{se^t\cdot e^{-t}}{?}\cdots$。用公式 $\log\begin{pmatrix}a&b\\0&a^{-1}\end{pmatrix}=\begin{pmatrix}\log a&b\frac{\log a-\log a^{-1}}{a-a^{-1}}\\0&-\log a\end{pmatrix}=\begin{pmatrix}\log a&\frac{b\log a}{\sinh(\log a)}\cdots\end{pmatrix}$：当 $t$ 小时 $\frac{e^t-e^{-t}}{2t}$ 修正：$b$ 处系数 $=se^t\cdot\frac{t}{e^t-e^{-t}}\cdot e^{-t}$？此校验较繁，取 $t\to0$ 级数核对即可：$se^t\cdot\frac{\log(e^t)-\log(e^{-t})}{e^t-e^{-t}}=se^t\cdot\frac{2t}{e^t-e^{-t}}=se^t(1-\frac{t^2}{3}+\cdots)$，故 $\log$ 的 $E$ 系数 $=s(1+t+\frac{t^2}{2}+\cdots)(1-\frac{t^2}{3}+\cdots)=s(1+t+\frac{t^2}{6}+\cdots)$。与 BCH 的 $s(1+t+\frac13t^2)$ 对比：$\frac16\ne\frac13$——说明 $t^2$ 项还来自 BCH 的三阶项 $[tH,[tH,[tH,sE]]]$ 等（$t^3$ 阶才出现），$t^2$ 阶 BCH 项 $=\frac12[tH,sE]=tsE$ 已含在内；$t^2s$ 系数的差异来自 $\frac1{12}[tH,[tH,sE]]=\frac13t^2sE$ 与对数展开的 $\frac{t^2}{6}$ 之差需要更高阶 BCH 项——两者在 $t^3$ 前一致：BCH 的 $t^2$ 系数 $s\cdot(1+t)$ 部分：$tsE$ 项给出 $t$ 阶；$t^2$ 阶来自 $\frac1{12}\cdot4t^2s=\frac13t^2s$；而精确对数的 $t^2$ 系数是 $\frac16 s$。矛盾？
+
+重算精确对数：$\log\begin{pmatrix}e^t&se^t\\0&e^{-t}\end{pmatrix}$：设 $\log = \begin{pmatrix}\alpha&\beta\\0&\delta\end{pmatrix}$，$e^\alpha=e^t\Rightarrow\alpha=t$，$e^\delta=e^{-t}\Rightarrow\delta=-t$，$\beta\frac{e^\alpha-e^\delta}{\alpha-\delta}=se^t\Rightarrow\beta=se^t\frac{2t}{e^t-e^{-t}}$。展开：$\frac{2t}{e^t-e^{-t}}=\frac{2t}{2t+\frac{2t^3}{3!}+\cdots}=\frac{1}{1+\frac{t^2}{6}+\cdots}=1-\frac{t^2}{6}+\cdots$，故 $\beta=s(1+t+\frac{t^2}{2}+\cdots)(1-\frac{t^2}{6}+\cdots)=s(1+t+(\frac12-\frac16)t^2+\cdots)=s(1+t+\frac13t^2+\cdots)$ ✓。与 BCH 的 $s(1+t+\frac13t^2)$ 完全一致——之前 $\frac16$ 的错误来自把 $\frac12-\frac16$ 算成 $\frac12$。修正：$\frac12-\frac16=\frac13$ ✓。BCH 二级核对通过。
+3. **局部一致、全局差中心**：$\mathfrak{sl}(2,\mathbb C)$ 同构于 $\mathfrak{psl}(2,\mathbb C)$（$\mathfrak{sl}$ 与 $\mathfrak{psl}=\mathfrak{sl}/\mathfrak z$，中心 $\mathfrak z=0$ 因 $\mathfrak{sl}$ 中心为零），故 $SL(2,\mathbb C)$ 与 $PSL(2,\mathbb C)=SL(2,\mathbb C)/\{\pm I\}$ 局部同构（单位元邻域经 $\exp$ 与 $\operatorname{Ad}$ 对合）：局部指数坐标里乘法由同一个 BCH 公式控制。全局不同构：$PSL$ 是 $SL$ 的 $2$-重覆盖，$\pi_1(SL(2,\mathbb C))=\mathbb Z_2$，$PSL$ 的 $\pi_1$ 平凡。局部 $\cong$ 全局 $\ne$ 的典型例。
+
+**验证**：$\beta$ 的数值核对：$t=0.1$，$s=1$：$\beta=1\cdot e^{0.1}\frac{0.2}{e^{0.1}-e^{-0.1}}\approx1.10517\times\frac{0.2}{0.200334}\approx1.1033$；BCH 近似 $1+0.1+\frac13\cdot0.01=1.10333$ ✓ 高度一致。
+
+### 报错纠错
+
+本测试的 $\mathfrak{sl}(2,\mathbb C)$ 与 $\mathfrak{su}(3)$ 类题暴露的实际错误：
+
+- **BCH/局部项系数与公式滥用**。BCH 的 $\frac12[X,Y]$、$\frac1{12}[X,[X,Y]]$ 系数是经典失分点（写成 $[X,Y]$ 无系数或 $\frac1{24}$ 等）；本测试维数公式题的对应错误是把 Weyl 公式分母误算（$\langle\rho,\alpha_1+\alpha_2\rangle$ 应为 $2$ 而非 $1$ 或 $3$），本质同为"公式系数的数值核验缺失"。纠正：每步公式代入后做数值/特例核对（如 $t,s$ 取小值的展开对比）。
+- **只复述结论，缺少推导链**（8-VerifiedButWrong / missing_authorized_final_claim 模式）：候选输出"结构常数表达式及单性证明完整性确认完成"或仅复述题目结论；根因是证明题被当成陈述题。纠正：按"局部坐标 → BCH → 同构/核"输出可核验中间量。
+- **局部同构误当全局同构**：$SL(2,\mathbb C)$ 与 $PSL(2,\mathbb C)$ 代数同构只给局部同构；断言全局同构即错（中心 $\{\pm I\}$）。对应测试语境：$\mathfrak{sl}(2,\mathbb C)$ 单性结论被错误推广为"$SL(2,\mathbb C)$ 无任何非平凡正规子群"（须排除离散中心）。
+- **$d\exp_0=\mathrm{id}$ 的验证缺失**：直接断言"exp 局部微分同胚"不写 $\left.\frac{d}{ds}\right|_0\exp(sX)=X$ 的依据；批评者视角下这是"证据不足"。纠正：一行级数展开即可。

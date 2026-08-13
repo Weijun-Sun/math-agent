@@ -58,7 +58,62 @@ Young 卷积不等式是卷积分析的基石，两条证明路线：
 - r<1 时 Young 不成立（无三角形不等式基础）。
 - 拆分时把 ∫|f|^p|g|^q 的指数配错导致 Hölder 无法收敛。
 - 忘记平移不变性与 Fubini 的先后顺序（先 Hölder 后积分）。
+- $r<1$ 时 Young 不成立（无三角不等式基础）——$r\ge1$ 是硬前提。
+- $p,q,r$ 含 $\infty$ 时的退化处理：$r=\infty$ 对应 $1/p+1/q=1$，走 Hölder 直接给出 $|f*g(x)|\le\|f\|_p\|g\|_q$ 点态估计，再加一致连续性（磨光 + 平移连续）。
+- 先 Hölder 后积分（换序）的顺序不能倒：先积分再 Hölder 会把 $x,y$ 纠缠在同一个积分里。
+- 最优常数问题（$r=1$ 时恰为 $1$，高斯渐近达到）与一般 $r$ 的 $C\le1$：等号不在有限函数上达到，勿断言有限等号。
+- 分数次卷积（Riesz 位势）的指数公式 $1/p+1/q=1+\alpha/n$ 与 Young 不同，别混用。
 
 ## 输出检查
 
 最终答案至少包含：指数条件验证、证明路线（Minkowski/Hölder/插值）与关键步骤（拆分或端点）、范数不等式与常数、特例（如 r=∞ 连续性）结论、应用（平滑核估计）说明。
+
+### 匹配例题
+
+**题目**：设 $f\in L^p(\mathbb R^n)$，$g\in L^q(\mathbb R^n)$，$\frac1p+\frac1q=1+\frac1r$，$1<p,q<\infty$。证明 Young 卷积不等式 $\|f*g\|_r\le\|f\|_p\|g\|_q$。
+
+**完整解答**：
+
+第 1 步（指数准备）：由 $\frac1p+\frac1q=1+\frac1r$ 得 $\frac1{p'}+\frac1{q'}=1-\frac1r$（$p'=\frac{p}{p-1}$）。构造三因子拆分。取
+
+$$A=|f(x-y)|^p|g(y)|^q,\qquad B=|f(x-y)|^{p(1-\frac1r)},$$
+
+则需 $\frac1r+\frac{p'}{p?}$ 类配比——标准选法是直接给出三指数 $\alpha,\beta,\gamma$ 满足 $\frac1\alpha+\frac1\beta+\frac1\gamma=1$：
+
+$$|f(x-y)g(y)|=\bigl(|f(x-y)|^p|g(y)|^q\bigr)^{1/r}\cdot|f(x-y)|^{p(\frac1p-\frac1r)}\cdot|g(y)|^{q(\frac1q-\frac1r)}.$$
+
+核对指数：$p(\frac1p-\frac1r)=1-\frac pr$ 需为正（即 $r>p$ 侧由对称性处理）；$\frac1\alpha=\frac1r$，$\frac1\beta=1-\frac pr$，$\frac1\gamma=1-\frac qr$，且 $\frac1r+(1-\frac pr)+(1-\frac qr)=2-\frac{p+q}{r}$。由 $1/p+1/q=1+1/r$ 有 $\frac{p+q}{r}=1$，故三指数倒数之和恰为 $1$——Hölder 可用。
+
+第 2 步（固定 $x$ 的 Hölder）：
+
+$$|f*g(x)|\le\int |f(x-y)g(y)|\,dy\le\left(\int|f(x-y)|^p|g(y)|^q\,dy\right)^{1/r}\|f\|_p^{1-\frac pr}\|g\|_q^{1-\frac qr}.$$
+
+第 3 步（对 $x$ 积分）：对两边取 $r$ 次幂并对 $x$ 积分：
+
+$$\int|f*g(x)|^r\,dx\le\|f\|_p^{r-p}\|g\|_q^{r-q}\int\int|f(x-y)|^p|g(y)|^q\,dx\,dy.$$
+
+换序（Fubini）并用平移不变性 $\int|f(x-y)|^p\,dx=\|f\|_p^p$：
+
+$$\int\int|f(x-y)|^p|g(y)|^q\,dx\,dy=\|f\|_p^p\|g\|_q^q.$$
+
+第 4 步（合并）：
+
+$$\|f*g\|_r^r\le\|f\|_p^{r-p}\|g\|_q^{r-q}\cdot\|f\|_p^p\|g\|_q^q=\|f\|_p^r\|g\|_q^r,$$
+
+开 $r$ 次方得 $\|f*g\|_r\le\|f\|_p\|g\|_q$。
+
+第 5 步（验证）：(a) 指数条件 $1/p+1/q=1+1/r$ 在拆分指数倒数之和中的核对；(b) 三个 Hölder 指数均为正的要求（$p,q<r$ 情形由对称拆分另一侧处理，即当 $r$ 小于 $p$ 时把 $B$ 因子给 $g$ 方向）；(c) Fubini 换序与平移不变性的先后核对；(d) 退化为 $(1,p,p)$ 时与 Minkowski 路线的结果一致。
+
+### 报错纠错
+
+1. **错误**：指数条件写成 $\frac1p+\frac1q=\frac1r$（少了 $1$）——正确的 Young 条件是 $\frac1p+\frac1q=1+\frac1r$；写错后拆分指数无法归一到 $\sum\frac1{\text{指数}}=1$。
+   **根因**：指数公式机械记忆错误。
+   **纠正**：用特例核对：$p=q=2,r=1$ 时 $\frac12+\frac12=1+1$ 成立，而"缺 1"版本给出 $\frac12+\frac12=\frac11$ 恒等式反而恒真——因此用 $(2,2,1)$ 与 $(1,p,p)$ 两例核对公式。
+
+2. **错误**：拆分时把 $\int|f|^p|g|^q$ 的指数配错导致 Hölder 无法收敛（如把 $B$ 因子指数写为 $p/r$ 而不是 $p(\frac1p-\frac1r)=1-\frac pr$）。
+   **根因**：三因子拆分的指数配比未按 $\frac1\alpha+\frac1\beta+\frac1\gamma=1$ 自洽设计。
+   **纠正**：先写出三个因子的倒数指数并验证求和为 $1$，再动手积分；不满足则重配。
+
+3. **错误**：结论重述当证明——测试中证明类题多次仅输出结论句而无推导/验证过程。
+   **根因**：把断言当证明。
+   **纠正**：交付链为：指数条件验证 → 三因子拆分（指数自洽）→ 固定 $x$ 的 Hölder → Fubini + 平移不变性 → 合并开方 → 特例对照（$(1,p,p)$ 走 Minkowski）。

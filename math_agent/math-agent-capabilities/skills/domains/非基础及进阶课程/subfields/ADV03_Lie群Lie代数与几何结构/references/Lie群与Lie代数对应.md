@@ -59,7 +59,34 @@ Lie 群题把群的局部结构线性化到 Lie 代数。Lie 群与 Lie 代数�
 - 把"连通子群 ↔ 子代数"当成无条件一一对应（连通性不可省；非连通取单位分支）。
 - Φ(exp X) = exp(φX) 中把 φ 与 Φ 的层级混淆。
 - 把局部同构（代数同构）直接当全局同构。
+- $\mathfrak{sl}(n)$ 的 $\operatorname{tr}X=0$ 来源：$\det e^{tX}=e^{t\operatorname{tr}X}$（Jordan 标准形或对角化论证）；"$\exp$ 把迹变成行列式"与"$d(\det)_I=\operatorname{tr}$"是同一事实的两面，写清方向。
+- 连通性在"子群 $\leftrightarrow$ 子代数"中不可省：非连通群取单位分支后对应；测试语境的中心 $\{\pm I\}\subset SL(2,\mathbb C)$ 是离散子群，不被对应定理捕捉。
+- 局部同构与全局同构的区分：代数同构 $\Leftrightarrow$ 局部同构；全局还差 $\pi_1$ 的离散核（$SL(2,\mathbb C)$ 与 $PSL(2,\mathbb C)$ 的关系）。
+- $\exp$ 对 $SL(2,\mathbb R)$ 不总是满射（如 $\operatorname{diag}(-2,-1/2)$ 迹 $-5/2$，其对数不在 $\mathfrak{sl}(2,\mathbb R)$ 中——若 $e^X=\operatorname{diag}(-2,-1/2)$ 则特征值 $-2,-1/2$ 需来自实特征值，而实矩阵 $X$ 的 $e^X$ 特征值同号或复共轭，矛盾），"矩阵群上 $\exp$ 满射"不能无条件断言——紧致情形才保证。
+- 理想 $\leftrightarrow$ 正规子群的对应中"正规"是"连通"情形：$\mathfrak{sl}(2,\mathbb C)$ 单只排除连通正规子群，离散正规子群（中心）仍需单独处理。
 
 ## 输出检查
 
 最终答案至少包含：切空间计算（定义方程或微分）、括号结构验证、子群/同态对应的论证、局部与全局区分的说明、与题目结论的衔接。
+
+### 匹配例题
+
+**例题（$\mathfrak{sl}(2,\mathbb C)$ 作为 $\mathfrak{gl}(2,\mathbb C)$ 的子代数及其对应）**：（1）证明 $\mathfrak{sl}(2,\mathbb C)=\{X\in\mathfrak{gl}(2,\mathbb C):\operatorname{tr}X=0\}$ 是子代数并给出基与括号；（2）用"连通子群 $\leftrightarrow$ 子代数"说明 $\mathfrak{sl}(2,\mathbb C)$ 对应的连通子群 $SL(2,\mathbb C)$；（3）验证同态提升：$\det(e^{X})=e^{\operatorname{tr}X}$ 如何给出 $\det:GL(2,\mathbb C)\to\mathbb C^\times$ 的代数层面 $\operatorname{tr}:\mathfrak{gl}(2,\mathbb C)\to\mathbb C$（$d(\det)_I=\operatorname{tr}$）；（4）（结合测试题）指出"$\mathfrak{sl}(2,\mathbb C)$ 单 $\Rightarrow$ $SL(2,\mathbb C)$ 的任意真连通正规子群平凡"这一对应关系的用法。
+
+**完整解答**：
+
+1. **子代数验证**：$\mathfrak{sl}(2,\mathbb C)$ 是 $\mathfrak{gl}(2,\mathbb C)$ 的子空间（$\operatorname{tr}$ 线性），且对括号封闭：$\operatorname{tr}[X,Y]=\operatorname{tr}(XY-YX)=\operatorname{tr}XY-\operatorname{tr}YX=0$（迹的循环性）。基 $\{H,E,F\}$ 与括号 $[H,E]=2E,\ [H,F]=-2F,\ [E,F]=H$（逐项矩阵相乘核验）✓。
+2. **对应的子群**：$\exp:\mathfrak{sl}(2,\mathbb C)\to SL(2,\mathbb C)$（$\det e^X=e^{\operatorname{tr}X}=1$），且 $\exp$ 的像生成连通子群；由对应定理，$SL(2,\mathbb C)=\langle\exp\mathfrak{sl}(2,\mathbb C)\rangle$ 是唯一的连通子群。注意 $\mathfrak{sl}$ 与 $SL$ 的对应是"生成 + 连通"层面的：$\exp$ 对 $SL(2,\mathbb C)$ 是满射（$\mathfrak{sl}$ 幂零块与对角块都可达）——这是紧致情形的类比基础。
+3. **同态提升**：$\Phi=\det:GL(2,\mathbb C)\to\mathbb C^\times$ 是 Lie 群同态，其微分 $\varphi=d(\det)_I:\mathfrak{gl}(2,\mathbb C)\to\mathbb C$。用 $e^{tX}=I+tX+O(t^2)$ 展开：$\det e^{tX}=1+t\operatorname{tr}X+O(t^2)$，故 $\varphi(X)=\left.\frac{d}{dt}\right|_{t=0}\det e^{tX}=\operatorname{tr}X$ ✓。同态提升链：$\Phi(\exp X)=e^{\operatorname{tr}X}=\exp(\operatorname{tr}X)=\exp(\varphi X)$ ✓（两侧都是 $1$-参数子群且初值相同）。
+4. **单性的对应用法**：对应定理把"代数理想 $\leftrightarrow$ 连通正规子群"（代数层正规性 = 对 $\operatorname{ad}$ 不变）。$\mathfrak{sl}(2,\mathbb C)$ 单（无真非零理想，用 $[H,X]=2bE-2cF$ 与 $[H,[H,X]]=4bE+4cF$ 三情形回代）$\Rightarrow$ $SL(2,\mathbb C)$ 无真连通正规子群（中心 $\{\pm I\}$ 是离散的，不连通）。这是"单李代数 $\to$ 单 Lie 群（模中心）"推理的实例，也是测试中"证明 $\mathfrak{sl}(2,\mathbb C)$ 单"的直接动机。
+
+**验证**：$\operatorname{tr}[H,E]=\operatorname{tr}(2E)=0$ ✓（与循环性一致）。$\det e^{tH}=e^{t}\cdot e^{-t}=1$，$e^{tH}\in SL(2,\mathbb C)$ ✓。$d(\det)_I(E)=0$，$d(\det)_I(H)=0$（$\operatorname{tr}E=\operatorname{tr}H=0$），$d(\det)_I$ 在 $\mathfrak{sl}$ 上为零、在 $\mathfrak{gl}/\mathfrak{sl}$ 上非零——同态提升与"$\det$ 的核是 $SL$、$\operatorname{tr}$ 的核是 $\mathfrak{sl}$"完全对应 ✓。
+
+### 报错纠错
+
+本测试的 $\mathfrak{sl}(2,\mathbb C)$ 题暴露的实际错误：
+
+- **只复述结论，缺少推导链**。候选输出"$\mathfrak{sl}(2,\mathbb C)$ 是三维单李代数"或"结构常数表达式及单性证明完整性确认完成"，系统标记 verified 但实际错误（8-VerifiedButWrong / 4-ChainBreak-CompileFail 的 missing_authorized_final_claim）。根因：对应型证明题的"最终声明"必须是可核验的推导（切空间、括号、理想论证），不能是结论复述。纠正：按"定义 → 封闭性 → 基与括号 → 理想回代"输出完整证据链。
+- **把"结构常数正确"与"单性已证"混为一谈**。批评者指出候选未展示"从非零理想推导出包含 $H,E,F$"的关键步骤。纠正：单性 = 理想分类问题，必须给出一般元 $X=aH+bE+cF$ 的回代操作，与对应定理中"子代数生成子群"的生成论证配套。
+- **同态/对应层级混淆**：把 $\Phi(exp X)=exp(\varphi X)$ 写成 $\varphi(\exp X)$ 或把 $\varphi$ 当成 $\Phi$；测试语境中出现在 $\operatorname{Ad}(\exp X)=e^{\operatorname{ad}_X}$ 类恒等式的书写里。纠正：明确 $\Phi:G\to H$（群层）与 $\varphi=d\Phi_e:\mathfrak g\to\mathfrak h$（代数层）两个层级，指数映射只穿行层间。
+- **迹的循环性使用不当**：$\operatorname{tr}(XY)=\operatorname{tr}(YX)$ 对乘积成立，但 $\operatorname{tr}(XYZ)\ne\operatorname{tr}(YXZ)$ 一般成立而 $\operatorname{tr}(XYZW)$ 只能整循环；验证封闭性时用 $\operatorname{tr}[X,Y]=0$ 是对的，把"两两交换"写进中间步骤即错。

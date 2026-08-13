@@ -65,6 +65,10 @@
 - 减法写成加法（投影方向取反）
 - 对线性相关组硬做正交化（出现 β_k=0 未处理）
 - 范数开方错误（如忘掉平方和内的正负项）
+- **投影系数分母**：系数是 $\langle v_{k+1},u_i\rangle/\langle u_i,u_i\rangle$，分母是 $\|u_i\|^2$，不能默认 $u_i$ 已单位化而去掉分母。
+- **逐步正交性检查**：每求完一个 $u_k$ 立即核对 $\langle u_k,u_i\rangle=0$（$i<k$）逐项复核；全部算完再核对难以定位错误。
+- **线性相关的输入**：若 $u_k=0$，说明前 $k$ 个向量线性相关，应报告秩为 $k-1$，而非继续除以零。
+- **复空间的共轭**：$\mathbb{C}^n$ 中 $\langle u,v\rangle=\sum\overline{u_i}v_i$，系数用 $\langle v_2,u_1\rangle$；复矩阵题中 $u^\mathrm{T}$ 与 $u^*$（共轭转置）不可混写。
 
 ## 输出检查
 
@@ -72,3 +76,23 @@
 - 张成一致：每个 ε_k 是 α₁..α_k 的线性组合（可逆三角过渡）
 - 若题目要求替换矩阵，核对 X=CY 中 C 的列/行关系
 - 数值代回内积公式逐项复核
+
+### 匹配例题
+
+**题目**：在 $\mathbb{R}^3$（标准内积）中将向量组 $v_1=(1,1,0)$，$v_2=(1,0,1)$，$v_3=(0,1,1)$ 施密特正交化并单位化。
+
+**解答**：
+
+1. **第一步**：$u_1=v_1=(1,1,0)$，$\langle u_1,u_1\rangle=2$。
+2. **第二步**：$u_2=v_2-\dfrac{\langle v_2,u_1\rangle}{\langle u_1,u_1\rangle}u_1=(1,0,1)-\dfrac{1}{2}(1,1,0)=\left(\dfrac12,-\dfrac12,1\right)$。
+3. **第三步**：$u_3=v_3-\dfrac{\langle v_3,u_1\rangle}{\langle u_1,u_1\rangle}u_1-\dfrac{\langle v_3,u_2\rangle}{\langle u_2,u_2\rangle}u_2$。其中 $\langle v_3,u_1\rangle=1$，$\langle v_3,u_2\rangle=\dfrac12$，$\langle u_2,u_2\rangle=\dfrac32$，故 $u_3=(0,1,1)-\dfrac12(1,1,0)-\dfrac13\left(\dfrac12,-\dfrac12,1\right)=\left(-\dfrac23,\dfrac23,\dfrac23\right)$。
+4. **单位化**：$e_1=\dfrac1{\sqrt2}(1,1,0)$，$e_2=\dfrac1{\sqrt6}(1,-1,2)$，$e_3=\dfrac1{\sqrt3}(-1,1,1)$。
+
+**验证**：$\langle e_1,e_2\rangle=\frac{1-1+0}{\sqrt{12}}=0$；$\langle e_1,e_3\rangle=\frac{-1+1+0}{\sqrt6}=0$；$\langle e_2,e_3\rangle=\frac{-1-1+2}{\sqrt{18}}=0$；三个向量范数均为 $1$。正交矩阵 $Q=[e_1\ e_2\ e_3]$ 满足 $Q^\mathrm{T}Q=I$（逐元素核对）。
+
+### 报错纠错
+
+测试中出现的两类错误：
+
+- **正确恒等式被误判**：候选给出（实正交矩阵 $Q$ 的）恒等式 $(I-Q)^{-1}+(I-Q^\mathrm{T})^{-1}=I$，测试评审误判为错误。该式实际**正确**：等价于 $(Q-I)^{-1}+(Q^\mathrm{T}-I)^{-1}=-E$，由 $Q^\mathrm{T}-I=-Q^{-1}(Q-I)$ 立得（$(Q-I)^{-1}+(Q^\mathrm{T}-I)^{-1}=(Q-I)^{-1}-(Q-I)^{-1}Q=-E$）。教训：矩阵恒等式先用随机正交矩阵做数值验证再下结论；对评审判语也应回验。
+- **符号规则被误判**：$\det(P-Q)=(-1)^n\det(Q-P)$ 这类行列式换号被评审质疑；且当 $P$ 对称时 $P-Q^\mathrm{T}=(P-Q)^\mathrm{T}$，$\det(P-Q^\mathrm{T})=\det(P-Q)$——"对称矩阵上的转置消失"是易错点而非错误。

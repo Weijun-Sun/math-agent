@@ -53,7 +53,54 @@ Liouville 定理（体积保持）有三个等价入口，选最省力的：
 - 混淆 Liouville 体积保持定理与 Liouville-Arnold 可积性定理。
 - Jacobian 论证中 det Dvarphi_t 在 t=0 处为 1，随时间导数为 V（不要忘记初始条件）。
 - 有界性前提：体积有限才能归一化（无限体积时遍历定理需要 σ-有限处理）。
+- 散度必须对 $(q,p)$ 全部 $2n$ 个变量取：只对 $q$ 或只对 $p$ 求会得错号。
+- Hamilton 方程方向写反（$p$ 前负号）则散度不为零，体积保持失效——先用 $\dot H=0$ 自检符号。
+- Jacobian 论证要写初始条件 $\det D\varphi_0=1$，其导数为散度乘自身。
+- 体积有限才能归一化：无限体积时遍历定理需 $\sigma$-有限处理。
+- 混淆 Liouville 体积保持与 Liouville–Arnold 可积性：同姓不同定理。
 
 ## 输出检查
 
 最终答案至少包含：速度场与散度的逐项计算（混合偏导相消）、体积保持结论（μ(varphi_t(A))=μ(A) 或 Jacobian 恒等）、所用版本（散度/辛/流映射）的说明，及若有后续用途（返回定理/遍历）的接口说明。
+
+### 匹配例题
+
+**题目**：设 $H(q,p)=\dfrac{p^2}{2}+\dfrac{q^4}{4}$（四次势能谐振子）。验证 Hamilton 流保持相空间 Liouville 测度，并计算流映射的 Jacobian。
+
+**完整解答**：
+
+第 1 步（速度场）：$\dot q=H_p=p$，$\dot p=-H_q=-q^3$，故 $V(q,p)=(p,-q^3)$。
+
+第 2 步（散度为零）：$\nabla\cdot V=\dfrac{\partial p}{\partial q}+\dfrac{\partial(-q^3)}{\partial p}=0+0=0$。更一般地，对任意 $H\in C^2$：
+
+$$\nabla\cdot(\dot q,\dot p)=\frac{\partial^2 H}{\partial q\partial p}-\frac{\partial^2 H}{\partial p\partial q}=0,$$
+
+混合偏导相等逐项相消——这是散度路线的一般结论。
+
+第 3 步（体积保持）：由散度为零，Liouville 公式给出
+
+$$\frac{d}{dt}\det D\varphi_t=\nabla\cdot V\cdot\det D\varphi_t=0,\qquad \det D\varphi_0=1,$$
+
+故 $\det D\varphi_t\equiv 1$，即 $\mu(\varphi_t(A))=\mu(A)$ 对任意可测集 $A$。
+
+第 4 步（辛版本核对）：标准辛形式 $\omega=dp\wedge dq$，$\iota_{X_H}\omega=-dH$，Cartan 公式：
+
+$$L_{X_H}\omega=d(\iota_{X_H}\omega)=d(-dH)=0,$$
+
+故 $\omega$（从而体积形式 $\omega^n/n!$）沿流不变——内蕴表述与散度计算一致。
+
+第 5 步（验证）：(a) 混合偏导相消逐项核对；(b) $\det D\varphi_0=1$ 初始条件核对；(c) 用具体轨道验证：$\varphi_t$ 在能量面 $H=E$ 上保持 $q^4/2+p^2=2E$ 型不变量，测度保持自洽。
+
+### 报错纠错
+
+1. **错误**：只对部分变量求散度——测试中分段函数/分变量计算里漏掉某支或某变量的贡献导致结果错误；散度语境对应"只对 $q$ 或只对 $p$ 求导"。
+   **根因**：散度必须对 $(q,p)$ 全部 $2n$ 个变量取，漏项即错号。
+   **纠正**：写成 $\nabla\cdot V=\sum_i(\partial\dot q_i/\partial q_i+\partial\dot p_i/\partial p_i)$ 逐项列出再相消。
+
+2. **错误**：把特例推导当一般结论——测试中一般参数题仅在特殊取值下验证（如把某支斜率在 $c=1/2$ 时的值当一般公式），导致归纳基础不成立。
+   **根因**：参数依赖表达式未保留符号。
+   **纠正**：散度/混合偏导计算保留一般 $H$ 或一般参数符号；特殊取值仅作验算。
+
+3. **错误**：结论重述当证明——测试中证明类题多次仅输出结论句而无推导过程。
+   **根因**：把断言当证明。
+   **纠正**：交付链为：速度场 → 散度逐项计算（混合偏导相消）→ 体积保持结论 → 所用版本（散度/辛/Jacobian）说明。

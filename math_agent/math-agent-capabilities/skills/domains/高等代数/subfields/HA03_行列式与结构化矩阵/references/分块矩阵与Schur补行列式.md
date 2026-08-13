@@ -66,5 +66,30 @@
 
 - **直觉**：Schur 补是"把块 A 消掉后剩下的有效部分"——行列式 = 已消块的信息量 × 剩余信息量。
 - **误区**：A 必须可逆才能用该方向 Schur（不可逆时换 D 或先扰动）；块换序的符号漏计；块三角的 det = 块行列式之积无条件成立（含任意阶小块）。
+- **Schur 补公式的块布局**：$\det\begin{pmatrix}P&Q\\R&S\end{pmatrix}=\det S\cdot\det(P-QS^{-1}R)$（右下块可逆）。$Q,R$ 位置互换会得到错误的结构（公式会变成 $\det(P-RS^{-1}Q)$ 型）——写公式前先标出"右下块是哪个"。
+- **谱外平移的推导顺序**：从 $(\lambda I-A)M=M(\lambda I-B)$ 推出 $(\lambda I-A)^{-1}M=M(\lambda I-B)^{-1}$ 要"先左乘后右乘"：$( \lambda I-A)^{-1}\cdot M(\lambda I-B)^{-1}$——次序颠倒会得到 $( \lambda I-B)^{-1}$ 与 $M$ 在错误一侧相乘。
+- **"无限多个 $\lambda$ 上相等 ⟹ 多项式恒等"**：特征值集合有限，谱外是无限集——这一步写出来才完整，否则"处处相等"无根据。
+- **迹的循环性只整体循环**：$\operatorname{tr}(T^k)$ 的循环只允许把首因子移到末位，不允许交换中间相邻因子——$n\ge3$ 时 $\operatorname{tr}(ABC)\ne\operatorname{tr}(ACB)$ 一般成立，展开幂迹时逐项核对。
 - **检验**：2×2 块数值例子核对公式；奇阶反对称验证为零；幂零可交换用小例（A = [[0,1],[0,0]]）核对。
 - **策略**：先找"哪块可逆、消哪块"；看到四个角有块先想换序；看到反对称先想阶数奇偶；看到 AB = BA + 幂零直接搬结论。
+
+### 匹配例题
+
+**例题（交结条件下的行列式恒等式）**：设 $A,B$ 是 $n$ 阶方阵，有相同的特征多项式 $\chi_A(\lambda)=\chi_B(\lambda)$，且 $AM=MB$（$M$ 为 $n$ 阶方阵，不必可逆）。证明：对任意 $n$ 阶方阵 $X$，
+$$\det(A-MX)=\det(B-XM).$$
+
+**解答**：
+1. **平移交结**：由 $AM=MB$ 得 $(\lambda I-A)M=M(\lambda I-B)$（$\lambda$ 项两边同加 $\lambda M$，恰好相消——这就是"谱外平移"优于"扰动 $M$"的原因）。
+2. **可逆时平凡**：若 $M$ 可逆，$A=MBM^{-1}$，故 $A-MX=M(B-XM)M^{-1}$，两边取行列式即得。真正的困难在 $M$ 奇异。
+3. **谱外恒等**：取 $\lambda\notin\sigma(A)\cup\sigma(B)$（两特征集有限，剩余为无限集）。由第 1 步 $(\lambda I-A)^{-1}M=M(\lambda I-B)^{-1}$。记 $T=(\lambda I-A)^{-1}MX$，$S=(\lambda I-B)^{-1}XM$，则对一切 $k\ge1$，
+$$\operatorname{tr}(T^k)=\operatorname{tr}\big((M(\lambda I-B)^{-1}X)^k\big)=\operatorname{tr}\big(((\lambda I-B)^{-1}XM)^k\big)=\operatorname{tr}(S^k),$$
+其中第二步用迹的循环性。由 Newton 恒等式，$\det(I-T)$ 只依赖 $\operatorname{tr}(T),\dots,\operatorname{tr}(T^n)$，故 $\det(I-T)=\det(I-S)$。
+4. **拼合与延拓**：$\det(\lambda I-A-MX)=\det(\lambda I-A)\cdot\det(I-T)$，$\det(\lambda I-B-XM)=\det(\lambda I-B)\cdot\det(I-S)$；又 $\chi_A=\chi_B$ 给出 $\det(\lambda I-A)=\det(\lambda I-B)$。于是两者在谱外一切 $\lambda$ 上相等；两边都是 $\lambda$ 的多项式，故处处相等。取 $\lambda=0$ 并同乘 $(-1)^n$：
+$$\det(A-MX)=\det(B-XM).\quad\square$$
+5. **检验**：$A=\mathrm{diag}(1,2)$，$B=\mathrm{diag}(2,1)$，$M=\begin{pmatrix}0&1\\1&0\end{pmatrix}$（$AM=MB$ ✓，$M$ 可逆），$X=\mathrm{diag}(0,1)$：$\det(A-MX)=\det\begin{pmatrix}1&-1\\0&2\end{pmatrix}=2=\det\begin{pmatrix}2&0\\-1&1\end{pmatrix}=\det(B-XM)$ ✓。奇异 $M$ 例：$A=B=\begin{pmatrix}0&1\\0&0\end{pmatrix}$，$M=\begin{pmatrix}1&1\\0&1\end{pmatrix}$（与 $A$ 交换 ✓），$X=\begin{pmatrix}0&0\\1&0\end{pmatrix}$：$\det(A-MX)=\det\begin{pmatrix}-1&1\\-1&0\end{pmatrix}=1=\det\begin{pmatrix}0&1\\-1&-1\end{pmatrix}=\det(A-XM)$ ✓。
+
+### 报错纠错
+
+- **错误表现 1**：扰动法——把 $M$ 换成 $M+\varepsilon I$ 想先处理奇异情形：$(A+\varepsilon I)(M+\varepsilon I)\ne(M+\varepsilon I)(B+\varepsilon I)$（相差 $\varepsilon(A-B)$，仅当 $A=B$ 时相等）。**根因**：平移落在 $A,B$ 两侧（$A+\varepsilon I$ 与 $B+\varepsilon I$）而不是落在交结式两侧的 $M$ 上，结构条件被破坏。**修正方向**：改在"特征多项式层面"平移（第 1、3 步的 $\lambda I-A$、$\lambda I-B$），那里 $\lambda M$ 两边同加自然相消，不破坏 $AM=MB$。
+- **错误表现 2**：对可逆 $M$ 写 $\det(A-MX)=\det(M)\det(M^{-1}A-X)$ 后，把 $\det(M^{-1}A-X)$ 与 $\det(BM^{-1}-X)$ 当不相等而否定结论——事实上 $M$ 可逆时 $M^{-1}A=BM^{-1}$（由 $A=MBM^{-1}$），两者恒等；且因子 $\det M$ 不可丢。例：$A=\mathrm{diag}(1,2)$，$B=\mathrm{diag}(2,1)$，$M=\begin{pmatrix}0&1\\1&0\end{pmatrix}$，$X=\mathrm{diag}(0,1)$：$M^{-1}A-X=\begin{pmatrix}0&2\\1&-1\end{pmatrix}$，$\det=-2$，$\det(A-MX)=(-1)(-2)=2$ ✓。**根因**：公式推导中少乘 $\det M$（$M$ 是交换阵时 $\det M=-1$，符号全反）。**修正方向**：每次从 $A-MX$ 提 $M$ 时同时写出 $\det M$ 因子。
+- **错误表现 3**：丢前提——不使用 $\chi_A=\chi_B$ 就断言结论。前提缺失时结论不成立：$A=\begin{pmatrix}2&1\\0&0\end{pmatrix}$，$B=\begin{pmatrix}2&0\\0&3\end{pmatrix}$，$M=\begin{pmatrix}1&0\\0&0\end{pmatrix}$，$X=\begin{pmatrix}0&0\\0&1\end{pmatrix}$：$AM=MB=\begin{pmatrix}2&0\\0&0\end{pmatrix}$ ✓，但 $\det(A-MX)=0\ne6=\det(B-XM)$（$\chi_A=\lambda(\lambda-2)\ne\chi_B=(\lambda-2)(\lambda-3)$）。**根因**：把"交结"当成充分条件。**修正方向**：先核对两特征多项式，再套本定理。

@@ -1,0 +1,57 @@
+{
+  "domain": "泛函分析",
+  "name": "functional-analysis",
+  "description": "泛函分析能力域。范数完备性、Hahn-Banach、三大基本定理、弱拓扑、Hilbert 空间、紧算子、谱理论、经典空间。",
+  "subfields": [
+    {
+      "id": "FA01",
+      "name": "FA01_范数与完备性",
+      "signals_zh": ["完备", "Banach空间", "范数等价", "等距点集", "正交化", "complete", "two norms", "Cauchy序列"],
+      "signals_en": ["complete", "Banach", "equivalent norms", "equidistant", "orthonormal system"]
+    },
+    {
+      "id": "FA02",
+      "name": "FA02_Hahn_Banach与对偶空间",
+      "signals_zh": ["Hahn-Banach", "延拓", "保范", "对偶空间", "可分", "距离泛函", "分离", "sublinear"],
+      "signals_en": ["Hahn-Banach", "extension", "dual space", "separable", "distance functional", "sublinear"]
+    },
+    {
+      "id": "FA03",
+      "name": "FA03_三大基本定理",
+      "signals_zh": ["一致有界", "Banach-Steinhaus", "开映射", "逆算子", "闭图像", "双线性", "uniform boundedness", "open mapping"],
+      "signals_en": ["uniform boundedness", "Banach-Steinhaus", "open mapping", "inverse operator", "closed graph", "bilinear"]
+    },
+    {
+      "id": "FA04",
+      "name": "FA04_弱拓扑与弱星紧性",
+      "signals_zh": ["弱收敛", "弱星", "弱*", "Banach-Alaoglu", "紧性", "相对紧", "weakly", "weak-star", "Alaoglu"],
+      "signals_en": ["weak convergence", "weak*", "Alaoglu", "compact closure", "Arzela-Ascoli"]
+    },
+    {
+      "id": "FA05",
+      "name": "FA05_Hilbert空间与Riesz表示",
+      "signals_zh": ["Riesz表示", "Hilbert空间", "内积", "正交基", "Fourier展开", "Parseval", "最佳逼近", "不可分"],
+      "signals_en": ["Riesz representation", "Hilbert", "orthonormal basis", "Fourier expansion", "Parseval", "best approximation", "non-separable"]
+    },
+    {
+      "id": "FA06",
+      "name": "FA06_紧算子与Fredholm理论",
+      "signals_zh": ["紧算子", "Fredholm", "二择一", "伴随", "紧自伴", "Volterra", "对角算子", "compact operator", "Fredholm alternative"],
+      "signals_en": ["compact operator", "Fredholm", "adjoint compact", "T*T compact", "spectral theorem"]
+    },
+    {
+      "id": "FA07",
+      "name": "FA07_谱理论",
+      "signals_zh": ["谱", "特征值", "谱半径", "近似点谱", "连续谱", "谱分解", "Cesàro", "二次型", "spectrum", "eigenvalue"],
+      "signals_en": ["spectrum", "eigenvalue", "spectral radius", "approximate point spectrum", "quadratic form", "self-adjoint"]
+    },
+    {
+      "id": "FA08",
+      "name": "FA08_经典空间与积分算子",
+      "signals_zh": ["C[0,1]", "Lp", "L1", "c0", "积分算子", "Volterra", "同构", "Neumann", "对偶", "integral operator", "isomorphism"],
+      "signals_en": ["C[0,1]", "Lp dual", "Volterra", "isomorphism", "Neumann series", "uniform norm"]
+    }
+  ],
+  "shared_methods": ["三大基本定理速查", "紧性判定工具包"],
+  "routing_notes": "中文题目路由优先用中文信号词。'Riesz 表示'有二义：Hilbert 空间版→FA05，Lp 对偶版→FA08。'紧算子'→FA06（判定/伴随/Fredholm）或 FA07（谱）。'谱/特征值'→FA07（含 Cesàro）。'弱收敛判断题'→FA04。三大定理名直接命中 FA03。"
+}

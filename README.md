@@ -1,12 +1,12 @@
-# Challenge Cup 2026 数学推理智能体
+﻿# Challenge Cup 2026 鏁板鎺ㄧ悊鏅鸿兘浣?
 
-本项目是面向数学竞赛题的工具增强推理智能体。当前在线算法为
-`Intern`，主链由确定性 Harness 管理，LLM 负责提出计划、局部推理和
-候选结果，工具负责可执行计算，最终答案由统一答案整理模块输出。
+鏈」鐩槸闈㈠悜鏁板绔炶禌棰樼殑宸ュ叿澧炲己鎺ㄧ悊鏅鸿兘浣撱€傚綋鍓嶅湪绾跨畻娉曚负
+`Intern`锛屼富閾剧敱纭畾鎬?Harness 绠＄悊锛孡LM 璐熻矗鎻愬嚭璁″垝銆佸眬閮ㄦ帹鐞嗗拰
+鍊欓€夌粨鏋滐紝宸ュ叿璐熻矗鍙墽琛岃绠楋紝鏈€缁堢瓟妗堢敱缁熶竴绛旀鏁寸悊妯″潡杈撳嚭銆?
 
-## 参赛接口
+## 鍙傝禌鎺ュ彛
 
-比赛平台固定从根目录导入 `ReasoningAgent`：
+姣旇禌骞冲彴鍥哄畾浠庢牴鐩綍瀵煎叆 `ReasoningAgent`锛?
 
 ```python
 from user_agent import ReasoningAgent
@@ -15,29 +15,29 @@ agent = ReasoningAgent(client=official_client)
 result = agent.solve(problem, metadata)
 ```
 
-入口必须保持以下契约：
+鍏ュ彛蹇呴』淇濇寔浠ヤ笅濂戠害锛?
 
 ```python
 def __init__(self, client, *args, **kwargs): ...
 def solve(self, problem: str, metadata: dict) -> dict: ...
 ```
 
-返回值至少包含非空字符串 `final_response`：
+杩斿洖鍊艰嚦灏戝寘鍚潪绌哄瓧绗︿覆 `final_response`锛?
 
 ```python
 {
-    "final_response": "最终答案",
+    "final_response": "鏈€缁堢瓟妗?,
     "trace": [],
 }
 ```
 
-平台注入 `client`，代码不硬编码 API Key，也不读取标准答案或 Judger 数据。
-`metadata` 只作为题目元信息使用，不能依赖题目执行顺序。所有返回内容必须能被
-JSON 序列化，`trace` 中不得写入密钥、令牌或隐私信息。
+骞冲彴娉ㄥ叆 `client`锛屼唬鐮佷笉纭紪鐮?API Key锛屼篃涓嶈鍙栨爣鍑嗙瓟妗堟垨 Judger 鏁版嵁銆?
+`metadata` 鍙綔涓洪鐩厓淇℃伅浣跨敤锛屼笉鑳戒緷璧栭鐩墽琛岄『搴忋€傛墍鏈夎繑鍥炲唴瀹瑰繀椤昏兘琚?
+JSON 搴忓垪鍖栵紝`trace` 涓笉寰楀啓鍏ュ瘑閽ャ€佷护鐗屾垨闅愮淇℃伅銆?
 
-## 安装
+## 瀹夎
 
-建议使用 Python 3.10 或更高版本：
+寤鸿浣跨敤 Python 3.10 鎴栨洿楂樼増鏈細
 
 ```powershell
 python -m venv .venv
@@ -45,7 +45,7 @@ python -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-本地运行需要在项目根目录创建 `.env`，或直接设置环境变量：
+鏈湴杩愯闇€瑕佸湪椤圭洰鏍圭洰褰曞垱寤?`.env`锛屾垨鐩存帴璁剧疆鐜鍙橀噺锛?
 
 ```text
 INTERN_API_KEY=your_api_key
@@ -53,84 +53,85 @@ INTERN_BASE_URL=https://chat.intern-ai.org.cn/api/v1/
 INTERN_MODEL=Intern-S2-Preview-397B
 ```
 
-`.env` 已被 Git 忽略。比赛平台会注入官方 Client 时，不需要在代码中配置密钥。
+`.env` 宸茶 Git 蹇界暐銆傛瘮璧涘钩鍙颁細娉ㄥ叆瀹樻柟 Client 鏃讹紝涓嶉渶瑕佸湪浠ｇ爜涓厤缃瘑閽ャ€?
 
-## 求解架构
+## 姹傝В鏋舵瀯
 
-当前主流程是：
+褰撳墠涓绘祦绋嬫槸锛?
 
 ```text
 Problem
-  -> Extract 条件、变量、硬约束和目标
-  -> Route 能力路由
-  -> Planner 生成候选步骤
-  -> Solve Graph 管理当前 Step、Artifact、Fact 和失败记录
-  -> Controller 选择动作
-  -> Tool Dispatcher 校验并执行工具
+  -> Extract 鏉′欢銆佸彉閲忋€佺‖绾︽潫鍜岀洰鏍?
+  -> Route 鑳藉姏璺敱
+  -> Planner 鎸変節瀛楁 subproblems JSON 鐢熸垚鍊欓€夊瓙闂
+  -> Solve Graph 绠＄悊褰撳墠 Step銆丄rtifact銆丗act 鍜屽け璐ヨ褰?
+  -> Controller 閫夋嫨鍔ㄤ綔
+  -> Tool Dispatcher 鏍￠獙骞舵墽琛屽伐鍏?
   -> Step Artifact
-  -> 确定性非空和协议检查
+  -> 纭畾鎬ч潪绌哄拰鍗忚妫€鏌?
   -> Fact/Working Result
-  -> Root Goal Closure
+  -> 鎵€鏈夎鍒掓楠ゅ畬鏁存€ф鏌?
   -> Final Candidate
   -> Answer Formatter
   -> final_response
 ```
 
-Planner 只负责把题目拆成可执行步骤，不直接决定数学事实。当前版本不使用
-Critic LLM 阻断计划，计划只经过确定性结构检查，避免审查器误杀导致
-`UNKNOWN`。中间 Step 结果保留原文，不经过有损格式化；只有最终整体答案经过
-答案整理 LLM。
+Planner 鍙礋璐ｆ妸棰樼洰鎷嗘垚鑷寘鍚€佸彲楠岃瘉鐨勫瓙闂锛屼笉鐩存帴鍐冲畾鏁板浜嬪疄銆傚叏閮ㄦ楠よ鍒?
+瀹炵幇闆嗕腑鍦?`agents/planner_agent.py`锛屾ā鍨嬪彧鍏佽杈撳嚭 `id`銆乣task`銆乣depends_on`銆?
+`objective`銆乣deliverable`銆乣forbidden_scope`銆乣success_criteria`銆?
+`allow_final_answer`銆乣output_format` 涔濅釜瀛楁銆傝鍒掔粡杩囩‘瀹氭€?JSON銆佸瓧娈点€佺紪鍙枫€佷緷璧栧拰
+瓒婃潈鑼冨洿妫€鏌ワ紱涓棿瀛愰棶棰樼粨鏋滀繚鐣欏師鏂囷紝鍙湁鏈€缁堟暣浣撶瓟妗堢粡杩囩瓟妗堟暣鐞?LLM銆?
 
-当前所有题型统一走通用工作流；证明专用工作流暂未接入。证明型 Step 仍保留
-`task_type=prove`、证明义务和 Proof Artifact 等通用数据契约，方便后续重新接入专用流程。
-所有 Step 都携带抽取出的 `conditions` 和 `hard_constraints`。原题的完整文本不作为
-中间局部求解器的主要输入，局部求解器只接收当前 Step、相关条件和已准入的前置事实。
+褰撳墠鎵€鏈夐鍨嬬粺涓€璧伴€氱敤宸ヤ綔娴侊紱璇佹槑涓撶敤宸ヤ綔娴佹殏鏈帴鍏ャ€傝鍒掑瓙闂涓嶅啀淇濆瓨
+`task_type`銆佹牴鐩爣鎴栦箟鍔＄瓑鏃у瓧娈碉紝涔熶笉澶嶅埗 `conditions` 鍜?`hard_constraints`銆?
+灞€閮ㄦ眰瑙ｅ櫒鐩存帴璇诲彇褰撳墠瀛愰棶棰樼殑涔濆瓧娈靛绾︺€侀鎰忔娊鍙栫粨鏋滐紝浠ュ強 `depends_on` 鎸囧悜鐨?
+宸查獙璇佸墠缃簨瀹炪€?
 
 ## Solve Graph
 
-求解图由 Harness 维护，是运行时的唯一状态来源：
+姹傝В鍥剧敱 Harness 缁存姢锛屾槸杩愯鏃剁殑鍞竴鐘舵€佹潵婧愶細
 
-- 已完成的 Step 和可靠 Fact 在局部回滚时保留。
-- 工具返回首先形成 Artifact，不能因为工具调用成功就直接成为 Fact。
-- 只有当前有效 Artifact 参与当前 Step 的后续处理，旧节点会归档或标记替代。
-- 运行错误不会修改数学事实，也不会直接触发数学重规划。
-- 失败方法、反例和失败原因写入失败记录，后续重规划从最近可靠前缀继续。
-- 连续没有状态进展时停止重复调用，避免死循环。
+- 宸插畬鎴愮殑 Step 鍜屽彲闈?Fact 鍦ㄥ眬閮ㄥ洖婊氭椂淇濈暀銆?
+- 宸ュ叿杩斿洖棣栧厛褰㈡垚 Artifact锛屼笉鑳藉洜涓哄伐鍏疯皟鐢ㄦ垚鍔熷氨鐩存帴鎴愪负 Fact銆?
+- 鍙湁褰撳墠鏈夋晥 Artifact 鍙備笌褰撳墠 Step 鐨勫悗缁鐞嗭紝鏃ц妭鐐逛細褰掓。鎴栨爣璁版浛浠ｃ€?
+- 杩愯閿欒涓嶄細淇敼鏁板浜嬪疄锛屼篃涓嶄細鐩存帴瑙﹀彂鏁板閲嶈鍒掋€?
+- 澶辫触鏂规硶銆佸弽渚嬪拰澶辫触鍘熷洜鍐欏叆澶辫触璁板綍锛屽悗缁噸瑙勫垝浠庢渶杩戝彲闈犲墠缂€缁х画銆?
+- 杩炵画娌℃湁鐘舵€佽繘灞曟椂鍋滄閲嶅璋冪敤锛岄伩鍏嶆寰幆銆?
 
-详细设计见：
+璇︾粏璁捐瑙侊細
 
 - `math_agent/agent_algorithms/openai_math/SOLVE_GRAPH_V1.md`
 - `math_agent/agent_algorithms/openai_math/reasoning/TOOL_TRANSACTION_V1.md`
 
-## 工具与代码助手
+## 宸ュ叿涓庝唬鐮佸姪鎵?
 
-`solve_local_goal` 将一个局部数学任务交给 Helper LLM；当任务需要有限计算时，
-Helper 在私有上下文中调用 `solve_code_agent`。主链只注册这两个模型辅助工具。
+`solve_code_agent` 灏嗕竴涓眬閮ㄦ暟瀛︿换鍔′氦缁?Reasoning Controller锛涘綋浠诲姟闇€瑕佹湁闄愯绠楁椂锛?
+Helper 鍦ㄧ鏈変笂涓嬫枃涓皟鐢?`solve_code_agent`銆備富閾惧彧娉ㄥ唽杩欎袱涓ā鍨嬭緟鍔╁伐鍏枫€?
 
-代码助手链路为：
+浠ｇ爜鍔╂墜閾捐矾涓猴細
 
 ```text
 Main Controller Tool Call
   -> Code Intent v1
-  -> Code LLM 生成 Python
-  -> Harness 临时目录执行
-  -> stdout 组装 Code Result v1
-  -> Helper 消费结果
+  -> Code LLM 鐢熸垚 Python
+  -> Harness 涓存椂鐩綍鎵ц
+  -> stdout 缁勮 Code Result v1
+  -> Helper 娑堣垂缁撴灉
   -> Candidate Artifact
 ```
 
-代码助手适合有限枚举、组合计数、子集和状态 DP、图搜索、匹配、网络流、路径、
-连通性、欧拉/哈密顿搜索、图着色、生成树、递推、概率计算、矩阵计算、反例搜索、
-小规模验证以及大整数和符号数值计算等。上述类别是常见示例，不是能力白名单。
-代码助手可以选择合适算法，但不能补造题目条件、数学模型或缺失数据，也不能替代
-一般证明。
+浠ｇ爜鍔╂墜閫傚悎鏈夐檺鏋氫妇銆佺粍鍚堣鏁般€佸瓙闆嗗拰鐘舵€?DP銆佸浘鎼滅储銆佸尮閰嶃€佺綉缁滄祦銆佽矾寰勩€?
+杩為€氭€с€佹鎷?鍝堝瘑椤挎悳绱€佸浘鐫€鑹层€佺敓鎴愭爲銆侀€掓帹銆佹鐜囪绠椼€佺煩闃佃绠椼€佸弽渚嬫悳绱€?
+灏忚妯￠獙璇佷互鍙婂ぇ鏁存暟鍜岀鍙锋暟鍊艰绠楃瓑銆備笂杩扮被鍒槸甯歌绀轰緥锛屼笉鏄兘鍔涚櫧鍚嶅崟銆?
+浠ｇ爜鍔╂墜鍙互閫夋嫨鍚堥€傜畻娉曪紝浣嗕笉鑳借ˉ閫犻鐩潯浠躲€佹暟瀛︽ā鍨嬫垨缂哄け鏁版嵁锛屼篃涓嶈兘鏇夸唬
+涓€鑸瘉鏄庛€?
 
-代码在临时目录中以 `python -I` 执行，并经过 AST 基础安全检查和超时限制。该机制
-适合比赛内的受控数学计算，不等同于容器或操作系统级强隔离。
+浠ｇ爜鍦ㄤ复鏃剁洰褰曚腑浠?`python -I` 鎵ц锛屽苟缁忚繃 AST 鍩虹瀹夊叏妫€鏌ュ拰瓒呮椂闄愬埗銆傝鏈哄埗
+閫傚悎姣旇禌鍐呯殑鍙楁帶鏁板璁＄畻锛屼笉绛夊悓浜庡鍣ㄦ垨鎿嶄綔绯荤粺绾у己闅旂銆?
 
-## 本地测试
+## 鏈湴娴嬭瘯
 
-运行全部离线测试：
+杩愯鍏ㄩ儴绂荤嚎娴嬭瘯锛?
 
 ```powershell
 pytest -q
@@ -138,7 +139,7 @@ python -m compileall -q math_agent
 git diff --check
 ```
 
-使用本地批量运行器测试数据集：
+浣跨敤鏈湴鎵归噺杩愯鍣ㄦ祴璇曟暟鎹泦锛?
 
 ```powershell
 python main.py `
@@ -146,7 +147,7 @@ python main.py `
   --output_dir "outputs\math_kb_test"
 ```
 
-只测试前五题：
+鍙祴璇曞墠浜旈锛?
 
 ```powershell
 python main.py --input_file "data\test\math_kb_8.4.jsonl" `
@@ -154,30 +155,32 @@ python main.py --input_file "data\test\math_kb_8.4.jsonl" `
   --only_idx 0 --only_idx 1 --only_idx 2 --only_idx 3 --only_idx 4
 ```
 
-每道题的结果和事件日志保存在输出目录中。重点查看：
+姣忛亾棰樼殑缁撴灉鍜屼簨浠舵棩蹇椾繚瀛樺湪杈撳嚭鐩綍涓€傞噸鐐规煡鐪嬶細
 
-- `final_response` 是否非空且不是 `UNKNOWN`；
-- `action_proposed` 后是否有合法执行或明确的 `action_rejected`；
-- `tools_executed` 是否包含完整参数、事务 ID 和 Artifact ID；
-- 工具成功后是否产生 Artifact 并进入下一轮上下文；
-- `step_completed`、`root_goal_closed` 和 `finalized` 是否按顺序出现。
+- `final_response` 鏄惁闈炵┖涓斾笉鏄?`UNKNOWN`锛?
+- `action_proposed` 鍚庢槸鍚︽湁鍚堟硶鎵ц鎴栨槑纭殑 `action_rejected`锛?
+- `tools_executed` 鏄惁鍖呭惈瀹屾暣鍙傛暟銆佷簨鍔?ID 鍜?Artifact ID锛?
+- 宸ュ叿鎴愬姛鍚庢槸鍚︿骇鐢?Artifact 骞惰繘鍏ヤ笅涓€杞笂涓嬫枃锛?
+- 鎵€鏈夎鍒掓楠ゆ槸鍚﹀畬鎴愪笖閮芥湁鍙敤 Artifact锛岄殢鍚庢槸鍚﹁繘鍏?`finalized`銆?
 
-## 目录说明
+## 鐩綍璇存槑
 
 ```text
-user_agent.py                         比赛固定入口
-main.py                               本地批量运行器
-llm_client.py                         本地 Intern 调试 Client
-math_agent/agent_algorithms/openai_math/ 当前在线算法
-math_agent/agent_algorithms/openai_math/reasoning/                   工具动作协议与状态事务
-math_agent/agent_algorithms/openai_math/tool_agents/                 Helper、Code Agent 与模型工具调度
-math_agent/schemas/                   公共结构化数据
-math_agent/math-agent-capabilities/   当前数学能力卡与方法卡库
-tests/                                离线测试
-scripts/                              真实 API 和专项实验脚本
-data/                                 测试数据
-outputs/                              本地运行产物，不提交到仓库
+user_agent.py                         姣旇禌鍥哄畾鍏ュ彛
+main.py                               鏈湴鎵归噺杩愯鍣?
+llm_client.py                         鏈湴 Intern 璋冭瘯 Client
+math_agent/agent_algorithms/openai_math/ 褰撳墠鍦ㄧ嚎绠楁硶
+math_agent/agent_algorithms/openai_math/reasoning/                   宸ュ叿鍔ㄤ綔鍗忚涓庣姸鎬佷簨鍔?
+math_agent/agent_algorithms/openai_math/agents/                 Helper銆丆ode Agent 涓庢ā鍨嬪伐鍏疯皟搴?
+math_agent/agent_algorithms/state.py      主链状态与轻量数据结构
+math_agent/agent_algorithms/agents/model_response.py  官方模型响应适配
+math_agent/math-agent-capabilities/   褰撳墠鏁板鑳藉姏鍗′笌鏂规硶鍗″簱
+tests/                                绂荤嚎娴嬭瘯
+scripts/                              鐪熷疄 API 鍜屼笓椤瑰疄楠岃剼鏈?
+data/                                 娴嬭瘯鏁版嵁
+outputs/                              鏈湴杩愯浜х墿锛屼笉鎻愪氦鍒颁粨搴?
 ```
 
-正式平台只要求根目录的 `user_agent.py` 和固定 `ReasoningAgent`/`solve` 接口；其余
-工程模块可以自由调整，但必须使用相对路径，不得依赖本机绝对路径。
+姝ｅ紡骞冲彴鍙姹傛牴鐩綍鐨?`user_agent.py` 鍜屽浐瀹?`ReasoningAgent`/`solve` 鎺ュ彛锛涘叾浣?
+宸ョ▼妯″潡鍙互鑷敱璋冩暣锛屼絾蹇呴』浣跨敤鐩稿璺緞锛屼笉寰椾緷璧栨湰鏈虹粷瀵硅矾寰勩€?
+

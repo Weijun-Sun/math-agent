@@ -54,7 +54,50 @@
 - 自伴核特征值虚部的讨论：对称实核才有实特征值。
 - min 核求导时边界条件写错（f'(1)=0 而非 f(1)=0 类）。
 - 把特征值 λ 与核的"大/小"混淆：唯一性由 λnotinσ(T) 决定，与 |K| 大小无关（Volterra 例外）。
+- 忘记验证紧性就直接引 Fredholm 择一：连续核 + Arzelà–Ascoli（或 $L^2$ 核 + Hilbert–Schmidt）是前提。
+- 对称实核才有实特征值与正交特征函数：非对称核的谱叙述需调整。
+- 第一类方程（无 $\lambda f$ 项）不适定，不在经典择一框架内。
+- 退化核（有限秩）应化为线性方程组求解，勿硬套一般理论。
+- 唯一性由 $\lambda\notin\sigma(T)$ 决定，与核的"大小"无关（Volterra 例外）。
 
 ## 输出检查
 
 最终答案至少包含：方程类型分类、算子紧性/自伴性验证（或引用）、λ 与谱的关系与解的存在唯一陈述、特征值/特征函数的显式计算（含 BVP 转化）、及解公式（级数或谱展开）。
+
+### 匹配例题
+
+**题目**：(a) 解 Volterra 积分方程 $u(x)=1+\displaystyle\int_0^x u(y)\,dy$；(b) 求 Fredholm 算子 $Tf(x)=\displaystyle\int_0^1\min(x,t)f(t)\,dt$ 的非零特征值与特征函数。
+
+**完整解答**：
+
+第 1 步（Volterra 迭代）：$u=f+Ku$，$f\equiv1$，$Ku(x)=\int_0^x u(y)\,dy$。Neumann 级数 $u=\sum_{n\ge0}K^nf$：$K1=x$，$K^21=\frac{x^2}{2!}$，归纳 $K^n1=\frac{x^n}{n!}$，故
+
+$$u(x)=\sum_{n\ge0}\frac{x^n}{n!}=e^x.$$
+
+收敛性：$|K^nf|\le\frac{M^nx^n}{n!}$ 型估计保证级数一致收敛（Volterra 因果结构无条件收敛）。代入验证：$1+\int_0^x e^y\,dy=1+(e^x-1)=e^x$。
+
+第 2 步（min 核转化）：设 $\lambda f=Tf$，即 $\lambda f(x)=\int_0^1\min(x,t)f(t)\,dt$。记 $u=Tf=\lambda f$，两次求导（分布导数）：
+
+$$u'(x)=\int_x^1 f(t)\,dt,\qquad u''(x)=-f(x),$$
+
+故 $f''=-\dfrac{1}{\lambda}f$。边界条件由 $u(0)=0$、$u'(1)=0$ 给出：$f(0)=0$，$f'(1)=0$（因 $u=\lambda f$）。
+
+第 3 步（Sturm–Liouville 求解）：$f''+\frac{1}{\lambda}f=0$，$f(0)=0$，$f'(1)=0$。解 $f(x)=\sin\frac{x}{\sqrt\lambda}$；$f'(1)=0$ 给出 $\cos\frac{1}{\sqrt\lambda}=0$，即
+
+$$\frac{1}{\sqrt{\lambda_n}}=\frac{(2n-1)\pi}{2}\quad\Longrightarrow\quad \lambda_n=\frac{4}{(2n-1)^2\pi^2},\qquad f_n(x)=\sqrt2\sin\frac{(2n-1)\pi x}{2}.$$
+
+第 4 步（验证）：(a) $f_n$ 归一化：$\int_0^1 f_n^2=1$；(b) 对称实核 ⟹ 特征值实且特征函数正交：$\langle f_m,f_n\rangle=\delta_{mn}$；(c) 核对 $Tf_n=\lambda_nf_n$ 直接代入（两次求导反推）；(d) $|\lambda_n|\to0$ 与紧自伴算子谱结构一致。
+
+### 报错纠错
+
+1. **错误**：BVP 转化中边界条件写错——min 核两次求导给出 $f(0)=0$、$f'(1)=0$，若写成 $f(1)=0$ 则特征值公式整个改变。
+   **根因**：从 $u=Tf$ 的端点取值直接推断 $f$ 的边界，未先算 $u'$ 的端点。
+   **纠正**：先写出 $u$ 与 $u'$ 的表达式（含积分限函数），再在端点代入得 $f$ 的边界条件。
+
+2. **错误**：把 Volterra 的无条件收敛当 Fredholm 的结论——Fredholm 情形需 $\lambda$ 与谱分离，Volterra 则无需谱条件。
+   **根因**：两类方程的机制混淆。
+   **纠正**：先分类（上限含 $x$ 为 Volterra，固定区间为 Fredholm），再选对应工具（迭代 vs 紧算子择一）。
+
+3. **错误**：结论重述当证明——测试中证明类题多次仅输出结论句而无构造/计算过程。
+   **根因**：把断言当证明。
+   **纠正**：交付链为：分类 → 算子性质（紧性/自伴性）→ 迭代或择一 → 特征值计算（BVP 转化）→ 验证。

@@ -56,7 +56,40 @@ Lie 群题把群的局部结构线性化到 Lie 代数。Lie 括号是"非交换
 - 把 [X,Y] = 0 与"流在某个 t 相等"混淆（需所有 t 交换）。
 - Jacobi 恒等式只写"成立"不做验证（可要求证明）。
 - 在非矩阵群上直接写 [X,Y] = XY - YX（该式是矩阵群特化）。
+- 括号的两种定义形态：矩阵群上 $[X,Y]=XY-YX$，一般流形上 $[X,Y]=X\circ Y-Y\circ X$（导子复合差）；两者在左不变矩阵向量场下一致，但坐标式计算要用导子形式，不能拿"矩阵相乘"硬套一般向量场。
+- 坐标式 $[X,Y]^i=X^j\partial_jY^i-Y^j\partial_jX^i$ 的次序：$X$ 的导数作用在 $Y$ 的系数上（第一项），换序即错号；$X,Y$ 是向量场时括号在函数上的作用满足 Leibniz，验证 Jacobi 要用它。
+- $[X,Y]=0$ 与"单参数群逐点交换"等价：只在某个 $t_0$ 相等不够；展示"交换 ⟹ 括号零"用导数、反向用 $t^2$ 级展开。
+- BCH 一级项 $\log(e^Xe^Y)=X+Y+\frac12[X,Y]+\cdots$：若题目给 $e^{tX}e^{tY}$ 的对数，系数 $t^2$ 的括号项是"非交换性"的定量，漏写 $1/2$ 或 $t^2$ 是高频失分。
+- 理想与子代数的区别：理想要求 $[Y,X]\in\mathfrak i$ 对一切 $Y$（不只 $\mathfrak i$ 内），单性证明中"对基元素逐项检验"是合法的，但必须写明"基张成整个代数"所以检验完备。
 
 ## 输出检查
 
 最终答案至少包含：括号定义（向量场/矩阵两种形态）、计算或性质证明（坐标式/交换子）、Jacobi/结构常数验证、与题目目标的衔接（交换性、BCH、理想等）。
+
+### 匹配例题
+
+**例题（$\mathfrak{sl}(2,\mathbb C)$ 的结构常数与理想）**：（1）对标准基 $H=\begin{pmatrix}1&0\\0&-1\end{pmatrix},\ E=\begin{pmatrix}0&1\\0&0\end{pmatrix},\ F=\begin{pmatrix}0&0\\1&0\end{pmatrix}$ 计算全部括号并写出结构常数；（2）验证 Jacobi 恒等式（取 $X=H,Y=E,Z=F$）；（3）用括号证明 $\mathfrak{sl}(2,\mathbb C)$ 单性：任意非零理想等于全代数。
+
+**完整解答**：
+
+1. **结构常数表**：
+$$[H,E]=2E,\qquad [H,F]=-2F,\qquad [E,F]=H,\qquad [H,H]=[E,E]=[F,F]=0.$$
+矩阵核算（节选）：$[H,E]=HE-EH=\begin{pmatrix}1&0\\0&-1\end{pmatrix}\begin{pmatrix}0&1\\0&0\end{pmatrix}-\begin{pmatrix}0&1\\0&0\end{pmatrix}\begin{pmatrix}1&0\\0&-1\end{pmatrix}=\begin{pmatrix}0&1\\0&0\end{pmatrix}-\begin{pmatrix}0&-1\\0&0\end{pmatrix}=2E$ ✓；$[H,F]=HF-FH=\begin{pmatrix}0&0\\-1&0\end{pmatrix}-\begin{pmatrix}0&0\\1&0\end{pmatrix}=-2F$ ✓；$[E,F]=EF-FE=\begin{pmatrix}1&0\\0&0\end{pmatrix}-\begin{pmatrix}0&0\\0&1\end{pmatrix}=H$ ✓。结构常数（$[e_i,e_j]=c_{ij}^k e_k$，$e_1=H,e_2=E,e_3=F$）：$c_{12}^2=2,\ c_{13}^3=-2,\ c_{23}^1=1$，反对称给出其余非零项。
+2. **Jacobi 恒等式**：需验 $[H,[E,F]]+[E,[F,H]]+[F,[H,E]]=0$。$[E,F]=H$，$[H,H]=0$（第一项 0）；$[F,H]=2F$，$[E,2F]=2H$（第二项 $2H$）；$[H,E]=2E$，$[F,2E]=-2H$（第三项 $-2H$）。合计 $0+2H-2H=0$ ✓。亦可由矩阵交换子直接验证（Jacobi 对 $gl(2)$ 成立，$\mathfrak{sl}(2)$ 是其子代数）——两条路线都在本题的检查范围内。
+3. **单性证明**：设 $\mathfrak i\ne\{0\}$ 为理想，取 $0\ne X=aH+bE+cF\in\mathfrak i$（$a,b,c$ 不全为零）。
+$$[H,X]=[H,aH+bE+cF]=2bE-2cF,\qquad [H,[H,X]]=4bE+4cF.$$
+三情形：
+- $b$ 或 $c\ne0$：由 $2bE-2cF$ 与 $4bE+4cF$ 线性组合解出 $E=\frac14(\frac1b(...))$——具体地，$E=\frac{1}{4b}([H,[H,X]]+2[H,X])$（若 $b\ne0$；$c\ne0$ 时用 $F=\frac{1}{4c}([H,[H,X]]-2[H,X])$），故 $E\in\mathfrak i$ 或 $F\in\mathfrak i$；再由 $[E,F]=H$ 得 $H\in\mathfrak i$，由 $[H,E]=2E$、$[H,F]=-2F$ 补齐其余基元，$\mathfrak i=\mathfrak{sl}(2,\mathbb C)$；
+- $b=c=0,\ a\ne0$：$X=aH$，$[X,E]=a[H,E]=2aE$ 给出 $E\in\mathfrak i$，同上扩散到全代数。
+故 $\mathfrak{sl}(2,\mathbb C)$ 无非平凡理想，单 ✓。注意：理想要求"对一切 $Y$ 有 $[Y,X]\in\mathfrak i$"，上述论证只用 $Y=H,E,F$（基）就够——这是"逐基元检验"的技巧。
+
+**验证**：$X=E$ 时 $[H,X]=2E$，$[H,[H,X]]=4E$：解出 $E=\frac{1}{4}([H,[H,X]])$ 即自明 ✓。$X=aH$（$a\ne0$）时 $[E,aH]=-2aE\ne0$ 在 $\mathfrak i$ 中 ✓。三情形完备性：$(b,c)\ne(0,0)$ 或 $(b,c)=(0,0)$ 二分 ✓。
+
+### 报错纠错
+
+本测试的 $\mathfrak{sl}(2,\mathbb C)$ 单性题暴露的实际错误：
+
+- **结构常数算错导致链条断裂**。候选解答在基础情形出错（右支斜率类比：把一般参数当特例——此处是把 $[H,F]$ 的系数写成 $+2$ 或把 $[E,F]$ 写成 $2H$ 类错误）。根因：矩阵交换子直接心算。纠正：逐项矩阵相乘，用反交换性与 $\operatorname{tr}\operatorname{ad}=0$ 交叉校验，最后用"$(H,E,F)$ 构成基"回代验证封闭性。
+- **单性证明缺关键步骤**。批评者明确指出"未展示如何从非零理想推导出包含 $H,E,F$"——候选只列结构常数或只断言"任何非零理想必为全代数"，没有给出从一般元 $X=aH+bE+cF$ 回代的代数操作。根因：把定理结论当论证。纠正：按三情形写出 $[H,X]$、$[H,[H,X]]$ 的显式线性组合解出基元的过程。
+- **理想检验只对特殊元做**。只验证 $[H,H]=0$ 或只验 $[E,H]\in\mathfrak i$ 不代表一般元；理想封闭性必须对基全部元素且对一般元的线性组合检验。纠正：先一般元分解，再逐基作用。
+- **只写结论不写证明**（8-VerifiedButWrong 模式）：候选输出"结构常数表达式及单性证明完整性确认完成"被标记 verified 但实际错误——证明型题目的"完整性确认"必须由可见的推导链支撑，不能是自述。

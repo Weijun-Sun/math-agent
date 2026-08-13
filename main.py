@@ -21,8 +21,8 @@ from math_agent.agent_algorithms.state import (
 # The provider rate-limits shared API keys aggressively. Keep batch solving
 # sequential by default; experiments may opt into concurrency explicitly.
 LOCAL_MAX_CONCURRENCY = int(os.environ.get("LOCAL_MAX_CONCURRENCY", "1"))
-MAX_PROBLEM_SECONDS = 20 * 60
-MAX_API_REQUEST_SECONDS = 20 * 60
+MAX_PROBLEM_SECONDS = 10 * 60
+MAX_API_REQUEST_SECONDS = 10 * 60
 _UNFINISHED_WRITE_LOCK = threading.Lock()
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -182,13 +182,13 @@ def parse_args() -> argparse.Namespace:
         "--item_timeout_seconds",
         type=float,
         default=MAX_PROBLEM_SECONDS,
-        help="Maximum wall-clock time for one problem; capped at 20 minutes.",
+        help="Maximum wall-clock time for one problem; capped at 10 minutes.",
     )
     parser.add_argument(
         "--api_timeout_seconds",
         type=float,
         default=MAX_API_REQUEST_SECONDS,
-        help="Maximum wall-clock time for one model request; capped at 20 minutes.",
+        help="Maximum wall-clock time for one model request; capped at 10 minutes.",
     )
     return parser.parse_args()
 

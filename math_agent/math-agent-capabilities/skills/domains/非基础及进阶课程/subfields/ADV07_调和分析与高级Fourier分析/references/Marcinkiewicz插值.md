@@ -59,7 +59,54 @@ Marcinkiewicz 插值定理：T 次线性，弱 (p_0,q_0) 型与弱 (p_1,q_1) 型
 - 截断的常数分配（λ/2 或 2λ）被跳过。
 - 把弱型当强型输出（弱型是分布函数估计）。
 - 极大算子强 (p,p) 的 C_p 依赖 p（p→ 1 时爆炸）——不写依赖关系不算完整。
+- 弱型是分布函数估计（$\mu(|Tf|>\lambda)\le C\|f\|_p^p/\lambda^q$），不是范数估计——输出强型时需层蛋糕公式翻译。
+- $q_0\ne q_1$ 时 $p$ 与 $q$ 的插值参数独立（$q$ 用 Lorentz 表述处理），共用同一 $\theta$ 是错的。
+- 极大算子弱 $(1,1)$ 常数与强 $(p,p)$ 常数 $C_p$ 依赖 $p$（$p\to1$ 爆炸）：不写依赖关系不算完整。
+- 端点 $(p_0,p_0)$ 强型配 $(p_1,p_1)$ 强型是 Riesz–Thorin 领地（线性）；端点含弱型时才是 Marcinkiewicz。
+- 截断层的高层 $f_2$ 归属哪一端点取决于目标：想让 $f_2$ 落在"好"端点（弱型成立处），阈值 $\alpha$ 与 $\lambda$ 的匹配必须写清。
 
 ## 输出检查
 
 最终答案至少包含：端点型（弱/强）与指数的确认、目标指数的 θ 计算、截断分解与分布函数不等式、两端点估计与层蛋糕积分、最终强型/弱型结论与常数依赖（如 C_p）。
+
+### 匹配例题
+
+**题目**：设 $T$ 是次线性算子，弱型 $(1,1)$ 且强型 $(\infty,\infty)$（$\|Tf\|_\infty\le\|f\|_\infty$）。证明对 $1<p<\infty$：$\|Tf\|_p\le C_p\|f\|_p$。
+
+**完整解答**：
+
+第 1 步（截断分解）：对 $\lambda>0$ 与阈值 $\alpha>0$（稍后取 $\alpha=\lambda/2$ 平衡常数），分解 $f=f_1+f_2$，$f_1=f\cdot\mathbf1_{\{|f|\le\alpha\}}$，$f_2=f-f_1$。注意 $\|f_1\|_\infty\le\alpha$，而 $f_2$ 落在坏端点一侧由弱 $(1,1)$ 控制。
+
+第 2 步（分布函数不等式）：次线性性：$|Tf|\le|Tf_1|+|Tf_2|$，故 $\{|Tf|>2\lambda\}\subset\{|Tf_1|>\lambda\}\cup\{|Tf_2|>\lambda\}$，于是
+
+$$\mu(|Tf|>2\lambda)\le\mu(|Tf_1|>\lambda)+\mu(|Tf_2|>\lambda).$$
+
+第 3 步（两端点估计）：强 $(\infty,\infty)$ 与截断：$\{|Tf_1|>\lambda\}\subset\{|f_1|>\lambda\}=\{|f|>\lambda\}$（因 $\|f_1\|_\infty\le\alpha$，$\lambda>\alpha$ 时此集为空）。弱 $(1,1)$：$\mu(|Tf_2|>\lambda)\le\frac{C}{\lambda}\int|f_2|=\frac{C}{\lambda}\int_{\{|f|>\alpha\}}|f|\,dx$。
+
+第 4 步（层蛋糕积分）：取 $\alpha=\lambda/2$（使 $\{|f_1|>\lambda\}=\{|f|>\lambda\}$ 与 $\{|f|>\alpha\}=\{|f|>\lambda/2\}$）：
+
+$$\|Tf\|_p^p\le p2^p\int_0^\infty\lambda^{p-1}\left[\mu(|f|>\lambda)+\frac{C}{\lambda}\int_{\{|f|>\lambda/2\}}|f|\right]d\lambda.$$
+
+两项分别用层蛋糕公式反向：
+
+$$p\int_0^\infty\lambda^{p-1}\mu(|f|>\lambda)\,d\lambda=\|f\|_p^p,$$
+
+$$pC\int_0^\infty\lambda^{p-2}\int_{\{|f|>\lambda/2\}}|f|\,dx\,d\lambda=pC\cdot\frac{2^{p-1}}{p-1}\int|f|\left(\int_0^{2|f|}\lambda^{p-2}d\lambda\right)dx=\frac{pC2^{p-1}}{p-1}\cdot\frac{\|f\|_p^p}{p-1}.$$
+
+第 5 步（收敛）：合并两半得 $\|Tf\|_p^p\le C_p^p\|f\|_p^p$，$C_p$ 满足 $C_p^p=2^p+2^pC\frac{p2^{p-1}}{(p-1)^2}$ 量级，即 $\|Tf\|_p\le C_p\|f\|_p$，且 $C_p\to\infty$ 当 $p\to1$。
+
+第 6 步（验证）：(a) 次线性性用于分布函数包含关系的方向核对；(b) 截断阈值 $\alpha=\lambda/2$ 的匹配使两项的分布函数门槛一致；(c) Fubini 换序与内层积分 $\int_0^{2|f|}\lambda^{p-2}d\lambda=\frac{(2|f|)^{p-1}}{p-1}$ 核对；(d) 常数依赖 $C_p\asymp\frac{p}{p-1}$ 在 $p\to1$ 时发散——与极大算子理论一致。
+
+### 报错纠错
+
+1. **错误**：次线性算子误用 Riesz–Thorin——线性是 Riesz–Thorin 的前提，对 $|Tf|\le|Tg|+|Th|$ 型的算子 Riesz–Thorin 不适用。
+   **根因**：两插值定理的适用条件混淆。
+   **纠正**：先检查线性性：线性走 Riesz–Thorin（对数凸范数），次线性走 Marcinkiewicz（截断 + 层蛋糕）。
+
+2. **错误**：截断分解的常数分配被跳过或写错——$\{|Tf|>2\lambda\}$ 的两半分解中"$2\lambda$ 分给两半 $\lambda$"是必须的步骤；直接写 $\{|Tf|>\lambda\}$ 则半集包含关系不成立。
+   **根因**：漏掉次线性性引出的常数 2 分配。
+   **纠正**：固定模板：$\mu(|Tf|>2\lambda)\le\mu(|Tf_1|>\lambda)+\mu(|Tf_2|>\lambda)$，常数进入最终 $C_p$。
+
+3. **错误**：结论重述当证明——测试中证明类题多次仅输出结论句而无推导/验证过程。
+   **根因**：把断言当证明。
+   **纠正**：交付链为：次线性性确认 → 截断分解与分布函数不等式 → 两端点估计 → 层蛋糕积分与 $\alpha$ 匹配 → 最终强型结论与常数依赖。

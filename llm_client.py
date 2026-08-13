@@ -21,9 +21,6 @@ except ImportError:  # 本地调试壳可选，正式平台使用注入的 clien
     InternSDKClient = None
     ChatCompletion = Any
 
-from math_agent.request_contract import build_chat_request, request_summary, validate_chat_request
-
-
 DEFAULT_BASE_URL = "https://chat.intern-ai.org.cn/api/v1/"
 DEFAULT_MODEL = "Intern-S2-Preview-397B"
 
@@ -267,7 +264,7 @@ class InternChatClient:
                 "InternChatClient uses non-streaming ChatCompletion responses; "
                 "stream=True is not supported by this solver path."
             )
-        request = build_chat_request(
+        request = _build_chat_request(
             messages,
             model=model or self.model,
             n=n,
@@ -278,10 +275,9 @@ class InternChatClient:
             stream=False,
             thinking_mode=thinking_mode,
         )
-        validate_chat_request(request)
         self._remaining_runtime()
 
-        self.last_request_summary = request_summary(request)
+        self.last_request_summary = _request_summary(request)
         self.request_history.append(dict(self.last_request_summary))
         request_number = len(self.request_history)
         started = time.monotonic()
@@ -405,6 +401,84 @@ def _response_summary(response: Any) -> dict[str, Any]:
             "completion_tokens": int(getattr(usage, "completion_tokens", 0) or 0),
             "total_tokens": int(getattr(usage, "total_tokens", 0) or 0),
         },
+    }
+
+
+def _build_chat_request(
+    messages: list[dict[str, Any]],
+    *,
+    model: str | None = None,
+    n: int | None = None,
+    tools: list[dict[str, Any]] | None = None,
+    temperature: float | None = None,
+    top_p: float | None = None,
+    max_tokens: int | None = None,
+    stream: bool = False,
+    thinking_mode: bool | None = None,
+) -> dict[str, Any]:
+    request: dict[str, Any] = {
+        "messages": messages,
+        "stream": bool(stream),
+    }
+    optional_values = {
+        "model": model,
+        "n": n,
+        "tools": tools,
+        "temperature": temperature,
+        "top_p": top_p,
+        "max_tokens": max_tokens,
+        "thinking_mode": None if thinking_mode is None else bool(thinking_mode),
+    }
+    request.update(
+        {key: value for key, value in optional_values.items() if value is not None}
+    )
+    return _validate_chat_request(request)
+
+
+def _validate_chat_request(request: dict[str, Any]) -> dict[str, Any]:
+    allowed_fields = {
+        "model",
+        "messages",
+        "tools",
+        "temperature",
+        "top_p",
+        "max_tokens",
+        "thinking_mode",
+        "n",
+        "stream",
+    }
+    unknown = sorted(set(request).difference(allowed_fields))
+    if unknown:
+        raise ValueError(f"unsupported chat request fields: {unknown}")
+    if not isinstance(request.get("messages"), list) or not request["messages"]:
+        raise ValueError("chat request requires a non-empty messages list")
+    if request.get("stream") is not False:
+        raise ValueError("the local client requires stream=false")
+    return request
+
+
+def _request_summary(request: dict[str, Any]) -> dict[str, Any]:
+    messages = request.get("messages")
+    tools = request.get("tools")
+    return {
+        "fields": sorted(str(key) for key in request if key != "messages"),
+        "model": request.get("model", ""),
+        "message_count": len(messages) if isinstance(messages, list) else 0,
+        "message_roles": [
+            str(message.get("role") or "")
+            for message in messages
+            if isinstance(message, dict)
+        ] if isinstance(messages, list) else [],
+        "tool_names": [
+            str(item.get("function", {}).get("name") or "")
+            for item in tools
+            if isinstance(item, dict) and isinstance(item.get("function"), dict)
+        ] if isinstance(tools, list) else [],
+        "temperature": request.get("temperature"),
+        "top_p": request.get("top_p"),
+        "max_tokens": request.get("max_tokens"),
+        "stream": request.get("stream"),
+        "thinking_mode": request.get("thinking_mode"),
     }
 
 

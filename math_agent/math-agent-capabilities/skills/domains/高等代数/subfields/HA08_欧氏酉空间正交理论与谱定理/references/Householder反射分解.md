@@ -62,6 +62,10 @@
 - 把 H 写成 2vv'/(v'v)−I 仍等价，但注意矩阵乘积顺序
 - det 计算：单个反射 det=−1，k 个反射复合 det=(−1)^k
 - 复空间仍用转置而非共轭转置
+- **Householder 三件套**：$P^\mathrm{T}=P$、$P^2=I$、$\det P=-1$（反射，非旋转）；写 $P^{-1}AP$ 分解题时三性质都要用。
+- **反射的几何**：$Pu=-u$，$Pw=w$（$w\perp u$）——验证复合变换时逐基向量核对（沿 $u^\perp$ 超平面反射）。
+- **行列式引理前提**：$\det(X+uv^\mathrm{T})=\det(X)(1+v^\mathrm{T}X^{-1}u)$ 要求 $X$ 可逆；不可逆时不可直接套用。
+- **标量转置技巧**：$u^\mathrm{T}Wu=(u^\mathrm{T}Wu)^\mathrm{T}=u^\mathrm{T}W^\mathrm{T}u$——把 1×1 标量对称化，是本题第 6 步与许多谱题的关键操作。
 
 ## 输出检查
 
@@ -69,3 +73,25 @@
 - Hx 确实落在坐标轴上且长度不变
 - QR 场景：R 上三角、对角元为正（唯一性约定）
 - 分解场景：复合结果 = 原正交变换，逐基向量核对
+
+### 匹配例题
+
+**题目**：设 $Q$ 为 $n$ 阶实正交矩阵，$1$ 不是 $Q$ 的特征值，$u$ 为单位向量，$P=I-2uu^\mathrm{T}$。证明 $1$ 是 $PQ$ 的特征值。（测试原题，Householder 反射的标准应用。）
+
+**解答**：
+
+1. **$P$ 的性质**：$P^\mathrm{T}=P$；$P^2=(I-2uu^\mathrm{T})^2=I-4uu^\mathrm{T}+4u(u^\mathrm{T}u)u^\mathrm{T}=I$；$P$ 的特征值为 $-1$（一次，方向 $u$）与 $1$（$n-1$ 次，$u^\perp$ 上），故 $\det P=-1$。
+2. **约化**：$\det(PQ-I)=\det((PQ-I)^\mathrm{T})=\det(Q^\mathrm{T}P-I)=\det(Q^\mathrm{T}(P-Q))=\det(Q)\det(P-Q)$。因 $\det Q=\pm1\neq0$，只需证 $\det(P-Q)=0$。
+3. **拆分**：$P-Q=(I-2uu^\mathrm{T})-Q=-((Q-I)+2uu^\mathrm{T})$，故 $\det(P-Q)=(-1)^n\det((Q-I)+2uu^\mathrm{T})$。
+4. **行列式引理**：$1\notin\sigma(Q)$ 保证 $Q-I$ 可逆，于是 $\det((Q-I)+2uu^\mathrm{T})=\det(Q-I)\left(1+2u^\mathrm{T}(Q-I)^{-1}u\right)$。
+5. **关键恒等式**：$Q^\mathrm{T}-I=-Q^{-1}(Q-I)$，故 $(Q^\mathrm{T}-I)^{-1}=-(Q-I)^{-1}Q$，于是 $(Q-I)^{-1}+(Q^\mathrm{T}-I)^{-1}=(Q-I)^{-1}-(Q-I)^{-1}Q=-E$。
+6. **标量技巧**：$u^\mathrm{T}(Q^\mathrm{T}-I)^{-1}u$ 是 $1\times1$ 标量，等于其转置；又 $(Q^\mathrm{T}-I)^{-1}=((Q-I)^{-1})^\mathrm{T}$（转置与求逆可交换），故 $u^\mathrm{T}(Q^\mathrm{T}-I)^{-1}u=u^\mathrm{T}((Q-I)^{-1})^\mathrm{T}u=(u^\mathrm{T}(Q-I)^{-1}u)^\mathrm{T}=u^\mathrm{T}(Q-I)^{-1}u$。代入第 5 步恒等式得 $2u^\mathrm{T}(Q-I)^{-1}u=-u^\mathrm{T}u=-1$，即 $u^\mathrm{T}(Q-I)^{-1}u=-\dfrac12$。
+7. **收口**：$\det((Q-I)+2uu^\mathrm{T})=\det(Q-I)(1-1)=0$，故 $\det(P-Q)=0$，$\det(PQ-I)=0$，$1$ 是 $PQ$ 的特征值。
+
+**验证**（数值例）：$n=2$，$Q$ 为 $60^\circ$ 旋转 $Q=\begin{pmatrix}1/2&-\sqrt3/2\\\sqrt3/2&1/2\end{pmatrix}$（特征值 $e^{\pm i\pi/3}\neq1$），$u=e_1$，则 $P=\operatorname{diag}(-1,1)$，$PQ=\begin{pmatrix}-1/2&\sqrt3/2\\\sqrt3/2&1/2\end{pmatrix}$。$\det(PQ-I)=\det\begin{pmatrix}-3/2&\sqrt3/2\\\sqrt3/2&-1/2\end{pmatrix}=3/4-3/4=0$；且 $PQ(1,\sqrt3)^\mathrm{T}=(1,\sqrt3)^\mathrm{T}$，特征向量直接验证。
+
+### 报错纠错
+
+- **恒等式误判**：恒等式 $(I-Q)^{-1}+(I-Q^\mathrm{T})^{-1}=I$（等价于 $(Q-I)^{-1}+(Q^\mathrm{T}-I)^{-1}=-E$）被评审误判为错，实际正确（见匹配例题第 5 步的代数验证）。评审意见需经数值/代数回验再采信。
+- **条件未用**：候选证明中"$1$ 不是 $Q$ 的特征值"这一条件从未被使用——它正是 $Q-I$ 可逆（行列式引理前提）的来源；丢掉前提的证明必然在某处偷偷除零。
+- **转置与共轭混淆**：复矩阵场景把 $Q^*$ 写成 $Q^\mathrm{T}$；本题是实矩阵，$Q^\mathrm{T}=Q^{-1}$，但推导中 $Q^\mathrm{T}P-I=Q^\mathrm{T}(P-Q)$ 的因式分解方向不能反写。

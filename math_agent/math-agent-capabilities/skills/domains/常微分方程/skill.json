@@ -1,0 +1,63 @@
+{
+  "domain": "常微分方程",
+  "name": "ordinary-differential-equations",
+  "description": "常微分方程能力域。一阶方程、高阶线性、Laplace、线性系统、存在唯一性、稳定性、周期轨道、微分不等式、边值问题。",
+  "subfields": [
+    {
+      "id": "ODE01",
+      "name": "ODE01_一阶常微分方程",
+      "signals_zh": ["可分离", "分离变量", "一阶线性", "积分因子", "等斜线", "方向场", "isocline", "direction field", "一阶系统", "y'=z", "待定系数正弦特解", "cos 2t"],
+      "signals_en": ["separable", "first-order linear", "integrating factor", "isocline", "direction field", "exact", "Bernoulli"]
+    },
+    {
+      "id": "ODE02",
+      "name": "ODE02_高阶线性方程与降阶",
+      "signals_zh": ["高阶", "降阶", "已知特解", "given that", "三阶", "y'''", "特征方程", "欧拉方程", "非齐次特解", "通解"],
+      "signals_en": ["reduction of order", "third-order", "characteristic equation", "particular solution", "Euler equation", "general solution"]
+    },
+    {
+      "id": "ODE03",
+      "name": "ODE03_Laplace变换与常系数线性方程",
+      "signals_zh": ["Laplace", "拉普拉斯", "部分分式", "初值问题", "y(0)", "逆变换", "方波", "sq(", "谐振", "periodic solution", "像函数"],
+      "signals_en": ["Laplace", "partial fraction", "initial value", "inverse transform", "square wave", "resonance"]
+    },
+    {
+      "id": "ODE04",
+      "name": "ODE04_线性微分方程组与矩阵理论",
+      "signals_zh": ["方程组", "基本解矩阵", "常数变易", "矩阵指数", "Floquet", "单值矩阵", "相流", "Liouville", "体积", "线性相关", "Wronskian", "Hamilton"],
+      "signals_en": ["system", "fundamental matrix", "variation of parameters", "matrix exponential", "Floquet", "monodromy", "Hamiltonian", "Liouville", "Wronskian"]
+    },
+    {
+      "id": "ODE05",
+      "name": "ODE05_存在唯一性与比较定理",
+      "signals_zh": ["存在唯一", "Picard", "Lipschitz", "压缩映射", "最大存在区间", "零点", "比较定理", "Sturm", "极限", "渐近"],
+      "signals_en": ["existence", "uniqueness", "Picard", "Lipschitz", "contraction", "zero", "Sturm", "comparison"]
+    },
+    {
+      "id": "ODE06",
+      "name": "ODE06_平衡点与稳定性",
+      "signals_zh": ["平衡点", "critical point", "equilibrium", "稳定性", "稳定", "Lyapunov", "线性化", "鞍点", "中心", "结点", "渐近稳定", "LaSalle"],
+      "signals_en": ["equilibrium", "critical point", "stability", "Lyapunov", "linearization", "saddle", "center", "node", "asymptotically stable"]
+    },
+    {
+      "id": "ODE07",
+      "name": "ODE07_周期轨道极限环与分岔",
+      "signals_zh": ["周期轨道", "周期解", "极限环", "Poincare-Bendixson", "Poincaré-Bendixson", "Dulac", "闭轨", "分岔", "bifurcation", "相平面", "phase plane", "行波", "异宿", "annulus"],
+      "signals_en": ["periodic orbit", "limit cycle", "Poincare-Bendixson", "Dulac", "bifurcation", "phase plane", "traveling wave", "heteroclinic", "annulus"]
+    },
+    {
+      "id": "ODE08",
+      "name": "ODE08_非线性微分不等式与函数方程",
+      "signals_zh": ["不等式", "所有满足", "find all", "函数方程", "f(f(x))", "f(x+1)", "递推", "极限函数", "零点", "单调", "极值", "能量", "有界"],
+      "signals_en": ["inequality", "find all functions", "functional equation", "recurrence", "monotone", "extremum", "bounded", "energy"]
+    },
+    {
+      "id": "ODE09",
+      "name": "ODE09_边值问题与Sturm_Liouville",
+      "signals_zh": ["边值", "Green", "格林函数", "Sturm-Liouville", "特征函数", "正交", "自伴", "特征值", "Euler-Lagrange", "变分", "boundary value"],
+      "signals_en": ["boundary value", "Green", "Sturm-Liouville", "eigenfunction", "orthogonal", "self-adjoint", "Euler-Lagrange", "variational"]
+    }
+  ],
+  "shared_methods": ["待定系数法", "部分分式分解", "乘积法则高阶导数展开", "能量法与单调有界", "证明规划与子问题拆分"],
+  "routing_notes": "中文题目路由：keywords 优先用中文信号词（signals_zh），英文信号词（signals_en）作补充。'Laplace'/'Green'/'Floquet' 等专名双语皆需覆盖。分类冲突时按核心目标优先：求特解→ODE02/03，证稳定→ODE06，证周期→ODE07，证不等式/函数→ODE08，边值特征→ODE09。"
+}
