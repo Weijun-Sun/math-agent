@@ -106,7 +106,7 @@ def build_initial_graph_state(
     runtime_limits["max_reasoning_rounds"] = max(
         1,
         min(
-            3,
+            2,
             int(runtime_limits.get("max_reasoning_rounds", config.max_reasoning_rounds)),
         ),
     )

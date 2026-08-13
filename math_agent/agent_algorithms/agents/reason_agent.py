@@ -87,7 +87,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     active_tools = list(state_value(state, "active_tools", []) or []) or _select_active_tools(agent)
     step_timings = _start_step_timing(solve_state, step.id, node_started_at)
     solve_state = merge_solve_state(solve_state, step_timings=step_timings)
-    max_rounds = max(1, min(3, int(getattr(agent.config, "max_reasoning_rounds", 3))))
+    max_rounds = max(1, min(2, int(getattr(agent.config, "max_reasoning_rounds", 2))))
     conversation_messages: list[Dict[str, Any]] = []
     tool_feedback: list[Dict[str, Any]] = []
     trace: list[Dict[str, Any]] = []

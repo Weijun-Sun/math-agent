@@ -712,6 +712,7 @@ def route_skill(
             excluded_ids=excluded_ids,
             use_llm=use_llm,
             retrieval_top_k=retrieval_limit,
+            selection_top_k=selection_limit,
             max_tokens=max_tokens,
             temperature=temperature,
             route_trace=route_trace,
@@ -754,6 +755,7 @@ def route_skill(
             excluded_ids=excluded_ids,
             use_llm=use_llm,
             retrieval_top_k=retrieval_limit,
+            selection_top_k=selection_limit,
             max_tokens=max_tokens,
             temperature=temperature,
             route_trace=route_trace,
@@ -767,7 +769,7 @@ def route_skill(
         max_tokens=max_tokens,
         temperature=temperature,
         excluded_ids=excluded_ids,
-        limit=3,
+        limit=selection_limit,
     )
     route_trace.extend(choice["trace"] for choice in method_choices)
     if not method_choices:
@@ -780,6 +782,7 @@ def route_skill(
             candidates=[*_choice_records(domain_choices), *_choice_records(topic_choices)],
             route_trace=route_trace,
             excluded_records=excluded_records,
+            selection_top_k=selection_limit,
         )
 
     if _requires_global_rerank(method_choices):
@@ -791,6 +794,7 @@ def route_skill(
             excluded_ids=excluded_ids,
             use_llm=use_llm,
             retrieval_top_k=retrieval_limit,
+            selection_top_k=selection_limit,
             max_tokens=max_tokens,
             temperature=temperature,
             route_trace=route_trace,
@@ -800,7 +804,7 @@ def route_skill(
 
     best_topic = primary_topic_choice["descriptor"]
     best_domain = primary_domain_choice["descriptor"]
-    selected_methods = [choice["descriptor"] for choice in method_choices[:3]]
+    selected_methods = [choice["descriptor"] for choice in method_choices[:selection_limit]]
     confidence = min(
         float(primary_domain_choice["confidence"]),
         float(primary_topic_choice["confidence"]),
@@ -819,6 +823,7 @@ def route_skill(
         ],
         route_trace=route_trace,
         excluded_records=excluded_records,
+        selection_top_k=selection_limit,
     )
 
 
@@ -987,7 +992,7 @@ def _progressive_route_methods_choices(
         response_key="derived_skill_names",
         max_tokens=max_tokens,
         temperature=temperature,
-        limit=max(3, int(limit)),
+        limit=max(1, int(limit)),
     )
     return _choices_from_selections(
         descriptors,
@@ -1098,10 +1103,12 @@ def _decision_from_descriptor_path(
     candidates: list[dict[str, Any]],
     route_trace: list[dict[str, Any]],
     excluded_records: list[dict[str, Any]],
+    selection_top_k: int = 1,
 ) -> SkillRouteDecision:
     topic_name = _descriptor_id(topic) if topic is not None else ""
-    method_names = [_descriptor_id(item) for item in methods][:3]
-    method_labels = [_descriptor_label(item) for item in methods][:3]
+    limit = max(1, int(selection_top_k or 1))
+    method_names = [_descriptor_id(item) for item in methods][:limit]
+    method_labels = [_descriptor_label(item) for item in methods][:limit]
     method_name = method_names[0] if method_names else ""
     method_label = method_labels[0] if method_labels else ""
     subject = route_subject_for_category(domain.category_dir)
@@ -1133,6 +1140,7 @@ def _global_rerank_route(
     excluded_ids: set[str],
     use_llm: bool,
     retrieval_top_k: int,
+    selection_top_k: int,
     max_tokens: int,
     temperature: float,
     route_trace: list[dict[str, Any]],
@@ -1157,7 +1165,7 @@ def _global_rerank_route(
             response_key="skill_id",
             max_tokens=max_tokens,
             temperature=temperature,
-            limit=3,
+            limit=max(1, int(selection_top_k or 1)),
         )
         choices = _choices_from_selections(
             recalled,
@@ -1165,12 +1173,12 @@ def _global_rerank_route(
             layer="global",
             fallback=None,
             text=text,
-            limit=3,
+            limit=max(1, int(selection_top_k or 1)),
         )
     else:
         choices = [
             _route_choice(item, "global", 0.5 + max(0.0, min(0.3, _keyword_score(text, item) / 10.0)), "metadata_recall")
-            for item in recalled[:3]
+            for item in recalled[: max(1, int(selection_top_k or 1))]
         ]
     choices = _dedupe_route_choices(choices)
     route_trace.extend(choice["trace"] for choice in choices)
@@ -1182,12 +1190,13 @@ def _global_rerank_route(
         return _decision_from_descriptor_path(
             best_domain,
             best_topic,
-            [best, *[item for item in methods if item.name != best.name]][:3],
+            [best, *[item for item in methods if item.name != best.name]],
             confidence=float(choices[0]["confidence"]),
             reason=str(choices[0]["reason"] or "global_metadata_rerank"),
             candidates=_choice_records(choices),
             route_trace=route_trace,
             excluded_records=excluded_records,
+            selection_top_k=selection_top_k,
         )
     return _decision_from_descriptor_path(
         domain,
@@ -1198,6 +1207,7 @@ def _global_rerank_route(
         candidates=_choice_records(choices),
         route_trace=route_trace,
         excluded_records=excluded_records,
+        selection_top_k=selection_top_k,
     )
 
 

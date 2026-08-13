@@ -6,7 +6,7 @@ import time
 import sys
 import threading
 from pathlib import Path
-from typing import Dict, List
+from typing import Any, Dict, List
 
 from llm_client import InternChatClient
 from user_agent import ReasoningAgent
@@ -24,6 +24,26 @@ LOCAL_MAX_CONCURRENCY = int(os.environ.get("LOCAL_MAX_CONCURRENCY", "1"))
 MAX_PROBLEM_SECONDS = 10 * 60
 MAX_API_REQUEST_SECONDS = 10 * 60
 _UNFINISHED_WRITE_LOCK = threading.Lock()
+_RESULT_TRACE_EVENTS = {
+    "solve_started",
+    "problem_received",
+    "problem_extracted",
+    "context_assembled",
+    "plan_created",
+    "plan_failed",
+    "reason_round_completed",
+    "tools_executed",
+    "reasoning_exhausted",
+    "reason_failed",
+    "step_verification_passed",
+    "step_verification_failed",
+    "answer_finalized",
+    "answer_unavailable",
+    "request_failed",
+    "item_timeout",
+    "item_timeout_failed",
+    "solve_finished",
+}
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -106,6 +126,51 @@ def write_unfinished_item(output_dir: Path, record: Dict) -> None:
         with path.open("a", encoding="utf-8") as file:
             file.write(json.dumps(record, ensure_ascii=False) + "\n")
             file.flush()
+
+
+def load_progress_trace(output_dir: Path, item: Dict) -> list[Dict[str, Any]]:
+    """Rebuild the human trace from runtime events when a solve times out."""
+
+    path = output_dir / f"{item.get('idx')}.events.jsonl"
+    if not path.exists():
+        return []
+    events: list[Dict[str, Any]] = []
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    for line in lines:
+        if not line.strip():
+            continue
+        try:
+            raw = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(raw, dict):
+            continue
+        event_type = str(raw.get("event_type") or "")
+        if event_type not in _RESULT_TRACE_EVENTS:
+            continue
+        wrapped = raw.get("content", {})
+        if not isinstance(wrapped, dict):
+            wrapped = {"value": wrapped}
+        if "content" in wrapped and ("node" in wrapped or "step" in wrapped):
+            content = wrapped.get("content", {})
+            node = str(wrapped.get("node") or "")
+            step = str(wrapped.get("step") or "")
+        else:
+            content = wrapped
+            node = "runner"
+            step = "runner"
+        events.append(
+            {
+                "event_type": event_type,
+                "node": node,
+                "step": step,
+                "content": content if isinstance(content, dict) else {"value": content},
+            }
+        )
+    return render_trace(events)
 
 
 ##输出顺序固定为答案、题目 idx、实际工具调用和完整事件 Trace。
@@ -319,11 +384,12 @@ async def process_item(
                     asyncio.shield(solve_task), timeout=grace_seconds
                 )
             except asyncio.TimeoutError:
+                progress_trace = load_progress_trace(output_dir, item)
                 record = {
                     "final_answer": "UNKNOWN",
                     "idx": item.get("idx"),
                     "tools": [],
-                    "trace": render_trace([
+                    "trace": progress_trace or render_trace([
                         {
                             "step": "runner",
                             "event_type": "item_timeout",
@@ -336,11 +402,12 @@ async def process_item(
                     ]),
                 }
             except Exception as exc:  # noqa: BLE001 - keep the batch moving.
+                progress_trace = load_progress_trace(output_dir, item)
                 record = {
                     "final_answer": "UNKNOWN",
                     "idx": item.get("idx"),
                     "tools": [],
-                    "trace": render_trace([
+                    "trace": progress_trace or render_trace([
                         {
                             "step": "runner",
                             "event_type": "item_timeout_failed",
@@ -354,6 +421,8 @@ async def process_item(
                 }
             record["status"] = "deferred"
             record["completion_reason"] = "ITEM_TIMEOUT"
+            if not record.get("trace"):
+                record["trace"] = load_progress_trace(output_dir, item)
             write_unfinished_item(
                 output_dir,
                 {

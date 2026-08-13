@@ -32,7 +32,8 @@ PLANNER_SYSTEM_PROMPT = """
 9. 除最后一个综合子问题外，allow_final_answer 必须为 false。
 10. output_format 必须明确数学对象、结论形式和验证重点。
 11. 不得引入题目没有给出的参数范围、假设或额外条件。
-12. 最多 6 个子问题。只输出合法 JSON，不要 Markdown、解释或思考过程。
+12. 通常规划为 2 到 3 个大步骤，最多 3 个子问题；不要把同一思路拆成枚举、猜测、验证等碎步骤。
+13. 只输出合法 JSON，不要 Markdown、解释或思考过程。
 
 只输出 JSON：
 {
@@ -60,6 +61,7 @@ SUBPROBLEM_FIELDS = (
 )
 
 MAX_PLANNER_MODEL_REQUESTS = 3
+DEFAULT_PLANNER_MAX_STEPS = 3
 
 
 @dataclass
@@ -237,7 +239,7 @@ class PlannerAgent:
         context = self._planner_context(state)
         extra_system_prompt = _planner_skill_prompt(context)
         prompt = (
-            "请根据以下权威上下文生成步骤计划。只返回规定的 JSON。\n\n"
+            "请根据以下权威上下文生成紧凑步骤计划，优先使用 2 到 3 个可独立求解的大步骤。只返回规定的 JSON。\n\n"
             + json.dumps(context, ensure_ascii=False, default=str)
         )
         attempts: list[dict[str, Any]] = []
@@ -284,7 +286,7 @@ class PlannerAgent:
             raw = str(getattr(response, "content", "") or "").strip()
             try:
                 payload = parse_planner_payload(raw)
-                plan = build_plan_state(payload, state=state)
+                plan = build_plan_state(payload, state=state, config=self.config)
                 attempts.append({"attempt": attempt_index, "parse_ok": True})
                 return plan, {
                     "raw_response": raw,
@@ -340,7 +342,7 @@ class PlannerAgent:
             },
             "skill_context": {
                 "selected_skills": _human_skill_names(skill),
-                "reference_text": str(skill.get("reference_text") or "")[:7000],
+                "reference_text": str(skill.get("reference_text") or "")[:3500],
             },
         }
         if plan.steps:
@@ -397,7 +399,7 @@ def _planner_skill_prompt(context: dict[str, Any]) -> str:
     if reference_text:
         sections.append(
             "以下技能上下文可用于拆解当前题目，但你仍然只能做步骤规划，不能提前求解：\n"
-            + reference_text[:12000]
+            + reference_text[:3500]
         )
     return "\n\n".join(sections)
 
@@ -538,7 +540,12 @@ def parse_planner_payload(raw: str) -> dict[str, Any]:
     raise ValueError("planner response is not a JSON object")
 
 
-def build_plan_state(payload: dict[str, Any], *, state: dict[str, Any]) -> PlanState:
+def build_plan_state(
+    payload: dict[str, Any],
+    *,
+    state: dict[str, Any],
+    config: Any | None = None,
+) -> PlanState:
     """校验九字段子问题协议，并生成系统维护的运行时状态。"""
 
     if not isinstance(payload, dict):
@@ -549,8 +556,18 @@ def build_plan_state(payload: dict[str, Any], *, state: dict[str, Any]) -> PlanS
     raw_steps = payload.get("subproblems")
     if not isinstance(raw_steps, list) or not raw_steps:
         raise ValueError("planner must return at least one subproblem")
-    if len(raw_steps) > 6:
-        raise ValueError("planner may return at most 6 subproblems")
+    max_steps = max(
+        1,
+        min(
+            3,
+            _safe_int(
+                getattr(config, "planner_max_steps", DEFAULT_PLANNER_MAX_STEPS),
+                DEFAULT_PLANNER_MAX_STEPS,
+            ),
+        ),
+    )
+    if len(raw_steps) > max_steps:
+        raw_steps = _compact_raw_steps(raw_steps, max_steps)
 
     solve_state = _solve_state(state)
     existing = plan_state_from_dict(solve_state.get("plan_state"))
@@ -650,6 +667,77 @@ def build_plan_state(payload: dict[str, Any], *, state: dict[str, Any]) -> PlanS
         failure_events=list(existing.failure_events),
         replan_count=existing.replan_count + (1 if existing.steps else 0),
     )
+
+
+def _compact_raw_steps(raw_steps: list[Any], max_steps: int) -> list[Any]:
+    valid_steps = [step for step in raw_steps if isinstance(step, dict)]
+    if len(valid_steps) <= max_steps:
+        return valid_steps
+
+    head_count = max(0, max_steps - 1)
+    compacted = [dict(step) for step in valid_steps[:head_count]]
+    tail = [dict(step) for step in valid_steps[head_count:]]
+    merged = _merge_tail_steps(tail, depends_on_count=head_count)
+    compacted.append(merged)
+    return _renumber_raw_steps(compacted)
+
+
+def _merge_tail_steps(tail: list[dict[str, Any]], *, depends_on_count: int) -> dict[str, Any]:
+    tasks = [
+        str(step.get("task") or step.get("objective") or "").strip()
+        for step in tail
+        if str(step.get("task") or step.get("objective") or "").strip()
+    ]
+    objectives = [
+        str(step.get("objective") or "").strip()
+        for step in tail
+        if str(step.get("objective") or "").strip()
+    ]
+    deliverables = [
+        str(step.get("deliverable") or step.get("output_format") or "").strip()
+        for step in tail
+        if str(step.get("deliverable") or step.get("output_format") or "").strip()
+    ]
+    forbidden_scope: list[str] = []
+    success_criteria: list[str] = []
+    for step in tail:
+        forbidden_scope.extend(_string_list(step.get("forbidden_scope")))
+        success_criteria.extend(_string_list(step.get("success_criteria")))
+
+    depends_on = [f"s{index}" for index in range(1, depends_on_count + 1)]
+    return {
+        "id": "__merged_tail__",
+        "task": "综合完成剩余规划任务：" + "；".join(tasks),
+        "depends_on": depends_on,
+        "objective": "综合完成剩余目标：" + "；".join(objectives or tasks),
+        "deliverable": "综合产物：" + "；".join(deliverables or objectives or tasks),
+        "forbidden_scope": list(dict.fromkeys(forbidden_scope)),
+        "success_criteria": list(dict.fromkeys(success_criteria)) or ["结论覆盖剩余任务并与前置结论一致"],
+        "allow_final_answer": any(bool(step.get("allow_final_answer")) for step in tail),
+        "output_format": "；".join(deliverables or ["剩余任务的综合结论和最终可用结果"]),
+    }
+
+
+def _renumber_raw_steps(raw_steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    old_to_new: dict[str, str] = {}
+    for index, step in enumerate(raw_steps, start=1):
+        old_id = str(step.get("id") or f"s{index}").strip()
+        old_to_new[old_id] = f"s{index}"
+
+    renumbered: list[dict[str, Any]] = []
+    for index, step in enumerate(raw_steps, start=1):
+        item = dict(step)
+        item["id"] = f"s{index}"
+        raw_depends_on = _string_list(item.get("depends_on"))
+        item["depends_on"] = [
+            old_to_new[dependency]
+            for dependency in raw_depends_on
+            if dependency in old_to_new and old_to_new[dependency] != item["id"]
+        ]
+        if index < len(raw_steps):
+            item["allow_final_answer"] = False
+        renumbered.append(item)
+    return renumbered
 
 
 def normalize_method_family(method: Any = "", hypothesis: Any = "", goal: Any = "") -> str:

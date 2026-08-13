@@ -8,7 +8,7 @@ from dataclasses import dataclass
 class AgentConfig:
     policy_temperature: float = 0.6
     planner_temperature: float = 0.2
-    max_reasoning_rounds: int = 3
+    max_reasoning_rounds: int = 2
     problem_timeout_seconds: float = 10 * 60
     # 传输重试与数学推理轮次分别计数；超时不得消耗使用返回证据所需的预算。
     max_model_request_failures: int = 2
@@ -29,6 +29,7 @@ class AgentConfig:
     planner_max_tokens: int = 4096
     # 规划器最多请求三次：首次规划，两次协议修复。
     planner_max_attempts: int = 3
+    planner_max_steps: int = 3
     planner_thinking_mode: bool = False
     # Skill 路由通过窄职责 LLM 从紧凑的 Skill 元数据中选择。
     enable_skill_routing: bool = True
@@ -36,7 +37,7 @@ class AgentConfig:
     skill_router_max_tokens: int = 512
     skill_router_temperature: float = 0.0
     skill_router_retrieval_top_k: int = 10
-    skill_router_selection_top_k: int = 1
+    skill_router_selection_top_k: int = 2
     code_agent_max_tokens: int = 10000
     code_agent_timeout: float = 30.0
     extractor_max_tokens: int = 1024

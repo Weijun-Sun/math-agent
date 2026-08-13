@@ -192,7 +192,7 @@ def string_list(value: Any) -> list[str]:
 
 def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[str, Any]:
     max_reroutes = safe_int(metadata.get("max_reroutes"), 0)
-    max_reasoning_rounds = max(1, min(3, safe_int(metadata.get("max_reasoning_rounds"), 3)))
+    max_reasoning_rounds = max(1, min(2, safe_int(metadata.get("max_reasoning_rounds"), 2)))
     max_total_reasoning_rounds = safe_int(
         metadata.get("max_total_reasoning_rounds"),
         200,
