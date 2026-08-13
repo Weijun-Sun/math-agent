@@ -20,6 +20,7 @@ from math_agent.agent_algorithms.agents.model_response import (
 from math_agent.agent_algorithms.state import (
     NodeResult,
     merge_solve_state,
+    module_enabled,
     refresh_remaining_budget,
     state_value,
 )
@@ -84,7 +85,34 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             ],
         }
 
+    if not module_enabled(solve_state, "reasoning"):
+        updated = _commit_step_result(
+            solve_state=solve_state,
+            plan=plan,
+            step=step,
+            result_text="推理模块已关闭，未生成本步骤结果。",
+            result_status="blocked",
+            tool_feedback=[],
+            active_tools=[],
+            used_rounds=0,
+            action_request_error="reasoning_disabled",
+            reason_elapsed_seconds=time.perf_counter() - node_timer,
+        )
+        updated = refresh_remaining_budget(updated)
+        return {
+            "solve_state": updated,
+            "trace": [
+                {
+                    "step": "reason",
+                    "event_type": "reasoning_disabled",
+                    "content": {"step_id": step.id},
+                }
+            ],
+        }
+
     active_tools = list(state_value(state, "active_tools", []) or []) or _select_active_tools(agent)
+    if not module_enabled(solve_state, "code_tool"):
+        active_tools = []
     step_timings = _start_step_timing(solve_state, step.id, node_started_at)
     solve_state = merge_solve_state(solve_state, step_timings=step_timings)
     max_rounds = max(1, min(2, int(getattr(agent.config, "max_reasoning_rounds", 2))))
@@ -118,7 +146,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 temperature=float(getattr(agent.config, "policy_temperature", 0.2)),
                 max_tokens=int(getattr(agent.config, "reason_max_tokens", 4096)),
                 thinking_mode=bool(getattr(agent.config, "reason_thinking_mode", False)),
-                tools=[solve_code_agent_tool_schema()],
+                tools=[solve_code_agent_tool_schema()] if module_enabled(solve_state, "code_tool") else [],
             )
         )
         conversation_messages.append(safe_assistant_history_message(response))

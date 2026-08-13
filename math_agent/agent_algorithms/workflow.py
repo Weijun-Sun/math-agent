@@ -24,6 +24,7 @@ from math_agent.agent_algorithms.agents.verify_agent import (
 from math_agent.agent_algorithms.state import (
     InternGraphState,
     merge_solve_state,
+    module_enabled,
     normalize_node_result,
 )
 
@@ -72,7 +73,7 @@ def build_workflow(agent: Any):
     )
     graph.add_conditional_edges(
         "reason",
-        lambda state: after_reason(agent, state),
+        lambda state: _after_reason(agent, state),
         {
             "reason": "reason",
             "verify_step": "verify_step",
@@ -161,6 +162,13 @@ def _after_plan(state: InternGraphState) -> str:
     plan = solve_state.get("plan_state", {})
     steps = plan.get("steps", {}) if isinstance(plan, dict) else {}
     return "reason" if steps else "finalize"
+
+
+def _after_reason(agent: Any, state: InternGraphState) -> str:
+    destination = after_reason(agent, state)
+    if destination == "recover" and not module_enabled(state, "recover", False):
+        return "finalize"
+    return destination
 
 
 __all__ = ["build_workflow"]

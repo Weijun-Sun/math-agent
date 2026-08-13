@@ -190,6 +190,28 @@ def string_list(value: Any) -> list[str]:
     return [str(item).strip() for item in value if str(item).strip()]
 
 
+def module_enabled(
+    state_or_solve_state: Mapping[str, Any] | None,
+    name: str,
+    default: bool = True,
+) -> bool:
+    value: Any = state_or_solve_state or {}
+    if isinstance(value, Mapping) and isinstance(value.get("solve_state"), Mapping):
+        value = value.get("solve_state", {})
+    switches = value.get("module_switches", {}) if isinstance(value, Mapping) else {}
+    if not isinstance(switches, Mapping) or name not in switches:
+        return default
+    item = switches.get(name)
+    if isinstance(item, bool):
+        return item
+    text = str(item).strip().lower()
+    if text in {"1", "true", "yes", "on"}:
+        return True
+    if text in {"0", "false", "no", "off"}:
+        return False
+    return default
+
+
 def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[str, Any]:
     max_reroutes = safe_int(metadata.get("max_reroutes"), 0)
     max_reasoning_rounds = max(1, min(2, safe_int(metadata.get("max_reasoning_rounds"), 2)))
@@ -205,6 +227,7 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "route_history": [],
         "active_capabilities": [],
         "loaded_skills": [],
+        "module_switches": dict(metadata.get("module_switches", {}) or {}),
         "planning_requested": bool(metadata.get("planning_requested", False)),
         "planning_enabled": False,
         "plan_state": empty_plan_state(),
@@ -780,6 +803,7 @@ __all__ = [
     "append_route_history",
     "initial_solve_state",
     "merge_solve_state",
+    "module_enabled",
     "plan_bank_updates",
     "emit_runtime_event",
     "set_runtime_event_sink",

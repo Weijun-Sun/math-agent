@@ -10,6 +10,7 @@ from math_agent.agent_algorithms.agents.planner_agent import (
 from math_agent.agent_algorithms.state import (
     NodeResult,
     merge_solve_state,
+    module_enabled,
     refresh_remaining_budget,
     safe_int,
     state_value,
@@ -64,7 +65,7 @@ def verify_step_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     # 临时旁路审查机制：当前阶段先验证求解循环是否能按步骤推进。
     # 后续恢复真正审查时，应在这里判断 artifact 是否满足当前任务验收标准。
     content = str(artifact.content or "").strip()
-    accepted = artifact is not None
+    accepted = artifact is not None if module_enabled(solve_state, "step_verification") else True
 
     if accepted:
         artifact.status = "verified"
@@ -187,7 +188,9 @@ def verify_complete_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         for step in plan.steps.values()
         if str(step.status or "").strip().lower() not in {"completed", "abandoned"}
     ]
-    passed = not remaining and bool(plan.steps)
+    passed = True if not module_enabled(solve_state, "final_verification") else (
+        not remaining and bool(plan.steps)
+    )
     updated = merge_solve_state(
         solve_state,
         current_phase="final_verification_passed" if passed else "final_verification_failed",
@@ -214,7 +217,7 @@ def verify_complete_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 def after_verify_complete(agent: Any, state: Dict[str, Any]) -> str:
     if bool(_solve_state(state).get("final_submission_ready")) and bool(
         getattr(agent.config, "enable_answer_formatter", True)
-    ):
+    ) and module_enabled(state, "answer_formatter"):
         return "format_answer"
     solve_state = _solve_state(state)
     return "finalize"

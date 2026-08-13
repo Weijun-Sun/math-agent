@@ -13,7 +13,7 @@ from math_agent.agent_algorithms.agents.model_response import (
     normalize_model_response,
 )
 
-from ..state import NodeResult, merge_solve_state
+from ..state import NodeResult, merge_solve_state, module_enabled
 
 
 EXTRACT_PROMPT = r"""
@@ -135,7 +135,19 @@ def normalize_competition_category(value: str) -> str:
 
 
 def extract_problem_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
-    parsed, diagnostics = _extract_problem(agent, str(state.get("problem") or ""))
+    problem = str(state.get("problem") or "")
+    if module_enabled(state, "problem_extraction"):
+        parsed, diagnostics = _extract_problem(agent, problem)
+    else:
+        payload = _fill_payload_from_problem({}, problem)
+        parsed = _normalize_payload(payload)
+        diagnostics = {
+            "parse_ok": True,
+            "repair_attempts": 0,
+            "heuristic_used": True,
+            "parse_error": "",
+            "module_enabled": False,
+        }
     payload = {field_name: getattr(parsed, field_name) for field_name in EXTRACTION_FIELDS}
     solve_state = merge_solve_state(
         state.get("solve_state", {}),

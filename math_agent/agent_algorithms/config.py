@@ -41,6 +41,13 @@ class AgentConfig:
     code_agent_max_tokens: int = 10000
     code_agent_timeout: float = 30.0
     extractor_max_tokens: int = 1024
+    enable_problem_extraction: bool = True
+    enable_skill_context: bool = True
+    enable_planning: bool = True
+    enable_reasoning: bool = True
+    enable_code_tool: bool = True
+    enable_step_verification: bool = True
+    enable_final_verification: bool = True
     enable_answer_formatter: bool = True
     enable_recover: bool = False
     answer_formatter_max_tokens: int = 4096

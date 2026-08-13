@@ -16,6 +16,7 @@ from ..state import (
     RouteDecision,
     SkillContext,
     merge_solve_state,
+    module_enabled,
     parsed_problem_from_graph_state,
 )
 
@@ -31,7 +32,9 @@ def build_skill_context_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     )
     skill_name = ""
     decision = None
-    if bool(getattr(agent.config, "enable_skill_routing", True)):
+    if module_enabled(state, "skill_context") and bool(
+        getattr(agent.config, "enable_skill_routing", True)
+    ) and module_enabled(state, "skill_routing"):
         decision = route_skill(
             str(state.get("problem") or ""),
             parsed,
@@ -61,7 +64,11 @@ def build_skill_context_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         selected_skills = []
 
     skill_context = SkillContext(
-        reference_text=_load_skill_context(route, skill_name, state, selected_skills),
+        reference_text=(
+            _load_skill_context(route, skill_name, state, selected_skills)
+            if module_enabled(state, "skill_context")
+            else ""
+        ),
         selected_skills=selected_skills,
     )
     payload = {

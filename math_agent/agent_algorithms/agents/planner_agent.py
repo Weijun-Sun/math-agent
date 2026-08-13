@@ -430,7 +430,11 @@ def plan_node(agent: Any, state: dict[str, Any]) -> dict[str, Any]:
     solve_state = _solve_state(state)
     previous = plan_state_from_dict(solve_state.get("plan_state"))
     try:
-        plan, diagnostics = PlannerAgent(agent).create_plan(state)
+        if _module_enabled(solve_state, "planning"):
+            plan, diagnostics = PlannerAgent(agent).create_plan(state)
+        else:
+            plan = build_direct_solve_plan(state)
+            diagnostics = {"attempts": [], "raw_response": "", "mode": "direct_solve"}
     except Exception as exc:
         error = f"{type(exc).__name__}: {exc}"
         blocked = merge_solve_state(
@@ -514,9 +518,61 @@ def plan_node(agent: Any, state: dict[str, Any]) -> dict[str, Any]:
                 "active_subproblem_id": active_subproblem.id,
                 "planner_attempt_count": len(diagnostics.get("attempts", [])),
                 "protocol": "subproblem_json",
+                "mode": diagnostics.get("mode", "planner"),
             },
         }],
     }
+
+
+def build_direct_solve_plan(state: dict[str, Any]) -> PlanState:
+    """不请求规划模型，直接把整题装配成一个可进入求解循环的单步计划。"""
+
+    solve_state = _solve_state(state)
+    existing = plan_state_from_dict(solve_state.get("plan_state"))
+    version = max(0, existing.version) + 1
+    plan_id = f"plan_v{version}"
+    problem = str(state.get("problem") or solve_state.get("problem") or "").strip()
+    parsed = solve_state.get("parsed", {})
+    parsed = parsed if isinstance(parsed, dict) else {}
+    target = str(parsed.get("target") or "").strip()
+    answer_type = str(parsed.get("answer_type") or "").strip()
+    task_parts = [f"原题：{problem}" if problem else ""]
+    if target:
+        task_parts.append(f"目标：{target}")
+    if answer_type:
+        task_parts.append(f"答案类型：{answer_type}")
+    task = "\n".join(item for item in task_parts if item).strip() or problem
+    step = StepState(
+        id="s1",
+        task=task,
+        standalone_task=task,
+        depends_on=[],
+        objective="直接完整求解原题。",
+        deliverable="原题的完整解答和最终答案。",
+        forbidden_scope=[],
+        success_criteria=["答案覆盖题目全部要求", "推理过程自洽且最终答案非空"],
+        allow_final_answer=True,
+        output_format="完整解答和最终答案",
+        plan_id=plan_id,
+    )
+    return PlanState(
+        version=version,
+        plan_id=plan_id,
+        parent_plan_id=existing.plan_id if existing.steps else "",
+        created_from="direct_solve",
+        creation_reason="planning_disabled",
+        status="active",
+        strategy=StrategyState(name="direct_solve", status="active"),
+        steps={"s1": step},
+        artifacts={
+            artifact_id: artifact
+            for artifact_id, artifact in existing.artifacts.items()
+            if artifact.status == "verified"
+            and artifact.lifecycle_status not in {"archived", "superseded", "revoked"}
+        },
+        failure_events=list(existing.failure_events),
+        replan_count=existing.replan_count + (1 if existing.steps else 0),
+    )
 
 
 def parse_planner_payload(raw: str) -> dict[str, Any]:
@@ -895,6 +951,21 @@ def _safe_int(value: Any, default: int) -> int:
         return int(value)
     except (TypeError, ValueError):
         return default
+
+
+def _module_enabled(solve_state: dict[str, Any], name: str, default: bool = True) -> bool:
+    switches = solve_state.get("module_switches", {}) if isinstance(solve_state, dict) else {}
+    if not isinstance(switches, dict) or name not in switches:
+        return default
+    value = switches.get(name)
+    if isinstance(value, bool):
+        return value
+    text = str(value).strip().lower()
+    if text in {"1", "true", "yes", "on"}:
+        return True
+    if text in {"0", "false", "no", "off"}:
+        return False
+    return default
 
 
 def _solve_state(state: dict[str, Any]) -> dict[str, Any]:

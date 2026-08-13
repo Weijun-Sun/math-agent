@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
 from uuid import uuid4
 
@@ -115,7 +116,9 @@ def build_initial_graph_state(
         config.max_model_request_failures,
     )
     runtime_limits.setdefault("max_replans", config.max_replans)
-    runtime_limits["planning_requested"] = True
+    module_switches = _module_switches(public_metadata, config)
+    runtime_limits["module_switches"] = module_switches
+    runtime_limits["planning_requested"] = module_switches["planning"]
 
     solve_state = initial_solve_state(runtime_limits, session_id=session_id)
     solve_state.update(
@@ -233,6 +236,47 @@ def _sanitize_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
         for key, value in dict(metadata).items()
         if str(key).strip().lower() not in forbidden_keys
     }
+
+
+def _module_switches(metadata: dict[str, Any], config: AgentConfig) -> dict[str, bool]:
+    modules = {
+        "problem_extraction": "enable_problem_extraction",
+        "skill_context": "enable_skill_context",
+        "skill_routing": "enable_skill_routing",
+        "planning": "enable_planning",
+        "reasoning": "enable_reasoning",
+        "code_tool": "enable_code_tool",
+        "step_verification": "enable_step_verification",
+        "final_verification": "enable_final_verification",
+        "answer_formatter": "enable_answer_formatter",
+        "recover": "enable_recover",
+    }
+    switches: dict[str, bool] = {}
+    for module_name, config_name in modules.items():
+        enabled = bool(getattr(config, config_name, True))
+        if f"enable_{module_name}" in metadata:
+            enabled = _bool_value(metadata.get(f"enable_{module_name}"), enabled)
+        if _env_flag(f"DISABLE_{module_name.upper()}"):
+            enabled = False
+        if _env_flag(f"ENABLE_{module_name.upper()}"):
+            enabled = True
+        switches[module_name] = enabled
+    return switches
+
+
+def _env_flag(name: str) -> bool:
+    return str(os.environ.get(name) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _bool_value(value: Any, default: bool) -> bool:
+    if isinstance(value, bool):
+        return value
+    text = str(value).strip().lower()
+    if text in {"1", "true", "yes", "on"}:
+        return True
+    if text in {"0", "false", "no", "off"}:
+        return False
+    return default
 
 
 def _new_id(prefix: str) -> str:
