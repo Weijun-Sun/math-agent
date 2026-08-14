@@ -59,6 +59,8 @@ class ClassifiedRequestError(RuntimeError):
     """A request failure that callers can recover without treating as math."""
 
     def __init__(self, category: str, message: str, *, retryable: bool = False) -> None:
+        """创建带稳定错误分类和重试标记的异常。"""
+
         super().__init__(message)
         self.error_category = category if category in ERROR_CATEGORIES else "transport_error"
         self.retryable = bool(retryable)
@@ -68,6 +70,8 @@ class RequestController:
     """Process-wide request gate shared by every model role and API client."""
 
     def __init__(self) -> None:
+        """初始化进程级请求并发、冷却和熔断状态。"""
+
         self.max_concurrency = max(1, int(os.environ.get("INTERN_MAX_CONCURRENCY", "1")))
         self._semaphore = threading.BoundedSemaphore(self.max_concurrency)
         self._lock = threading.Lock()
@@ -79,6 +83,8 @@ class RequestController:
 
     @contextmanager
     def slot(self):
+        """占用一个全局模型请求并发槽位。"""
+
         self._semaphore.acquire()
         try:
             yield
@@ -86,6 +92,8 @@ class RequestController:
             self._semaphore.release()
 
     def wait_for_cooldown(self) -> float:
+        """等待当前限流冷却期结束并返回等待秒数。"""
+
         with self._lock:
             until = max(self._cooldown_until, self._circuit_open_until)
         delay = max(0.0, until - time.monotonic())
@@ -94,11 +102,15 @@ class RequestController:
         return delay
 
     def record_success(self) -> None:
+        """记录成功请求并重置连续限流状态。"""
+
         with self._lock:
             self._consecutive_rate_limits = 0
             self._circuit_open_until = 0.0
 
     def record_failure(self, category: str, attempt: int) -> float:
+        """记录请求失败并计算限流退避时间。"""
+
         if category != "rate_limit":
             return 0.0
         with self._lock:
@@ -111,6 +123,8 @@ class RequestController:
             return delay
 
     def snapshot(self) -> dict[str, Any]:
+        """返回当前请求控制器的可序列化状态。"""
+
         with self._lock:
             now = time.monotonic()
             return {
@@ -125,6 +139,8 @@ _GLOBAL_REQUEST_CONTROLLER = RequestController()
 
 
 def get_request_controller() -> RequestController:
+    """返回进程共享的请求控制器。"""
+
     return _GLOBAL_REQUEST_CONTROLLER
 
 
@@ -157,6 +173,8 @@ class InternChatClient:
         max_retries: int = 4,
         event_callback: Callable[[str, dict[str, Any]], None] | None = None,
     ) -> None:
+        """根据本地配置创建 Intern SDK Client。"""
+
         if InternSDKClient is None:
             raise RuntimeError(
                 "本地 InternChatClient 需要额外安装 openai；正式评测请直接使用平台注入的 client。"
@@ -216,10 +234,14 @@ class InternChatClient:
         self._runtime_guard.deadline = deadline
 
     def clear_runtime_guard(self) -> None:
+        """清除当前线程绑定的题目运行限制。"""
+
         self._runtime_guard.cancel_event = None
         self._runtime_guard.deadline = None
 
     def _remaining_runtime(self) -> float | None:
+        """检查取消状态并返回题目剩余运行秒数。"""
+
         cancel_event = getattr(self._runtime_guard, "cancel_event", None)
         deadline = getattr(self._runtime_guard, "deadline", None)
         if cancel_event is not None and cancel_event.is_set():
@@ -362,6 +384,8 @@ class InternChatClient:
         raise RuntimeError("unreachable request retry state")
 
     def _emit_event(self, event_type: str, content: dict[str, Any]) -> None:
+        """向本地回调发送模型请求事件。"""
+
         callback = self.event_callback
         if not callable(callback):
             return
@@ -395,12 +419,16 @@ def _response_summary(response: Any) -> dict[str, Any]:
 
 
 def _value_from_obj(value: Any, key: str) -> Any:
+    """从字典或对象中读取指定字段。"""
+
     if isinstance(value, dict):
         return value.get(key)
     return getattr(value, key, None)
 
 
 def _sdk_chat_request(request: dict[str, Any]) -> dict[str, Any]:
+    """把通用请求转换为 OpenAI SDK 接受的参数。"""
+
     payload = dict(request)
     extra_body: dict[str, Any] = {}
     thinking_mode = payload.pop("thinking_mode", None)
@@ -422,6 +450,8 @@ def _build_chat_request(
     max_tokens: int | None = None,
     thinking_mode: bool | None = None,
 ) -> dict[str, Any]:
+    """组装并校验一次非流式单候选请求。"""
+
     request: dict[str, Any] = {"messages": messages}
     optional_values = {
         "model": model,
@@ -439,6 +469,8 @@ def _build_chat_request(
 
 
 def _validate_chat_request(request: dict[str, Any]) -> dict[str, Any]:
+    """检查请求字段及非流式单候选约束。"""
+
     allowed_fields = {
         "model",
         "messages",
@@ -458,6 +490,8 @@ def _validate_chat_request(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def _request_summary(request: dict[str, Any]) -> dict[str, Any]:
+    """提取不包含消息正文的请求摘要。"""
+
     messages = request.get("messages")
     tools = request.get("tools")
     return {

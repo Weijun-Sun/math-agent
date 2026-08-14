@@ -43,6 +43,8 @@ class SummarizerAgent:
         thinking_mode: bool = False,
         max_input_chars: int = 60000,
     ) -> None:
+        """初始化引理总结所需的 Client 和请求参数。"""
+
         self.client = client
         self.max_tokens = max(256, int(max_tokens))
         self.temperature = float(temperature)
@@ -50,6 +52,8 @@ class SummarizerAgent:
         self.max_input_chars = max(4000, int(max_input_chars))
 
     def summarize(self, context: Dict[str, Any]) -> Dict[str, Any]:
+        """从一轮推理中提取不重复的引理候选。"""
+
         fallback = build_fallback_summary(context)
         if not callable(getattr(self.client, "chat", None)):
             return fallback
@@ -93,6 +97,8 @@ class SummarizerAgent:
 
 
 def summarize_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
+    """总结待处理的推理产物并写入候选引理。"""
+
     solve_state = _solve_state(state)
     pending_ids = [
         str(item).strip()
@@ -165,6 +171,8 @@ def summarize_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def build_fallback_summary(context: Dict[str, Any]) -> Dict[str, Any]:
+    """在模型总结失败时从显式结论生成候选引理。"""
+
     verified_lemmas = _string_list(
         context.get("verified_lemmas"),
         limit=24,
@@ -186,6 +194,8 @@ def summarize_reasoning(agent: Any, context: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def parse_lemma_list(raw: str) -> list[str] | None:
+    """解析总结模型返回的逐条引理列表。"""
+
     text = str(raw or "").strip()
     if not text:
         return []
@@ -233,6 +243,8 @@ def parse_lemma_list(raw: str) -> list[str] | None:
 
 
 def _format_verified_lemmas(lemmas: list[str]) -> str:
+    """把已验证引理格式化为提示词文本。"""
+
     if not lemmas:
         return "（空）"
     return "\n".join(f"- {lemma}" for lemma in lemmas)
@@ -257,6 +269,8 @@ def _exclude_existing_lemmas(
 
 
 def _lemma_key(value: str) -> str:
+    """生成忽略编号和格式差异的引理比较键。"""
+
     text = re.sub(
         r"^\s*(?:引理|lemma)\s*\d*\s*[:：.]?\s*",
         "",
@@ -271,6 +285,8 @@ def normalize_summary(
     *,
     fallback: Dict[str, Any] | None = None,
 ) -> Dict[str, Any]:
+    """规范化引理总结结果和状态字段。"""
+
     base = dict(fallback or {})
     candidates = _string_list(
         value.get("lemma_candidates"), base.get("lemma_candidates", [])
@@ -283,6 +299,8 @@ def normalize_summary(
 
 
 def _reasoner_output(context: Dict[str, Any]) -> str:
+    """从总结上下文中读取推理正文。"""
+
     return str(
         context.get("reasoner_output")
         or context.get("summary")
@@ -291,6 +309,8 @@ def _reasoner_output(context: Dict[str, Any]) -> str:
 
 
 def _fallback_lemmas(text: str) -> list[str]:
+    """从带有结论标记的语句中提取兜底引理。"""
+
     lemmas: list[str] = []
     for line in str(text or "").splitlines():
         sentence = line.strip(" -*•\t")
@@ -310,6 +330,8 @@ def _string_list(
     limit: int = 12,
     item_limit: int = 1600,
 ) -> list[str]:
+    """规范化、去重并限制字符串列表长度。"""
+
     source = value if isinstance(value, list) else fallback
     if not isinstance(source, list):
         source = [source] if source else []
@@ -323,11 +345,15 @@ def _string_list(
 
 
 def _solve_state(state: Dict[str, Any]) -> Dict[str, Any]:
+    """从图状态中安全读取内部求解状态。"""
+
     value = state.get("solve_state", {}) if isinstance(state, dict) else {}
     return value if isinstance(value, dict) else {}
 
 
 def _summarizer(agent: Any) -> SummarizerAgent:
+    """复用或创建当前 Agent 的引理总结器。"""
+
     value = getattr(agent, "summarizer_agent", None)
     if isinstance(value, SummarizerAgent):
         return value

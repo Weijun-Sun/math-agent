@@ -54,6 +54,8 @@ if hasattr(sys.stderr, "reconfigure"):
 
 ##读取一个 jsonl 文件，把每一行转换成一个 Python 字典，最后返回一个列表。
 def load_jsonl(path: Path) -> List[Dict]:
+    """读取 JSONL 题目文件并补齐缺失的序号。"""
+
     items = []
     with path.open("r", encoding="utf-8-sig") as file:
         for line_number, line in enumerate(file):
@@ -67,11 +69,15 @@ def load_jsonl(path: Path) -> List[Dict]:
 
 ##根据题目的 idx，生成这道题对应的输出文件路径。
 def result_path(output_dir: Path, item: Dict) -> Path:
+    """返回一道题对应的本地结果文件路径。"""
+
     return output_dir / f"{item['idx']}.json"
 
 
 ##判断某道题是不是已经处理过了。
 def is_processed(path: Path) -> bool:
+    """判断结果文件是否已包含可用答案。"""
+
     if not path.exists() or path.stat().st_size <= 0:
         return False
     try:
@@ -89,6 +95,8 @@ def is_processed(path: Path) -> bool:
 
 ##把一道题的运行结果安全地写入 JSON 文件
 def write_json(path: Path, record: Dict) -> None:
+    """通过临时文件原子写入 JSON 结果。"""
+
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = path.with_suffix(path.suffix + ".tmp")
     with tmp_path.open("w", encoding="utf-8") as file:
@@ -176,6 +184,8 @@ def load_progress_trace(output_dir: Path, item: Dict) -> list[Dict[str, Any]]:
 
 ##输出顺序固定为答案、题目 idx 和 thinking 求解摘要。
 def build_output_record(item: Dict, agent_result: Dict) -> Dict:
+    """把 Agent 返回值整理为本地输出记录。"""
+
     final_response = str(agent_result.get("final_response") or "").strip() or "UNKNOWN"
     record = {
         "final_response": final_response,
@@ -196,6 +206,8 @@ def build_output_record(item: Dict, agent_result: Dict) -> Dict:
 
 ##让 main.py 可以从命令行接收参数。
 def parse_args() -> argparse.Namespace:
+    """解析本地批量运行所需的命令行参数。"""
+
     parser = argparse.ArgumentParser(description="Competition sample reasoning agent.")
     parser.add_argument("--input_file", required=True, help="Path to input JSONL.")
     parser.add_argument("--output_dir", required=True, help="Directory for per-problem JSON outputs.")
@@ -235,7 +247,11 @@ def solve_item(
     cancel_event: threading.Event | None = None,
     deadline: float | None = None,
 ) -> Dict:
+    """同步调用 Agent 求解一道题并整理结果。"""
+
     def sink(event_type: str, **content: object) -> None:
+        """把当前题目的实时事件写入本地日志。"""
+
         write_event(output_dir, item, event_type, **content)
 
     sink_token = set_runtime_event_sink(sink)
@@ -272,6 +288,8 @@ async def process_item(
     semaphore: asyncio.Semaphore,
     item_timeout_seconds: float = MAX_PROBLEM_SECONDS,
 ) -> None:
+    """在并发和超时控制下处理并保存一道题。"""
+
     path = result_path(output_dir, item)
     if is_processed(path):
         print(f"[runner] skip idx={item['idx']} because {path} already exists.", flush=True)
@@ -449,6 +467,8 @@ async def process_item(
 ##读取题目文件，创建模型 client，创建智能体，然后并发处理所有题目，最后把结果保存到输出目录。
 ##这是一个异步函数。
 async def run(args: argparse.Namespace) -> None:##只负责执行
+    """创建本地 Client 和 Agent 并批量执行题目。"""
+
     input_path = Path(args.input_file)
     output_dir = Path(args.output_dir)
 
@@ -487,6 +507,8 @@ async def run(args: argparse.Namespace) -> None:##只负责执行
 
 
 def main() -> None:
+    """启动本地异步批量运行器。"""
+
     asyncio.run(run(parse_args()))
 
 

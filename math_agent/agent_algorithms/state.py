@@ -5,6 +5,7 @@ from __future__ import annotations
 from contextvars import ContextVar, Token
 from copy import deepcopy
 import operator
+import time
 from typing import Annotated, Any, Dict, Mapping, TypedDict
 
 
@@ -236,6 +237,17 @@ def refresh_remaining_budget(solve_state: Dict[str, Any]) -> Dict[str, Any]:
     return refreshed
 
 
+def soft_deadline_reached(solve_state: Mapping[str, Any] | None) -> bool:
+    """判断当前题目是否已经到达主动收尾时间。"""
+
+    if not isinstance(solve_state, Mapping):
+        return False
+    deadline = solve_state.get("soft_deadline_at")
+    if not isinstance(deadline, (int, float)):
+        return False
+    return time.monotonic() >= float(deadline)
+
+
 def record_unknown_cause(
     solve_state: Dict[str, Any] | None,
     cause: str,
@@ -254,6 +266,8 @@ def record_unknown_cause(
 
 
 def _json_safe(value: Any) -> Any:
+    """递归转换为 JSON 可序列化的基础类型。"""
+
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
     if isinstance(value, Mapping):
@@ -277,6 +291,7 @@ __all__ = [
     "reset_runtime_event_sink",
     "safe_int",
     "set_runtime_event_sink",
+    "soft_deadline_reached",
     "state_value",
     "string_list",
 ]

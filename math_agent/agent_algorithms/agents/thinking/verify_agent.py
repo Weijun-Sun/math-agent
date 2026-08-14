@@ -198,6 +198,8 @@ def _attack_lemma(
     lemma: str,
     attempt: int,
 ) -> Dict[str, Any]:
+    """调用反例攻击器检查一条候选引理。"""
+
     client = getattr(agent, "client", None)
     if not callable(getattr(client, "chat", None)):
         return {
@@ -259,6 +261,8 @@ def _attack_lemma(
 
 
 def _parse_counterexample(raw: str) -> str | None:
+    """解析反例攻击器返回的标记内容。"""
+
     text = str(raw or "").strip()
     same_marker = re.search(
         r"\[COUNTEREXAMPLE\](.*?)\[COUNTEREXAMPLE\]",
@@ -280,12 +284,16 @@ def _parse_counterexample(raw: str) -> str | None:
 
 
 def after_reasoning_verification(agent: Any, state: Dict[str, Any]) -> str:
+    """根据引理验证结果选择覆盖检查或结束节点。"""
+
     del agent
     decision = str(_solve_state(state).get("next_decision") or "").lower()
     return "check_coverage" if decision == "check_coverage" else "finalize"
 
 
 def _reasoning_elapsed_seconds(solve_state: Dict[str, Any]) -> float:
+    """计算当前题目累计推理耗时。"""
+
     started_at = solve_state.get("reasoning_started_at")
     if isinstance(started_at, (int, float)):
         return round(max(0.0, time.time() - float(started_at)), 3)
@@ -293,16 +301,22 @@ def _reasoning_elapsed_seconds(solve_state: Dict[str, Any]) -> float:
 
 
 def _dict_value(value: Any) -> Dict[str, Any]:
+    """将字典值安全规范化为空字典或原值。"""
+
     return value if isinstance(value, dict) else {}
 
 
 def _string_list(value: Any) -> list[str]:
+    """将输入规范化为非空字符串列表。"""
+
     if not isinstance(value, list):
         value = [value] if value else []
     return [str(item).strip() for item in value if str(item).strip()]
 
 
 def _renumber_lemmas(existing: list[str], incoming: list[str]) -> list[str]:
+    """合并去重引理并重新生成连续编号。"""
+
     contents: list[str] = []
     seen: set[str] = set()
     for lemma in [*existing, *incoming]:
@@ -321,6 +335,8 @@ def _renumber_lemmas(existing: list[str], incoming: list[str]) -> list[str]:
 
 
 def _solve_state(state: Dict[str, Any]) -> Dict[str, Any]:
+    """从图状态中安全读取内部求解状态。"""
+
     value = state.get("solve_state", {}) if isinstance(state, dict) else {}
     return value if isinstance(value, dict) else {}
 

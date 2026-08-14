@@ -51,6 +51,7 @@ def build_workflow(agent: Any):
         {
             "summarize": "summarize",
             "verify_reasoning": "verify_reasoning",
+            "format_answer": "format_answer",
         },
     )
     graph.add_conditional_edges(
@@ -84,13 +85,19 @@ def build_workflow(agent: Any):
 
 
 def _node(agent: Any, node_name: str, callback: Any):
+    """把 Agent 节点函数包装为统一的 LangGraph 节点。"""
+
     def run(state: InternGraphState):
+        """执行节点并规范化它返回的状态和事件。"""
+
         return normalize_node_result(callback(agent, state), state, node=node_name)
 
     return run
 
 
 def _after_summarize(state: InternGraphState) -> str:
+    """根据总结结果选择验证或结束分支。"""
+
     solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
     if not isinstance(solve_state, dict):
         return "finalize"
