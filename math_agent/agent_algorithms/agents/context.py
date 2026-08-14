@@ -22,7 +22,7 @@ from ..state import (
 
 
 def build_skill_context_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
-    """根据题意路由数学 Skill，并把选中的 Skill 内容装配给规划器。"""
+    """根据题意路由数学 Skill，并把选中的 Skill 内容装配给推理器。"""
 
     parsed = parsed_problem_from_graph_state(state)
     route = RouteDecision(
@@ -106,14 +106,11 @@ def build_skill_context_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         loaded_skills=loaded_skills,
         skill_context=payload,
     )
-    # 旧检查点可能带有上一次步骤的工具选择；规划前不得继承或暴露这些工具。
-    solve_state.pop("active_tools", None)
-    solve_state.pop("loaded_tools", None)
     return {
         "solve_state": solve_state,
         "trace": [
             {
-                "step": "context",
+                "stage": "context",
                 "event_type": "context_assembled",
                 "content": {
                     "skill": payload.get("skill_label", ""),

@@ -157,7 +157,7 @@ def extract_problem_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "solve_state": solve_state,
         "trace": [
             {
-                "step": "extract",
+                "stage": "extract",
                 "event_type": "problem_extracted",
                 "content": {**payload, **diagnostics},
             }
@@ -363,7 +363,16 @@ def _try_normalize_payload(payload: Dict[str, Any]) -> tuple[ParsedProblem | Non
 
 
 def _fill_payload_from_problem(payload: Dict[str, Any], original_problem: str) -> Dict[str, Any]:
-    filled = dict(payload or {})
+    filled = {
+        "subject": "",
+        "subfield_candidates": [],
+        "variables": [],
+        "conditions": [],
+        "hard_constraints": [],
+        "target": [],
+        "answer_type": "",
+        **dict(payload or {}),
+    }
     text = str(original_problem or "").strip()
 
     filled["subject"] = _canonicalize_subject(

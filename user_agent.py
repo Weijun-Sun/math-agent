@@ -6,7 +6,7 @@ import os
 from typing import Any
 from uuid import uuid4
 
-from math_agent.agent_algorithms.agents.code_agent import CodeAgentLLM
+from math_agent.agent_algorithms.agents.summarizer_agent import SummarizerAgent
 from math_agent.agent_algorithms.config import AgentConfig
 from math_agent.agent_algorithms.presentation import build_public_result_summary
 from math_agent.agent_algorithms.state import (
@@ -32,18 +32,13 @@ class ReasoningAgent:
 
         self.client = client
         self.config = kwargs.get("config") or AgentConfig()
-        self.code_agent_llm = CodeAgentLLM(
+        self.summarizer_agent = SummarizerAgent(
             client,
-            max_tokens=int(self.config.code_agent_max_tokens),
-            temperature=0.0,
-            code_timeout=float(self.config.code_agent_timeout),
-            thinking_mode=False,
+            max_tokens=int(self.config.summarizer_max_tokens),
+            temperature=float(self.config.summarizer_temperature),
+            thinking_mode=bool(self.config.summarizer_thinking_mode),
         )
-        self.tool_dispatcher = self.code_agent_llm
         self.workflow = build_workflow(self)
-
-    def reset_step_tool_contexts(self) -> None:
-        self.code_agent_llm.reset_context()
 
     def solve(self, problem: str, metadata: dict) -> dict:
         idx = metadata.get("idx") if isinstance(metadata, dict) else None
@@ -107,18 +102,30 @@ def build_initial_graph_state(
     runtime_limits["max_reasoning_rounds"] = max(
         1,
         min(
-            2,
-            int(runtime_limits.get("max_reasoning_rounds", config.max_reasoning_rounds)),
+            10,
+            int(
+                runtime_limits.get(
+                    "max_reasoning_rounds",
+                    config.max_reasoning_rounds,
+                )
+            ),
         ),
+    )
+    runtime_limits["problem_timeout_seconds"] = min(
+        float(
+            runtime_limits.get(
+                "problem_timeout_seconds",
+                config.problem_timeout_seconds,
+            )
+        ),
+        float(config.problem_timeout_seconds),
     )
     runtime_limits.setdefault(
         "max_model_request_failures",
         config.max_model_request_failures,
     )
-    runtime_limits.setdefault("max_replans", config.max_replans)
     module_switches = _module_switches(public_metadata, config)
     runtime_limits["module_switches"] = module_switches
-    runtime_limits["planning_requested"] = module_switches["planning"]
 
     solve_state = initial_solve_state(runtime_limits, session_id=session_id)
     solve_state.update(
@@ -145,7 +152,7 @@ def build_initial_graph_state(
             {
                 "event_id": "event_00001",
                 "node": "input",
-                "step": "input",
+                "stage": "input",
                 "event_type": "problem_received",
                 "content": {
                     "idx": public_metadata.get("idx", 0),
@@ -243,12 +250,11 @@ def _module_switches(metadata: dict[str, Any], config: AgentConfig) -> dict[str,
         "problem_extraction": "enable_problem_extraction",
         "skill_context": "enable_skill_context",
         "skill_routing": "enable_skill_routing",
-        "planning": "enable_planning",
         "reasoning": "enable_reasoning",
-        "code_tool": "enable_code_tool",
-        "step_verification": "enable_step_verification",
-        "final_verification": "enable_final_verification",
+        "reasoning_verification": "enable_reasoning_verification",
+        "coverage_checker": "enable_coverage_checker",
         "answer_formatter": "enable_answer_formatter",
+        "summarizer": "enable_summarizer",
         "recover": "enable_recover",
     }
     switches: dict[str, bool] = {}

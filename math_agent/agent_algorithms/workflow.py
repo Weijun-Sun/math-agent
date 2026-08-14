@@ -9,17 +9,17 @@ from langgraph.graph import END, START, StateGraph
 from math_agent.agent_algorithms.agents.context import build_skill_context_node
 from math_agent.agent_algorithms.agents.extract_agent import extract_problem_node
 from math_agent.agent_algorithms.agents.finalizer_agent import (
+    after_coverage_check,
+    check_coverage_node,
     finalize_answer_node,
     format_answer_node,
 )
-from math_agent.agent_algorithms.agents.planner_agent import plan_node
 from math_agent.agent_algorithms.agents.reason_agent import after_reason, reason_node
 from math_agent.agent_algorithms.agents.recover import after_recover, recover_node
+from math_agent.agent_algorithms.agents.summarizer_agent import summarize_node
 from math_agent.agent_algorithms.agents.verify_agent import (
-    after_step_verification,
-    after_verify_complete,
-    verify_complete_node,
-    verify_step_node,
+    after_reasoning_verification,
+    verify_reasoning_node,
 )
 from math_agent.agent_algorithms.state import (
     InternGraphState,
@@ -41,15 +41,15 @@ def build_workflow(agent: Any):
         "context",
         _node(agent, "context", build_skill_context_node),
     )
-    graph.add_node("plan", _node(agent, "plan", plan_node))
     graph.add_node("reason", _node(agent, "reason", reason_node))
+    graph.add_node("summarize", _node(agent, "summarize", summarize_node))
     graph.add_node(
-        "verify_step",
-        _node(agent, "verify_step", verify_step_node),
+        "verify_reasoning",
+        _node(agent, "verify_reasoning", verify_reasoning_node),
     )
     graph.add_node(
-        "verify_complete",
-        _node(agent, "verify_complete", verify_complete_node),
+        "check_coverage",
+        _node(agent, "check_coverage", check_coverage_node),
     )
     graph.add_node("recover", _node(agent, "recover", recover_node))
     graph.add_node(
@@ -62,40 +62,39 @@ def build_workflow(agent: Any):
     )
 
     graph.add_edge(START, "context")
-    graph.add_edge("context", "plan")
-    graph.add_conditional_edges(
-        "plan",
-        _after_plan,
-        {
-            "reason": "reason",
-            "finalize": "finalize",
-        },
-    )
+    graph.add_edge("context", "reason")
     graph.add_conditional_edges(
         "reason",
         lambda state: _after_reason(agent, state),
         {
             "reason": "reason",
-            "verify_step": "verify_step",
-            "plan": "plan",
+            "summarize": "summarize",
+            "verify_reasoning": "verify_reasoning",
             "recover": "recover",
             "finalize": "finalize",
         },
     )
     graph.add_conditional_edges(
-        "verify_step",
-        lambda state: after_step_verification(agent, state),
+        "verify_reasoning",
+        lambda state: after_reasoning_verification(agent, state),
         {
-            "reason": "reason",
-            "verify_complete": "verify_complete",
-            "plan": "plan",
+            "check_coverage": "check_coverage",
             "finalize": "finalize",
         },
     )
     graph.add_conditional_edges(
-        "verify_complete",
-        lambda state: after_verify_complete(agent, state),
+        "summarize",
+        _after_summarize,
         {
+            "verify_reasoning": "verify_reasoning",
+            "finalize": "finalize",
+        },
+    )
+    graph.add_conditional_edges(
+        "check_coverage",
+        lambda state: after_coverage_check(agent, state),
+        {
+            "reason": "reason",
             "format_answer": "format_answer",
             "finalize": "finalize",
         },
@@ -137,7 +136,7 @@ class _Workflow:
                 {
                     "event_id": f"event_{len(event_log) + 1:05d}",
                     "node": "workflow",
-                    "step": "workflow",
+                    "stage": "workflow",
                     "event_type": "workflow_selected",
                     "content": {"workflow": "general"},
                 },
@@ -153,21 +152,28 @@ def _node(agent: Any, node_name: str, callback: Any):
     return run
 
 
-def _after_plan(state: InternGraphState) -> str:
+def _after_summarize(state: InternGraphState) -> str:
     solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
     if not isinstance(solve_state, dict):
         return "finalize"
-    if str(solve_state.get("plan_status") or "").strip().lower() == "blocked":
-        return "finalize"
-    plan = solve_state.get("plan_state", {})
-    steps = plan.get("steps", {}) if isinstance(plan, dict) else {}
-    return "reason" if steps else "finalize"
+    decision = str(solve_state.get("lemma_next_decision") or "").strip().lower()
+    return "verify_reasoning" if decision == "verify_reasoning" else "finalize"
 
 
 def _after_reason(agent: Any, state: InternGraphState) -> str:
     destination = after_reason(agent, state)
     if destination == "recover" and not module_enabled(state, "recover", False):
         return "finalize"
+    solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
+    summary_requested = bool(
+        solve_state.get("lemma_summary_requested")
+    ) if isinstance(solve_state, dict) else False
+    if (
+        destination == "verify_reasoning"
+        and summary_requested
+        and module_enabled(state, "summarizer")
+    ):
+        return "summarize"
     return destination
 
 

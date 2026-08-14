@@ -17,21 +17,21 @@ EVENT_LABELS: dict[str, str] = {
     "route_selected": "能力路由完成",
     "route_disabled": "能力路由已关闭",
     "context_assembled": "技能上下文已装载",
-    "planning_skipped": "已跳过解题规划",
-    "plan_created": "解题计划已创建",
-    "accepted_plan_restored": "已恢复可用计划",
     "action_proposed": "已提出求解动作",
     "action_rejected": "求解动作被拒绝",
     "tools_executed": "工具执行完成",
-    "plan_step_committed": "计划步骤已提交",
-    "step_commit_failed": "计划步骤提交失败",
-    "step_verification_passed": "步骤检查通过",
-    "step_verification_failed": "步骤检查失败",
-    "step_verification_rejected": "步骤结果被拒绝",
-    "step_verification_incomplete": "步骤结果不完整",
-    "step_verification_uncertain": "步骤结果不确定",
-    "final_verification_passed": "整题检查通过",
-    "final_verification_failed": "整题检查失败",
+    "reasoning_verification_passed": "推理产物验证通过",
+    "reasoning_verification_failed": "推理产物验证失败",
+    "lemma_counterexample_attacks_completed": "引理反例攻击完成",
+    "lemma_verification_completed": "引理验证完成",
+    "reason_round_completed": "推理轮次完成",
+    "reasoning_truncated": "推理输出已截断，准备生成引理",
+    "reasoning_artifact_submitted": "推理产物已提交",
+    "reasoning_exhausted": "推理轮数已用尽",
+    "lemma_candidates_created": "引理候选已生成",
+    "lemma_candidates_skipped": "引理候选提取已跳过",
+    "coverage_sufficient": "引理已覆盖原题要求",
+    "coverage_insufficient": "引理尚未覆盖原题要求",
     "integration_completed": "答案整合完成",
     "integration_failed": "答案整合失败",
     "answer_compiled": "答案编译完成",
@@ -50,17 +50,16 @@ EVENT_LABELS: dict[str, str] = {
 }
 
 
-STEP_LABELS: dict[str, str] = {
+STAGE_LABELS: dict[str, str] = {
     "input": "题目输入",
     "extract": "题意抽取",
     "workflow_select": "流程选择",
     "route": "能力路由",
     "context": "技能上下文装载",
-    "plan": "解题规划",
-    "reason": "分步推理",
-    "commit_step": "步骤提交",
-    "verify_step": "步骤检查",
-    "verify_complete": "整题检查",
+    "reason": "循环推理",
+    "summarize": "引理总结",
+    "verify_reasoning": "推理产物验证",
+    "coverage_check": "解题覆盖检查",
     "integrate": "答案整合",
     "format_answer": "答案整理",
     "finalize": "答案终结",
@@ -74,7 +73,7 @@ STEP_LABELS: dict[str, str] = {
 
 FIELD_LABELS: dict[str, str] = {
     "event_id": "事件编号",
-    "step": "步骤",
+    "stage": "阶段",
     "event_type": "事件类型",
     "content": "详情",
     "value": "值",
@@ -99,6 +98,13 @@ FIELD_LABELS: dict[str, str] = {
     "skill_topic": "技能主题",
     "derived_skill": "派生技能",
     "round": "推理轮次",
+    "output_tokens": "输出令牌数",
+    "llm_response": "模型完整返回",
+    "summary_requested": "是否请求引理总结",
+    "streamed": "是否流式输出",
+    "truncated": "是否截断",
+    "summary_trigger": "引理总结触发原因",
+    "model": "模型调用信息",
     "action": "求解动作",
     "tool_call_count": "工具调用数量",
     "conclusion_count": "结论数量",
@@ -117,6 +123,8 @@ FIELD_LABELS: dict[str, str] = {
     "results": "工具结果",
     "status": "状态",
     "result": "结果",
+    "accepted": "是否接收",
+    "reasoner_status": "推理状态",
     "result_status": "结果状态",
     "round_id": "推理轮次",
     "source": "来源",
@@ -138,14 +146,7 @@ FIELD_LABELS: dict[str, str] = {
     "reason_type": "原因类型",
     "recovery_action": "恢复动作",
     "decision": "决策",
-    "step_id": "计划步骤编号",
-    "plan_id": "计划编号",
-    "plan_version": "计划版本",
-    "step_count": "计划步骤数量",
     "strategy": "解题策略",
-    "planner_attempt_count": "规划尝试次数",
-    "critic_llm_enabled": "是否启用计划审查模型",
-    "review_mode": "审查方式",
     "current_phase": "当前阶段",
     "attempt": "尝试次数",
     "pending_write_count": "待写入数量",
@@ -162,7 +163,7 @@ FIELD_LABELS: dict[str, str] = {
     "gate": "检查门禁",
     "blockers": "阻塞原因",
     "protocol_repair_attempted": "是否尝试协议修复",
-    "deterministic_artifact_recovery": "是否恢复步骤产物",
+    "deterministic_artifact_recovery": "是否恢复推理产物",
     "initial_protocol_error": "初始协议错误",
     "recoverable": "是否可恢复",
     "suggested_action": "建议动作",
@@ -170,7 +171,6 @@ FIELD_LABELS: dict[str, str] = {
     "validation_layer": "校验层级",
     "increments_math_failure": "是否计入数学失败",
     "affects_math_state": "是否影响数学状态",
-    "replan_allowed": "是否允许重新规划",
     "confidence": "置信度",
     "method": "方法",
     "solution_summary": "解题摘要",
@@ -189,18 +189,45 @@ FIELD_LABELS: dict[str, str] = {
     "code_summary": "代码执行摘要",
     "stdout": "程序标准输出",
     "purpose": "计算目的",
-    "objective": "子问题唯一目标",
-    "depends_on": "依赖子问题",
-    "attempt_id": "步骤尝试编号",
-    "artifact_id": "步骤产物编号",
-    "artifact_ids": "步骤产物编号",
-    "current_artifact_ids": "当前步骤产物编号",
-    "historical_artifact_count": "历史步骤产物数量",
-    "planning_decision": "规划决策",
-    "used_replans": "已重新规划次数",
-    "max_replans": "最大重新规划次数",
-    "planner_response_length": "规划响应长度",
-    "planner_response_preview": "规划响应预览",
+    "artifact_id": "推理产物编号",
+    "lemma_id": "引理编号",
+    "artifact_ids": "推理产物编号列表",
+    "lemma_ids": "引理编号列表",
+    "current_artifact_id": "当前推理产物编号",
+    "current_lemma_id": "当前引理编号",
+    "current_artifact_ids": "当前推理产物编号列表",
+    "current_lemma_ids": "当前引理编号列表",
+    "current_verified_artifact_id": "当前已接收推理产物编号",
+    "current_verified_lemma_id": "当前已验证引理编号",
+    "pending_reasoning_artifact_ids": "待处理推理产物编号列表",
+    "verification_pending_lemma_ids": "待验证引理编号列表",
+    "candidate_artifact_ids": "候选推理产物编号列表",
+    "candidate_lemma_ids": "候选引理编号列表",
+    "reasoning_artifacts": "推理产物集合",
+    "verified_reasoning_artifacts": "已接收推理产物集合",
+    "lemma_candidates": "引理候选列表",
+    "lemma_candidate_count": "引理候选数量",
+    "verified_lemmas": "已验证引理库",
+    "verified_lemma_count": "已验证引理数量",
+    "new_verified_lemma_count": "本轮新增已验证引理数量",
+    "candidate_lemma_count": "候选引理数量",
+    "rejected_lemma_count": "被拒绝引理数量",
+    "rejected_lemmas": "被拒绝引理列表",
+    "candidate_index": "候选引理序号",
+    "lemma": "待验证引理",
+    "attack_attempts": "反例攻击记录",
+    "attempt": "攻击次数",
+    "counterexample": "反例",
+    "lemmas": "引理列表",
+    "key_facts": "引理要点",
+    "pending_lemma_candidates": "待验证引理候选",
+    "lemma_count": "引理数量",
+    "next": "下一节点",
+    "artifact_type": "推理产物类型",
+    "lemma_type": "引理类型",
+    "proof_artifact": "推理证明产物",
+    "lemma_proof": "引理证明",
+    "historical_artifact_count": "历史推理产物数量",
     "partial_progress": "是否取得部分进展",
     "verified_fact_ids": "已验证事实编号",
     "committed_fact_ids": "已提交事实编号",
@@ -221,7 +248,6 @@ FIELD_LABELS: dict[str, str] = {
     "hard_constraints_count": "硬约束数量",
     "has_verified_solution": "是否已有验证结果",
     "best_observed_candidate_id": "当前最佳候选编号",
-    "active_tools_count": "当前可用工具数量",
     "verified_conclusions_count": "已验证结论数量",
     "failed_conclusions_count": "失败结论数量",
     "verification_report": "检查报告",
@@ -230,7 +256,6 @@ FIELD_LABELS: dict[str, str] = {
     "policy_action": "当前求解动作",
     "current_strategy": "当前策略",
     "failed_strategies_count": "失败策略数量",
-    "tool_feedback_count": "工具反馈数量",
 }
 
 
@@ -239,6 +264,10 @@ STATUS_LABELS: dict[str, str] = {
     "failed": "失败",
     "failure": "失败",
     "passed": "通过",
+    "partial": "部分通过",
+    "no_counterexample": "未找到反例",
+    "counterexample": "找到反例",
+    "error": "验证异常",
     "rejected": "已拒绝",
     "pending": "等待处理",
     "active": "处理中",
@@ -258,22 +287,23 @@ STATUS_LABELS: dict[str, str] = {
     "deferred": "已延后",
     "llm_returned": "模型已返回",
     "answer_unavailable": "答案不可用",
+    "lemma_candidates_created": "引理候选已生成",
+    "lemma_candidates_skipped": "引理候选提取已跳过",
+    "reason_round_completed": "推理轮次完成",
+    "reasoning_truncated": "推理输出已截断，准备总结",
+    "reasoning_artifact_submitted": "推理产物已提交",
+    "reasoning_exhausted": "推理轮数已用尽",
 }
 
 
 ACTION_LABELS: dict[str, str] = {
-    "call_tools": "调用工具",
-    "submit_step_result": "提交当前步骤结果",
     "submit_answer": "提交最终答案",
     "stop": "停止当前动作",
-    "advance": "进入下一步骤",
     "integrate": "整合答案",
     "finalize": "生成最终结果",
     "finalize_unverified": "以未验证状态结束",
-    "replan": "重新规划",
     "retry": "重试",
     "repair_action_request": "修复动作请求",
-    "retry_current_step_without_committing_artifact": "重试当前步骤且不提交错误产物",
     "choose an allowed action": "选择当前允许的动作",
     "reduce_tool_calls": "减少本轮工具调用数量",
     "deterministic_runtime_recovery": "执行确定性运行恢复",
@@ -285,6 +315,8 @@ WORKFLOW_LABELS = {"general": "通用求解流程"}
 
 SOURCE_LABELS = {
     "reason": "主推理模型",
+    "summarizer_llm": "引理总结模型",
+    "fallback": "规则兜底",
     "answer_formatter": "答案整理器",
     "formatted_answer": "已整理答案",
     "verified_conclusions": "已验证结论",
@@ -333,12 +365,9 @@ ERROR_CODE_LABELS: dict[str, str] = {
     "INVALID_ACTION": "求解动作无效",
     "ACTION_NOT_ALLOWED": "当前阶段不允许该动作",
     "TOOL_EVIDENCE_INVALID": "工具证据无效",
-    "DEPENDENCY_INVALID": "步骤依赖无效",
     "BUDGET_EXHAUSTED": "调用预算已耗尽",
     "HARNESS_INVARIANT_VIOLATION": "运行状态约束被破坏",
     "ITEM_TIMEOUT": "单题执行超时",
-    "PLAN_RESPONSE_TRUNCATED": "规划响应被截断",
-    "NO_MATERIAL_PLAN_CHANGE": "重新规划没有实质变化",
     "RESOURCE_NOT_FOUND": "所需资源不存在",
     "TOOL_RESULT_MISSING": "工具结果缺失",
     "TOOL_DUPLICATE_FAILED_REQUEST": "重复提交已失败的工具请求",
@@ -388,7 +417,7 @@ def localize_trace_event(
     event_type = str(item.get("event_type") or "")
     return {
         "事件编号": item.get("event_id", ""),
-        "步骤": localize_step(str(item.get("step") or item.get("node") or "")),
+        "阶段": localize_stage(str(item.get("stage") or item.get("node") or "")),
         "事件类型": EVENT_LABELS.get(event_type, _unknown_identifier("事件", event_type)),
         "详情": localize_public_data(compact_content),
     }
@@ -416,7 +445,7 @@ def localize_public_data(value: Any, *, parent_key: str = "") -> Any:
 
 
 def restore_protocol_field_names(value: Any) -> Any:
-    """恢复英文协议字段名，同时保留中文步骤和值。"""
+    """恢复英文协议字段名，同时保留中文阶段和值。"""
 
     reverse_labels = {str(label): key for key, label in FIELD_LABELS.items()}
     if isinstance(value, dict):
@@ -455,17 +484,14 @@ def build_public_result_summary(result: Any) -> dict[str, Any]:
         if value in (None, "", [], {}):
             continue
         summary[label] = localize_public_data(value, parent_key=key)
-    return restore_protocol_field_names(summary)
+    return summary
 
 
-def localize_step(step: str) -> str:
-    normalized = str(step or "").strip()
-    if normalized in STEP_LABELS:
-        return STEP_LABELS[normalized]
-    match = re.fullmatch(r"step_(\d+)", normalized)
-    if match:
-        return f"计划步骤 {match.group(1)}"
-    return _unknown_identifier("内部步骤", normalized)
+def localize_stage(stage: str) -> str:
+    normalized = str(stage or "").strip()
+    if normalized in STAGE_LABELS:
+        return STAGE_LABELS[normalized]
+    return _unknown_identifier("内部阶段", normalized)
 
 
 def _localize_text_value(value: str, *, parent_key: str) -> str:
@@ -480,6 +506,7 @@ def _localize_text_value(value: str, *, parent_key: str) -> str:
         return _translate_error_text(normalized)
     if parent_key in {
         "status",
+        "result",
         "result_status",
         "verification_status",
         "policy_status",
@@ -555,9 +582,7 @@ def _translate_error_text(text: str) -> str:
 
     fixed = {
         "Workflow execution failed.": "解题流程执行失败。",
-        "No staged plan is available.": "当前没有可用的分步计划。",
-        "Not all plan steps are completed.": "仍有计划步骤尚未完成。",
-        "No usable step result is available.": "没有可使用的步骤结果。",
+        "No usable reasoning artifact is available.": "没有可使用的推理产物。",
     }
     return fixed.get(normalized, normalized)
 
@@ -571,6 +596,6 @@ __all__ = [
     "FIELD_LABELS",
     "build_public_result_summary",
     "localize_public_data",
-    "localize_step",
+    "localize_stage",
     "localize_trace_event",
 ]

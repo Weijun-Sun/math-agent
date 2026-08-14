@@ -1,6 +1,6 @@
 # Challenge Cup 2026 数学推理智能体
 
-本项目是面向数学竞赛题的在线解题系统。正式评测入口固定为根目录下的 `user_agent.py`，本地调试入口为 `main.py`。主链路围绕题意抽取、skills 路由、上下文装配、步骤规划、循环求解、验证和答案整理展开。
+本项目是面向数学竞赛题的在线解题系统。正式评测入口固定为根目录下的 `user_agent.py`，本地调试入口为 `main.py`。主链路围绕题意抽取、skills 路由、上下文装配、循环推理、引理总结、验证和答案整理展开。
 
 ## 官方入口规范
 
@@ -57,9 +57,9 @@ def solve(self, problem: str, metadata: dict) -> dict:
 {
     "final_response": "72",
     "trace": [
-        {"step": "plan", "content": "整体解题思路规划"},
-        {"step": "model_call", "content": "模型调用信息摘要"},
-        {"step": "finalize", "content": "答案提取与格式化校验过程"}
+                {"stage": "reason", "content": "数学推理过程摘要"},
+        {"stage": "model_call", "content": "模型调用信息摘要"},
+        {"stage": "finalize", "content": "答案提取与格式化校验过程"}
     ]
 }
 ```
@@ -67,7 +67,7 @@ def solve(self, problem: str, metadata: dict) -> dict:
 返回约束：
 
 - `final_response` 必须是非空可读字符串。
-- `trace` 是数组结构，用于记录推理步骤、校验流程和候选答案等关键信息。
+- `trace` 是数组结构，用于记录推理阶段、校验流程和候选答案等关键信息。
 - 返回字典整体必须支持 JSON 序列化。
 - `trace` 中禁止写入密钥、令牌、个人隐私和测试集标准答案。
 - Agent 内部可维护运行状态，但不能依赖题目执行顺序，也不能假设多题目共用同一进程。
@@ -85,7 +85,7 @@ def solve(self, problem: str, metadata: dict) -> dict:
     "trace": [
         {
             "事件编号": "event_00001",
-            "步骤": "输入",
+            "阶段": "输入",
             "事件类型": "收到题目",
             "详情": {
                 "题目编号": 0,
@@ -107,7 +107,7 @@ def solve(self, problem: str, metadata: dict) -> dict:
 | `idx` | 题目编号，来自 `metadata["idx"]` |
 | `status` | 当前求解状态，成功为 `success`，异常为 `error` |
 | `final_response` | 官方必需字段，非空字符串，也是最终提交答案 |
-| `trace` | 中文化后的关键流程轨迹，便于人工检查题意抽取、skills 路由、规划、推理、答案整理等节点 |
+| `trace` | 中文化后的关键流程轨迹，便于人工检查题意抽取、skills 路由、推理、引理总结、答案整理等节点 |
 | `result_summary` | 面向人工审查的小型中文结果摘要，不替代 `final_response` |
 
 异常时也保证返回合法字典，结构如下：
@@ -131,16 +131,10 @@ def solve(self, problem: str, metadata: dict) -> dict:
 {
     "final_answer": "最终可提交答案字符串",
     "idx": 0,
-    "tools": [
-        {
-            "tool_id": "chatcmpl-tool-xxx",
-            "tool_name": "solve_code_agent"
-        }
-    ],
     "trace": [
         {
             "事件编号": "event_00001",
-            "步骤": "输入",
+            "阶段": "输入",
             "事件类型": "收到题目",
             "详情": {
                 "题目编号": 0,
@@ -169,7 +163,7 @@ def solve(self, problem: str, metadata: dict) -> dict:
 | `user_agent.py` | 官方固定入口，定义 `ReasoningAgent`，接收平台注入的 `client`，装配工作流并返回最终结果 |
 | `main.py` | 本地批量运行器，读取 JSONL，逐题调用 `ReasoningAgent.solve`，输出 `{idx}.json` 和事件日志 |
 | `llm_client.py` | 本地调试用 InternChatClient；正式评测时不应由 `user_agent.py` 重新构造 Client |
-| `math_agent/agent_algorithms/workflow.py` | 主工作流图，串联抽取、上下文、规划、推理、验证、答案整理等节点 |
+| `math_agent/agent_algorithms/workflow.py` | 主工作流图，串联抽取、上下文、推理、总结、验证、答案整理等节点 |
 | `math_agent/agent_algorithms/config.py` | 统一配置，包含推理轮数、token、skills 数量和模块开关 |
 | `math_agent/agent_algorithms/state.py` | 共享状态结构、trace 渲染、状态合并和预算刷新 |
 | `math_agent/agent_algorithms/presentation.py` | 将内部事件转换为面向人的中文 trace |
@@ -181,9 +175,8 @@ def solve(self, problem: str, metadata: dict) -> dict:
 | `agents/extract_agent.py` | 题意抽取。输入原题，输出学科、子领域候选、变量、条件、硬约束、目标和答案类型 |
 | `agents/skill_router_agent.py` | Skills 路由。逐层读取轻量元数据，由 LLM 选择相关数学领域和方法 skill |
 | `agents/context.py` | 上下文装配。将原题、结构化题意和命中 skills 内容组装给后续节点 |
-| `agents/planner_agent.py` | 步骤规划。输出少量自包含、可独立求解的大步骤；当前代码层最多保留 3 步 |
-| `agents/reason_agent.py` | 循环求解。逐步调用推理 LLM，必要时调用 `solve_code_agent` |
-| `agents/code_agent.py` | 代码计算助手。只处理适合程序计算的局部数学任务，并在沙箱中运行 |
+| `agents/reason_agent.py` | 循环求解。每轮只装配原题、Skill、引理库和上一轮输出 |
+| `agents/summarizer_agent.py` | 总结者。将当前推理产物提取为待验证的原子化引理候选 |
 | `agents/verify_agent.py` | 单步验证和整体验证。当前单步验证为临时自动通过，便于测试主循环 |
 | `agents/finalizer_agent.py` | 答案整理。用 `[answer]... [answer]` 方式提取最终可提交答案 |
 | `agents/recover.py` | 恢复逻辑。当前默认关闭，后续作为扩展层维护 |
@@ -194,8 +187,8 @@ def solve(self, problem: str, metadata: dict) -> dict:
 problem
   -> extract_agent
   -> skill_router_agent + context
-  -> planner_agent
   -> reason_agent
+  -> summarizer_agent
   -> verify_agent
   -> finalizer_agent
   -> final_response
@@ -205,9 +198,9 @@ problem
 
 - skills 路由只先暴露 `name` 和 `description`，命中后才加载完整 `SKILL.md`。
 - 路由结果默认保留 2 个最终 skills。
-- 规划器默认生成紧凑步骤，代码层最多保留 3 个大步骤。
-- 每个求解步骤最多 2 轮主推理循环。
+- 整题最多进行 10 轮主推理循环。
 - 中间推理使用思考模式，答案整理使用快速模式。
+- 总结者使用快速模式，只处理当前推理产物，不重新求解。结果先进入 `pending_lemma_candidates`；只有验证通过后才写入 `verified_lemmas`，成为下一轮可用的引理库。
 - 最终输出不能是 `UNKNOWN`，无格式化答案时使用已有中间产物兜底。
 
 ## 模块开关
@@ -219,15 +212,14 @@ problem
 | `problem_extraction` | `DISABLE_PROBLEM_EXTRACTION=1` | 关闭 LLM 题意抽取，使用保守启发式抽取 |
 | `skill_context` | `DISABLE_SKILL_CONTEXT=1` | 关闭 skills 上下文加载 |
 | `skill_routing` | `DISABLE_SKILL_ROUTING=1` | 关闭 LLM skills 路由 |
-| `planning` | `DISABLE_PLANNING=1` | 关闭规划 LLM，直接把整题装配成单步任务 |
 | `reasoning` | `DISABLE_REASONING=1` | 关闭主推理 |
-| `code_tool` | `DISABLE_CODE_TOOL=1` | 不向主推理 LLM 暴露代码工具 |
-| `step_verification` | `DISABLE_STEP_VERIFICATION=1` | 关闭单步验证约束 |
+| `reasoning_verification` | `DISABLE_REASONING_VERIFICATION=1` | 关闭推理产物验证 |
 | `final_verification` | `DISABLE_FINAL_VERIFICATION=1` | 关闭整体验证约束 |
 | `answer_formatter` | `DISABLE_ANSWER_FORMATTER=1` | 关闭答案整理 LLM |
+| `summarizer` | `DISABLE_SUMMARIZER=1` | 关闭长推理总结器；推理产物不会生成新的引理候选 |
 | `recover` | `ENABLE_RECOVER=1` | 开启恢复模块 |
 
-也可通过 `metadata` 传入 `enable_planning=False`、`enable_code_tool=False` 等字段控制同名模块。
+也可通过 `metadata` 传入 `enable_summarizer=False` 等字段控制同名模块。
 
 ## 本地运行
 
@@ -242,19 +234,6 @@ $env:INTERN_MAX_CONCURRENCY="1"
 python main.py `
   --input_file data\test\math_kb_8.4.jsonl `
   --output_dir output\single_idx0 `
-  --only_idx 0 `
-  --item_timeout_seconds 600 `
-  --api_timeout_seconds 600
-```
-
-关闭规划后测试：
-
-```powershell
-$env:DISABLE_PLANNING="1"
-
-python main.py `
-  --input_file data\test\math_kb_8.4.jsonl `
-  --output_dir output\no_planning_idx0 `
   --only_idx 0 `
   --item_timeout_seconds 600 `
   --api_timeout_seconds 600
