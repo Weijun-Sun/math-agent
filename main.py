@@ -20,24 +20,24 @@ from math_agent.agent_algorithms.state import (
 
 # The provider rate-limits shared API keys aggressively. Keep batch solving
 # sequential by default; experiments may opt into concurrency explicitly.
-LOCAL_MAX_CONCURRENCY = int(os.environ.get("LOCAL_MAX_CONCURRENCY", "1"))
-MAX_PROBLEM_SECONDS = 10 * 60
+LOCAL_MAX_CONCURRENCY = int(os.environ.get("LOCAL_MAX_CONCURRENCY", "3"))
+MAX_PROBLEM_SECONDS = 20 * 60
 MAX_API_REQUEST_SECONDS = 10 * 60
 _UNFINISHED_WRITE_LOCK = threading.Lock()
 _RESULT_TRACE_EVENTS = {
     "solve_started",
     "problem_received",
-    "problem_extracted",
-    "context_assembled",
     "reason_round_completed",
+    "reasoning_thought_compressed",
     "lemma_candidates_created",
-    "tools_executed",
+    "lemma_counterexample_check_completed",
+    "lemma_verification_completed",
+    "coverage_sufficient",
+    "coverage_insufficient",
+    "answer_formatted",
     "reasoning_exhausted",
     "reason_failed",
-    "reasoning_verification_passed",
     "reasoning_verification_failed",
-    "lemma_counterexample_attacks_completed",
-    "lemma_verification_completed",
     "answer_finalized",
     "answer_unavailable",
     "request_failed",
@@ -81,7 +81,7 @@ def is_processed(path: Path) -> bool:
         return False
     if not isinstance(record, dict):
         return False
-    answer = str(record.get("final_answer") or "").strip().upper()
+    answer = str(record.get("final_response") or "").strip().upper()
     status = str(record.get("status") or "").strip().lower()
     reason = str(record.get("completion_reason") or "").strip().upper()
     return bool(answer and answer != "UNKNOWN" and status != "deferred" and reason != "ITEM_TIMEOUT")
@@ -174,62 +174,24 @@ def load_progress_trace(output_dir: Path, item: Dict) -> list[Dict[str, Any]]:
     return render_trace(events)
 
 
-##输出顺序固定为答案、题目 idx、实际工具调用和完整事件 Trace。
+##输出顺序固定为答案、题目 idx 和 thinking 求解摘要。
 def build_output_record(item: Dict, agent_result: Dict) -> Dict:
-    # ReasoningAgent exposes a compact Chinese trace. Internal event/state keys
-    # are deliberately not written into the user-facing result file.
-    trace = agent_result.get("trace", [])
-    final_answer = str(agent_result.get("final_response") or "").strip() or "UNKNOWN"
-    events = trace if isinstance(trace, list) else [trace]
-    tools = []
-    seen_tool_ids = set()
-    for event in events:
-        if not isinstance(event, dict) or (
-            event.get("事件类型") != "工具执行完成"
-            and event.get("event_type") != "tools_executed"
-        ):
-            continue
-        content = event.get("详情", event.get("content", {}))
-        if not isinstance(content, dict):
-            continue
-        requests = content.get("工具请求", content.get("requests", []))
-        results = content.get("工具结果", content.get("results", []))
-        result_by_id = {
-            str(result.get("调用编号") or result.get("request_id") or ""): result
-            for result in results
-            if isinstance(result, dict)
-        }
-        for request in requests if isinstance(requests, list) else []:
-            if not isinstance(request, dict):
-                continue
-            tool_id = str(
-                request.get("调用编号")
-                or request.get("request_id")
-                or request.get("id")
-                or ""
-            ).strip()
-            tool_name = str(
-                request.get("工具名称") or request.get("tool_name") or ""
-            ).strip()
-            if not tool_id or tool_id in seen_tool_ids:
-                continue
-            result = result_by_id.get(tool_id, {})
-            tools.append(
-                {
-                    "tool_id": tool_id,
-                    "tool_name": tool_name
-                    or str(
-                        result.get("工具名称") or result.get("tool_name") or ""
-                    ).strip(),
-                }
-            )
-            seen_tool_ids.add(tool_id)
-    return {
-        "final_answer": final_answer,
+    final_response = str(agent_result.get("final_response") or "").strip() or "UNKNOWN"
+    record = {
+        "final_response": final_response,
         "idx": item.get("idx"),
-        "tools": tools,
-        "trace": events,
+        "status": str(agent_result.get("status") or "success"),
     }
+    for key in (
+        "rounds",
+        "coverage_status",
+        "candidate_lemmas",
+        "verified_lemmas",
+        "thought_history",
+    ):
+        if key in agent_result:
+            record[key] = agent_result[key]
+    return record
 
 
 ##让 main.py 可以从命令行接收参数。
@@ -248,7 +210,7 @@ def parse_args() -> argparse.Namespace:
         "--item_timeout_seconds",
         type=float,
         default=MAX_PROBLEM_SECONDS,
-        help="Maximum wall-clock time for one problem; capped at 10 minutes.",
+        help="Maximum wall-clock time for one problem; capped at 20 minutes.",
     )
     parser.add_argument(
         "--api_timeout_seconds",
@@ -275,10 +237,6 @@ def solve_item(
 ) -> Dict:
     def sink(event_type: str, **content: object) -> None:
         write_event(output_dir, item, event_type, **content)
-        if event_type == "reasoning_stream_delta":
-            text = str(content.get("text") or "")
-            if text:
-                print(text, end="", flush=True)
 
     sink_token = set_runtime_event_sink(sink)
     emit_runtime_event("solve_started", {"idx": item.get("idx")})
@@ -296,7 +254,7 @@ def solve_item(
             "solve_finished",
             {
                 "idx": item.get("idx"),
-                "final_answer": result.get("final_response", "UNKNOWN"),
+                "final_response": result.get("final_response", "UNKNOWN"),
             },
         )
         return build_output_record(item, result)
@@ -312,7 +270,7 @@ async def process_item(
     item: Dict,
     output_dir: Path,
     semaphore: asyncio.Semaphore,
-    item_timeout_seconds: float,
+    item_timeout_seconds: float = MAX_PROBLEM_SECONDS,
 ) -> None:
     path = result_path(output_dir, item)
     if is_processed(path):
@@ -391,9 +349,8 @@ async def process_item(
             except asyncio.TimeoutError:
                 progress_trace = load_progress_trace(output_dir, item)
                 record = {
-                    "final_answer": "UNKNOWN",
+                    "final_response": "UNKNOWN",
                     "idx": item.get("idx"),
-                    "tools": [],
                     "trace": progress_trace or render_trace([
                         {
                             "stage": "runner",
@@ -409,9 +366,8 @@ async def process_item(
             except Exception as exc:  # noqa: BLE001 - keep the batch moving.
                 progress_trace = load_progress_trace(output_dir, item)
                 record = {
-                    "final_answer": "UNKNOWN",
+                    "final_response": "UNKNOWN",
                     "idx": item.get("idx"),
-                    "tools": [],
                     "trace": progress_trace or render_trace([
                         {
                             "stage": "runner",
@@ -449,19 +405,18 @@ async def process_item(
                 item,
                 "item_finished",
                 elapsed_seconds=round(time.monotonic() - started, 1),
-                final_answer=record.get("final_answer", "UNKNOWN"),
+                final_response=record.get("final_response", "UNKNOWN"),
             )
             print(
                 f"[runner] finished idx={item['idx']} "
                 f"elapsed_seconds={round(time.monotonic() - started, 1)} "
-                f"final_answer={record.get('final_answer', 'UNKNOWN')}",
+                f"final_response={record.get('final_response', 'UNKNOWN')}",
                 flush=True,
             )
         except Exception as exc:  # noqa: BLE001 - keep one output file per input item.
             record = {
-                "final_answer": "UNKNOWN",
+                "final_response": "UNKNOWN",
                 "idx": item.get("idx"),
-                "tools": [],
                 "trace": render_trace([
                     {
                         "stage": "runner",
