@@ -49,7 +49,6 @@ class ReasoningAgent:
     def solve(self, problem: str, metadata: dict) -> dict:
         """求解一道数学题并返回平台要求的结果字典。"""
 
-        started_at = time.perf_counter()
         idx = metadata.get("idx") if isinstance(metadata, dict) else None
         try:
             if not isinstance(metadata, dict):
@@ -59,19 +58,10 @@ class ReasoningAgent:
                 state,
                 config={"recursion_limit": int(self.config.graph_recursion_limit)},
             )
-            return _success_result(
-                final_state,
-                elapsed_seconds=time.perf_counter() - started_at,
-            )
+            return _success_result(final_state)
         except Exception as exc:  # noqa: BLE001
             summary = _thinking_summary(state) if "state" in locals() else {}
-            return _error_result(
-                idx,
-                type(exc).__name__,
-                str(exc),
-                summary,
-                elapsed_seconds=time.perf_counter() - started_at,
-            )
+            return _error_result(idx, type(exc).__name__, str(exc), summary)
 
 
 def _build_initial_state(
@@ -122,11 +112,7 @@ def _build_initial_state(
     }
 
 
-def _success_result(
-    final_state: dict[str, Any],
-    *,
-    elapsed_seconds: float,
-) -> dict[str, Any]:
+def _success_result(final_state: dict[str, Any]) -> dict[str, Any]:
     """把完成的图状态整理为成功结果。"""
 
     final_response = str(final_state.get("final_response") or "").strip()
@@ -134,14 +120,11 @@ def _success_result(
         raise RuntimeError("Workflow finished without a valid final answer.")
     metadata = final_state.get("metadata", {})
     idx = metadata.get("idx") if isinstance(metadata, dict) else None
-    summary = _thinking_summary(final_state)
     return {
         "idx": idx,
         "status": "success",
         "final_response": final_response,
-        **summary,
-        "elapsed_seconds": round(max(0.0, elapsed_seconds), 3),
-        "trace": _build_trace(summary, status="success"),
+        **_thinking_summary(final_state),
     }
 
 
@@ -200,8 +183,6 @@ def _error_result(
     error_type: str,
     message: str,
     summary: dict[str, Any],
-    *,
-    elapsed_seconds: float,
 ) -> dict[str, Any]:
     """把异常信息整理为可序列化的失败结果。"""
 
@@ -214,55 +195,7 @@ def _error_result(
             "message": str(message or "Workflow failed."),
         },
         **summary,
-        "elapsed_seconds": round(max(0.0, elapsed_seconds), 3),
-        "trace": _build_trace(summary, status="error"),
     }
-
-
-def _build_trace(
-    summary: dict[str, Any],
-    *,
-    status: str,
-) -> list[dict[str, Any]]:
-    """生成不含原题和推理原文的公开求解轨迹。"""
-
-    trace: list[dict[str, Any]] = []
-    for item in summary.get("thought_history", []):
-        if not isinstance(item, dict):
-            continue
-        trace.append(
-            {
-                "step": "thought_history",
-                "content": {
-                    "round": item.get("round"),
-                    "summary": str(item.get("content") or ""),
-                },
-            }
-        )
-
-    trace.extend(
-        [
-            {
-                "step": "candidate_lemmas",
-                "content": list(summary.get("candidate_lemmas", [])),
-            },
-            {
-                "step": "verified_lemmas",
-                "content": list(summary.get("verified_lemmas", [])),
-            },
-            {
-                "step": "finalize",
-                "content": {
-                    "status": status,
-                    "rounds": int(summary.get("rounds", 0) or 0),
-                    "coverage_status": str(
-                        summary.get("coverage_status") or "pending"
-                    ),
-                },
-            },
-        ]
-    )
-    return trace
 
 
 def _sanitize_metadata(metadata: dict[str, Any]) -> dict[str, Any]:

@@ -204,6 +204,24 @@ def build_output_record(item: Dict, agent_result: Dict) -> Dict:
     return record
 
 
+def add_local_run_diagnostics(
+    record: Dict,
+    *,
+    elapsed_seconds: float,
+    trace: list[Dict[str, Any]],
+) -> Dict:
+    """在本地结果末尾追加总耗时和可读事件轨迹。"""
+
+    output = {
+        key: value
+        for key, value in record.items()
+        if key not in {"elapsed_seconds", "trace"}
+    }
+    output["elapsed_seconds"] = round(max(0.0, elapsed_seconds), 3)
+    output["trace"] = trace
+    return output
+
+
 ##让 main.py 可以从命令行接收参数。
 def parse_args() -> argparse.Namespace:
     """解析本地批量运行所需的命令行参数。"""
@@ -400,14 +418,19 @@ async def process_item(
                 }
             record["status"] = "deferred"
             record["completion_reason"] = "ITEM_TIMEOUT"
-            if not record.get("trace"):
-                record["trace"] = load_progress_trace(output_dir, item)
+            elapsed_seconds = time.monotonic() - started
+            progress_trace = load_progress_trace(output_dir, item)
+            record = add_local_run_diagnostics(
+                record,
+                elapsed_seconds=elapsed_seconds,
+                trace=progress_trace or list(record.get("trace") or []),
+            )
             write_unfinished_item(
                 output_dir,
                 {
                     "idx": item.get("idx"),
                     "reason": "ITEM_TIMEOUT",
-                    "elapsed_seconds": round(time.monotonic() - started, 1),
+                    "elapsed_seconds": round(elapsed_seconds, 1),
                     "timeout_seconds": item_timeout_seconds,
                     "output_file": str(path),
                 },
@@ -460,6 +483,13 @@ async def process_item(
                 f"error_type={type(exc).__name__} message={exc}",
                 flush=True,
             )
+        elapsed_seconds = time.monotonic() - started
+        progress_trace = load_progress_trace(output_dir, item)
+        record = add_local_run_diagnostics(
+            record,
+            elapsed_seconds=elapsed_seconds,
+            trace=progress_trace or list(record.get("trace") or []),
+        )
         await asyncio.to_thread(write_json, path, record)
         print(f"[runner] output_written idx={item['idx']} path={path}", flush=True)
 
