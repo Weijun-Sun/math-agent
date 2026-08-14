@@ -11,16 +11,11 @@ from ..state import (
     parsed_problem_from_graph_state,
     refresh_remaining_budget,
     route_from_graph_state,
-    safe_int,
     state_value,
 )
-from .planner_agent import record_failed_strategy
-
-
 def recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     action = str(state_value(state, "policy_action", "") or "").strip().lower()
     round_id = int(state_value(state, "round_id", 0) or 0)
-    active_tools = list(state_value(state, "active_tools", []) or [])
     budgets = dict(state_value(state, "remaining_budget", {}) or {})
     reroute_request = state_value(state, "policy_reroute_request", {}) or {}
     if not isinstance(reroute_request, dict):
@@ -35,14 +30,10 @@ def recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     payload = {
         "action": action or "stop",
         "decision_summary": str(state_value(state, "policy_decision_summary", "") or "").strip(),
-        "plan": list(state_value(state, "policy_plan", []) or []),
-        "current_step": safe_int(state_value(state, "policy_current_step", 0), 0),
         "policy_action": action or "stop",
         "policy_candidate_answer": str(state_value(state, "policy_candidate_answer", "") or "").strip(),
         "policy_reroute_request": reroute_request,
-        "pending_tool_requests": list(state_value(state, "pending_tool_requests", []) or []),
         "repair_hint": repair_hint,
-        "active_tools": active_tools,
         "budgets": budgets,
         "verification_report": state_value(state, "verification_report", {}),
     }
@@ -51,15 +42,10 @@ def recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         state.get("solve_state", {}),
         current_phase="recover",
         policy_action=payload["policy_action"],
-        policy_plan=payload["plan"],
-        policy_current_step=payload["current_step"],
         policy_decision_summary=payload["decision_summary"],
         policy_candidate_answer=payload["policy_candidate_answer"],
         policy_reroute_request=reroute_request,
-        pending_tool_requests=payload["pending_tool_requests"],
         repair_hint=repair_hint,
-        loaded_tools=active_tools,
-        active_tools=active_tools,
         round_id=payload.get("round_id", round_id),
         current_strategy=str(state_value(state, "current_strategy", "") or ""),
         active_hypothesis=str(state_value(state, "active_hypothesis", "") or ""),
@@ -79,13 +65,12 @@ def recover_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "solve_state": solve_state,
         "trace": [
             {
-                "step": "recover",
+                "stage": "recover",
                 "event_type": "recovery_selected",
                 "content": {
                     "action": payload["action"],
                     "round": payload.get("round_id", round_id),
                     "repair_hint": repair_hint,
-                    "pending_tool_count": len(payload["pending_tool_requests"]),
                     "verification_passed": bool(
                         isinstance(payload["verification_report"], dict)
                         and payload["verification_report"].get("passed")
@@ -132,22 +117,15 @@ def _record_failed_strategy(
 ) -> Dict[str, Any]:
     if not strategy and not hypothesis:
         return solve_state
-    failed_strategies = record_failed_strategy(
-        solve_state.get("failed_strategies", []),
-        method=strategy,
-        hypothesis=hypothesis,
-        reason=reason,
-        counterexample="",
-        round_id=round_id,
-    )
-    ledger = record_failed_strategy(
-        solve_state.get("failed_strategy_ledger", []),
-        method=strategy,
-        hypothesis=hypothesis,
-        reason=reason,
-        counterexample="",
-        round_id=round_id,
-    )
+    record = {
+        "strategy": strategy,
+        "hypothesis": hypothesis,
+        "reason": reason,
+        "status": "failed",
+        "round": round_id,
+    }
+    failed_strategies = [*list(solve_state.get("failed_strategies", []) or []), record]
+    ledger = [*list(solve_state.get("failed_strategy_ledger", []) or []), record]
     return merge_solve_state(
         solve_state,
         failed_strategies=failed_strategies,
@@ -168,24 +146,17 @@ def reroute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         or ""
     )
     adjusted_route = adjust_route(route, repair_hint)
-    active_tools = _select_active_tools(agent)
-    adjusted_route.tools = active_tools
     payload = route_to_dict(adjusted_route)
     solve_state = merge_solve_state(
         state.get("solve_state", {}),
         current_phase="route",
         route=payload,
-        loaded_tools=active_tools,
-        active_tools=active_tools,
     )
     solve_state["used_reroutes"] = int(solve_state.get("used_reroutes", 0)) + 1
     solve_state = refresh_remaining_budget(solve_state)
     solve_state = merge_solve_state(
         solve_state,
         round_id=int(state_value(state, "round_id", 0) or 0) + 1,
-        plan_status="pending",
-        current_plan_step={},
-        current_plan_step_index=0,
     )
     solve_state = append_route_history(
         solve_state,
@@ -197,12 +168,11 @@ def reroute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "solve_state": solve_state,
         "trace": [
             {
-                "step": "reroute",
+                "stage": "reroute",
                 "event_type": "route_adjusted",
                 "content": {
                     "round": int(state_value(state, "round_id", 0) or 0) + 1,
                     "repair_hint": repair_hint,
-                    "active_tools": active_tools,
                     "route": payload,
                 },
             }
@@ -227,12 +197,4 @@ def route_to_dict(route: Any) -> dict[str, Any]:
         "skill_topic": route.skill_topic,
         "derived_skill": route.derived_skill,
     }
-
-
-def _select_active_tools(agent: Any) -> list[str]:
-    return [
-        name
-        for name in ("solve_code_agent",)
-        if agent.tool_dispatcher.has_available_tool(name)
-    ]
 

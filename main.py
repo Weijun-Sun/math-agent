@@ -29,14 +29,15 @@ _RESULT_TRACE_EVENTS = {
     "problem_received",
     "problem_extracted",
     "context_assembled",
-    "plan_created",
-    "plan_failed",
     "reason_round_completed",
+    "lemma_candidates_created",
     "tools_executed",
     "reasoning_exhausted",
     "reason_failed",
-    "step_verification_passed",
-    "step_verification_failed",
+    "reasoning_verification_passed",
+    "reasoning_verification_failed",
+    "lemma_counterexample_attacks_completed",
+    "lemma_verification_completed",
     "answer_finalized",
     "answer_unavailable",
     "request_failed",
@@ -154,19 +155,19 @@ def load_progress_trace(output_dir: Path, item: Dict) -> list[Dict[str, Any]]:
         wrapped = raw.get("content", {})
         if not isinstance(wrapped, dict):
             wrapped = {"value": wrapped}
-        if "content" in wrapped and ("node" in wrapped or "step" in wrapped):
+        if "content" in wrapped and ("node" in wrapped or "stage" in wrapped):
             content = wrapped.get("content", {})
             node = str(wrapped.get("node") or "")
-            step = str(wrapped.get("step") or "")
+            stage = str(wrapped.get("stage") or "")
         else:
             content = wrapped
             node = "runner"
-            step = "runner"
+            stage = "runner"
         events.append(
             {
                 "event_type": event_type,
                 "node": node,
-                "step": step,
+                "stage": stage,
                 "content": content if isinstance(content, dict) else {"value": content},
             }
         )
@@ -274,6 +275,10 @@ def solve_item(
 ) -> Dict:
     def sink(event_type: str, **content: object) -> None:
         write_event(output_dir, item, event_type, **content)
+        if event_type == "reasoning_stream_delta":
+            text = str(content.get("text") or "")
+            if text:
+                print(text, end="", flush=True)
 
     sink_token = set_runtime_event_sink(sink)
     emit_runtime_event("solve_started", {"idx": item.get("idx")})
@@ -391,7 +396,7 @@ async def process_item(
                     "tools": [],
                     "trace": progress_trace or render_trace([
                         {
-                            "step": "runner",
+                            "stage": "runner",
                             "event_type": "item_timeout",
                             "content": {
                                 "idx": item.get("idx"),
@@ -409,7 +414,7 @@ async def process_item(
                     "tools": [],
                     "trace": progress_trace or render_trace([
                         {
-                            "step": "runner",
+                            "stage": "runner",
                             "event_type": "item_timeout_failed",
                             "content": {
                                 "idx": item.get("idx"),
@@ -459,7 +464,7 @@ async def process_item(
                 "tools": [],
                 "trace": render_trace([
                     {
-                        "step": "runner",
+                        "stage": "runner",
                         "event_type": "runner_failed",
                         "content": {
                             "idx": item.get("idx"),

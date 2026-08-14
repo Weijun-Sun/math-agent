@@ -12,7 +12,7 @@ import random
 import threading
 import time
 from contextlib import contextmanager
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 try:
     from openai import OpenAI as InternSDKClient
@@ -252,18 +252,13 @@ class InternChatClient:
         stream: bool = False,
         thinking_mode: bool | None = None,
         request_label: str = "",
-    ) -> ChatCompletion:
+    ) -> ChatCompletion | Iterator[Any]:
         """Send one Intern-compatible request with documented top-level fields.
 
         Native tools and the optional ``thinking_mode`` switch are sent as
         top-level fields. They are never embedded in messages or tool calls.
         """
 
-        if stream:
-            raise ValueError(
-                "InternChatClient uses non-streaming ChatCompletion responses; "
-                "stream=True is not supported by this solver path."
-            )
         request = _build_chat_request(
             messages,
             model=model or self.model,
@@ -272,7 +267,7 @@ class InternChatClient:
             temperature=temperature,
             top_p=top_p,
             max_tokens=max_tokens,
-            stream=False,
+            stream=stream,
             thinking_mode=thinking_mode,
         )
         self._remaining_runtime()
@@ -312,15 +307,21 @@ class InternChatClient:
                             timeout=(
                                 min(self.timeout, remaining)
                                 if remaining is not None
-                                else self.timeout
+                            else self.timeout
                             ),
                             max_retries=0,
                         )
-                    response = request_client.post(
-                        "/chat/completions",
-                        cast_to=ChatCompletion,
-                        body=request,
+                    response = request_client.chat.completions.create(
+                        **_sdk_chat_request(request)
                     )
+                    if stream:
+                        return self._wrap_stream_response(
+                            response,
+                            request_number=request_number,
+                            request_label=str(request_label or ""),
+                            started=started,
+                            attempt=attempt + 1,
+                        )
                     self.request_controller.record_success()
                     self._emit_event(
                         "request_finished",
@@ -379,6 +380,64 @@ class InternChatClient:
         except Exception:
             return
 
+    def _wrap_stream_response(
+        self,
+        stream_response: Any,
+        *,
+        request_number: int,
+        request_label: str,
+        started: float,
+        attempt: int,
+    ):
+        def iterator():
+            collected: list[str] = []
+            finish_reason = ""
+            try:
+                for chunk in stream_response:
+                    choices = getattr(chunk, "choices", None) or []
+                    choice = choices[0] if choices else None
+                    if choice is not None:
+                        delta = getattr(choice, "delta", None)
+                        if delta is not None:
+                            piece = _value_from_obj(delta, "content")
+                            if piece:
+                                collected.append(str(piece))
+                            reasoning_piece = _value_from_obj(delta, "reasoning_content")
+                            if reasoning_piece:
+                                collected.append(str(reasoning_piece))
+                        chunk_reason = getattr(choice, "finish_reason", None)
+                        if chunk_reason:
+                            finish_reason = str(chunk_reason)
+                    yield chunk
+            finally:
+                close = getattr(stream_response, "close", None)
+                if callable(close):
+                    close()
+                self.request_controller.record_success()
+                self._emit_event(
+                    "request_finished",
+                    {
+                        "request_number": request_number,
+                        "request_label": request_label,
+                        "attempt": attempt,
+                        "elapsed_seconds": round(time.monotonic() - started, 3),
+                        "error_category": "",
+                        **self.request_controller.snapshot(),
+                        "response": {
+                            "finish_reason": finish_reason or "stop",
+                            "content": "".join(collected)[:4000],
+                            "tool_calls": [],
+                            "usage": {
+                                "prompt_tokens": 0,
+                                "completion_tokens": 0,
+                                "total_tokens": 0,
+                            },
+                        },
+                    },
+                )
+
+        return iterator()
+
 
 def _response_summary(response: Any) -> dict[str, Any]:
     """Return useful local diagnostics without serializing the SDK object."""
@@ -402,6 +461,23 @@ def _response_summary(response: Any) -> dict[str, Any]:
             "total_tokens": int(getattr(usage, "total_tokens", 0) or 0),
         },
     }
+
+
+def _value_from_obj(value: Any, key: str) -> Any:
+    if isinstance(value, dict):
+        return value.get(key)
+    return getattr(value, key, None)
+
+
+def _sdk_chat_request(request: dict[str, Any]) -> dict[str, Any]:
+    payload = dict(request)
+    extra_body: dict[str, Any] = {}
+    thinking_mode = payload.pop("thinking_mode", None)
+    if thinking_mode is not None:
+        extra_body["thinking_mode"] = bool(thinking_mode)
+    if extra_body:
+        payload["extra_body"] = extra_body
+    return payload
 
 
 def _build_chat_request(
@@ -452,8 +528,8 @@ def _validate_chat_request(request: dict[str, Any]) -> dict[str, Any]:
         raise ValueError(f"unsupported chat request fields: {unknown}")
     if not isinstance(request.get("messages"), list) or not request["messages"]:
         raise ValueError("chat request requires a non-empty messages list")
-    if request.get("stream") is not False:
-        raise ValueError("the local client requires stream=false")
+    if not isinstance(request.get("stream"), bool):
+        raise ValueError("chat request stream must be a boolean when provided")
     return request
 
 

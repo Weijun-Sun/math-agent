@@ -8,7 +8,6 @@ import operator
 from contextvars import ContextVar, Token
 from typing import Annotated, Any, Dict, Mapping, TypedDict
 
-from math_agent.agent_algorithms.agents.planner_agent import empty_plan_state
 from math_agent.agent_algorithms.presentation import (
     localize_trace_event,
     restore_protocol_field_names,
@@ -85,15 +84,10 @@ APPEND_ONLY_CHANNELS = frozenset(
 
 MERGE_CHANNELS = frozenset(
     {
-        "verified",
-        "artifacts",
-        "tool_transactions",
-        "tool_transaction_index",
-        "step_reasoning_rounds",
-        "step_tool_call_counts",
-        "step_timings",
-        "step_verification_failures",
-        "step_failure_reason_types",
+        "verified_reasoning_artifacts",
+        "reasoning_artifacts",
+        "reasoning_verification_failures",
+        "reasoning_failure_reason_types",
     }
 )
 
@@ -133,12 +127,10 @@ RUNTIME_ERROR_CODES = frozenset(
 
 MATH_MUTATION_CHANNELS = frozenset(
     {
-        "verified",
-        "artifacts",
+        "verified_reasoning_artifacts",
+        "reasoning_artifacts",
         "failed_strategies",
         "failed_strategy_ledger",
-        "plan_state",
-        "active_plan",
     }
 )
 
@@ -214,12 +206,14 @@ def module_enabled(
 
 def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[str, Any]:
     max_reroutes = safe_int(metadata.get("max_reroutes"), 0)
-    max_reasoning_rounds = max(1, min(2, safe_int(metadata.get("max_reasoning_rounds"), 2)))
+    max_reasoning_rounds = max(
+        1,
+        min(10, safe_int(metadata.get("max_reasoning_rounds"), 10)),
+    )
     max_total_reasoning_rounds = safe_int(
         metadata.get("max_total_reasoning_rounds"),
         200,
     )
-    max_replans = max(0, min(8, safe_int(metadata.get("max_replans"), 8)))
     return {
         "session_id": session_id or str(metadata.get("session_id") or ""),
         "problem": "",
@@ -228,77 +222,53 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "active_capabilities": [],
         "loaded_skills": [],
         "module_switches": dict(metadata.get("module_switches", {}) or {}),
-        "planning_requested": bool(metadata.get("planning_requested", False)),
-        "planning_enabled": False,
-        "plan_state": empty_plan_state(),
-    # 小型计划库：规划失败可以更新 latest_plan，但只有获准候选项可以替换
-    # accepted_plan 和 active_plan。
-        "latest_plan": empty_plan_state(),
-        "accepted_plan": empty_plan_state(),
-        "active_plan": empty_plan_state(),
-        "latest_plan_id": "",
-        "accepted_plan_id": "",
-        "active_plan_id": "",
-        "plan_version": 0,
-        "plan_status": "pending",
-        "P_solving_steps": [],
-        "current_step_id": "",
-        "verification_pending_step_id": "",
-        "verification_pending_artifact_ids": [],
-        "step_verification_status": "pending",
+        "pending_reasoning_artifact_ids": [],
+        "reasoning_verification_status": "pending",
         "verification_transport_status": "none",
         "verification_failure_category": "",
         "verification_panel_state": {},
-        "final_verification_status": "pending",
-        "final_verifier_transport_status": "none",
         "final_submission_ready": False,
-        "final_verification_failures": 0,
-        "final_verification_signature": "",
-        "final_verification_stall_count": 0,
+        "coverage_status": "pending",
+        "coverage_source": "",
+        "coverage_error": "",
         "working_memory": {},
         "failure_ledger": [],
-        "step_verification_failures": {},
-        "step_failure_reason_types": {},
-        "step_failure_counters": {},
+        "reasoning_verification_failures": {},
+        "reasoning_failure_reason_types": {},
+        "reasoning_failure_counters": {},
         "unknown_cause": "",
         "unknown_causes": [],
         "context_version": 0,
-        "tool_transactions": {},
-        "tool_transaction_index": {},
-        "tool_transaction_errors": [],
-        "verified": {},
-        "artifacts": {},
+        "verified_reasoning_artifacts": {},
+        "reasoning_artifacts": {},
         "best_available_candidates": [],
         "current_strategy": "",
         "active_hypothesis": "",
         "failed_strategies": [],
         "failed_strategy_ledger": [],
         "counterexamples": [],
-        "step_tool_call_counts": {},
-        "step_timings": {},
+        "lemma_verification_records": {},
         "used_reasoning_rounds": 0,
         "model_request_failures": 0,
         "max_reasoning_rounds": max_reasoning_rounds,
         "max_model_request_failures": safe_int(
             metadata.get("max_model_request_failures"), 2
         ),
-        "step_reasoning_rounds": {},
-        "step_verifier_protocol_failures": {},
         "max_total_reasoning_rounds": max_total_reasoning_rounds,
-        "max_replans": max_replans,
         "max_reroutes": max_reroutes,
         "used_reroutes": 0,
-        "used_replans": 0,
         "verification_status": "pending",
         "solve_progress": [],
-        "_tool_seq": 0,
         "remaining_budget": {
             "reroutes": max_reroutes,
             "reasoning_rounds": max_reasoning_rounds,
             "total_reasoning_rounds": max_total_reasoning_rounds,
-            "replans": max_replans,
         },
         "conversation_messages": [],
+        "verified_lemmas": [],
+        "pending_lemma_candidates": {},
+        "lemma_next_decision": "",
+        "lemma_summary_requested": False,
     }
 
 
@@ -333,7 +303,7 @@ def normalize_node_result(
             str(event.get("event_type") or "node_event"),
             {
                 "node": event.get("node", node),
-                "step": event.get("step", ""),
+                "stage": event.get("stage", event.get("node", "")),
                 "content": event.get("content", {}),
             },
         )
@@ -397,45 +367,64 @@ def _compact_trace_content(event_type: str, content: Dict[str, Any]) -> Dict[str
             "selected_skills",
             "confidence",
         ),
-        "plan_created": (
-            "critic_llm_enabled",
-            "parse_error",
-            "plan_version",
-            "planner_attempt_count",
-            "step_count",
-            "strategy",
-            "review_mode",
-        ),
-        "plan_step_committed": (
-            "step_id",
-            "status",
-            "artifact_id",
-            "result",
-        ),
-        "step_verification_passed": (
-            "step_id",
+        "reasoning_verification_passed": (
             "status",
             "verification_type",
             "committed_fact_ids",
+            "new_verified_lemma_count",
+            "verified_lemma_count",
+            "verified_lemmas",
         ),
-        "step_verification_failed": (
-            "step_id",
+        "reasoning_verification_failed": (
             "status",
+            "verification_status",
             "reason_type",
             "issues",
             "repair_hint",
+            "artifact_id",
+            "accepted",
+            "reasoner_status",
+            "next",
+            "candidate_lemma_count",
+            "new_verified_lemma_count",
+            "rejected_lemma_count",
+            "rejected_lemmas",
+            "verified_lemma_count",
+            "verified_lemmas",
+            "elapsed_seconds",
         ),
-        "final_verification_passed": (
-            "passed",
-            "failure_count",
-            "verification_type",
-            "issues",
+        "lemma_verification_completed": (
+            "artifact_id",
+            "accepted",
+            "verification_status",
+            "reasoner_status",
+            "next",
+            "candidate_lemma_count",
+            "new_verified_lemma_count",
+            "rejected_lemma_count",
+            "rejected_lemmas",
+            "verified_lemma_count",
+            "verified_lemmas",
+            "elapsed_seconds",
         ),
-        "final_verification_failed": (
-            "passed",
-            "failure_count",
-            "verification_type",
-            "issues",
+        "coverage_sufficient": ("status", "verified_lemma_count", "next"),
+        "coverage_insufficient": ("status", "verified_lemma_count", "next"),
+        "reason_round_completed": (
+            "round",
+            "streamed",
+            "truncated",
+            "elapsed_seconds",
+            "output_tokens",
+            "summary_trigger",
+            "llm_response",
+        ),
+        "lemma_candidates_created": (
+            "artifact_id",
+            "status",
+            "lemma_candidate_count",
+            "lemma_candidates",
+            "llm_response",
+            "source",
         ),
         "integration_completed": (
             "candidate_count",
@@ -454,31 +443,6 @@ def _compact_trace_content(event_type: str, content: Dict[str, Any]) -> Dict[str
         ),
         "answer_unavailable": ("source", "verification_status", "final_answer"),
     }
-    if event_type == "tools_executed":
-        requests = [
-            {
-                "request_id": request.get("id") or request.get("request_id", ""),
-                "tool_name": request.get("tool_name", ""),
-                "arguments": request.get("arguments", {}),
-            }
-            for request in content.get("requests", [])
-            if isinstance(request, dict)
-        ]
-        results = [
-            {
-                "request_id": result.get("request_id", ""),
-                "tool_name": result.get("tool_name", ""),
-                "status": result.get("status", ""),
-                "result": _compact_tool_result(result.get("result", "")),
-                "error": result.get("error", ""),
-                "error_type": result.get("error_type", ""),
-                "retryable": bool(result.get("retryable", False)),
-            }
-            for result in content.get("results", [])
-            if isinstance(result, dict)
-        ]
-        return {"round": content.get("round", 0), "requests": requests, "results": results}
-
     keys = keys_by_event.get(event_type)
     if keys is None:
         return {
@@ -520,7 +484,7 @@ def append_route_history(
     updated = merge_solve_state(solve_state)
     history = list(updated.get("route_history", []) or [])
     record: Dict[str, Any] = {
-        "step": len(history) + 1,
+        "sequence": len(history) + 1,
         "event": str(event or "route_selected"),
         "route": dict(route or {}),
     }
@@ -545,18 +509,14 @@ def state_value(state: InternGraphState, key: str, default: Any = None) -> Any:
 def merge_solve_state(solve_state: Dict[str, Any] | None, **updates: Any) -> Dict[str, Any]:
     merged = reduce_solve_state(solve_state, updates)
     mapping_fields = {
-        "verified",
-        "artifacts",
-        "tool_transactions",
-        "tool_transaction_index",
-        "step_timings",
+        "verified_reasoning_artifacts",
+        "reasoning_artifacts",
     }
     for key in mapping_fields:
         merged.setdefault(key, {})
     merged.setdefault("route_history", [])
     merged.setdefault("problem", "")
     merged.setdefault("remaining_budget", {})
-    merged.setdefault("_tool_seq", 0)
     return merged
 
 
@@ -659,40 +619,18 @@ def _marker(value: Any) -> str:
         return repr(value)
 
 
-def plan_bank_updates(
-    solve_state: Dict[str, Any] | None,
-    plan_state: Dict[str, Any],
-) -> Dict[str, Any]:
-    """使执行进度与冻结计划契约保持同步。"""
-
-    current = dict(solve_state or {})
-    plan = dict(plan_state or {})
-    plan_id = str(plan.get("plan_id") or "").strip()
-    if not plan_id:
-        return {}
-    updates: Dict[str, Any] = {}
-    if str(current.get("active_plan_id") or "") == plan_id:
-        updates["active_plan"] = plan
-    if str(current.get("accepted_plan_id") or "") == plan_id:
-        updates["accepted_plan"] = plan
-    return updates
-
-
 def refresh_remaining_budget(solve_state: Dict[str, Any]) -> Dict[str, Any]:
     refreshed = dict(solve_state or {})
     remaining = dict(refreshed.get("remaining_budget", {}) or {})
     for key, max_key, used_key in (
         ("reroutes", "max_reroutes", "used_reroutes"),
-        ("replans", "max_replans", "used_replans"),
     ):
         if max_key in refreshed:
             remaining[key] = max(0, safe_int(refreshed.get(max_key), 0) - safe_int(refreshed.get(used_key), 0))
-    current_step_id = str(refreshed.get("current_step_id") or "").strip()
-    step_rounds = refreshed.get("step_reasoning_rounds", {}) or {}
-    step_used = safe_int(step_rounds.get(current_step_id), 0) if isinstance(step_rounds, dict) and current_step_id else 0
     remaining["reasoning_rounds"] = max(
         0,
-        safe_int(refreshed.get("max_reasoning_rounds"), 0) - step_used,
+        safe_int(refreshed.get("max_reasoning_rounds"), 0)
+        - safe_int(refreshed.get("used_reasoning_rounds"), 0),
     )
     remaining["total_reasoning_rounds"] = max(
         0,
@@ -804,7 +742,6 @@ __all__ = [
     "initial_solve_state",
     "merge_solve_state",
     "module_enabled",
-    "plan_bank_updates",
     "emit_runtime_event",
     "set_runtime_event_sink",
     "reset_runtime_event_sink",
