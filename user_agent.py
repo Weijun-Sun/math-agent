@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 from uuid import uuid4
 
@@ -29,6 +30,8 @@ class ReasoningAgent:
     """平台通过 ``ReasoningAgent(client=official_client)`` 创建的入口类。"""
 
     def __init__(self, client, *args, **kwargs):
+        """使用平台注入的 Client 初始化推理工作流。"""
+
         del args
         if not callable(getattr(client, "chat", None)):
             raise TypeError("ReasoningAgent requires a callable client.chat() method.")
@@ -44,6 +47,8 @@ class ReasoningAgent:
         self.workflow = build_workflow(self)
 
     def solve(self, problem: str, metadata: dict) -> dict:
+        """求解一道数学题并返回平台要求的结果字典。"""
+
         idx = metadata.get("idx") if isinstance(metadata, dict) else None
         try:
             if not isinstance(metadata, dict):
@@ -64,6 +69,8 @@ def _build_initial_state(
     metadata: dict[str, Any],
     config: AgentConfig,
 ) -> InternGraphState:
+    """根据题目和元数据创建独立的初始图状态。"""
+
     public_metadata = _sanitize_metadata(metadata)
     session_id = str(public_metadata.get("session_id") or _new_id("session"))
     max_rounds = max(
@@ -79,6 +86,11 @@ def _build_initial_state(
     }
     solve_state = initial_solve_state(runtime, session_id=session_id)
     solve_state["problem"] = str(problem or "")
+    solve_state["problem_timeout_seconds"] = float(config.problem_timeout_seconds)
+    solve_state["soft_deadline_seconds"] = float(config.soft_deadline_seconds)
+    solve_state["soft_deadline_at"] = time.monotonic() + float(
+        config.soft_deadline_seconds
+    )
 
     return {
         "problem": str(problem or ""),
@@ -101,6 +113,8 @@ def _build_initial_state(
 
 
 def _success_result(final_state: dict[str, Any]) -> dict[str, Any]:
+    """把完成的图状态整理为成功结果。"""
+
     final_response = str(final_state.get("final_response") or "").strip()
     if not final_response or final_response.upper() == "UNKNOWN":
         raise RuntimeError("Workflow finished without a valid final answer.")
@@ -170,6 +184,8 @@ def _error_result(
     message: str,
     summary: dict[str, Any],
 ) -> dict[str, Any]:
+    """把异常信息整理为可序列化的失败结果。"""
+
     return {
         "idx": idx,
         "status": "error",
@@ -183,6 +199,8 @@ def _error_result(
 
 
 def _sanitize_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
+    """移除元数据中可能包含标准答案的字段。"""
+
     forbidden = {
         "answer",
         "answers",
@@ -203,12 +221,16 @@ def _sanitize_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
 
 
 def _string_list(value: Any) -> list[str]:
+    """将列表内容规范化为非空字符串。"""
+
     if not isinstance(value, list):
         return []
     return [str(item).strip() for item in value if str(item).strip()]
 
 
 def _new_id(prefix: str) -> str:
+    """生成带指定前缀的短随机标识。"""
+
     return f"{prefix}_{uuid4().hex[:12]}"
 
 

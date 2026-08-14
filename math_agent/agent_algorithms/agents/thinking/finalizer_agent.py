@@ -10,6 +10,7 @@ from math_agent.agent_algorithms.state import (
     merge_solve_state,
     module_enabled,
     safe_int,
+    soft_deadline_reached,
     state_value,
 )
 
@@ -63,12 +64,16 @@ class CoverageCheckerAgent:
         temperature: float = 0.0,
         thinking_mode: bool = False,
     ) -> None:
+        """初始化覆盖检查所需的 Client 和请求参数。"""
+
         self.client = client
         self.max_tokens = max(16, int(max_tokens))
         self.temperature = float(temperature)
         self.thinking_mode = bool(thinking_mode)
 
     def check(self, problem: str, verified_lemmas: list[str]) -> Dict[str, Any]:
+        """判断已验证引理是否足以完整回答原题。"""
+
         if not verified_lemmas:
             return {"status": "insufficient", "source": "empty_lemma_library"}
 
@@ -107,6 +112,8 @@ class CoverageCheckerAgent:
 
 
 def check_coverage_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
+    """执行覆盖检查并决定继续推理或整理答案。"""
+
     solve_state = _solve_state(state)
     verified_lemmas = _string_list(solve_state.get("verified_lemmas"))
     config = getattr(agent, "config", None)
@@ -130,7 +137,7 @@ def check_coverage_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     max_rounds = max(1, safe_int(solve_state.get("max_reasoning_rounds"), 10))
     next_decision = (
         "format_answer"
-        if sufficient or used_rounds >= max_rounds
+        if sufficient or used_rounds >= max_rounds or soft_deadline_reached(solve_state)
         else "reason"
     )
     updated = merge_solve_state(
@@ -161,12 +168,16 @@ def check_coverage_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
 
 def after_coverage_check(agent: Any, state: Dict[str, Any]) -> str:
+    """根据覆盖检查结果返回下一个图节点。"""
+
     del agent
     decision = str(_solve_state(state).get("next_decision") or "").lower()
     return "reason" if decision == "reason" else "format_answer"
 
 
 def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
+    """使用已验证引理整理最终自然语言答案。"""
+
     solve_state = _solve_state(state)
     verified_lemmas = _string_list(solve_state.get("verified_lemmas"))
     last_reasoning = _latest_reasoning_output(solve_state)
@@ -235,6 +246,8 @@ def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
 
 def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
+    """确认最终答案并写入图状态。"""
+
     del agent
     solve_state = _solve_state(state)
     answer = _usable_answer(solve_state.get("formatted_answer"))
@@ -267,6 +280,8 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
 
 def _parse_coverage_response(raw: str) -> str:
+    """解析覆盖检查器返回的充分性标记。"""
+
     match = re.search(
         r"\[COVERAGE\]\s*(SUFFICIENT|INSUFFICIENT)\s*\[/COVERAGE\]",
         str(raw or ""),
@@ -276,6 +291,8 @@ def _parse_coverage_response(raw: str) -> str:
 
 
 def _extract_tagged_answer(raw: str) -> str:
+    """提取 answer 标记包裹的最终答案。"""
+
     text = str(raw or "").strip()
     match = re.search(r"\[answer\](.*?)\[answer\]", text, re.IGNORECASE | re.DOTALL)
     if not match:
@@ -288,6 +305,8 @@ def _extract_tagged_answer(raw: str) -> str:
 
 
 def _latest_reasoning_output(solve_state: Dict[str, Any]) -> str:
+    """读取最近一轮推理产物正文。"""
+
     artifacts = solve_state.get("reasoning_artifacts", {})
     if not isinstance(artifacts, dict) or not artifacts:
         return ""
@@ -296,17 +315,23 @@ def _latest_reasoning_output(solve_state: Dict[str, Any]) -> str:
 
 
 def _usable_answer(value: Any) -> str:
+    """返回非空且不是 UNKNOWN 的答案。"""
+
     answer = str(value or "").strip()
     return answer if answer and answer.upper() != "UNKNOWN" else ""
 
 
 def _string_list(value: Any) -> list[str]:
+    """将列表内容规范化为非空字符串。"""
+
     if not isinstance(value, list):
         return []
     return [str(item).strip() for item in value if str(item).strip()]
 
 
 def _solve_state(state: Dict[str, Any]) -> Dict[str, Any]:
+    """从图状态中安全读取内部求解状态。"""
+
     value = state_value(state, "solve_state", {}) or {}
     return value if isinstance(value, dict) else {}
 

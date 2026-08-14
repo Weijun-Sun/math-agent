@@ -8,6 +8,7 @@ from math_agent.agent_algorithms.state import (
     merge_solve_state,
     module_enabled,
     refresh_remaining_budget,
+    soft_deadline_reached,
 )
 
 from .reason_agent import (
@@ -18,9 +19,36 @@ from .summarizer_agent import summarize_reasoning
 
 
 def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
+    """执行一轮推理并提交压缩历史和候选引理。"""
+
     node_started_at = time.time()
     node_timer = time.perf_counter()
     solve_state = _solve_state(state)
+
+    if soft_deadline_reached(solve_state):
+        updated = merge_solve_state(
+            solve_state,
+            current_phase="soft_deadline_reached",
+            next_decision="format_answer",
+        )
+        return {
+            "solve_state": refresh_remaining_budget(updated),
+            "trace": [
+                {
+                    "stage": "reason",
+                    "event_type": "soft_deadline_reached",
+                    "content": {
+                        "used_reasoning_rounds": int(
+                            solve_state.get("used_reasoning_rounds", 0) or 0
+                        ),
+                        "verified_lemma_count": len(
+                            solve_state.get("verified_lemmas", []) or []
+                        ),
+                        "next": "答案整理",
+                    },
+                }
+            ],
+        }
 
     if not module_enabled(solve_state, "reasoning"):
         output = "推理模块已关闭，本轮没有生成新的数学结论。"
@@ -60,12 +88,36 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             },
         )
 
-    response, raw_output, round_meta = _call_reasoner(
-        agent,
-        problem=problem,
-        solve_state=solve_state,
-        summary_task=summary_task,
-    )
+    try:
+        response, raw_output, round_meta = _call_reasoner(
+            agent,
+            problem=problem,
+            solve_state=solve_state,
+            summary_task=summary_task,
+        )
+    except Exception as exc:  # noqa: BLE001
+        updated = merge_solve_state(
+            solve_state,
+            current_phase="reasoning_request_failed",
+            next_decision="format_answer",
+            reasoning_request_error=f"{type(exc).__name__}: {exc}",
+        )
+        return {
+            "solve_state": refresh_remaining_budget(updated),
+            "trace": [
+                {
+                    "stage": "reason",
+                    "event_type": "reasoning_request_failed",
+                    "content": {
+                        "error_type": type(exc).__name__,
+                        "verified_lemma_count": len(
+                            solve_state.get("verified_lemmas", []) or []
+                        ),
+                        "next": "答案整理",
+                    },
+                }
+            ],
+        }
     raw_output = str(raw_output or response.content or "").strip()
     if not raw_output:
         raise RuntimeError("Reasoner returned an empty response.")
@@ -147,8 +199,12 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
 
 def after_reason(agent: Any, state: Dict[str, Any]) -> str:
+    """根据总结状态选择引理总结或验证节点。"""
+
     del agent
     solve_state = _solve_state(state)
+    if str(solve_state.get("next_decision") or "").lower() == "format_answer":
+        return "format_answer"
     if bool(solve_state.get("lemma_summary_requested")) and module_enabled(
         solve_state,
         "summarizer",
@@ -158,6 +214,8 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
 
 
 def _solve_state(state: Dict[str, Any]) -> Dict[str, Any]:
+    """从图状态中安全读取内部求解状态。"""
+
     value = state.get("solve_state", {}) if isinstance(state, dict) else {}
     return value if isinstance(value, dict) else {}
 

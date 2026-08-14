@@ -188,6 +188,8 @@ def _call_reasoner(
     solve_state: Dict[str, Any],
     summary_task: Callable[[str], Dict[str, Any]] | None = None,
 ) -> tuple[ModelResponse, str, Dict[str, Any]]:
+    """请求推理模型并同步触发压缩与引理总结。"""
+
     start = time.perf_counter()
 
     response = normalize_model_response(
@@ -221,6 +223,8 @@ def _call_reasoner(
 
 
 def _build_reasoner_context(problem: str, solve_state: Dict[str, Any]) -> str:
+    """装配原题、引理库和历史思考上下文。"""
+
     return json.dumps(
         {
             "原题": str(problem or "").strip(),
@@ -239,6 +243,8 @@ def _build_reasoner_context(problem: str, solve_state: Dict[str, Any]) -> str:
 
 
 def _lemma_library(solve_state: Dict[str, Any]) -> list[str]:
+    """读取去重后的已验证引理库。"""
+
     return list(dict.fromkeys(_string_list(solve_state.get("verified_lemmas"))))[:24]
 
 
@@ -246,6 +252,8 @@ def _lemma_library(solve_state: Dict[str, Any]) -> list[str]:
 
 ###存放思考历史的
 def _thought_history(solve_state: Dict[str, Any]) -> list[Dict[str, Any]]:
+    """读取并按轮次整理压缩思考历史。"""
+
     value = solve_state.get("thought_history", [])
     if not isinstance(value, list):
         return []
@@ -279,6 +287,8 @@ def _commit_reasoning_artifact(
     reason_elapsed_seconds: float,
     summary_requested: bool,
 ) -> Dict[str, Any]:
+    """保存本轮推理产物并更新推理预算。"""
+
     reasoning = str(reasoner_output or "").strip()
     artifacts = dict(solve_state.get("reasoning_artifacts", {}) or {})
     artifact_id = _new_artifact_id(artifacts)
@@ -309,6 +319,8 @@ def _commit_reasoning_artifact(
 
 
 def _new_artifact_id(artifacts: Dict[str, Any]) -> str:
+    """生成未被使用的推理产物编号。"""
+
     index = 1
     while f"reasoning_artifact_{index}" in artifacts:
         index += 1
@@ -316,6 +328,8 @@ def _new_artifact_id(artifacts: Dict[str, Any]) -> str:
 
 
 def _string_list(value: Any) -> list[str]:
+    """将输入规范化为非空字符串列表。"""
+
     if not isinstance(value, list):
         value = [value] if value else []
     return [str(item).strip() for item in value if str(item).strip()]

@@ -16,6 +16,8 @@ class ModelResponse:
 
     @property
     def was_truncated(self) -> bool:
+        """判断模型回复是否因 Token 上限被截断。"""
+
         return self.finish_reason in {"length", "token_limit"}
 
 
@@ -50,12 +52,16 @@ def normalize_model_response(response: Any) -> ModelResponse:
 
 
 def _value(value: Any, key: str) -> Any:
+    """从字典或对象中读取指定字段。"""
+
     if isinstance(value, dict):
         return value.get(key)
     return getattr(value, key, None)
 
 
 def _int_value(value: Any, key: str) -> int:
+    """读取指定字段并安全转换为整数。"""
+
     try:
         return int(_value(value, key) or 0)
     except (TypeError, ValueError):

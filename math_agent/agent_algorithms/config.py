@@ -10,6 +10,7 @@ class AgentConfig:
     max_reasoning_rounds: int = 10
     graph_recursion_limit: int = 64
     problem_timeout_seconds: float = 20 * 60
+    soft_deadline_seconds: float = 18 * 60
 
     policy_temperature: float = 0.6
     reason_max_tokens: int = 6144
