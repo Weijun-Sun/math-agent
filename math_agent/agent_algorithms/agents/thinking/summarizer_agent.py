@@ -10,14 +10,18 @@ from math_agent.agent_algorithms.agents.model_response import normalize_model_re
 
 SUMMARIZER_SYSTEM_PROMPT = """
 你是一个数学推理总结者。
-任务：从推理过程中提取可能已被证明的核心结论，作为待验证的引理候选输出。
+任务：从推理过程中提取新出现且可能已被证明的核心结论，作为待验证的引理候选输出。
 
 要求：
 1. 每条引理必须原子化、独立、可直接复用。
 2. 忽略试错、重复和不确定的内容。
 3. 不要重新求解，不要补充推理中没有出现的条件。
-4. 如果没有可确认的结论，输出空列表。
-5. 只输出引理候选列表，每行一条。
+4. 逐条对照已有引理库，不得输出语义相同、等价改写或已被已有引理包含的结论。
+5. 如果没有新的可确认结论，只输出 [NONE]。
+6. 除 [NONE] 外，只输出引理候选列表，每行一条。
+
+已有引理库：
+{verified_lemmas}
 
 推理过程：
 {reasoner_output}
@@ -28,7 +32,7 @@ SUMMARIZER_SYSTEM_PROMPT = """
 
 
 class SummarizerAgent:
-    """Extract lemma candidates from one reasoning artifact."""
+    """从一轮推理中提取尚未进入引理库的候选引理。"""
 
     def __init__(
         self,
@@ -37,7 +41,7 @@ class SummarizerAgent:
         max_tokens: int = 8192,
         temperature: float = 0.1,
         thinking_mode: bool = False,
-        max_input_chars: int = 24000,
+        max_input_chars: int = 60000,
     ) -> None:
         self.client = client
         self.max_tokens = max(256, int(max_tokens))
@@ -51,9 +55,18 @@ class SummarizerAgent:
             return fallback
 
         reasoner_output = _reasoner_output(context)[: self.max_input_chars]
-        prompt = SUMMARIZER_SYSTEM_PROMPT.replace(
-            "{reasoner_output}",
-            reasoner_output,
+        verified_lemmas = _string_list(
+            context.get("verified_lemmas"),
+            limit=24,
+        )
+        prompt = (
+            SUMMARIZER_SYSTEM_PROMPT.replace(
+                "{verified_lemmas}",
+                _format_verified_lemmas(verified_lemmas),
+            ).replace(
+                "{reasoner_output}",
+                reasoner_output,
+            )
         )
         try:
             response = normalize_model_response(
@@ -68,6 +81,7 @@ class SummarizerAgent:
             if candidates is None:
                 fallback["model_error"] = "summarizer_lemma_parse_error"
                 return fallback
+            candidates = _exclude_existing_lemmas(candidates, verified_lemmas)
             summary = normalize_summary(
                 {"lemma_candidates": candidates}, fallback=fallback
             )
@@ -112,7 +126,8 @@ def summarize_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
         "reasoner_output": str(artifact_item.get("content") or ""),
         "verified_lemmas": solve_state.get("verified_lemmas", []),
     }
-    summary = _summarizer(agent).summarize(context)
+    summary = summarize_reasoning(agent, context)
+
     summary["artifact_id"] = candidate_artifact_id
     summary["verification_status"] = "pending"
 
@@ -150,14 +165,31 @@ def summarize_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def build_fallback_summary(context: Dict[str, Any]) -> Dict[str, Any]:
-    return normalize_summary(
-        {"lemma_candidates": _fallback_lemmas(_reasoner_output(context))}
+    verified_lemmas = _string_list(
+        context.get("verified_lemmas"),
+        limit=24,
     )
+    return normalize_summary(
+        {
+            "lemma_candidates": _exclude_existing_lemmas(
+                _fallback_lemmas(_reasoner_output(context)),
+                verified_lemmas,
+            )
+        }
+    )
+
+
+def summarize_reasoning(agent: Any, context: Dict[str, Any]) -> Dict[str, Any]:
+    """调用总结者，从一轮推理中提取待验证的引理候选。"""
+
+    return _summarizer(agent).summarize(context)
 
 
 def parse_lemma_list(raw: str) -> list[str] | None:
     text = str(raw or "").strip()
     if not text:
+        return []
+    if text.upper() == "[NONE]":
         return []
     if text.startswith("```"):
         text = re.sub(
@@ -198,6 +230,40 @@ def parse_lemma_list(raw: str) -> list[str] | None:
     if not lemmas and text:
         return None
     return list(dict.fromkeys(lemmas))[:12]
+
+
+def _format_verified_lemmas(lemmas: list[str]) -> str:
+    if not lemmas:
+        return "（空）"
+    return "\n".join(f"- {lemma}" for lemma in lemmas)
+
+
+def _exclude_existing_lemmas(
+    candidates: list[str],
+    verified_lemmas: list[str],
+) -> list[str]:
+    """过滤与现有引理文本相同或仅有格式差异的候选项。"""
+
+    existing = {_lemma_key(lemma) for lemma in verified_lemmas}
+    filtered: list[str] = []
+    seen: set[str] = set()
+    for candidate in candidates:
+        key = _lemma_key(candidate)
+        if not key or key in existing or key in seen:
+            continue
+        filtered.append(candidate)
+        seen.add(key)
+    return filtered
+
+
+def _lemma_key(value: str) -> str:
+    text = re.sub(
+        r"^\s*(?:引理|lemma)\s*\d*\s*[:：.]?\s*",
+        "",
+        str(value or ""),
+        flags=re.IGNORECASE,
+    )
+    return re.sub(r"[\W_]+", "", text, flags=re.UNICODE).casefold()
 
 
 def normalize_summary(
@@ -270,7 +336,7 @@ def _summarizer(agent: Any) -> SummarizerAgent:
         getattr(agent, "client", None),
         max_tokens=int(getattr(config, "summarizer_max_tokens", 8192)),
         temperature=float(getattr(config, "summarizer_temperature", 0.1)),
-        thinking_mode=bool(getattr(config, "summarizer_thinking_mode", False)),
+        thinking_mode=False,
     )
 
 
@@ -280,5 +346,6 @@ __all__ = [
     "build_fallback_summary",
     "normalize_summary",
     "parse_lemma_list",
+    "summarize_reasoning",
     "summarize_node",
 ]

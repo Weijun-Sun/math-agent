@@ -13,8 +13,6 @@ from math_agent.agent_algorithms.state import (
 )
 
 
-COUNTEREXAMPLE_ATTACK_ATTEMPTS = 3
-
 COUNTEREXAMPLE_ATTACK_PROMPT = """
 你是数学引理的反例攻击器。
 
@@ -30,7 +28,7 @@ COUNTEREXAMPLE_ATTACK_PROMPT = """
 
 
 def verify_reasoning_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
-    """Attack every candidate lemma three times before committing it."""
+    """使用一次快速模式的反例检查验证每条候选引理。"""
 
     solve_state = _solve_state(state)
     pending_ids = [
@@ -73,13 +71,8 @@ def verify_reasoning_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     attack_trace: list[Dict[str, Any]] = []
 
     for candidate_index, lemma in enumerate(candidate_lemmas, start=1):
-        attempts = [
-            _attack_lemma(agent, problem=problem, lemma=lemma, attempt=attempt)
-            for attempt in range(1, COUNTEREXAMPLE_ATTACK_ATTEMPTS + 1)
-        ]
-        passed = all(
-            attempt.get("result") == "no_counterexample" for attempt in attempts
-        )
+        attempts = [_attack_lemma(agent, problem=problem, lemma=lemma, attempt=1)]
+        passed = attempts[0].get("result") == "no_counterexample"
         if passed:
             accepted_lemmas.append(lemma)
         else:
@@ -94,7 +87,7 @@ def verify_reasoning_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         attack_trace.append(
             {
                 "stage": "verify_reasoning",
-                "event_type": "lemma_counterexample_attacks_completed",
+                "event_type": "lemma_counterexample_check_completed",
                 "content": record,
             }
         )
@@ -123,7 +116,7 @@ def verify_reasoning_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "verification": {
             **dict(artifact.get("verification", {}) or {}),
             "status": verification_status,
-            "mode": "three_counterexample_attacks",
+            "mode": "single_fast_counterexample_check",
             "lemma_results": verification_results,
         },
     }
@@ -231,9 +224,7 @@ def _attack_lemma(
                     getattr(config, "lemma_verifier_temperature", 0.4)
                 ),
                 max_tokens=int(getattr(config, "lemma_verifier_max_tokens", 1024)),
-                thinking_mode=bool(
-                    getattr(config, "lemma_verifier_thinking_mode", False)
-                ),
+                thinking_mode=False,
             )
         )
         raw_response = str(response.content or "").strip()
