@@ -18,32 +18,29 @@ from math_agent.agent_algorithms.state import (
 )
 
 
-# The provider rate-limits shared API keys aggressively. Keep batch solving
-# sequential by default; experiments may opt into concurrency explicitly.
-LOCAL_MAX_CONCURRENCY = int(os.environ.get("LOCAL_MAX_CONCURRENCY", "3"))
+# 本地测试只需要修改这两个绝对路径；命令行参数仍可临时覆盖。
+TEST_INPUT_FILE = Path(
+    r"E:\tiaozhanbei\Challenge-Cup-2026\data\test\math_kb_8.4.jsonl"
+)
+TEST_OUTPUT_DIR = Path(
+    r"E:\tiaozhanbei\Challenge-Cup-2026\output\local_run"
+)
+
+# 本地批测参数。
+LOCAL_MAX_CONCURRENCY = int(os.environ.get("LOCAL_MAX_CONCURRENCY", "8"))
 MAX_PROBLEM_SECONDS = 20 * 60
 MAX_API_REQUEST_SECONDS = 10 * 60
-_UNFINISHED_WRITE_LOCK = threading.Lock()
+_OUTPUT_WRITE_LOCK = threading.Lock()
 _RESULT_TRACE_EVENTS = {
-    "solve_started",
-    "problem_received",
-    "reason_round_completed",
     "reasoning_thought_compressed",
     "lemma_candidates_created",
-    "lemma_counterexample_check_completed",
     "lemma_verification_completed",
     "coverage_sufficient",
     "coverage_insufficient",
-    "answer_formatted",
-    "reasoning_exhausted",
-    "reason_failed",
+    "reasoning_request_failed",
     "reasoning_verification_failed",
-    "answer_finalized",
     "answer_unavailable",
-    "request_failed",
     "item_timeout",
-    "item_timeout_failed",
-    "solve_finished",
 }
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -106,7 +103,7 @@ def write_json(path: Path, record: Dict) -> None:
 
 
 def write_event(output_dir: Path, item: Dict, event_type: str, **content: object) -> None:
-    """Append runner lifecycle events so long API calls remain observable."""
+    """并发安全地写入单题事件和批次汇总事件。"""
 
     output_dir.mkdir(parents=True, exist_ok=True)
     event = {
@@ -120,32 +117,34 @@ def write_event(output_dir: Path, item: Dict, event_type: str, **content: object
         output_dir / "requests.events.jsonl",
     ]
     serialized = json.dumps(event, ensure_ascii=False) + "\n"
-    for path in paths:
-        with path.open("a", encoding="utf-8") as file:
-            file.write(serialized)
-            file.flush()
+    with _OUTPUT_WRITE_LOCK:
+        for path in paths:
+            with path.open("a", encoding="utf-8") as file:
+                file.write(serialized)
+                file.flush()
 
 
 def write_unfinished_item(output_dir: Path, record: Dict) -> None:
-    """Append one resumable timeout record without replacing prior runs."""
+    """并发安全地追加一条可恢复的超时记录。"""
 
     path = output_dir / "unfinished_items.jsonl"
     output_dir.mkdir(parents=True, exist_ok=True)
-    with _UNFINISHED_WRITE_LOCK:
+    with _OUTPUT_WRITE_LOCK:
         with path.open("a", encoding="utf-8") as file:
             file.write(json.dumps(record, ensure_ascii=False) + "\n")
             file.flush()
 
 
 def load_progress_trace(output_dir: Path, item: Dict) -> list[Dict[str, Any]]:
-    """Rebuild the human trace from runtime events when a solve times out."""
+    """从当前题目的事件日志重建精简的本地 trace。"""
 
     path = output_dir / f"{item.get('idx')}.events.jsonl"
     if not path.exists():
         return []
     events: list[Dict[str, Any]] = []
     try:
-        lines = path.read_text(encoding="utf-8").splitlines()
+        with _OUTPUT_WRITE_LOCK:
+            lines = path.read_text(encoding="utf-8").splitlines()
     except OSError:
         return []
     for line in lines:
@@ -227,8 +226,16 @@ def parse_args() -> argparse.Namespace:
     """解析本地批量运行所需的命令行参数。"""
 
     parser = argparse.ArgumentParser(description="Competition sample reasoning agent.")
-    parser.add_argument("--input_file", required=True, help="Path to input JSONL.")
-    parser.add_argument("--output_dir", required=True, help="Directory for per-problem JSON outputs.")
+    parser.add_argument(
+        "--input_file",
+        default=TEST_INPUT_FILE,
+        help=f"Path to input JSONL. Default: {TEST_INPUT_FILE}",
+    )
+    parser.add_argument(
+        "--output_dir",
+        default=TEST_OUTPUT_DIR,
+        help=f"Directory for per-problem JSON outputs. Default: {TEST_OUTPUT_DIR}",
+    )
     parser.add_argument(
         "--only_idx",
         type=int,
@@ -499,8 +506,8 @@ async def process_item(
 async def run(args: argparse.Namespace) -> None:##只负责执行
     """创建本地 Client 和 Agent 并批量执行题目。"""
 
-    input_path = Path(args.input_file)
-    output_dir = Path(args.output_dir)
+    input_path = Path(args.input_file).expanduser()
+    output_dir = Path(args.output_dir).expanduser()
 
     items = load_jsonl(input_path)
     if args.only_idx is not None:

@@ -162,7 +162,7 @@ def _compress_and_summarize(
 
     compression_context = copy_context()
     summary_context = copy_context()
-    with ThreadPoolExecutor(max_workers=2) as executor:
+    with ThreadPoolExecutor(max_workers=4) as executor:
         compression_future = executor.submit(
             compression_context.run,
             _compress_and_record_reasoning,

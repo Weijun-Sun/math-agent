@@ -72,7 +72,7 @@ class RequestController:
     def __init__(self) -> None:
         """初始化进程级请求并发、冷却和熔断状态。"""
 
-        self.max_concurrency = max(1, int(os.environ.get("INTERN_MAX_CONCURRENCY", "1")))
+        self.max_concurrency = max(1, int(os.environ.get("INTERN_MAX_CONCURRENCY", "4")))
         self._semaphore = threading.BoundedSemaphore(self.max_concurrency)
         self._lock = threading.Lock()
         self._cooldown_until = 0.0
