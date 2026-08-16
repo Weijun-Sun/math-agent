@@ -20,10 +20,10 @@ from math_agent.agent_algorithms.state import (
 
 # 本地测试只需要修改这两个绝对路径；命令行参数仍可临时覆盖。
 TEST_INPUT_FILE = Path(
-    r"E:\tiaozhanbei\Challenge-Cup-2026\data\test\math_kb_8.4.jsonl"
+    r"E:\tiaozhanbei\Challenge-Cup-2026\data\孙伟俊.jsonl"
 )
 TEST_OUTPUT_DIR = Path(
-    r"E:\tiaozhanbei\Challenge-Cup-2026\output\local_run"
+    r"E:\tiaozhanbei\Challenge-Cup-2026\output\Local_results_V2_8.15"
 )
 
 # 本地批测参数。
