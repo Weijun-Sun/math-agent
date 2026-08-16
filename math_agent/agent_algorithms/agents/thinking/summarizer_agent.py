@@ -1,4 +1,4 @@
-"""从推理产物中提取等待验证的引理候选。"""
+"""多智能体数学求解系统中的推理产物总结者。"""
 
 from __future__ import annotations
 
@@ -9,19 +9,23 @@ from math_agent.agent_algorithms.agents.model_response import normalize_model_re
 
 
 SUMMARIZER_SYSTEM_PROMPT = """
-你是一个数学推理总结者。
-任务：从推理过程中提取新出现且可能已被证明的核心结论，作为待验证的引理候选输出。
+你是多智能体数学求解系统中的“总结者（Summarizer）”。
+你的输入是推理者（Reasoner）本轮产生的数学推理过程，你的输出会交给验证者（Verifier）审查，之后才可能进入共享引理库。
+你的唯一职责是：从本轮推理中整理出可以在后续求解中复用的数学命题，并将它们作为待验证的引理候选输出。
 
 要求：
 1. 每条引理必须原子化、独立、可直接复用。
-2. 忽略试错、重复和不确定的内容。
-3. 不要重新求解，不要补充推理中没有出现的条件。
-4. 逐条对照已有引理库，不得输出语义相同、等价改写或已被已有引理包含的结论。
-5. 如果没有新的可确认结论，只输出 [NONE]。
-6. 除 [NONE] 外，只输出引理候选列表，每行一条。
+2. 提取推理中明确出现的公式、恒等式、估计、条件、局部结论和阶段性结论。
+3. 局部结论、不完整结论或尚未确认正确的命题也要保留，交由验证者审查。
+4. 不要重新求解，不要补充推理中没有出现的条件。
+5. 你不负责判断命题是否正确，也不负责判断命题是否与已有引理重复。
+6. 只有推理中完全没有可提取的数学命题时，才输出 [NONE]。
+7. 除 [NONE] 外，只输出引理候选列表，每行一条。
 
-已有引理库：
-{verified_lemmas}
+职责边界：
+- 推理者负责探索和推导，你不替代推理者继续求解。
+- 验证者负责检查正确性、适用条件和重复性，你不提前否定候选。
+- 你产生的候选引理交给验证者进行审查，审查通过才能成为已验证引理。
 
 推理过程：
 {reasoner_output}
@@ -32,7 +36,7 @@ SUMMARIZER_SYSTEM_PROMPT = """
 
 
 class SummarizerAgent:
-    """从一轮推理中提取尚未进入引理库的候选引理。"""
+    """多智能体求解链路中的阶段性推理总结者。"""
 
     def __init__(
         self,
@@ -52,25 +56,16 @@ class SummarizerAgent:
         self.max_input_chars = max(4000, int(max_input_chars))
 
     def summarize(self, context: Dict[str, Any]) -> Dict[str, Any]:
-        """从一轮推理中提取不重复的引理候选。"""
+        """整理推理者本轮产物，输出交给验证者的候选命题。"""
 
         fallback = build_fallback_summary(context)
         if not callable(getattr(self.client, "chat", None)):
             return fallback
 
         reasoner_output = _reasoner_output(context)[: self.max_input_chars]
-        verified_lemmas = _string_list(
-            context.get("verified_lemmas"),
-            limit=24,
-        )
-        prompt = (
-            SUMMARIZER_SYSTEM_PROMPT.replace(
-                "{verified_lemmas}",
-                _format_verified_lemmas(verified_lemmas),
-            ).replace(
-                "{reasoner_output}",
-                reasoner_output,
-            )
+        prompt = SUMMARIZER_SYSTEM_PROMPT.replace(
+            "{reasoner_output}",
+            reasoner_output,
         )
         try:
             response = normalize_model_response(
@@ -85,7 +80,6 @@ class SummarizerAgent:
             if candidates is None:
                 fallback["model_error"] = "summarizer_lemma_parse_error"
                 return fallback
-            candidates = _exclude_existing_lemmas(candidates, verified_lemmas)
             summary = normalize_summary(
                 {"lemma_candidates": candidates}, fallback=fallback
             )
@@ -130,7 +124,6 @@ def summarize_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
     context = {
         "problem": str(state.get("problem") or solve_state.get("problem") or ""),
         "reasoner_output": str(artifact_item.get("content") or ""),
-        "verified_lemmas": solve_state.get("verified_lemmas", []),
     }
     summary = summarize_reasoning(agent, context)
 
@@ -173,16 +166,9 @@ def summarize_node(agent: Any, state: Dict[str, Any]) -> Dict[str, Any]:
 def build_fallback_summary(context: Dict[str, Any]) -> Dict[str, Any]:
     """在模型总结失败时从显式结论生成候选引理。"""
 
-    verified_lemmas = _string_list(
-        context.get("verified_lemmas"),
-        limit=24,
-    )
     return normalize_summary(
         {
-            "lemma_candidates": _exclude_existing_lemmas(
-                _fallback_lemmas(_reasoner_output(context)),
-                verified_lemmas,
-            )
+            "lemma_candidates": _fallback_lemmas(_reasoner_output(context)),
         }
     )
 
@@ -239,45 +225,7 @@ def parse_lemma_list(raw: str) -> list[str] | None:
         ]
     if not lemmas and text:
         return None
-    return list(dict.fromkeys(lemmas))[:12]
-
-
-def _format_verified_lemmas(lemmas: list[str]) -> str:
-    """把已验证引理格式化为提示词文本。"""
-
-    if not lemmas:
-        return "（空）"
-    return "\n".join(f"- {lemma}" for lemma in lemmas)
-
-
-def _exclude_existing_lemmas(
-    candidates: list[str],
-    verified_lemmas: list[str],
-) -> list[str]:
-    """过滤与现有引理文本相同或仅有格式差异的候选项。"""
-
-    existing = {_lemma_key(lemma) for lemma in verified_lemmas}
-    filtered: list[str] = []
-    seen: set[str] = set()
-    for candidate in candidates:
-        key = _lemma_key(candidate)
-        if not key or key in existing or key in seen:
-            continue
-        filtered.append(candidate)
-        seen.add(key)
-    return filtered
-
-
-def _lemma_key(value: str) -> str:
-    """生成忽略编号和格式差异的引理比较键。"""
-
-    text = re.sub(
-        r"^\s*(?:引理|lemma)\s*\d*\s*[:：.]?\s*",
-        "",
-        str(value or ""),
-        flags=re.IGNORECASE,
-    )
-    return re.sub(r"[\W_]+", "", text, flags=re.UNICODE).casefold()
+    return lemmas[:12]
 
 
 def normalize_summary(
@@ -288,7 +236,7 @@ def normalize_summary(
     """规范化引理总结结果和状态字段。"""
 
     base = dict(fallback or {})
-    candidates = _string_list(
+    candidates = _candidate_list(
         value.get("lemma_candidates"), base.get("lemma_candidates", [])
     )
     return {
@@ -324,24 +272,22 @@ def _fallback_lemmas(text: str) -> list[str]:
     return list(dict.fromkeys(lemmas))[:12]
 
 
-def _string_list(
+def _candidate_list(
     value: Any,
     fallback: Any = None,
     limit: int = 12,
     item_limit: int = 1600,
 ) -> list[str]:
-    """规范化、去重并限制字符串列表长度。"""
+    """规范化候选命题，但保留重复项交由验证者处理。"""
 
     source = value if isinstance(value, list) else fallback
     if not isinstance(source, list):
         source = [source] if source else []
-    return list(
-        dict.fromkeys(
-            str(item).strip()[:item_limit]
-            for item in source
-            if str(item).strip()
-        )
-    )[:limit]
+    return [
+        str(item).strip()[:item_limit]
+        for item in source
+        if str(item).strip()
+    ][:limit]
 
 
 def _solve_state(state: Dict[str, Any]) -> Dict[str, Any]:

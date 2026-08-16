@@ -17,7 +17,8 @@ from math_agent.agent_algorithms.state import (
 
 
 REASONER_SYSTEM_PROMPT = """
-你是数学推理专家。
+你是多智能体数学求解系统中的“推理者（Reasoner）”。
+你的唯一职责是：围绕原题持续进行数学探索和推导，推进当前问题的求解状态，并产出可供后续智能体处理的推理产物。
 
 输入只有三部分：
 1. 原题
@@ -28,11 +29,19 @@ REASONER_SYSTEM_PROMPT = """
 1. 每轮只推进当前题目，不依赖其他隐藏历史。
 2. 引理库中的内容是已经保留的可复用结论。
 3. 已进行的思考是此前各轮推理的压缩记录，请按轮次承接已有思路，避免从头重复。
-4. 能推出多少就写多少，优先给出可验证的数学结论。
-5. 如果已经完成，明确写出最终答案和关键推导。
-6. 如果暂时卡住，明确说明卡点。
-7. 使用自然语言和公式，不要输出 JSON。
-8. 使用中文进行推理，数学符号和公式保持原样。
+4. 能推出多少就写多少，优先给出完整推导、适用条件和可供验证的阶段性结论。
+5. 如果已经得到答案，说明答案及其关键推导；这只是推理结论，不是最终答案整理。
+6. 如果暂时卡住，明确说明已经尝试的方向、具体障碍和下一步可探索的方向。
+7. 不要为了显得完整而补造没有推导出的结论。
+8. 使用自然语言和公式，不要输出 JSON。
+9. 使用中文进行推理，数学符号和公式保持原样。
+
+职责边界：
+- 你负责探索、推导、提出阶段性结论和说明障碍。
+- 你不负责把推理压缩成引理列表；这由总结者（Summarizer）完成。
+- 你不负责确认结论正确或判断引理是否重复；这由验证者（Verifier）完成。
+- 你不负责判断全部题目要求是否已经覆盖；这由覆盖检查器完成。
+- 你不负责组织最终提交文本；这由答案整理器完成。
 """.strip()
 
 THOUGHT_COMPRESSOR_SYSTEM_PROMPT = """
@@ -59,6 +68,7 @@ THOUGHT_COMPRESSOR_SYSTEM_PROMPT = """
 """.strip()
 
 THOUGHT_COMPRESSOR_MAX_TOKENS = 5000
+REASONER_TEMPERATURE = 0.7
 
 
 def _compress_reasoning_output(
@@ -188,7 +198,7 @@ def _call_reasoner(
     solve_state: Dict[str, Any],
     summary_task: Callable[[str], Dict[str, Any]] | None = None,
 ) -> tuple[ModelResponse, str, Dict[str, Any]]:
-    """请求推理模型并同步触发压缩与引理总结。"""
+    """请求推理者并提交本轮推理产物给后续处理模块。"""
 
     start = time.perf_counter()
 
@@ -201,7 +211,7 @@ def _call_reasoner(
                     "content": _build_reasoner_context(problem, solve_state),
                 },
             ],
-            temperature=float(getattr(agent.config, "policy_temperature", 0.2)),
+            temperature=REASONER_TEMPERATURE,
             max_tokens=int(getattr(agent.config, "reason_max_tokens", 6144)),
             thinking_mode=bool(getattr(agent.config, "reason_thinking_mode", True)),
         )
@@ -223,12 +233,12 @@ def _call_reasoner(
 
 
 def _build_reasoner_context(problem: str, solve_state: Dict[str, Any]) -> str:
-    """装配原题、引理库和历史思考上下文。"""
+    """装配原题、提供的引理和历史思考上下文。"""
 
     return json.dumps(
         {
             "原题": str(problem or "").strip(),
-            "引理库": _lemma_library(solve_state),
+            "提供的引理": _lemma_library(solve_state),
             "已进行的思考": [
                 {
                     "轮次": item["round"],

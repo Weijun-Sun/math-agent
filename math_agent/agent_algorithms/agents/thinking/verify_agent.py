@@ -1,8 +1,11 @@
+"""多智能体数学求解系统中的候选引理验证者。"""
+
 from __future__ import annotations
 
 import json
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.agents.model_response import normalize_model_response
@@ -13,23 +16,34 @@ from math_agent.agent_algorithms.state import (
 )
 
 
-COUNTEREXAMPLE_ATTACK_PROMPT = """
-你是数学引理的反例攻击器。
-
-输入包括原题和一条待验证引理。你的唯一任务是攻击这条引理，同一段推理中思考3种不同策略进行攻击，寻找一个满足其适用条件、但能使引理结论不成立的具体反例。
+LEMMA_VERIFIER_PROMPT = """
+你是多智能体数学求解系统中的“验证者（Verifier）”。
+你的输入包括三部分：原题、当前候选引理和已有已验证引理库。
+其中，当前候选引理是本轮唯一需要审查的对象；已有已验证引理库只用于检查重复，不需要重新验证。
+你的唯一职责是：审查候选引理是否重复，并通过反例攻击检查其数学正确性。只有不重复且没有找到反例的候选，才可以进入已验证引理库。
 
 
 要求：
-1. 不要证明引理，不要评价证明是否完整，只尝试寻找反例。
-2. 反例必须具体，能够直接代入或检查。
-3. 如果找到反例，只输出：[COUNTEREXAMPLE]具体反例[COUNTEREXAMPLE]
-4. 如果本次攻击没有找到反例，只输出：[COUNTEREXAMPLE]NONE[COUNTEREXAMPLE]
-5. 除这一对标记及其内容之外，不要输出任何其他内容。
+1. 先判断候选引理是否与已验证引理相同、等价或已被已有引理包含。若重复，只输出：[DUPLICATE]重复对应的已有引理[DUPLICATE]
+2. 若不重复，再攻击候选引理，检查其前提、适用范围和结论，尝试寻找满足其适用条件、但使其结论不成立的具体反例。
+3. 反例必须具体，能够直接代入或检查。
+4. 如果找到反例，只输出：[COUNTEREXAMPLE]具体反例[COUNTEREXAMPLE]
+5. 如果不重复且本次攻击没有找到反例，只输出：[COUNTEREXAMPLE]NONE[COUNTEREXAMPLE]
+6. 除上述标记及其内容之外，不要输出任何其他内容。
+
+职责边界：
+- 推理者负责探索和推导，你不继续求解原题。
+- 总结者负责提取候选命题，你不从推理正文中补充新引理。
+- 你只能接收、判重或拒绝候选，不得修改候选内容，不得替候选补充缺失条件。
+- 你不负责判断现有引理是否足以回答原题；这由覆盖检查器完成。
+- 你不负责生成或整理最终答案。
 """.strip()
+
+LEMMA_VERIFIER_PARALLELISM = 3
 
 
 def verify_reasoning_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
-    """使用一次快速模式的反例检查验证每条候选引理。"""
+    """对候选引理执行重复审查和一次快速反例攻击。"""
 
     solve_state = _solve_state(state)
     pending_ids = [
@@ -59,29 +73,59 @@ def verify_reasoning_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             ],
         }
 
-    reasoner_status = str(
-        artifact.get("reasoner_status") or solve_state.get("reasoner_status") or "有进展"
-    ).strip()
-
     pending_candidates = _dict_value(solve_state.get("pending_lemma_candidates"))
     candidate_lemmas = _string_list(pending_candidates.get("lemma_candidates"))
     problem = str(state.get("problem") or solve_state.get("problem") or "").strip()
     accepted_lemmas: list[str] = []
     rejected_lemmas: list[str] = []
+    duplicate_lemmas: list[str] = []
     verification_results: list[Dict[str, Any]] = []
     attack_trace: list[Dict[str, Any]] = []
+    known_lemma_keys = {
+        _lemma_key(lemma)
+        for lemma in _string_list(solve_state.get("verified_lemmas"))
+        if _lemma_key(lemma)
+    }
 
     for candidate_index, lemma in enumerate(candidate_lemmas, start=1):
-        attempts = [_attack_lemma(agent, problem=problem, lemma=lemma, attempt=1)]
-        passed = attempts[0].get("result") == "no_counterexample"
+        lemma_key = _lemma_key(lemma)
+        if lemma_key in known_lemma_keys:
+            attempts = [
+                {
+                    "attempt": 0,
+                    "result": "duplicate",
+                    "counterexample": "",
+                    "llm_response": "",
+                    "error": "duplicate_text_match",
+                }
+            ]
+        else:
+            attempts = _parallel_attack_lemma(
+                agent,
+                problem=problem,
+                lemma=lemma,
+                existing_lemmas=_string_list(solve_state.get("verified_lemmas"))
+                + accepted_lemmas,
+            )
+
+        decision = _decide_verifier_attempts(attempts)
+        passed = decision.get("status") == "verified"
+        is_duplicate = decision.get("status") == "duplicate"
         if passed:
             accepted_lemmas.append(lemma)
+            if lemma_key:
+                known_lemma_keys.add(lemma_key)
+        elif is_duplicate:
+            duplicate_lemmas.append(lemma)
+            if lemma_key:
+                known_lemma_keys.add(lemma_key)
         else:
             rejected_lemmas.append(lemma)
         record = {
             "candidate_index": candidate_index,
             "lemma": lemma,
-            "status": "verified" if passed else "rejected",
+            "status": "duplicate" if is_duplicate else "verified" if passed else "rejected",
+            "decision": decision,
             "attack_attempts": attempts,
         }
         verification_results.append(record)
@@ -99,7 +143,7 @@ def verify_reasoning_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     )
     verification_status = (
         "passed"
-        if candidate_lemmas and not rejected_lemmas
+        if candidate_lemmas and not rejected_lemmas and not duplicate_lemmas
         else "partial"
         if accepted_lemmas
         else "failed"
@@ -117,7 +161,8 @@ def verify_reasoning_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "verification": {
             **dict(artifact.get("verification", {}) or {}),
             "status": verification_status,
-            "mode": "single_fast_counterexample_check",
+            "mode": "parallel_3_verifier_counterexample_check",
+            "verifier_parallelism": LEMMA_VERIFIER_PARALLELISM,
             "lemma_results": verification_results,
         },
     }
@@ -135,7 +180,6 @@ def verify_reasoning_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             "result": accepted_content,
             "content": accepted_content,
             "status": "verified",
-            "reasoner_status": reasoner_status,
         }
     counterexamples = list(solve_state.get("counterexamples", []) or [])
     for result in verification_results:
@@ -177,12 +221,14 @@ def verify_reasoning_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                     "artifact_id": artifact_id,
                     "accepted": bool(accepted_lemmas),
                     "verification_status": verification_status,
-                    "reasoner_status": reasoner_status,
                     "next": next_decision,
                     "candidate_lemma_count": len(candidate_lemmas),
+                    "verifier_parallelism": LEMMA_VERIFIER_PARALLELISM,
                     "new_verified_lemma_count": len(accepted_lemmas),
                     "rejected_lemma_count": len(rejected_lemmas),
                     "rejected_lemmas": rejected_lemmas,
+                    "duplicate_lemma_count": len(duplicate_lemmas),
+                    "duplicate_lemmas": duplicate_lemmas,
                     "verified_lemma_count": len(verified_lemmas),
                     "verified_lemmas": list(verified_lemmas),
                     "elapsed_seconds": elapsed_seconds,
@@ -192,14 +238,105 @@ def verify_reasoning_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     }
 
 
+def _parallel_attack_lemma(
+    agent: Any,
+    *,
+    problem: str,
+    lemma: str,
+    existing_lemmas: list[str],
+) -> list[Dict[str, Any]]:
+    """并发启动 3 个验证者，对同一条候选引理做反例攻击。"""
+
+    attempts: list[Dict[str, Any]] = []
+    with ThreadPoolExecutor(max_workers=LEMMA_VERIFIER_PARALLELISM) as executor:
+        futures = [
+            executor.submit(
+                _attack_lemma,
+                agent,
+                problem=problem,
+                lemma=lemma,
+                existing_lemmas=existing_lemmas,
+                attempt=attempt,
+            )
+            for attempt in range(1, LEMMA_VERIFIER_PARALLELISM + 1)
+        ]
+        for future in as_completed(futures):
+            try:
+                result = future.result()
+            except Exception as exc:  # noqa: BLE001
+                result = {
+                    "attempt": 0,
+                    "result": "error",
+                    "counterexample": "",
+                    "llm_response": "",
+                    "error": f"{type(exc).__name__}: {exc}",
+                }
+            attempts.append(result if isinstance(result, dict) else {})
+    return sorted(attempts, key=lambda item: int(item.get("attempt", 0) or 0))
+
+
+def _decide_verifier_attempts(attempts: list[Dict[str, Any]]) -> Dict[str, Any]:
+    """汇总多个验证者的返回，按多数投票决定候选引理去留。"""
+
+    results = [str(item.get("result") or "error") for item in attempts]
+    vote_counts = {
+        "no_counterexample": results.count("no_counterexample"),
+        "counterexample": results.count("counterexample"),
+        "duplicate": results.count("duplicate"),
+        "error": results.count("error"),
+    }
+    if len(attempts) == 1 and vote_counts["duplicate"]:
+        return {
+            "status": "duplicate",
+            "reason": "text_or_single_verifier_duplicate",
+            "vote_counts": vote_counts,
+        }
+    if vote_counts["duplicate"] >= 2:
+        return {
+            "status": "duplicate",
+            "reason": "duplicate_majority",
+            "vote_counts": vote_counts,
+        }
+    if vote_counts["counterexample"] >= 2:
+        return {
+            "status": "rejected",
+            "reason": "counterexample_majority",
+            "vote_counts": vote_counts,
+        }
+    if vote_counts["no_counterexample"] >= 2:
+        return {
+            "status": "verified",
+            "reason": "no_counterexample_majority",
+            "vote_counts": vote_counts,
+        }
+    if vote_counts["counterexample"] and not vote_counts["no_counterexample"]:
+        return {
+            "status": "rejected",
+            "reason": "only_counterexample_signal",
+            "vote_counts": vote_counts,
+        }
+    if vote_counts["no_counterexample"] and not vote_counts["counterexample"]:
+        return {
+            "status": "verified",
+            "reason": "only_no_counterexample_signal",
+            "vote_counts": vote_counts,
+        }
+    return {
+        "status": "rejected",
+        "reason": "verifier_inconclusive",
+        "vote_counts": vote_counts,
+    }
+
+
 def _attack_lemma(
     agent: Any,
     *,
     problem: str,
     lemma: str,
+    existing_lemmas: list[str],
     attempt: int,
 ) -> Dict[str, Any]:
-    """调用反例攻击器检查一条候选引理。"""
+    """检查候选引理是否重复，并用反例攻击检查其正确性。"""
 
     client = getattr(agent, "client", None)
     if not callable(getattr(client, "chat", None)):
@@ -212,12 +349,16 @@ def _attack_lemma(
         }
 
     config = getattr(agent, "config", None)
-    context = {"原题": problem, "待验证引理": lemma}
+    context = {
+        "原题": problem,
+        "待验证引理": lemma,
+        "已有已验证引理库": existing_lemmas,
+    }
     try:
         response = normalize_model_response(
             client.chat(
                 messages=[
-                    {"role": "system", "content": COUNTEREXAMPLE_ATTACK_PROMPT},
+                    {"role": "system", "content": LEMMA_VERIFIER_PROMPT},
                     {
                         "role": "user",
                         "content": json.dumps(context, ensure_ascii=False, indent=2),
@@ -231,6 +372,16 @@ def _attack_lemma(
             )
         )
         raw_response = str(response.content or "").strip()
+        duplicate = _parse_duplicate(raw_response)
+        if duplicate is not None:
+            return {
+                "attempt": attempt,
+                "result": "duplicate",
+                "counterexample": "",
+                "llm_response": raw_response,
+                "duplicate_of": duplicate,
+                "error": "",
+            }
         counterexample = _parse_counterexample(raw_response)
         if counterexample is None:
             return {
@@ -282,6 +433,33 @@ def _parse_counterexample(raw: str) -> str | None:
         value = closing_marker.group(1).strip()
         return value or None
     return None
+
+
+def _parse_duplicate(raw: str) -> str | None:
+    """解析验证器返回的重复引理标记。"""
+
+    text = str(raw or "").strip()
+    for pattern in (
+        r"\[DUPLICATE\](.*?)\[DUPLICATE\]",
+        r"\[DUPLICATE\](.*?)\[/DUPLICATE\]",
+    ):
+        match = re.search(pattern, text, re.IGNORECASE | re.DOTALL)
+        if match:
+            value = match.group(1).strip()
+            return value or "重复引理"
+    return None
+
+
+def _lemma_key(value: str) -> str:
+    """生成用于文本级重复检查的引理比较键。"""
+
+    text = re.sub(
+        r"^\s*(?:引理|lemma)\s*\d*\s*[:：.]?\s*",
+        "",
+        str(value or ""),
+        flags=re.IGNORECASE,
+    )
+    return re.sub(r"[\W_]+", "", text, flags=re.UNICODE).casefold()
 
 
 def after_reasoning_verification(agent: Any, state: Dict[str, Any]) -> str:
