@@ -1,0 +1,32 @@
+{
+  "id": "L2_08_",
+  "name": "网格可达配置数",
+  "domain": "DM_离散数学",
+  "unit": "网格状态机与格点不变量",
+  "keywords": [
+    "二项式系数",
+    "网格可达配置数",
+    "染色不变量",
+    "Lattice points",
+    "可达矩阵",
+    "状态转移"
+  ],
+  "base_methods": [
+    "模同余染色法",
+    "单调不减序列双射",
+    "组合双射构造",
+    "格点不变量构造"
+  ],
+  "cards": [
+    {
+      "name": "网格可达配置数与整数格点子集染色不变量",
+      "file": "references/网格可达配置数与整数格点子集染色不变量.md",
+      "triggers": [
+        "m x n grid of unit squares",
+        "number of reachable configurations",
+        "integer lattice points in R^n",
+        "binom(m+n-2, m-1)"
+      ]
+    }
+  ]
+}

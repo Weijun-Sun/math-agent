@@ -1,0 +1,82 @@
+{
+  "id": "NU06",
+  "name": "特征值数值计算",
+  "domain": "NU_数值分析",
+  "unit": "矩阵特征值问题的数值方法",
+  "keywords": [
+    "数值分析",
+    "重积分换元",
+    "Taylor展开",
+    "Fourier展开",
+    "含参变量反常积分",
+    "一致收敛",
+    "Stolz定理",
+    "微分中值定理",
+    "特征值数值计算",
+    "特征值",
+    "幂法",
+    "反幂法",
+    "QR迭代",
+    "Householder",
+    "Jacobi方法",
+    "对称矩阵",
+    "Rayleigh商"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导",
+    "幂法求主特征值（模最大）",
+    "反幂法与原点位移求指定特征值",
+    "Householder 变换与 QR 分解",
+    "QR 迭代（含位移加速）",
+    "Jacobi 旋转法（实对称矩阵）"
+  ],
+  "cards": [
+    {
+      "name": "Jacobi方法与对称矩阵特征值",
+      "file": "references/Jacobi方法与对称矩阵特征值.md",
+      "triggers": [
+        "Jacobi 旋转",
+        "Givens 旋转",
+        "实对称矩阵",
+        "off(A) 递减",
+        "对角化"
+      ]
+    },
+    {
+      "name": "QR迭代与Householder变换",
+      "file": "references/QR迭代与Householder变换.md",
+      "triggers": [
+        "Householder H=I-2vv^T/v^Tv",
+        "QR 分解",
+        "QR 迭代 A_{k+1}=R_k Q_k"
+      ]
+    },
+    {
+      "name": "幂法与反幂法",
+      "file": "references/幂法与反幂法.md",
+      "triggers": [
+        "幂法 A^k v",
+        "主特征值 λ1",
+        "反幂法 (A-μI)^{-1}",
+        "Rayleigh 商"
+      ]
+    },
+    {
+      "name": "特征值数值计算核心定理与标准化推导",
+      "file": "references/特征值数值计算核心定理与标准化推导.md",
+      "triggers": [
+        "微分中值定理",
+        "Taylor展开",
+        "一致收敛",
+        "含参变量反常积分",
+        "重积分换元",
+        "Stolz定理",
+        "Fourier展开",
+        "特征值数值计算"
+      ]
+    }
+  ]
+}

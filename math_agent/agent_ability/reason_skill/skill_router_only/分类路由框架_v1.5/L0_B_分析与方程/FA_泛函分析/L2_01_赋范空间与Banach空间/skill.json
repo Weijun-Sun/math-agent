@@ -1,0 +1,57 @@
+{
+  "id": "FA01",
+  "name": "赋范空间与Banach空间",
+  "domain": "FA_泛函分析",
+  "unit": "赋范空间与Banach空间",
+  "keywords": [
+    "Hilbert空间",
+    "三大基本定理",
+    "Fredholm备择",
+    "泛函分析",
+    "Banach空间",
+    "赋范空间与Banach空间",
+    "对偶空间",
+    "谱分解",
+    "紧算子"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导"
+  ],
+  "cards": [
+    {
+      "name": "Cauchy序列与完备性判定",
+      "file": "references/Cauchy序列与完备性判定.md",
+      "triggers": [
+        "证空间完备 / Banach 判定：逐坐标极限 + ε/2 技巧证极限归属",
+        "Cauchy 序列有界、弱 Cauchy 序列有界（Banach-Steinhaus）",
+        "等距同构保完备性；极小化序列平行四边形恒等式证 Cauchy"
+      ]
+    },
+    {
+      "name": "范数等价与开映射应用",
+      "file": "references/范数等价与开映射应用.md",
+      "triggers": [
+        "两范数等价：||v||1<=C||v||2 用开映射定理推反向 ||v||2<=K||v||1",
+        "恒等映射连续双射 + 完备前提三件套；有限维范数等价",
+        "开映射定理 / 逆算子定理；Riesz 引理单位球紧性与有限维"
+      ]
+    },
+    {
+      "name": "赋范空间与Banach空间核心定理与标准化推导",
+      "file": "references/赋范空间与Banach空间核心定理与标准化推导.md",
+      "triggers": [
+        "Banach空间",
+        "Hilbert空间",
+        "三大基本定理",
+        "对偶空间",
+        "紧算子",
+        "谱分解",
+        "Fredholm备择",
+        "赋范空间与Banach空间"
+      ]
+    }
+  ]
+}

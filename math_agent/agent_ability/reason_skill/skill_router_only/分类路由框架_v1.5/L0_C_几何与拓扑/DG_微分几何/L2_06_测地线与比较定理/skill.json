@@ -1,0 +1,77 @@
+{
+  "id": "DG06",
+  "name": "测地线与比较定理",
+  "domain": "DG_微分几何",
+  "unit": "测地线与曲率比较",
+  "keywords": [
+    "微分几何",
+    "第一第二基本型",
+    "曲线曲率挠率",
+    "测地线与比较定理",
+    "Gauss-Bonnet定理",
+    "测地线方程",
+    "Gauss曲率",
+    "主曲率",
+    "测地线",
+    "指数映射",
+    "Hopf-Rinow",
+    "完备性",
+    "比较定理",
+    "Gauss-Bonnet",
+    "Euler示性数",
+    "测地三角形"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导",
+    "测地线方程与指数映射",
+    "Gauss引理与极坐标",
+    "Hopf-Rinow完备性定理",
+    "曲率比较定理(如Rauch比较)",
+    "Gauss-Bonnet定理与Euler示性数"
+  ],
+  "cards": [
+    {
+      "name": "Gauss-Bonnet定理与Euler示性数",
+      "file": "references/Gauss-Bonnet定理与Euler示性数.md",
+      "triggers": [
+        "Gauss-Bonnet ∫K dA=2πχ Euler 示性数",
+        "测地三角形内角和 π+∫K dA",
+        "曲面亏格 g 总曲率"
+      ]
+    },
+    {
+      "name": "Hopf-Rinow完备性定理",
+      "file": "references/Hopf-Rinow完备性定理.md",
+      "triggers": [
+        "Hopf-Rinow 完备性 测地线延拓",
+        "完备黎曼流形 任意两点最短测地线",
+        "闭有界集紧 度量完备"
+      ]
+    },
+    {
+      "name": "测地线与比较定理核心定理与标准化推导",
+      "file": "references/测地线与比较定理核心定理与标准化推导.md",
+      "triggers": [
+        "曲线曲率挠率",
+        "第一第二基本型",
+        "Gauss曲率",
+        "测地线方程",
+        "Gauss-Bonnet定理",
+        "主曲率",
+        "测地线与比较定理"
+      ]
+    },
+    {
+      "name": "测地线方程与指数映射",
+      "file": "references/测地线方程与指数映射.md",
+      "triggers": [
+        "测地线方程 x''^k + Γ^k_ij x'^i x'^j = 0",
+        "指数映射 exp_p Gauss 引理 切割迹",
+        "球面大圆 测地线"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "id": "HA04",
+  "name": "线性空间与线性映射",
+  "domain": "HA_高等代数",
+  "unit": "线性空间与线性映射",
+  "base_methods": [
+    "维数公式 dim(V1+V2) = dim(V1)+dim(V2)-dim(V1∩V2)",
+    "直和充要条件判别",
+    "过渡矩阵与坐标变换",
+    "Rank-Nullity维数定理",
+    "对偶空间与消去子"
+  ],
+  "keywords": [
+    "线性空间",
+    "子空间",
+    "基与维数",
+    "直和",
+    "线性映射",
+    "核与像",
+    "Rank-Nullity",
+    "对偶基"
+  ],
+  "cards": [
+    {
+      "name": "子空间交与和的维数公式与直和充要条件",
+      "file": "references/子空间交与和的维数公式与直和充要条件.md",
+      "triggers": [
+        "计算子空间交与和的维数 dim(V1 + V2)",
+        "证明子空间直和 V = V1 + ... + Vk 且交集为零",
+        "子空间补空间与不变子空间分解"
+      ]
+    },
+    {
+      "name": "基变换与坐标变换过渡矩阵及相似关系",
+      "file": "references/基变换与坐标变换过渡矩阵及相似关系.md",
+      "triggers": [
+        "已知基变换公式 (epsilon'_1, ..., epsilon'_n) = (epsilon_1, ..., epsilon_n) P",
+        "坐标变换公式 X = P X' 与逆变换 X' = P^{-1} X",
+        "线性变换在不同基下的矩阵表示与相似关系 B = P^{-1} A P"
+      ]
+    },
+    {
+      "name": "线性变换核与像的维数定理(Rank-Nullity)",
+      "file": "references/线性变换核与像的维数定理(Rank-Nullity).md",
+      "triggers": [
+        "Rank-Nullity 维数定理 dim(Im T) + dim(Ker T) = dim(V)",
+        "线性变换单射_满射与同构的等价判别",
+        "有限维空间自同态单满等价性"
+      ]
+    },
+    {
+      "name": "对偶空间与对偶基及其正交消去子",
+      "file": "references/对偶空间与对偶基及其正交消去子.md",
+      "triggers": [
+        "对偶空间 V* 与对偶基 f_i(e_j) = delta_ij",
+        "消去子/正交补 S^0 = {f in V* | f(s) = 0}",
+        "消去子维数公式 dim(S) + dim(S^0) = dim(V)"
+      ]
+    }
+  ]
+}

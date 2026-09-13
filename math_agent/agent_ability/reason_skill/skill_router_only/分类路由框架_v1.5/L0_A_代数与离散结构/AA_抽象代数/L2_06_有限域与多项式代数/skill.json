@@ -1,0 +1,33 @@
+{
+  "id": "L2_06_",
+  "name": "有限域置换多项式",
+  "domain": "AA_抽象代数",
+  "unit": "有限域与置换多项式",
+  "keywords": [
+    "幂和定理",
+    "置换多项式",
+    "Permutation Polynomial",
+    "有限域Fp",
+    "双射多项式",
+    "Hermite-Dickson判据"
+  ],
+  "base_methods": [
+    "特征多项式幂和",
+    "有限域求和性质",
+    "双射单射等价性",
+    "Hermite-Dickson判据"
+  ],
+  "cards": [
+    {
+      "name": "有限域置换多项式与HermiteDickson判据",
+      "file": "references/有限域置换多项式与HermiteDickson判据.md",
+      "triggers": [
+        "permutation polynomial",
+        "field of residues modulo p",
+        "degree <= p-1 over Fp",
+        "smallest set of polynomials",
+        "p! polynomials"
+      ]
+    }
+  ]
+}

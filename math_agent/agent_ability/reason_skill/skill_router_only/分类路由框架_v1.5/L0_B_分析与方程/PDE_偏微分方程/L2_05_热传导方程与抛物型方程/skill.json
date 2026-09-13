@@ -1,0 +1,52 @@
+{
+  "id": "PDE05",
+  "name": "热传导方程与抛物型方程",
+  "domain": "PDE_偏微分方程",
+  "unit": "抛物型偏微分方程",
+  "keywords": [
+    "热传导方程",
+    "抛物型",
+    "Gauss热核",
+    "极值原理",
+    "能量积分",
+    "Fourier变换",
+    "Duhamel原理",
+    "L2衰减"
+  ],
+  "base_methods": [
+    "Gauss 热核与卷积公式",
+    "最大值原理与比较原理",
+    "Duhamel 原理叠加非齐次项",
+    "能量积分 E'(t) = -∫|∇u|²",
+    "Poincaré 不等式与 L2 指数衰减"
+  ],
+  "cards": [
+    {
+      "name": "Duhamel原理与非齐次热问题",
+      "file": "references/Duhamel原理与非齐次热问题.md",
+      "triggers": [
+        "u_t - Δu = f 非齐次项",
+        "源项积分的卷积表示",
+        "初值+源项叠加"
+      ]
+    },
+    {
+      "name": "热方程基本解Gauss积分公式与极值原理",
+      "file": "references/热方程基本解Gauss积分公式与极值原理.md",
+      "triggers": [
+        "初值问题 u(x,0)=g 的卷积公式",
+        "Gauss 热核 Φ 构造",
+        "最大值/比较原理"
+      ]
+    },
+    {
+      "name": "能量积分与L2指数衰减",
+      "file": "references/能量积分与L2指数衰减.md",
+      "triggers": [
+        "L2 范数衰减估计",
+        "E'(t) = -∫|∇u|²",
+        "Poincaré 不等式指数衰减"
+      ]
+    }
+  ]
+}

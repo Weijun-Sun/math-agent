@@ -1,0 +1,55 @@
+{
+  "id": "CA05",
+  "name": "共形映射",
+  "domain": "CA_复分析",
+  "unit": "共形映射",
+  "keywords": [
+    "解析函数",
+    "共形映射",
+    "Cauchy积分",
+    "Schwarz引理",
+    "Laurent展开",
+    "留数定理",
+    "复分析",
+    "Rouche定理"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导"
+  ],
+  "cards": [
+    {
+      "name": "Mobius变换与三点确定",
+      "file": "references/Mobius变换与三点确定.md",
+      "triggers": [
+        "给定三点像求唯一 Möbius 变换",
+        "交比不变量 (z,z1,z2,z3) 解出 w",
+        "含 ∞ 用待定系数 w=(az+b)/(cz+d)、三点回代验证"
+      ]
+    },
+    {
+      "name": "共形映射核心定理与标准化推导",
+      "file": "references/共形映射核心定理与标准化推导.md",
+      "triggers": [
+        "Cauchy积分",
+        "解析函数",
+        "留数定理",
+        "Laurent展开",
+        "共形映射",
+        "Rouche定理",
+        "Schwarz引理"
+      ]
+    },
+    {
+      "name": "区域间复合共形映射",
+      "file": "references/区域间复合共形映射.md",
+      "triggers": [
+        "切口区域用 √z 拉开、角区域用幂函数、半带用 e^z+Cayley",
+        "每步验证边界→边界、内部→内部",
+        "标准形 w=((√z-i)/(√z+i))²、半带→盘 w=(e^z-i)/(e^z+i)"
+      ]
+    }
+  ]
+}

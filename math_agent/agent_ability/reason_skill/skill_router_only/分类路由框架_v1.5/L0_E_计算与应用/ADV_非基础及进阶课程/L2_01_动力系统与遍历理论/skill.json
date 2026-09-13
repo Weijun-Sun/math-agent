@@ -1,0 +1,52 @@
+{
+  "id": "ADV01",
+  "name": "动力系统与遍历理论",
+  "domain": "ADV_非基础及进阶课程",
+  "unit": "保测动力系统与遍历理论",
+  "keywords": [
+    "动力系统",
+    "遍历理论",
+    "Poincare回归",
+    "Birkhoff遍历定理",
+    "保测变换",
+    "不变测度",
+    "拓扑共轭",
+    "混沌"
+  ],
+  "base_methods": [
+    "Poincare回归定理",
+    "Birkhoff各态历经/个体遍历定理",
+    "von Neumann平均遍历定理",
+    "不变测度与遍历性判据",
+    "拓扑共轭与混沌Lyapunov指数"
+  ],
+  "cards": [
+    {
+      "name": "Poincare回归定理与Birkhoff遍历定理",
+      "file": "references/Poincare回归定理与Birkhoff遍历定理.md",
+      "triggers": [
+        "Poincare 递归/回归定理 有限保测系统必定无限次返回",
+        "Birkhoff 个体遍历定理 时间平均等于空间平均 lim (1/n) sum f(T^k x) = int f d mu",
+        "环面旋转变换与有理无理遍历性分类"
+      ]
+    },
+    {
+      "name": "不变测度与Koopman算子",
+      "file": "references/不变测度与Koopman算子.md",
+      "triggers": [
+        "不变测度 保测变换 Krylov-Bogolyubov 定理",
+        "Koopman 算子 U_T f = f∘T 谱与特征函数",
+        "Perron-Frobenius 转移算子 不变密度 Gauss 变换"
+      ]
+    },
+    {
+      "name": "拓扑动力系统与混沌Lyapunov指数",
+      "file": "references/拓扑动力系统与混沌Lyapunov指数.md",
+      "triggers": [
+        "拓扑传递 周期点稠密 敏感依赖 Devaney 混沌",
+        "帐篷映射 logistic 映射 移位映射 符号动力系统",
+        "Lyapunov 指数 λ = lim (1/n) Σ log|f'(f^k x)|"
+      ]
+    }
+  ]
+}

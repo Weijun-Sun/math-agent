@@ -1,0 +1,34 @@
+{
+  "id": "ODE01",
+  "name": "一阶常微分方程初等积分法",
+  "domain": "ODE_常微分方程",
+  "unit": "一阶常微分方程初等解法",
+  "keywords": [
+    "常微分方程",
+    "一阶ODE",
+    "分离变量",
+    "常数变易法",
+    "积分因子",
+    "Bernoulli方程",
+    "Riccati方程",
+    "全微分方程"
+  ],
+  "base_methods": [
+    "分离变量法",
+    "一阶线性ODE积分因子公式",
+    "Bernoulli方程代换化简",
+    "Riccati方程已知特解化一阶线性",
+    "全微分方程与积分因子求解"
+  ],
+  "cards": [
+    {
+      "name": "一阶线性ODE积分因子与Bernoulli方程求解",
+      "file": "references/一阶线性ODE积分因子与Bernoulli方程求解.md",
+      "triggers": [
+        "一阶线性 ODE 通解公式 y' + P(x)y = Q(x)",
+        "Bernoulli 方程 y' + P(x)y = Q(x)y^n 代换 z = y^{1-n}",
+        "全微分方程 M dx + N dy = 0 与积分因子 mu(x, y)"
+      ]
+    }
+  ]
+}

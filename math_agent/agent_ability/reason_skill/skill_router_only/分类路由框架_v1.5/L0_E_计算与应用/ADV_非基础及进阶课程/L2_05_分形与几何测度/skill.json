@@ -1,0 +1,80 @@
+{
+  "id": "ADV05",
+  "name": "分形与几何测度",
+  "domain": "ADV_非基础及进阶课程",
+  "unit": "分形几何与几何测度论",
+  "keywords": [
+    "重积分换元",
+    "Taylor展开",
+    "Fourier展开",
+    "含参变量反常积分",
+    "一致收敛",
+    "Stolz定理",
+    "分形与几何测度",
+    "微分中值定理",
+    "非基础及进阶课程",
+    "Hausdorff测度",
+    "Hausdorff维数",
+    "盒维数",
+    "Minkowski维数",
+    "自相似集",
+    "Moran方程",
+    "IFS",
+    "Cantor集",
+    "Sierpinski三角",
+    "Koch曲线"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导",
+    "Hausdorff 测度/维数定义与覆盖估计",
+    "质量分布原理（维数下界）",
+    "相似维数与 Moran 方程",
+    "盒维数的双对数斜率计算"
+  ],
+  "cards": [
+    {
+      "name": "Hausdorff测度与Hausdorff维数",
+      "file": "references/Hausdorff测度与Hausdorff维数.md",
+      "triggers": [
+        "Hausdorff 测度 H^s 覆盖构造 直径",
+        "Hausdorff 维数 质量分布原理 下界",
+        "Cantor 集 缩放律 度量维数"
+      ]
+    },
+    {
+      "name": "分形与几何测度核心定理与标准化推导",
+      "file": "references/分形与几何测度核心定理与标准化推导.md",
+      "triggers": [
+        "微分中值定理",
+        "Taylor展开",
+        "一致收敛",
+        "含参变量反常积分",
+        "重积分换元",
+        "Stolz定理",
+        "Fourier展开",
+        "分形与几何测度"
+      ]
+    },
+    {
+      "name": "盒维数与典型分形",
+      "file": "references/盒维数与典型分形.md",
+      "triggers": [
+        "盒维数 Minkowski 维数 计盒 N(δ)",
+        "双对数斜率 log N / log(1/δ)",
+        "典型分形维数 Cantor Koch Sierpinski"
+      ]
+    },
+    {
+      "name": "自相似集与分形维数计算",
+      "file": "references/自相似集与分形维数计算.md",
+      "triggers": [
+        "自相似集 IFS 吸引子 相似压缩映射",
+        "Moran 方程 Σ r_i^s = 1 相似维数",
+        "开集条件 Sierpinski 三角 Koch 曲线"
+      ]
+    }
+  ]
+}

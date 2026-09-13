@@ -1,0 +1,58 @@
+{
+  "id": "SP04",
+  "name": "鞅论",
+  "domain": "SP_随机过程",
+  "unit": "离散与连续时间鞅论",
+  "keywords": [
+    "随机过程",
+    "鞅论",
+    "下鞅",
+    "停时",
+    "Doob停时定理",
+    "Wald等式",
+    "随机游走",
+    "破产问题",
+    "鞅收敛定理",
+    "一致可积",
+    "条件期望"
+  ],
+  "base_methods": [
+    "鞅_下鞅_上鞅定义与滤波信息流",
+    "Doob停时定理(OST)",
+    "鞅收敛定理(MCT)",
+    "Doob极大值不等式与L^p不等式",
+    "Wald等式与破产概率",
+    "Doob停时定理(OST)与三条件验证",
+    "鞅收敛定理(MCT)与上跨不等式",
+    "鞅补偿构造（待定系数）"
+  ],
+  "cards": [
+    {
+      "name": "Doob停时定理与随机游走破产概率及Wald等式",
+      "file": "references/Doob停时定理与随机游走破产概率及Wald等式.md",
+      "triggers": [
+        "鞅定义 E[M_{n+1} | F_n] = M_n",
+        "Doob 停时定理 Optional Stopping Theorem E[M_T] = E[M_0]",
+        "非对称随机游走破产概率与 Wald 第一第二等式"
+      ]
+    },
+    {
+      "name": "构造鞅与停时条件验证",
+      "file": "references/构造鞅与停时条件验证.md",
+      "triggers": [
+        "找待定系数 a_n 使 F(X_n)+a_n G(X_n) 为鞅",
+        "偏置游走 (q/p)^S 鞅求命中概率",
+        "停时条件验证（E[τ]<∞ / 一致有界 / 被可积变量控制）"
+      ]
+    },
+    {
+      "name": "鞅收敛定理与一致可积条件期望",
+      "file": "references/鞅收敛定理与一致可积条件期望.md",
+      "triggers": [
+        "L¹ 有界下鞅 a.s. 收敛（上跨不等式）",
+        "sup E[X_n⁺]<∞ 与 Doob 收敛定理",
+        "条件期望族 {E[X|A]} 一致可积（Chebyshev+Jensen）"
+      ]
+    }
+  ]
+}

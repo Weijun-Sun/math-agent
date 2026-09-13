@@ -1,0 +1,33 @@
+{
+  "id": "DM08",
+  "name": "Euler图与Hamilton图",
+  "domain": "DM_离散数学",
+  "unit": "欧拉图与哈密顿图",
+  "base_methods": [
+    "Euler回路充要条件(奇度顶点度数)",
+    "Hamilton图Dirac定理与Ore定理",
+    "Bondy-Chvatal闭包定理",
+    "度序列判定与旅行商问题"
+  ],
+  "keywords": [
+    "Euler图",
+    "Euler回路",
+    "奇度点",
+    "Hamilton图",
+    "Hamilton回路",
+    "Dirac定理",
+    "Ore定理",
+    "闭包"
+  ],
+  "cards": [
+    {
+      "name": "Euler回路判定与Hamilton图Dirac充分条件",
+      "file": "references/Euler回路判定与Hamilton图Dirac充分条件.md",
+      "triggers": [
+        "Euler 图充要条件 连通且每个顶点度数均为偶数",
+        "Euler 迹充要条件 奇度顶点个数恰为 0 或 2",
+        "Hamilton 图 Dirac 定理 最小度 delta(G) >= n/2 与 Ore 定理"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "id": "PDE08",
+  "name": "基本解Green函数与积分变换",
+  "domain": "PDE_偏微分方程",
+  "unit": "基本解Green函数与积分变换",
+  "keywords": [
+    "基本解",
+    "Green函数",
+    "积分表示",
+    "Fourier变换",
+    "镜像法",
+    "Laplace算子",
+    "卷积定理",
+    "Dirichlet问题"
+  ],
+  "base_methods": [
+    "Laplace 基本解构造",
+    "Green 恒等式与积分表示",
+    "镜像法构造 Green 函数",
+    "Fourier 变换化微分算子为乘法",
+    "卷积定理求解 PDE"
+  ],
+  "cards": [
+    {
+      "name": "Fourier变换法求解PDE",
+      "file": "references/Fourier变换法求解PDE.md",
+      "triggers": [
+        "热/波动/Laplace 方程变换求解",
+        "Fourier 变换把 Δ 变 |ξ|²",
+        "卷积定理"
+      ]
+    },
+    {
+      "name": "基本解与Green函数方法",
+      "file": "references/基本解与Green函数方法.md",
+      "triggers": [
+        "Poisson 方程积分表示",
+        "Green 第二恒等式",
+        "基本解 Φ(x) 构造"
+      ]
+    },
+    {
+      "name": "特殊区域Green函数构造",
+      "file": "references/特殊区域Green函数构造.md",
+      "triggers": [
+        "半空间/球/圆 Green 函数",
+        "镜像法(反射法)",
+        "边界条件修正"
+      ]
+    }
+  ]
+}

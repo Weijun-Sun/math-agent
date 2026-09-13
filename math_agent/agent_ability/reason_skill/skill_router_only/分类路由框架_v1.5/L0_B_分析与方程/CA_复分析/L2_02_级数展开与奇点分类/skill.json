@@ -1,0 +1,66 @@
+{
+  "id": "CA02",
+  "name": "级数展开与奇点分类",
+  "domain": "CA_复分析",
+  "unit": "级数展开与奇点分类",
+  "keywords": [
+    "解析函数",
+    "共形映射",
+    "Cauchy积分",
+    "Schwarz引理",
+    "Laurent展开",
+    "留数定理",
+    "复分析",
+    "Rouche定理",
+    "级数展开与奇点分类"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导"
+  ],
+  "cards": [
+    {
+      "name": "Taylor与Laurent展开及收敛环判定",
+      "file": "references/Taylor与Laurent展开及收敛环判定.md",
+      "triggers": [
+        "在指定中心或环域展成幂级数/Laurent级数",
+        "几何级数按 |w|<|a| 与 |w|>|a| 定向展开",
+        "收敛半径 = 到最近奇点距离，不同环域展开式不同"
+      ]
+    },
+    {
+      "name": "Weierstrass乘积与Mittag-Leffler展开",
+      "file": "references/Weierstrass乘积与Mittag-Leffler展开.md",
+      "triggers": [
+        "构造以给定点列为零点集的整函数（E_p 初等因子）",
+        "以给定点列为极点且主部/留数指定的亚纯函数",
+        "修正项保证级数收敛（漏修正必发散）"
+      ]
+    },
+    {
+      "name": "孤立奇点分类与留数计算",
+      "file": "references/孤立奇点分类与留数计算.md",
+      "triggers": [
+        "判定奇点类型（可去/极点/本性）",
+        "留数公式 Res = lim(z-a)f(z) 或 m阶极点导数式",
+        "零点阶数先约简（分子分母零点阶数差）"
+      ]
+    },
+    {
+      "name": "级数展开与奇点分类核心定理与标准化推导",
+      "file": "references/级数展开与奇点分类核心定理与标准化推导.md",
+      "triggers": [
+        "Cauchy积分",
+        "解析函数",
+        "留数定理",
+        "Laurent展开",
+        "共形映射",
+        "Rouche定理",
+        "Schwarz引理",
+        "级数展开与奇点分类"
+      ]
+    }
+  ]
+}

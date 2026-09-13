@@ -1,0 +1,82 @@
+{
+  "id": "NU08",
+  "name": "微分方程数值解",
+  "domain": "NU_数值分析",
+  "unit": "常微分方程数值解法",
+  "keywords": [
+    "数值分析",
+    "重积分换元",
+    "Taylor展开",
+    "Fourier展开",
+    "含参变量反常积分",
+    "一致收敛",
+    "Stolz定理",
+    "微分方程数值解",
+    "微分中值定理",
+    "常微分方程",
+    "Euler方法",
+    "局部截断误差",
+    "Runge-Kutta",
+    "稳定性",
+    "线性多步法",
+    "刚性方程"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导",
+    "Euler 方法与局部截断误差",
+    "Runge-Kutta 方法（二阶/四阶）",
+    "绝对稳定性与绝对稳定域分析",
+    "线性多步法（Adams 系列）",
+    "刚性方程与 A-稳定性"
+  ],
+  "cards": [
+    {
+      "name": "Euler方法与局部截断误差",
+      "file": "references/Euler方法与局部截断误差.md",
+      "triggers": [
+        "Euler 格式 y_{n+1}=y_n+h f",
+        "局部截断误差 O(h^2)",
+        "一阶方法"
+      ]
+    },
+    {
+      "name": "Runge-Kutta方法与稳定性",
+      "file": "references/Runge-Kutta方法与稳定性.md",
+      "triggers": [
+        "RK4",
+        "改进 Euler",
+        "Butcher 表",
+        "稳定函数 R(z)",
+        "绝对稳定域"
+      ]
+    },
+    {
+      "name": "微分方程数值解核心定理与标准化推导",
+      "file": "references/微分方程数值解核心定理与标准化推导.md",
+      "triggers": [
+        "微分中值定理",
+        "Taylor展开",
+        "一致收敛",
+        "含参变量反常积分",
+        "重积分换元",
+        "Stolz定理",
+        "Fourier展开",
+        "微分方程数值解"
+      ]
+    },
+    {
+      "name": "线性多步法与刚性方程",
+      "file": "references/线性多步法与刚性方程.md",
+      "triggers": [
+        "Adams-Bashforth/Moulton",
+        "零稳定性",
+        "A-稳定",
+        "刚性方程",
+        "Dahlquist 等价定理"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "id": "CA03",
+  "name": "留数定理与实积分计算",
+  "domain": "CA_复分析",
+  "unit": "留数定理与实积分计算",
+  "keywords": [
+    "解析函数",
+    "共形映射",
+    "Cauchy积分",
+    "留数定理与实积分计算",
+    "Schwarz引理",
+    "Laurent展开",
+    "留数定理",
+    "复分析",
+    "Rouche定理"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导"
+  ],
+  "cards": [
+    {
+      "name": "Jordan引理与Fourier型积分",
+      "file": "references/Jordan引理与Fourier型积分.md",
+      "triggers": [
+        "有理函数乘 e^{iax}/cos/sin 的全实轴积分",
+        "a>0 取上半平面、a<0 取下半平面",
+        "实轴简单极点半留数 πi·Res、cos 取实部 sin 取虚部"
+      ]
+    },
+    {
+      "name": "Keyhole围道与多值函数实积分",
+      "file": "references/Keyhole围道与多值函数实积分.md",
+      "triggers": [
+        "含 log x 或 x^α 的 [0,∞) 积分",
+        "上下岸差 2πi 或乘 e^{2πiα}",
+        "换元消 √x 后高阶留数、闭式 π/sin(πa)"
+      ]
+    },
+    {
+      "name": "单位圆代换三角有理式积分",
+      "file": "references/单位圆代换三角有理式积分.md",
+      "triggers": [
+        "积分限 [0,2π] 且被积函数为 sin/cos 的有理式",
+        "代换 z=e^{iθ} 与 dθ=dz/(iz) 写全",
+        "只取 |z|<1 内部极点、闭式 2π/√(a²-b²)"
+      ]
+    },
+    {
+      "name": "留数定理与实积分计算核心定理与标准化推导",
+      "file": "references/留数定理与实积分计算核心定理与标准化推导.md",
+      "triggers": [
+        "Cauchy积分",
+        "解析函数",
+        "留数定理",
+        "Laurent展开",
+        "共形映射",
+        "Rouche定理",
+        "Schwarz引理",
+        "留数定理与实积分计算"
+      ]
+    }
+  ]
+}

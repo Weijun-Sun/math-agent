@@ -1,0 +1,34 @@
+{
+  "id": "AA10",
+  "name": "模与交换代数基础",
+  "domain": "AA_抽象代数",
+  "unit": "模论与Noether环",
+  "base_methods": [
+    "模同态第一同构定理",
+    "PID上有限生成模结构分解",
+    "自由模与挠模分解 M = Tor(M) + F",
+    "Noether环升链条件ACCP",
+    "Hilbert基定理"
+  ],
+  "keywords": [
+    "模",
+    "自由模",
+    "挠模",
+    "PID上的模",
+    "Noether环",
+    "Hilbert基定理",
+    "升链条件",
+    "张量积"
+  ],
+  "cards": [
+    {
+      "name": "PID上有限生成模结构定理与Smith标准形",
+      "file": "references/PID上有限生成模结构定理与Smith标准形.md",
+      "triggers": [
+        "PID 上有限生成模结构分解 M 同构于 R^r + R/(d_1) + ... + R/(d_k)",
+        "挠模 Tor(M) 与自由模自由秩 rank(M)",
+        "Hilbert 基定理 Noether 环多项式环 R[x] 亦为 Noether 环"
+      ]
+    }
+  ]
+}

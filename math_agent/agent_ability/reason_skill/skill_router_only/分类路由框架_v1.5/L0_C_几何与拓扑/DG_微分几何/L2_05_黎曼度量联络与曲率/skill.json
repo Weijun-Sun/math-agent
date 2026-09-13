@@ -1,0 +1,78 @@
+{
+  "id": "DG05",
+  "name": "黎曼度量联络与曲率",
+  "domain": "DG_微分几何",
+  "unit": "黎曼度量与联络",
+  "keywords": [
+    "微分几何",
+    "第一第二基本型",
+    "黎曼度量联络与曲率",
+    "Gauss-Bonnet定理",
+    "曲线曲率挠率",
+    "测地线方程",
+    "Gauss曲率",
+    "主曲率",
+    "黎曼度量",
+    "Levi-Civita联络",
+    "Christoffel符号",
+    "协变导数",
+    "Riemann曲率张量",
+    "截面曲率",
+    "Ricci曲率",
+    "标量曲率",
+    "Einstein流形"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导",
+    "黎曼度量与Christoffel符号计算",
+    "Levi-Civita联络(无挠+度量兼容)",
+    "Riemann曲率张量与对称性",
+    "截面曲率计算",
+    "Ricci曲率、标量曲率与Einstein流形判定"
+  ],
+  "cards": [
+    {
+      "name": "Ricci曲率标量曲率与Einstein流形",
+      "file": "references/Ricci曲率标量曲率与Einstein流形.md",
+      "triggers": [
+        "Ricci 曲率 标量曲率 Einstein 流形",
+        "Ricci 张量 R_ij=λg_ij Schur 引理",
+        "二维曲面标量曲率 R=2K"
+      ]
+    },
+    {
+      "name": "Riemann度量与Levi-Civita联络",
+      "file": "references/Riemann度量与Levi-Civita联络.md",
+      "triggers": [
+        "Christoffel 符号 Levi-Civita 联络 无挠",
+        "度量兼容 ∇g=0 协变导数",
+        "极坐标 球面 度量 联络系数计算"
+      ]
+    },
+    {
+      "name": "Riemann曲率张量与截面曲率",
+      "file": "references/Riemann曲率张量与截面曲率.md",
+      "triggers": [
+        "Riemann 曲率张量 R^l_ijk 截面曲率 K",
+        "Bianchi 恒等式 常曲率空间",
+        "球面 截面曲率 K=1/R^2"
+      ]
+    },
+    {
+      "name": "黎曼度量联络与曲率核心定理与标准化推导",
+      "file": "references/黎曼度量联络与曲率核心定理与标准化推导.md",
+      "triggers": [
+        "曲线曲率挠率",
+        "第一第二基本型",
+        "Gauss曲率",
+        "测地线方程",
+        "Gauss-Bonnet定理",
+        "主曲率",
+        "黎曼度量联络与曲率"
+      ]
+    }
+  ]
+}

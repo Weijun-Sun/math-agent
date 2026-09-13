@@ -1,0 +1,80 @@
+{
+  "id": "LR04",
+  "name": "广义线性模型",
+  "domain": "LR_线性回归",
+  "unit": "广义线性模型",
+  "keywords": [
+    "多元线性回归",
+    "残差正交分解",
+    "偏F检验",
+    "Gauss-Markov定理",
+    "广义线性模型",
+    "线性回归",
+    "BLUE估计量",
+    "多重共线性VIF",
+    "GLM",
+    "指数族",
+    "连接函数",
+    "Logit回归",
+    "Probit回归",
+    "Poisson回归",
+    "逻辑斯蒂",
+    "最大似然估计",
+    "偏差分析",
+    "迭代加权最小二乘"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导",
+    "指数族分布与GLM三要素",
+    "Logistic回归与Logit连接",
+    "Probit回归与逆正态连接",
+    "Poisson回归与对数线性模型",
+    "GLM最大似然估计与IRLS",
+    "偏差分析(Deviance)"
+  ],
+  "cards": [
+    {
+      "name": "Logistic回归与Logit连接及系数解释",
+      "file": "references/Logistic回归与Logit连接及系数解释.md",
+      "triggers": [
+        "二分类响应 0/1 的 Logistic 回归",
+        "Logit 变换 log(π/(1-π)) 与 odds ratio exp(β)",
+        "预测概率回变换 π̂ = σ(x'β̂)"
+      ]
+    },
+    {
+      "name": "Poisson回归与对数线性模型及偏差分析",
+      "file": "references/Poisson回归与对数线性模型及偏差分析.md",
+      "triggers": [
+        "计数数据 Poisson 回归 log(μ) = Xβ",
+        "对数线性模型与率比 exp(β)",
+        "偏差 Deviance 差检验与过离散处理"
+      ]
+    },
+    {
+      "name": "广义线性模型核心定理与标准化推导",
+      "file": "references/广义线性模型核心定理与标准化推导.md",
+      "triggers": [
+        "多元线性回归",
+        "Gauss-Markov定理",
+        "BLUE估计量",
+        "残差正交分解",
+        "偏F检验",
+        "多重共线性VIF",
+        "广义线性模型"
+      ]
+    },
+    {
+      "name": "指数族分布与GLM三要素及连接函数",
+      "file": "references/指数族分布与GLM三要素及连接函数.md",
+      "triggers": [
+        "指数族分布形式 f(y;θ) = exp((yθ - b(θ))/a(φ) + c(y,φ))",
+        "GLM 三要素：随机成分 / 系统成分 / 连接函数",
+        "规范连接与充分统计量的识别"
+      ]
+    }
+  ]
+}

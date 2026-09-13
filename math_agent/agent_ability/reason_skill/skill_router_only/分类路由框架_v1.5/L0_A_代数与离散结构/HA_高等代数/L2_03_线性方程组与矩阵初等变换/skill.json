@@ -1,0 +1,61 @@
+{
+  "id": "HA03",
+  "name": "线性方程组与矩阵初等变换",
+  "domain": "HA_高等代数",
+  "unit": "线性方程组",
+  "base_methods": [
+    "Gauss-Jordan消元法",
+    "基础解系构造",
+    "Sylvester秩不等式",
+    "Frobenius秩不等式",
+    "相抵标准形分解"
+  ],
+  "keywords": [
+    "线性方程组",
+    "基础解系",
+    "通解",
+    "初等变换",
+    "矩阵的秩",
+    "Sylvester",
+    "Frobenius",
+    "自由未知量"
+  ],
+  "cards": [
+    {
+      "name": "Gauss-Jordan消元与增广矩阵初等行变换",
+      "file": "references/Gauss-Jordan消元与增广矩阵初等行变换.md",
+      "triggers": [
+        "解线性方程组 Ax = b",
+        "增广矩阵 (A|b) 初等行变换化为行最简形",
+        "参数讨论解的存在性与唯一性判别准则"
+      ]
+    },
+    {
+      "name": "齐次与非齐次线性方程组基础解系与通解结构",
+      "file": "references/齐次与非齐次线性方程组基础解系与通解结构.md",
+      "triggers": [
+        "求 Ax = 0 的基础解系与解空间维数 n - rank(A)",
+        "非齐次通解 x = x_0 + c_1 eta_1 + ... + c_k eta_k",
+        "两方程组同解或有非零公共解的充要条件"
+      ]
+    },
+    {
+      "name": "Sylvester与Frobenius矩阵秩不等式证明骨架",
+      "file": "references/Sylvester与Frobenius矩阵秩不等式证明骨架.md",
+      "triggers": [
+        "证明 Sylvester 秩不等式 rank(AB) >= rank(A) + rank(B) - n",
+        "Frobenius 秩不等式 rank(ABC) >= rank(AB) + rank(BC) - rank(B)",
+        "矩阵加法与乘法秩的上下界估计"
+      ]
+    },
+    {
+      "name": "相抵标准形与初等变换分解定理",
+      "file": "references/相抵标准形与初等变换分解定理.md",
+      "triggers": [
+        "矩阵相抵/等价变换 PAQ = [[I_r, 0], [0, 0]]",
+        "矩阵分解为初等矩阵之积 A = P_1 P_2 ... P_k",
+        "矩阵满秩分解 A = F G"
+      ]
+    }
+  ]
+}

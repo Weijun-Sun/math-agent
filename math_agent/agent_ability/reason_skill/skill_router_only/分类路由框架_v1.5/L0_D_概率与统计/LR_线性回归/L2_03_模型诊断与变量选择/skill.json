@@ -1,0 +1,79 @@
+{
+  "id": "LR03",
+  "name": "模型诊断与变量选择",
+  "domain": "LR_线性回归",
+  "unit": "模型诊断与变量选择",
+  "keywords": [
+    "多元线性回归",
+    "模型诊断与变量选择",
+    "残差正交分解",
+    "偏F检验",
+    "Gauss-Markov定理",
+    "线性回归",
+    "BLUE估计量",
+    "多重共线性VIF",
+    "残差分析",
+    "杠杆值",
+    "Cook距离",
+    "帽子矩阵",
+    "Mallows Cp",
+    "惩罚回归",
+    "岭回归",
+    "Lasso",
+    "多重共线性"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导",
+    "残差分析与正态性/同方差诊断",
+    "杠杆值 h_ii 与 Cook 距离 D_i",
+    "留一法与秩一更新(Sherman-Morrison)",
+    "偏F检验与嵌套模型比较",
+    "Mallows C_p 模型选择",
+    "惩罚回归(岭回归/Lasso)"
+  ],
+  "cards": [
+    {
+      "name": "偏F检验与MallowsCp及惩罚回归变量选择",
+      "file": "references/偏F检验与MallowsCp及惩罚回归变量选择.md",
+      "triggers": [
+        "删除一组变量是否合理的偏 F 检验",
+        "Mallows C_p 模型选择 E[C] 比较",
+        "岭回归闭式解与 Lasso 次梯度 KKT 变量选择"
+      ]
+    },
+    {
+      "name": "模型诊断与变量选择核心定理与标准化推导",
+      "file": "references/模型诊断与变量选择核心定理与标准化推导.md",
+      "triggers": [
+        "多元线性回归",
+        "Gauss-Markov定理",
+        "BLUE估计量",
+        "残差正交分解",
+        "偏F检验",
+        "多重共线性VIF",
+        "模型诊断与变量选择"
+      ]
+    },
+    {
+      "name": "残差分析与杠杆值及Cook距离诊断",
+      "file": "references/残差分析与杠杆值及Cook距离诊断.md",
+      "triggers": [
+        "残差图 / 标准化残差 / Q-Q 图诊断正态性与同方差",
+        "杠杆值 h_ii 与高杠杆点判定",
+        "Cook 距离 D_i 识别强影响点"
+      ]
+    },
+    {
+      "name": "留一法影响诊断与秩一更新Sherman-Morrison",
+      "file": "references/留一法影响诊断与秩一更新Sherman-Morrison.md",
+      "triggers": [
+        "删除第 i 个观测后估计量的变化 leave-one-out",
+        "Sherman-Morrison / Woodbury 秩一更新公式",
+        "DFBETA 与删除残差方差"
+      ]
+    }
+  ]
+}

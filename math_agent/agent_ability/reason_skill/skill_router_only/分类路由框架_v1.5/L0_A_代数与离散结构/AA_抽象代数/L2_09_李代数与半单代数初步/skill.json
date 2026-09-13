@@ -1,0 +1,34 @@
+{
+  "id": "AA09",
+  "name": "李代数与半单代数初步",
+  "domain": "AA_抽象代数",
+  "unit": "李代数与根系",
+  "base_methods": [
+    "李括号与Jacobi恒等式",
+    "Killing型与Cartan半单准则",
+    "可解与幂零李代数Engel定理",
+    "sl(2,C)不可约表示分类",
+    "根系与Cartan矩阵"
+  ],
+  "keywords": [
+    "李代数",
+    "李括号",
+    "Jacobi恒等式",
+    "Killing型",
+    "半单李代数",
+    "Cartan子代数",
+    "根系",
+    "sl(2,C)"
+  ],
+  "cards": [
+    {
+      "name": "李代数定义_李括号与Jacobi恒等式",
+      "file": "references/李代数定义_李括号与Jacobi恒等式.md",
+      "triggers": [
+        "李代数公理 双线性_反对称与 Jacobi 恒等式 [x,[y,z]] + [y,[z,x]] + [z,[x,y]] = 0",
+        "伴随表示 ad_x(y) = [x, y] 与 Killing 型 kappa(x, y) = tr(ad_x ad_y)",
+        "特殊线性李代数 sl(n, F) 迹为零矩阵代数"
+      ]
+    }
+  ]
+}

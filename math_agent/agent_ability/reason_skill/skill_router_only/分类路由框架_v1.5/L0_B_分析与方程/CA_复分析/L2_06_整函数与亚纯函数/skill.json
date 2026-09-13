@@ -1,0 +1,34 @@
+{
+  "id": "CA06",
+  "name": "整函数与亚纯函数",
+  "domain": "CA_复分析",
+  "unit": "整函数与亚纯函数理论",
+  "keywords": [
+    "复分析",
+    "Rouche定理",
+    "辐角原理",
+    "整函数",
+    "亚纯函数",
+    "Weierstrass乘积",
+    "Mittag-Leffler",
+    "零点计数"
+  ],
+  "base_methods": [
+    "Rouche定理与代数方程根的个数",
+    "辐角原理与对数留数",
+    "Mittag-Leffler亚纯函数极点展开",
+    "Weierstrass无穷乘积分解定理",
+    "Picard大定理与小定理"
+  ],
+  "cards": [
+    {
+      "name": "Rouche定理与辐角原理零点计数",
+      "file": "references/Rouche定理与辐角原理零点计数.md",
+      "triggers": [
+        "Rouche 定理 |f(z) - g(z)| < |f(z)| 区域内具有相同零点个数",
+        "辐角原理 (1/2pi i) oint (f'(z)/f(z)) dz = N - P",
+        "计算多项式或超越方程在圆盘内的根数"
+      ]
+    }
+  ]
+}

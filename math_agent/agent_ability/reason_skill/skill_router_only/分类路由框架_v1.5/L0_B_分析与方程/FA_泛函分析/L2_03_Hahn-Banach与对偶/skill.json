@@ -1,0 +1,66 @@
+{
+  "id": "FA03",
+  "name": "Hahn-Banach与对偶",
+  "domain": "FA_泛函分析",
+  "unit": "Hahn-Banach与对偶",
+  "keywords": [
+    "Hilbert空间",
+    "三大基本定理",
+    "Fredholm备择",
+    "Hahn-Banach与对偶",
+    "泛函分析",
+    "Banach空间",
+    "谱分解",
+    "对偶空间",
+    "紧算子"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导"
+  ],
+  "cards": [
+    {
+      "name": "Hahn-Banach与对偶核心定理与标准化推导",
+      "file": "references/Hahn-Banach与对偶核心定理与标准化推导.md",
+      "triggers": [
+        "Banach空间",
+        "Hilbert空间",
+        "三大基本定理",
+        "对偶空间",
+        "紧算子",
+        "谱分解",
+        "Fredholm备择",
+        "Hahn-Banach与对偶"
+      ]
+    },
+    {
+      "name": "Hahn-Banach保范延拓定理",
+      "file": "references/Hahn-Banach保范延拓定理.md",
+      "triggers": [
+        "子空间泛函保范延拓 ||F||=||f||：次线性 p=||f||*||x|| 控制",
+        "单步延拓 c 区间（t 正负分叉）+ Zorn 链上界 + 极大反设 dom≠X",
+        "范数由对偶单位球恢复 ||x||=sup|g(x)|（Hahn-Banach 推论）"
+      ]
+    },
+    {
+      "name": "对偶空间与可分性",
+      "file": "references/对偶空间与可分性.md",
+      "triggers": [
+        "证 X^* 可分：Y^* 可分 + T 核零传递，cl(im T^*)=(ker T)^⊥",
+        "可分空间正交系至多可数；不可分用不可数正交系",
+        "逐点分离泛函存在 ⟺ 子空间闭（Y=∩ker phi_z 交闭性）"
+      ]
+    },
+    {
+      "name": "泛函构造技巧与分离定理",
+      "file": "references/泛函构造技巧与分离定理.md",
+      "triggers": [
+        "构造满足条件泛函：某点取某值/子空间为 0，Hahn-Banach 保范延拓",
+        "距离泛函 phi(x)=dist(x,E)：商空间 dist=商范数 + 保范延拓 + 复合商映射",
+        "几何 Hahn-Banach 凸集与点分离；逐泛函连续推算子有界"
+      ]
+    }
+  ]
+}

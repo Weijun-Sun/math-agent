@@ -1,0 +1,34 @@
+{
+  "id": "PDE04",
+  "name": "热传导方程与抛物型方程",
+  "domain": "PDE_偏微分方程",
+  "unit": "抛物型偏微分方程",
+  "base_methods": [
+    "热核Gauss基本解公式",
+    "Fourier变换与分离变量法",
+    "极值原理与解的唯一性稳定性",
+    "能量法估计与衰减率",
+    "非齐次Duhamel原理"
+  ],
+  "keywords": [
+    "热传导方程",
+    "抛物型",
+    "Gauss热核",
+    "极值原理",
+    "能量积分",
+    "Fourier变换",
+    "Duhamel原理",
+    "L^2衰减"
+  ],
+  "cards": [
+    {
+      "name": "热方程基本解Gauss积分公式与极值原理",
+      "file": "references/热方程基本解Gauss积分公式与极值原理.md",
+      "triggers": [
+        "全空间热传导方程初值问题 u_t = a^2 Delta u",
+        "基本解 Gauss 热核 Phi(x, t) = (4pi a^2 t)^{-n/2} exp(-|x|^2/(4a^2 t))",
+        "热方程弱极值原理与强极值原理证明解的唯一性"
+      ]
+    }
+  ]
+}

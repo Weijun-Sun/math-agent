@@ -1,0 +1,79 @@
+{
+  "id": "MT09",
+  "name": "符号测度RN定理与微分理论",
+  "domain": "MT_测度积分",
+  "unit": "符号测度RN定理与微分理论",
+  "keywords": [
+    "可测函数",
+    "Fubini定理",
+    "单调收敛MCT",
+    "Lebesgue测度",
+    "Radon-Nikodym",
+    "Lp完备性",
+    "测度积分",
+    "控制收敛DCT",
+    "符号测度RN定理与微分理论",
+    "符号测度",
+    "Hahn分解",
+    "Jordan分解",
+    "全变差",
+    "Radon-Nikodym定理",
+    "Lebesgue分解",
+    "绝对连续",
+    "奇异测度"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导",
+    "正负集与Hahn分解构造",
+    "Jordan分解 ν = ν⁺ - ν⁻",
+    "全变差范数与测度收敛",
+    "Radon-Nikodym定理与密度计算",
+    "Lebesgue分解 ν_ac + ν_s"
+  ],
+  "cards": [
+    {
+      "name": "Radon-Nikodym定理与Lebesgue分解",
+      "file": "references/Radon-Nikodym定理与Lebesgue分解.md",
+      "triggers": [
+        "nu << mu 时求密度 dν/dμ",
+        "Lebesgue 分解 nu = nu_ac + nu_s",
+        "测度间绝对连续/奇异判定"
+      ]
+    },
+    {
+      "name": "全变差范数与测度收敛",
+      "file": "references/全变差范数与测度收敛.md",
+      "triggers": [
+        "全变差范数 ||nu|| 计算",
+        "测度列全变差收敛",
+        "测度收敛与弱收敛区别"
+      ]
+    },
+    {
+      "name": "符号测度RN定理与微分理论核心定理与标准化推导",
+      "file": "references/符号测度RN定理与微分理论核心定理与标准化推导.md",
+      "triggers": [
+        "Lebesgue测度",
+        "可测函数",
+        "单调收敛MCT",
+        "控制收敛DCT",
+        "Lp完备性",
+        "Radon-Nikodym",
+        "Fubini定理",
+        "符号测度RN定理与微分理论"
+      ]
+    },
+    {
+      "name": "符号测度与Hahn-Jordan分解",
+      "file": "references/符号测度与Hahn-Jordan分解.md",
+      "triggers": [
+        "符号测度正负集分解",
+        "Hahn 分解与 Jordan 分解",
+        "符号测度的可数可加性"
+      ]
+    }
+  ]
+}

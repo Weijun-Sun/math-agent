@@ -1,0 +1,60 @@
+{
+  "id": "MA04",
+  "name": "数项级数判敛",
+  "domain": "MA_数学分析",
+  "unit": "数项级数",
+  "keywords": [
+    "数项级数",
+    "正项级数",
+    "Raabe判别法",
+    "Gauss判别法",
+    "Leibniz判别法",
+    "Abel判别法",
+    "Riemann重排"
+  ],
+  "base_methods": [
+    "对数比值法",
+    "积分判别法",
+    "等价无穷小代换",
+    "Abel求和变换",
+    "裂项相消"
+  ],
+  "cards": [
+    {
+      "name": "Kummer与Bertrand精细正项级数判别法",
+      "file": "references/Kummer与Bertrand精细正项级数判别法.md",
+      "triggers": [
+        "比值判别法与 Raabe 判别法同时失效（R=1）",
+        "含有 ln n, ln(ln n) 对数缓慢衰减因子的级数",
+        "超几何级数临界收敛阶估计"
+      ]
+    },
+    {
+      "name": "任意项级数审敛_Leibniz_Abel_Dirichlet",
+      "file": "references/任意项级数审敛_Leibniz_Abel_Dirichlet.md",
+      "triggers": [
+        "交错级数 sum (-1)^n a_n",
+        "乘积项级数 sum a_n b_n 判敛",
+        "三角振荡级数 sum sin(nx)/n^p"
+      ]
+    },
+    {
+      "name": "正项级数审敛法_比较_比值_根值_Raabe",
+      "file": "references/正项级数审敛法_比较_比值_根值_Raabe.md",
+      "triggers": [
+        "正项级数 sum a_n",
+        "比值 lim a_{n+1}/a_n = 1 的临界情形",
+        "含阶乘与指数幂"
+      ]
+    },
+    {
+      "name": "级数求和闭式_裂项_Abel变换与微分方程法",
+      "file": "references/级数求和闭式_裂项_Abel变换与微分方程法.md",
+      "triggers": [
+        "求具体数项级数和值 S",
+        "分母为等差数列乘积 1/(n(n+1)...)",
+        "转化到幂级数在端点求值"
+      ]
+    }
+  ]
+}

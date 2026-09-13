@@ -1,0 +1,43 @@
+{
+  "id": "HA06",
+  "name": "lambda矩阵与标准形",
+  "domain": "HA_高等代数",
+  "unit": "lambda矩阵与Jordan标准形",
+  "base_methods": [
+    "Smith标准形算法",
+    "行列式因子不变因子换算",
+    "初等因子组拆分",
+    "Jordan链与广义特征向量",
+    "有理标准形构造"
+  ],
+  "keywords": [
+    "lambda矩阵",
+    "Smith标准形",
+    "行列式因子",
+    "不变因子",
+    "初等因子",
+    "Jordan标准形",
+    "Jordan链",
+    "有理标准形"
+  ],
+  "cards": [
+    {
+      "name": "lambda矩阵Smith标准形与初等变换",
+      "file": "references/lambda矩阵Smith标准形与初等变换.md",
+      "triggers": [
+        "lambda 矩阵初等行列变换化简",
+        "Smith 标准形 diag(d_1(lambda), ..., d_r(lambda), 0, ..., 0)",
+        "不变因子整除链 d_1 | d_2 | ... | d_r"
+      ]
+    },
+    {
+      "name": "Jordan标准形分解与广义特征向量Jordan链",
+      "file": "references/Jordan标准形分解与广义特征向量Jordan链.md",
+      "triggers": [
+        "求复数域上矩阵的 Jordan 标准形 J = P^{-1} A P",
+        "Jordan 块 J_k(lambda) 结构与初等因子对应关系",
+        "广义特征向量链 (A - lambda I) v_k = v_{k-1} 构造过渡矩阵 P"
+      ]
+    }
+  ]
+}

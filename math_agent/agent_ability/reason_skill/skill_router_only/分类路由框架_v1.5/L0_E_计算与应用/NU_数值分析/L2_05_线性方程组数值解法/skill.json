@@ -1,0 +1,84 @@
+{
+  "id": "NU05",
+  "name": "线性方程组数值解法",
+  "domain": "NU_数值分析",
+  "unit": "线性方程组的数值解法",
+  "keywords": [
+    "数值分析",
+    "重积分换元",
+    "Taylor展开",
+    "Fourier展开",
+    "含参变量反常积分",
+    "一致收敛",
+    "线性方程组数值解法",
+    "Stolz定理",
+    "微分中值定理",
+    "线性方程组",
+    "Gauss消元",
+    "列主元",
+    "LU分解",
+    "Cholesky",
+    "追赶法",
+    "Jacobi",
+    "Gauss-Seidel",
+    "迭代收敛",
+    "谱半径"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导",
+    "Gauss 消元与列主元选主元",
+    "LU 分解（Doolittle）与前代回代",
+    "Cholesky 分解（对称正定）与追赶法（三对角）",
+    "Jacobi 迭代与收敛性分析",
+    "Gauss-Seidel 迭代与谱半径判定"
+  ],
+  "cards": [
+    {
+      "name": "Cholesky分解与追赶法",
+      "file": "references/Cholesky分解与追赶法.md",
+      "triggers": [
+        "Cholesky A=LL^T",
+        "对称正定",
+        "追赶法 Thomas",
+        "三对角"
+      ]
+    },
+    {
+      "name": "Gauss消元与LU分解",
+      "file": "references/Gauss消元与LU分解.md",
+      "triggers": [
+        "消元乘数 l_{ik}",
+        "LU 分解 A=LU",
+        "列主元 PA=LU",
+        "顺序主子式"
+      ]
+    },
+    {
+      "name": "Jacobi与Gauss-Seidel迭代收敛性",
+      "file": "references/Jacobi与Gauss-Seidel迭代收敛性.md",
+      "triggers": [
+        "Jacobi 迭代矩阵 D^{-1}(L+U)",
+        "Gauss-Seidel 迭代",
+        "谱半径 ρ(B)<1",
+        "对角占优"
+      ]
+    },
+    {
+      "name": "线性方程组数值解法核心定理与标准化推导",
+      "file": "references/线性方程组数值解法核心定理与标准化推导.md",
+      "triggers": [
+        "微分中值定理",
+        "Taylor展开",
+        "一致收敛",
+        "含参变量反常积分",
+        "重积分换元",
+        "Stolz定理",
+        "Fourier展开",
+        "线性方程组数值解法"
+      ]
+    }
+  ]
+}

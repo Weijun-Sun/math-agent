@@ -1,0 +1,35 @@
+{
+  "id": "DM09",
+  "name": "平面图与图着色",
+  "domain": "DM_离散数学",
+  "unit": "平面图与着色理论",
+  "base_methods": [
+    "Euler示性数公式 V - E + F = 2",
+    "平面图边数上界 E <= 3V - 6",
+    "Kuratowski非平面图判别定理",
+    "四色定理与五色定理证明",
+    "色多项式与Brook定理"
+  ],
+  "keywords": [
+    "平面图",
+    "Euler公式",
+    "面数",
+    "Kuratowski定理",
+    "K5与K33",
+    "图着色",
+    "色数",
+    "色多项式",
+    "四色定理"
+  ],
+  "cards": [
+    {
+      "name": "平面图Euler示性数公式与Kuratowski判据",
+      "file": "references/平面图Euler示性数公式与Kuratowski判据.md",
+      "triggers": [
+        "平面图 Euler 公式 V - E + F = 1 + k",
+        "平面图边数极大界 E <= 3V - 6 与平均度小于 6",
+        "Kuratowski 定理 不含 K5 与 K3,3 的子图同胚"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "id": "HA05",
+  "name": "特征值与可对角化",
+  "domain": "HA_高等代数",
+  "unit": "特征值与特征向量",
+  "base_methods": [
+    "Cayley-Hamilton定理",
+    "极小多项式计算",
+    "相似对角化充要条件",
+    "可交换矩阵同时对角化",
+    "特征值迹与行列式性质"
+  ],
+  "keywords": [
+    "特征值",
+    "特征向量",
+    "可对角化",
+    "Cayley-Hamilton",
+    "极小多项式",
+    "几何重数",
+    "代数重数",
+    "可交换矩阵"
+  ],
+  "cards": [
+    {
+      "name": "Cayley-Hamilton定理与极小多项式计算",
+      "file": "references/Cayley-Hamilton定理与极小多项式计算.md",
+      "triggers": [
+        "Cayley-Hamilton 定理 f(A) = 0 其中 f(lambda) 为特征多项式",
+        "矩阵极小多项式 m_A(lambda) 计算与整除性",
+        "利用矩阵多项式求高次幂 A^k 与矩阵逆 A^{-1}"
+      ]
+    },
+    {
+      "name": "矩阵相似对角化的充要条件与几何重数判别",
+      "file": "references/矩阵相似对角化的充要条件与几何重数判别.md",
+      "triggers": [
+        "判断矩阵 A 是否可相似对角化 P^{-1}AP = Lambda",
+        "代数重数等于几何重数 dim(V_lambda) = n - rank(lambda I - A)",
+        "构造特征子空间基底与可逆变换矩阵 P"
+      ]
+    },
+    {
+      "name": "可交换矩阵族同时相似对角化定理",
+      "file": "references/可交换矩阵族同时相似对角化定理.md",
+      "triggers": [
+        "矩阵可交换 AB = BA 与同时相似对角化",
+        "可交换矩阵族存在公共特征向量",
+        "证明可对角化矩阵 AB = BA 当且仅当存在同一基底可角化"
+      ]
+    },
+    {
+      "name": "反交换矩阵与特殊迹恒等式(AB-BA=I反例)",
+      "file": "references/反交换矩阵与特殊迹恒等式(AB-BA=I反例).md",
+      "triggers": [
+        "迹的性质 tr(AB) = tr(BA) 与 tr(AB - BA) = 0",
+        "证明不存在有限维方阵使得 AB - BA = I",
+        "反交换矩阵 AB = -BA 的特征值与对称性分析"
+      ]
+    }
+  ]
+}

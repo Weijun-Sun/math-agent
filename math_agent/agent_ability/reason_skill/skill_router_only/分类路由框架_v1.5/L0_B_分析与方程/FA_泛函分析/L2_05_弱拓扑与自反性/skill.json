@@ -1,0 +1,66 @@
+{
+  "id": "FA05",
+  "name": "弱拓扑与自反性",
+  "domain": "FA_泛函分析",
+  "unit": "弱拓扑与自反性",
+  "keywords": [
+    "Hilbert空间",
+    "三大基本定理",
+    "Fredholm备择",
+    "弱拓扑与自反性",
+    "泛函分析",
+    "Banach空间",
+    "谱分解",
+    "对偶空间",
+    "紧算子"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导"
+  ],
+  "cards": [
+    {
+      "name": "Banach-Alaoglu与弱星紧性",
+      "file": "references/Banach-Alaoglu与弱星紧性.md",
+      "triggers": [
+        "对偶单位球 B^* 弱*紧（Banach-Alaoglu）",
+        "乘积空间嵌入 + Tychonoff 紧 + 网收敛证弱*闭",
+        "自反空间单位球弱紧；测度/C(K)^* 单位球弱*紧"
+      ]
+    },
+    {
+      "name": "弱拓扑与自反性核心定理与标准化推导",
+      "file": "references/弱拓扑与自反性核心定理与标准化推导.md",
+      "triggers": [
+        "Banach空间",
+        "Hilbert空间",
+        "三大基本定理",
+        "对偶空间",
+        "紧算子",
+        "谱分解",
+        "Fredholm备择",
+        "弱拓扑与自反性"
+      ]
+    },
+    {
+      "name": "弱收敛与弱星收敛",
+      "file": "references/弱收敛与弱星收敛.md",
+      "triggers": [
+        "弱收敛/弱*收敛判定与构造（按定义对每泛函/每点验证）",
+        "C[0,1] 弱收敛判据：逐点收敛 + 一致有界；Lp 对偶弱*收敛",
+        "弱收敛序列有界（Banach-Steinhaus）；运算保弱收敛判断题"
+      ]
+    },
+    {
+      "name": "自反性与单位球弱紧性",
+      "file": "references/自反性与单位球弱紧性.md",
+      "triggers": [
+        "自反空间判定 X=X^{**}；Kakutani 单位球弱紧特征",
+        "Lp/ell^p（1<p<∞）自反、L1/L∞/c0 不自反",
+        "自反空间有界序列弱收敛子列；James 定理达到范数"
+      ]
+    }
+  ]
+}

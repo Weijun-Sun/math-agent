@@ -1,0 +1,53 @@
+{
+  "id": "NU02",
+  "name": "非线性方程求根",
+  "domain": "NU_数值分析",
+  "unit": "非线性方程迭代解法",
+  "keywords": [
+    "数值分析",
+    "非线性方程",
+    "Newton法",
+    "不动点迭代",
+    "二分法",
+    "二阶收敛",
+    "局部收敛性",
+    "重根加速",
+    "割线法"
+  ],
+  "base_methods": [
+    "二分法收敛速度",
+    "不动点迭代与收敛阶",
+    "Newton-Raphson法二阶收敛定理",
+    "割线法与抛物线法(Muller)",
+    "重根加速迭代法"
+  ],
+  "cards": [
+    {
+      "name": "Newton-Raphson迭代法与二阶收敛性定理",
+      "file": "references/Newton-Raphson迭代法与二阶收敛性定理.md",
+      "triggers": [
+        "Newton 迭代格式 x_{k+1} = x_k - f(x_k)/f'(x_k)",
+        "局部二阶平方收敛性 |e_{k+1}| <= C |e_k|^2",
+        "重根 Newton 加速公式 x_{k+1} = x_k - m f(x_k)/f'(x_k)"
+      ]
+    },
+    {
+      "name": "二分法与不动点迭代收敛性",
+      "file": "references/二分法与不动点迭代收敛性.md",
+      "triggers": [
+        "二分法误差界 (b-a)/2^{n+1}",
+        "不动点 x=φ(x) 压缩映射 |φ'|<1",
+        "收敛阶 p 判定 φ'(x*)=0"
+      ]
+    },
+    {
+      "name": "割线法与迭代加速",
+      "file": "references/割线法与迭代加速.md",
+      "triggers": [
+        "割线法收敛阶黄金比例 1.618",
+        "Aitken Δ² 加速",
+        "Steffensen 迭代加速"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "id": "DG04",
+  "name": "测地线与Gauss-Bonnet定理",
+  "domain": "DG_微分几何",
+  "unit": "曲面整体微分几何",
+  "keywords": [
+    "微分几何",
+    "Gauss-Bonnet定理",
+    "测地线",
+    "Gauss曲率",
+    "Euler示性数",
+    "亏格",
+    "测地曲率",
+    "测地三角形"
+  ],
+  "base_methods": [
+    "Gauss-Bonnet局部与全局公式",
+    "测度曲率与测地线微分方程",
+    "Euler示性数chi(M)与Gauss曲率积分",
+    "紧致曲面拓扑分类",
+    "测地三角形内角和公式"
+  ],
+  "cards": [
+    {
+      "name": "Gauss-Bonnet全局定理与测地三角形内角和",
+      "file": "references/Gauss-Bonnet全局定理与测地三角形内角和.md",
+      "triggers": [
+        "Gauss-Bonnet 全局定理 iint_M K dA = 2pi chi(M)",
+        "测地三角形面积与内角和缺陷 iint_T K dA = alpha + beta + gamma - pi",
+        "紧致无边二维流形示性数 chi(M) = 2 - 2g"
+      ]
+    }
+  ]
+}

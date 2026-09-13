@@ -1,0 +1,58 @@
+{
+  "id": "LR01",
+  "name": "一元与多元线性回归",
+  "domain": "LR_线性回归",
+  "unit": "最小二乘法与多元回归",
+  "keywords": [
+    "线性回归",
+    "最小二乘法",
+    "OLS",
+    "正规方程",
+    "Gauss-Markov定理",
+    "BLUE",
+    "决定系数",
+    "帽子矩阵",
+    "ANOVA",
+    "GLS",
+    "平方和分解"
+  ],
+  "base_methods": [
+    "普通最小二乘法(OLS)正规方程",
+    "Gauss-Markov最佳线性无偏估计(BLUE)",
+    "方差分析ANOVA与决定系数R^2",
+    "残差向量正交性与帽子矩阵H",
+    "回归系数假设检验t检验与F检验",
+    "简单线性回归闭式估计与正规方程性质",
+    "广义最小二乘GLS白化变换"
+  ],
+  "cards": [
+    {
+      "name": "广义最小二乘GLS与相关误差协方差处理",
+      "file": "references/广义最小二乘GLS与相关误差协方差处理.md",
+      "triggers": [
+        "误差协方差为 σ²Ω 的相关误差模型求 BLUE",
+        "GLS 估计量 hat{beta}_GLS = (X'Ω⁻¹X)⁻¹X'Ω⁻¹Y",
+        "白化变换 P'P = Ω⁻¹ 后套 Gauss-Markov 定理"
+      ]
+    },
+    {
+      "name": "普通最小二乘法OLS与Gauss-Markov定理",
+      "file": "references/普通最小二乘法OLS与Gauss-Markov定理.md",
+      "triggers": [
+        "多元线性回归模型 Y = X beta + epsilon",
+        "OLS 估计公式 hat{beta} = (X^T X)^{-1} X^T Y",
+        "Gauss-Markov 定理 OLS 是最佳线性无偏估计 BLUE",
+        "帽子矩阵 H = X(X^T X)^{-1} X^T 与残差向量 e = (I - H)Y"
+      ]
+    },
+    {
+      "name": "简单线性回归闭式估计与决定系数R²",
+      "file": "references/简单线性回归闭式估计与决定系数R².md",
+      "triggers": [
+        "一元回归求 b1 = Sxy/Sxx 与 b0 = ȳ - b1x̄",
+        "正规方程性质：残差和为零、拟合直线过均值点、Σŷᵢ = Σyᵢ",
+        "决定系数 R² 与 ANOVA 平方和分解 SST = SSR + SSE"
+      ]
+    }
+  ]
+}

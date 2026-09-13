@@ -1,0 +1,63 @@
+{
+  "id": "HA02",
+  "name": "行列式与结构化矩阵",
+  "domain": "HA_高等代数",
+  "unit": "行列式",
+  "base_methods": [
+    "分块矩阵初等变换",
+    "Schur补降维公式",
+    "Vandermonde构造法",
+    "Laplace定理展开",
+    "Cauchy-Binet二项展开"
+  ],
+  "keywords": [
+    "行列式",
+    "分块矩阵",
+    "Schur补",
+    "Vandermonde",
+    "伴随矩阵",
+    "Cauchy-Binet",
+    "循环矩阵",
+    "三对角矩阵"
+  ],
+  "cards": [
+    {
+      "name": "分块矩阵初等变换与Schur补降维公式",
+      "file": "references/分块矩阵初等变换与Schur补降维公式.md",
+      "triggers": [
+        "计算 2x2 分块矩阵行列式 det([[A,B],[C,D]])",
+        "矩阵可逆条件下 Schur 补公式 det(M) = det(A)*det(D - C A^{-1} B)",
+        "矩阵秩的不等式与分块初等变换"
+      ]
+    },
+    {
+      "name": "Vandermonde与Cauchy行列式构造与特征多项式",
+      "file": "references/Vandermonde与Cauchy行列式构造与特征多项式.md",
+      "triggers": [
+        "计算各行各列呈等比幂次分布的行列式",
+        "Vandermonde 行列式 prod_{1<=j<i<=n} (x_i - x_j)",
+        "Cauchy 希尔伯特分式行列式 det(1/(x_i + y_j))",
+        "利用多项式根的方法计算高阶对称行列式"
+      ]
+    },
+    {
+      "name": "Laplace展开定理与伴随矩阵代数恒等式",
+      "file": "references/Laplace展开定理与伴随矩阵代数恒等式.md",
+      "triggers": [
+        "Laplace 按 k 行展开定理",
+        "伴随矩阵核心公式 A A^* = A^* A = det(A) I",
+        "伴随矩阵的秩 rank(A^*) 阶梯公式",
+        "计算特殊分块伴随矩阵 (A^*)^*"
+      ]
+    },
+    {
+      "name": "Cauchy-Binet二项展开公式与子式乘积",
+      "file": "references/Cauchy-Binet二项展开公式与子式乘积.md",
+      "triggers": [
+        "计算矩形矩阵乘积行列式 det(AB) 其中 A 是 m*n 且 B 是 n*m",
+        "Cauchy-Binet 展开公式 det(AB) = sum_{alpha} det(A_alpha)*det(B_alpha)",
+        "证明非负性 det(A^T A) >= 0 与 Gram 行列式"
+      ]
+    }
+  ]
+}

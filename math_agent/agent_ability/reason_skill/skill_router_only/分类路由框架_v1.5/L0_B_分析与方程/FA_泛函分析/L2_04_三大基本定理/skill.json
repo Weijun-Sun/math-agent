@@ -1,0 +1,58 @@
+{
+  "id": "FA04",
+  "name": "三大基本定理",
+  "domain": "FA_泛函分析",
+  "unit": "三大基本定理",
+  "keywords": [
+    "三大基本定理",
+    "泛函分析",
+    "数学推导",
+    "公理定理",
+    "参数闭式",
+    "边界分析"
+  ],
+  "base_methods": [
+    "标准理论推导",
+    "特征分解与变换",
+    "反例与构造法",
+    "渐近与极值分析"
+  ],
+  "cards": [
+    {
+      "name": "Lax-Milgram定理与椭圆PDE弱解能量估计",
+      "file": "references/Lax-Milgram定理与椭圆PDE弱解能量估计.md",
+      "triggers": [
+        "Lax-Milgram定理与椭圆PDE弱解能量估计",
+        "三大基本定理",
+        "三大基本定理"
+      ]
+    },
+    {
+      "name": "一致有界原理",
+      "file": "references/一致有界原理.md",
+      "triggers": [
+        "逐点有界 sup||T_alpha x||<∞ 推一致有界 sup||T_alpha||<∞",
+        "Baire 闭集族 E_n + 球内界 2N/epsilon 缩放（完备性前提）",
+        "弱收敛/弱 Cauchy 序列有界；c_00 不完备反例 T_n(x)=n x_n"
+      ]
+    },
+    {
+      "name": "开映射与逆算子定理",
+      "file": "references/开映射与逆算子定理.md",
+      "triggers": [
+        "连续线性满射映开集为开（开映射定理）",
+        "连续双射推逆算子连续；满射覆盖 + Baire + 去闭包 + 齐性",
+        "范数等价：恒等映射连续双射 + 开映射推反向不等式"
+      ]
+    },
+    {
+      "name": "闭图像定理",
+      "file": "references/闭图像定理.md",
+      "triggers": [
+        "线性算子图像闭推有界（X、Y 完备）",
+        "graph(T) 闭子空间 + 投影 pi_1 + 开映射定理",
+        "求导算子无界闭图反例（C^1 在 sup 范数下不完备）"
+      ]
+    }
+  ]
+}

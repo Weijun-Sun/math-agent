@@ -1,0 +1,34 @@
+{
+  "id": "ODE05",
+  "name": "非线性系统稳定性与Lyapunov",
+  "domain": "ODE_常微分方程",
+  "unit": "非线性系统稳定性理论",
+  "keywords": [
+    "常微分方程",
+    "Lyapunov函数",
+    "渐近稳定",
+    "正定函数",
+    "线性化判别",
+    "LaSalle不变原理",
+    "相图",
+    "奇点分类"
+  ],
+  "base_methods": [
+    "Lyapunov直接法(V函数)",
+    "渐近稳定与全局渐近稳定性判据",
+    "Lyapunov间接法(第一近似线性化)",
+    "LaSalle不变集原理",
+    "Chetaev不稳定定理"
+  ],
+  "cards": [
+    {
+      "name": "Lyapunov直接法与V函数稳定性判据及线性化",
+      "file": "references/Lyapunov直接法与V函数稳定性判据及线性化.md",
+      "triggers": [
+        "Lyapunov 能量函数 V(x) 正定且导数 dot{V}(x) 负定渐近稳定",
+        "非线性系统平衡点第一近似线性化特征值判别法",
+        "LaSalle 不变集原理与极限环吸引子"
+      ]
+    }
+  ]
+}

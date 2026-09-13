@@ -1,0 +1,34 @@
+{
+  "id": "DG01",
+  "name": "空间曲线的曲率与挠率",
+  "domain": "DG_微分几何",
+  "unit": "曲线微分几何",
+  "keywords": [
+    "微分几何",
+    "Frenet标架",
+    "曲率",
+    "挠率",
+    "弧长参数",
+    "切向量",
+    "法向量",
+    "副法向量"
+  ],
+  "base_methods": [
+    "Frenet-Serret标架公式",
+    "空间曲线曲率kappa与挠率tau计算",
+    "弧长参数化与自然方程",
+    "曲线论基本定理",
+    "密切平面与法截面"
+  ],
+  "cards": [
+    {
+      "name": "Frenet-Serret标架方程与空间曲线曲率挠率计算",
+      "file": "references/Frenet-Serret标架方程与空间曲线曲率挠率计算.md",
+      "triggers": [
+        "Frenet 标架微分方程 r'(s) = alpha, t'(s) = kappa n, n'(s) = -kappa t + tau b, b'(s) = -tau n",
+        "任意参数曲线曲率公式 kappa = |r' times r''| / |r'|^3",
+        "挠率计算公式 tau = (r', r'', r''') / |r' times r''|^2"
+      ]
+    }
+  ]
+}

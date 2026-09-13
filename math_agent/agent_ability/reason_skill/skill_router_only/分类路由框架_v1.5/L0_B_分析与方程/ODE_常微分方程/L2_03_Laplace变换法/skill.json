@@ -1,0 +1,64 @@
+{
+  "id": "ODE03",
+  "name": "Laplace变换法",
+  "domain": "ODE_常微分方程",
+  "unit": "Laplace变换法",
+  "keywords": [
+    "常微分方程",
+    "高阶常系数",
+    "积分因子",
+    "Laplace变换法",
+    "Sturm-Liouville",
+    "Wronskian行列式",
+    "Lyapunov稳定性",
+    "一阶微分方程"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导"
+  ],
+  "cards": [
+    {
+      "name": "Laplace变换求解初值问题",
+      "file": "references/Laplace变换求解初值问题.md",
+      "triggers": [
+        "Use Laplace transform, 线性常系数方程带初值 y(0),y'(0)",
+        "初值项 s^2Y - s y(0) - y'(0) 带负号勿漏",
+        "逆变换 1/(s^2+w^2) -> sin(wt)/w 勿漏 1/w, 验初值抓漏项"
+      ]
+    },
+    {
+      "name": "Laplace变换法核心定理与标准化推导",
+      "file": "references/Laplace变换法核心定理与标准化推导.md",
+      "triggers": [
+        "一阶微分方程",
+        "积分因子",
+        "高阶常系数",
+        "Wronskian行列式",
+        "Sturm-Liouville",
+        "Lyapunov稳定性",
+        "Laplace变换法"
+      ]
+    },
+    {
+      "name": "周期驱动与谐振判定",
+      "file": "references/周期驱动与谐振判定.md",
+      "triggers": [
+        "方波 sq(wt) Fourier 展开 4/pi Σ sin(kwt)/k",
+        "固有频率 w0, 共振条件 k*w=w0 覆盖全谐波",
+        "共振⟺无周期解, omega=w0/k (k 奇数)"
+      ]
+    },
+    {
+      "name": "部分分式分解与逆变换",
+      "file": "references/部分分式分解与逆变换.md",
+      "triggers": [
+        "有理分式 P(s)/Q(s) 拆简单项再逆变换",
+        "重根设到对应幂次, 二次因子分子 Bs+C",
+        "通分还原分子验算, 配方平移 (s+a)^2+w^2"
+      ]
+    }
+  ]
+}

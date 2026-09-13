@@ -1,0 +1,78 @@
+{
+  "id": "DG07",
+  "name": "向量丛与示性类",
+  "domain": "DG_微分几何",
+  "unit": "向量丛与示性类理论",
+  "keywords": [
+    "向量丛与示性类",
+    "微分几何",
+    "第一第二基本型",
+    "曲线曲率挠率",
+    "Gauss-Bonnet定理",
+    "测地线方程",
+    "Gauss曲率",
+    "主曲率",
+    "向量丛",
+    "联络",
+    "曲率形式",
+    "Chern类",
+    "Chern-Weil",
+    "示性类",
+    "Euler类",
+    "Pfaffian",
+    "Gauss-Bonnet-Chern"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导",
+    "向量丛联络与曲率形式 Ω=dω+ω∧ω",
+    "结构方程与Bianchi恒等式",
+    "Chern-Weil同态与Chern类",
+    "总Chern类与示性类计算",
+    "Euler类/Pfaffian与Gauss-Bonnet-Chern"
+  ],
+  "cards": [
+    {
+      "name": "Chern类与Chern-Weil理论",
+      "file": "references/Chern类与Chern-Weil理论.md",
+      "triggers": [
+        "Chern 类 Chern-Weil 理论",
+        "总 Chern 类 det(I+iΩ/2π) c_k",
+        "示性类 上同调类 与联络无关"
+      ]
+    },
+    {
+      "name": "Euler类与Gauss-Bonnet-Chern定理",
+      "file": "references/Euler类与Gauss-Bonnet-Chern定理.md",
+      "triggers": [
+        "Euler 类 Pfaffian Gauss-Bonnet-Chern",
+        "χ(M)=∫Pf(Ω/2π) 定向实向量丛",
+        "Gauss-Bonnet 高维推广"
+      ]
+    },
+    {
+      "name": "向量丛与示性类核心定理与标准化推导",
+      "file": "references/向量丛与示性类核心定理与标准化推导.md",
+      "triggers": [
+        "曲线曲率挠率",
+        "第一第二基本型",
+        "Gauss曲率",
+        "测地线方程",
+        "Gauss-Bonnet定理",
+        "主曲率",
+        "向量丛与示性类"
+      ]
+    },
+    {
+      "name": "向量丛联络与曲率形式",
+      "file": "references/向量丛联络与曲率形式.md",
+      "triggers": [
+        "联络形式 曲率形式 Ω=dω+ω∧ω",
+        "结构方程 Bianchi 恒等式 DΩ=0",
+        "矩阵值形式 向量丛联络"
+      ]
+    }
+  ]
+}

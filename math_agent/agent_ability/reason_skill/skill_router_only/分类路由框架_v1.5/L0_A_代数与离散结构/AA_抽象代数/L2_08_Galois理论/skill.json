@@ -1,0 +1,34 @@
+{
+  "id": "AA08",
+  "name": "Galois理论",
+  "domain": "AA_抽象代数",
+  "unit": "Galois对应与多项式可解性",
+  "base_methods": [
+    "Galois群定义与计算",
+    "Galois基本对应定理",
+    "有限域自同构与Frobenius映射",
+    "根式可解性判定准则",
+    "分圆域Galois群"
+  ],
+  "keywords": [
+    "Galois理论",
+    "Galois群",
+    "正规扩张",
+    "可分扩张",
+    "Galois对应",
+    "Frobenius映射",
+    "根式不可解",
+    "五次方程"
+  ],
+  "cards": [
+    {
+      "name": "Galois基本定理与子域子群反向包含对应",
+      "file": "references/Galois基本定理与子域子群反向包含对应.md",
+      "triggers": [
+        "Galois 对应基本定理 Gal(K/F) 与中间域反向包含对应",
+        "正规子群对应正规中间域 H trianglelefteq Gal(K/F)",
+        "Abel-Ruffini 五次方程根式不可解定理与对称群 S_5"
+      ]
+    }
+  ]
+}

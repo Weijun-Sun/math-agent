@@ -1,0 +1,52 @@
+{
+  "id": "PDE09",
+  "name": "极值原理与弱解变分",
+  "domain": "PDE_偏微分方程",
+  "unit": "极值原理与弱解变分",
+  "keywords": [
+    "极值原理",
+    "Hopf引理",
+    "弱解",
+    "Sobolev空间",
+    "Lax-Milgram",
+    "变分方法",
+    "强制性",
+    "能量泛函"
+  ],
+  "base_methods": [
+    "强极值原理与 Hopf 引理",
+    "弱解定义与测试函数分部积分",
+    "Sobolev 空间 H1/H01 性质",
+    "Lax-Milgram 存在唯一性",
+    "能量泛函最小化与 Ritz 方法"
+  ],
+  "cards": [
+    {
+      "name": "Lax-Milgram定理与变分方法",
+      "file": "references/Lax-Milgram定理与变分方法.md",
+      "triggers": [
+        "存在唯一性证明",
+        "强制性/连续双线性型",
+        "能量最小化与 Ritz 近似"
+      ]
+    },
+    {
+      "name": "弱解与Sobolev空间初步",
+      "file": "references/弱解与Sobolev空间初步.md",
+      "triggers": [
+        "弱形式分部积分",
+        "测试函数空间 C_c^∞",
+        "H1 与 H01 空间"
+      ]
+    },
+    {
+      "name": "强极值原理与Hopf引理",
+      "file": "references/强极值原理与Hopf引理.md",
+      "triggers": [
+        "内部取最大值推常数",
+        "边界法向导数符号",
+        "椭圆方程极值分析"
+      ]
+    }
+  ]
+}

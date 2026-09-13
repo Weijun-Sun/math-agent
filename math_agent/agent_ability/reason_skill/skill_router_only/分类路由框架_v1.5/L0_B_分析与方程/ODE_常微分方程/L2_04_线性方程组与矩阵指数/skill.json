@@ -1,0 +1,73 @@
+{
+  "id": "ODE04",
+  "name": "线性方程组与矩阵指数",
+  "domain": "ODE_常微分方程",
+  "unit": "线性方程组与矩阵指数",
+  "keywords": [
+    "常微分方程",
+    "高阶常系数",
+    "线性方程组与矩阵指数",
+    "积分因子",
+    "Sturm-Liouville",
+    "Wronskian行列式",
+    "Lyapunov稳定性",
+    "一阶微分方程"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导"
+  ],
+  "cards": [
+    {
+      "name": "Floquet定理与周期系数系统",
+      "file": "references/Floquet定理与周期系数系统.md",
+      "triggers": [
+        "A(t+T)=A(t) 周期系数, 单值矩阵 M=X(T)X(0)^{-1}",
+        "Floquet 分解 X=Φe^{tR}, 先证 M 可逆再取对数",
+        "特征乘子 ρ_i 判稳定: |ρ_i|<1 ⟺ Re λ_i<0"
+      ]
+    },
+    {
+      "name": "Wronskian与Liouville公式",
+      "file": "references/Wronskian与Liouville公式.md",
+      "triggers": [
+        "W'=tr(A)W Liouville 公式, W(t)=W(t0)e^{∫trA}",
+        "解组线性相关判定 (W≠0 ⟺ 无关)",
+        "Jacobi 公式行列式求导, tr(A)=0 则 W 常数"
+      ]
+    },
+    {
+      "name": "基本解矩阵与常数变易",
+      "file": "references/基本解矩阵与常数变易.md",
+      "triggers": [
+        "Φ'=A(t)Φ 基本解矩阵, Φ(t0)=I 归一化",
+        "非齐次通解公式 Φx0 + Φ∫Φ^{-1}b ds",
+        "A 负实部证唯一有界解, 积分限取 -∞"
+      ]
+    },
+    {
+      "name": "矩阵指数eAt计算",
+      "file": "references/矩阵指数eAt计算.md",
+      "triggers": [
+        "常系数系统 x'=Ax 求解析解, e^{At}",
+        "对角化 e^{At}=P e^{Dt} P^{-1}, Jordan 块 e^{λt}e^{Nt}",
+        "Re λ 符号判稳定性, 卷积 e^{A(t-s)}b(s) 积分限 -∞"
+      ]
+    },
+    {
+      "name": "线性方程组与矩阵指数核心定理与标准化推导",
+      "file": "references/线性方程组与矩阵指数核心定理与标准化推导.md",
+      "triggers": [
+        "一阶微分方程",
+        "积分因子",
+        "高阶常系数",
+        "Wronskian行列式",
+        "Sturm-Liouville",
+        "Lyapunov稳定性",
+        "线性方程组与矩阵指数"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "id": "TOP07",
+  "name": "覆叠空间与同调",
+  "domain": "TOP_拓扑学",
+  "unit": "覆叠空间与同调论",
+  "keywords": [
+    "拓扑空间分离公理",
+    "紧致与连通",
+    "Mayer-Vietoris",
+    "奇异同调",
+    "同伦群pi1",
+    "Seifert-van Kampen",
+    "覆叠空间与同调",
+    "拓扑学",
+    "覆叠空间",
+    "提升定理",
+    "万有覆叠",
+    "链复形",
+    "Mayer-Vietoris序列",
+    "同调群",
+    "不动点定理"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导",
+    "覆叠空间定义验证与纤维刻画",
+    "路径提升定理与同伦提升定理（唯一提升）",
+    "奇异同调群与链复形、正合序列计算",
+    "Mayer-Vietoris序列与切除定理",
+    "Brouwer/Lefschetz不动点定理应用"
+  ],
+  "cards": [
+    {
+      "name": "同调群计算与不动点定理",
+      "file": "references/同调群计算与不动点定理.md",
+      "triggers": [
+        "计算 S^n/T^2/RP^2 同调群",
+        "Brouwer 不动点定理",
+        "Lefschetz 不动点定理"
+      ]
+    },
+    {
+      "name": "奇异同调群与Mayer-Vietoris序列",
+      "file": "references/奇异同调群与Mayer-Vietoris序列.md",
+      "triggers": [
+        "奇异同调群与链复形",
+        "Mayer-Vietoris 序列",
+        "切除定理"
+      ]
+    },
+    {
+      "name": "覆叠空间与同调核心定理与标准化推导",
+      "file": "references/覆叠空间与同调核心定理与标准化推导.md",
+      "triggers": [
+        "拓扑空间分离公理",
+        "紧致与连通",
+        "同伦群pi1",
+        "Seifert-van Kampen",
+        "奇异同调",
+        "Mayer-Vietoris",
+        "覆叠空间与同调"
+      ]
+    },
+    {
+      "name": "覆叠空间与提升定理",
+      "file": "references/覆叠空间与提升定理.md",
+      "triggers": [
+        "覆叠空间判定",
+        "路径提升与同伦提升存在唯一性",
+        "万有覆叠与基本群作用"
+      ]
+    }
+  ]
+}

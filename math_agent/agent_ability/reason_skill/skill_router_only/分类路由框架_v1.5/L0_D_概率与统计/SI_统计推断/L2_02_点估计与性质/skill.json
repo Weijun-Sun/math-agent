@@ -1,0 +1,62 @@
+{
+  "id": "SI02",
+  "name": "点估计与性质",
+  "domain": "SI_统计推断",
+  "unit": "参数点估计理论",
+  "keywords": [
+    "统计推断",
+    "点估计",
+    "极大似然估计",
+    "MLE",
+    "无偏估计",
+    "Cramer-Rao下界",
+    "Fisher信息量",
+    "UMVUE",
+    "充分统计量",
+    "矩估计",
+    "完备性",
+    "指数族",
+    "均方误差"
+  ],
+  "base_methods": [
+    "极大似然估计(MLE)",
+    "矩估计(MOM)",
+    "Cramer-Rao下界与有效估计",
+    "充分统计量与Neyman-Fisher因子分解",
+    "Lehmann-Scheffe完备充分统计量UMVUE",
+    "极大似然估计(MLE)（正则求导/支撑集极值/函数不变性三形态）",
+    "矩估计(MOM)（样本矩=总体矩）",
+    "Cramer-Rao下界与有效估计（CRLB=[τ'(θ)]²/(nI(θ))）",
+    "MSE=Var+Bias²与估计量比较"
+  ],
+  "cards": [
+    {
+      "name": "充分统计量指数族与UMVUE构造",
+      "file": "references/充分统计量指数族与UMVUE构造.md",
+      "triggers": [
+        "Neyman-Fisher 因子分解求充分统计量",
+        "指数族/正则指数族与完备性证明",
+        "Lehmann-Scheffe 或 Rao-Blackwell 求 UMVUE"
+      ]
+    },
+    {
+      "name": "极大似然估计MLE与Cramer-Rao下界及UMVUE",
+      "file": "references/极大似然估计MLE与Cramer-Rao下界及UMVUE.md",
+      "triggers": [
+        "对数似然方程 d ln L(theta)/d theta = 0 求 MLE",
+        "Fisher 信息量 I(theta) = -E[d^2 ln f / d theta^2]",
+        "Cramer-Rao 方差下界 Var(hat{theta}) >= 1 / (n I(theta))",
+        "Lehmann-Scheffe 定理求一致最小方差无偏估计 UMVUE"
+      ]
+    },
+    {
+      "name": "矩估计与MSE估计量比较",
+      "file": "references/矩估计与MSE估计量比较.md",
+      "triggers": [
+        "矩估计法：令样本矩等于总体矩",
+        "MSE=Var+Bias² 与最优常数 c 的选择",
+        "逆矩 E(1/S) 的 Gamma 积分与可积性"
+      ]
+    }
+  ]
+}

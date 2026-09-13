@@ -1,0 +1,33 @@
+{
+  "id": "L2_03_",
+  "name": "旋转极小曲面悬链面方程",
+  "domain": "DG_微分几何",
+  "unit": "极小曲面与极值曲率方程",
+  "keywords": [
+    "平均曲率H=0",
+    "悬链面",
+    "第一第二基本型",
+    "Catenoid",
+    "Euler-Lagrange",
+    "旋转极小曲面"
+  ],
+  "base_methods": [
+    "第一第二基本型行列式",
+    "参数化曲面求导",
+    "常微分方程初等积分",
+    "双曲余弦解"
+  ],
+  "cards": [
+    {
+      "name": "旋转极小曲面悬链面方程与常平均曲率",
+      "file": "references/旋转极小曲面悬链面方程与常平均曲率.md",
+      "triggers": [
+        "X(u,v) = (f(v)cos u, f(v)sin u, g(v))",
+        "H=0",
+        "minimal surface of revolution",
+        "f f'' - (f')^2 - 1 = 0",
+        "catenoid"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "id": "PDE01",
+  "name": "一阶偏微分方程与特征线法",
+  "domain": "PDE_偏微分方程",
+  "unit": "一阶拟线性偏微分方程",
+  "base_methods": [
+    "特征线方程组解法",
+    "Cauchy初值问题特征基",
+    "激波与Rankine-Hugoniot跳跃条件",
+    "稀疏波与Burgers方程弱解",
+    "全微分与Jacobi积分"
+  ],
+  "keywords": [
+    "偏微分方程",
+    "特征线法",
+    "一阶PDE",
+    "Burgers方程",
+    "激波",
+    "Rankine-Hugoniot",
+    "Cauchy问题",
+    "稀疏波"
+  ],
+  "cards": [
+    {
+      "name": "特征线法求解一阶拟线性PDE与Cauchy问题",
+      "file": "references/特征线法求解一阶拟线性PDE与Cauchy问题.md",
+      "triggers": [
+        "特征线方程 dt/1 = dx/a(u) = du/0",
+        "Burgers 方程 u_t + u u_x = 0 隐式通解 u = f(x - u t)",
+        "激波形成时间 t_b = -1 / min(f'(x)) 与跳跃条件 s = (u_L + u_R)/2"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "id": "DM11",
+  "name": "极值图论与组合博弈",
+  "domain": "DM_离散数学",
+  "unit": "极值图论与组合博弈",
+  "base_methods": [
+    "Mantel无三角形最大边数定理",
+    "Turan极值图定理与T(n, r)构造",
+    "Erdos-Stone渐近极值定理",
+    "公平不完全信息博弈Sprague-Grundy定理",
+    "Nim和异或运算与P/N态判定"
+  ],
+  "keywords": [
+    "极值图论",
+    "Turan定理",
+    "Mantel定理",
+    "禁子图",
+    "完全多部图",
+    "博弈论",
+    "SG函数",
+    "Nim和",
+    "mex运算"
+  ],
+  "cards": [
+    {
+      "name": "极值图论Turan定理与Mantel最大边数定理",
+      "file": "references/极值图论Turan定理与Mantel最大边数定理.md",
+      "triggers": [
+        "无三角形图 K_3-free 最大边数 Mantel 定理 |E| <= floor(n^2 / 4)",
+        "不含完全图 K_{r+1}-free Turan 定理 与图兰图 T(n, r)",
+        "Zykov 对称化法与 Erdos-Stone 极值边数上界"
+      ]
+    },
+    {
+      "name": "公平组合博弈Sprague-Grundy定理与SG函数Nim和",
+      "file": "references/公平组合博弈Sprague-Grundy定理与SG函数Nim和.md",
+      "triggers": [
+        "公平无偏博弈 (Impartial Game) 终止状态与无环有向图 DAG",
+        "Sprague-Grundy 函数 g(u) = mex{g(v) | u -> v}",
+        "Nim-Sum 异或和 g(G_1 + ... + G_k) = g(G_1) oplus ... oplus g(G_k)"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1993 @@
+[
+  {
+    "name": "cylinder-grid-hamiltonian-path-dp",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Applied mathematics",
+    "routing_text": "Cylinder Grid Hamiltonian Path DP. cylinder grid hamiltonian path dp. Combinatorics. Applied mathematics. applied combinatorics cylinder dp dynamic programming grid hamilton hamiltonian mathematics path state visit every vertex 状态 递推 遍历所有顶点",
+    "keywords": [
+      "applied",
+      "combinatorics",
+      "cylinder",
+      "dp",
+      "dynamic programming",
+      "grid",
+      "hamilton",
+      "hamiltonian",
+      "mathematics",
+      "path",
+      "state",
+      "visit every vertex",
+      "状态",
+      "递推",
+      "遍历所有顶点"
+    ],
+    "companions": []
+  },
+  {
+    "name": "permutation-adjacent-product-extremal",
+    "knowledge_area": "Algebra",
+    "method_family": "Inequality",
+    "routing_text": "Permutation Adjacent Product Extremal. permutation adjacent product extremal. Algebra. Inequality. adjacent algebra extremal inequality largest maximum minimum permutation product smallest 最值",
+    "keywords": [
+      "adjacent",
+      "algebra",
+      "extremal",
+      "inequality",
+      "largest",
+      "maximum",
+      "minimum",
+      "permutation",
+      "product",
+      "smallest",
+      "最值"
+    ],
+    "companions": []
+  },
+  {
+    "name": "multiplicative-pigeonhole-product-balancing",
+    "knowledge_area": "Algebra",
+    "method_family": "Other",
+    "routing_text": "Multiplicative Pigeonhole Product Balancing. multiplicative pigeonhole product balancing. Algebra. Other. algebra balancing multiplicative other pigeonhole product",
+    "keywords": [
+      "algebra",
+      "balancing",
+      "multiplicative",
+      "other",
+      "pigeonhole",
+      "product"
+    ],
+    "companions": []
+  },
+  {
+    "name": "nested-index-sequence-dynamics",
+    "knowledge_area": "Algebra",
+    "method_family": "Functional Equation",
+    "routing_text": "Nested Index Sequence Dynamics. nested index sequence dynamics. Algebra. Functional Equation. algebra dynamics equation for all real function functional functional equation index nested recurrence sequence 函数 数列 递推",
+    "keywords": [
+      "algebra",
+      "dynamics",
+      "equation",
+      "for all real",
+      "function",
+      "functional",
+      "functional equation",
+      "index",
+      "nested",
+      "recurrence",
+      "sequence",
+      "函数",
+      "数列",
+      "递推"
+    ],
+    "companions": []
+  },
+  {
+    "name": "sorted-triangle-inequality-rearrangement",
+    "knowledge_area": "Algebra",
+    "method_family": "Sequence",
+    "routing_text": "Sorted Triangle Inequality Rearrangement. sorted triangle inequality rearrangement. Algebra. Sequence. algebra angle inequality rearrangement recurrence sequence sorted triangle 三角形 数列 递推",
+    "keywords": [
+      "algebra",
+      "angle",
+      "inequality",
+      "rearrangement",
+      "recurrence",
+      "sequence",
+      "sorted",
+      "triangle",
+      "三角形",
+      "数列",
+      "递推"
+    ],
+    "companions": []
+  },
+  {
+    "name": "integer-functional-inequality-bounds",
+    "knowledge_area": "Algebra",
+    "method_family": "Functional Equation",
+    "routing_text": "Integer Functional Inequality Bounds. integer functional inequality bounds. Algebra. Functional Equation. algebra bounds equation for all real function functional functional equation inequality integer 函数",
+    "keywords": [
+      "algebra",
+      "bounds",
+      "equation",
+      "for all real",
+      "function",
+      "functional",
+      "functional equation",
+      "inequality",
+      "integer",
+      "函数"
+    ],
+    "companions": []
+  },
+  {
+    "name": "real-functional-equation-polynomial-branching",
+    "knowledge_area": "Algebra",
+    "method_family": "Functional Equation",
+    "routing_text": "Real Functional Equation Polynomial Branching. real functional equation polynomial branching. Algebra. Functional Equation. algebra branching equation for all real function functional functional equation polynomial real roots 函数 多项式",
+    "keywords": [
+      "algebra",
+      "branching",
+      "equation",
+      "for all real",
+      "function",
+      "functional",
+      "functional equation",
+      "polynomial",
+      "real",
+      "roots",
+      "函数",
+      "多项式"
+    ],
+    "companions": []
+  },
+  {
+    "name": "rational-involution-graph-f2-labeling",
+    "knowledge_area": "Algebra",
+    "method_family": "Other",
+    "routing_text": "Rational Involution Graph F2 Labeling. rational involution graph f2 labeling. Algebra. Other. algebra edges f2 graph involution labeling matching other rational vertices 顶点",
+    "keywords": [
+      "algebra",
+      "edges",
+      "f2",
+      "graph",
+      "involution",
+      "labeling",
+      "matching",
+      "other",
+      "rational",
+      "vertices",
+      "顶点"
+    ],
+    "companions": []
+  },
+  {
+    "name": "infinite-sequence-separation-packing",
+    "knowledge_area": "Algebra",
+    "method_family": "Inequality",
+    "routing_text": "Infinite Sequence Separation Packing. infinite sequence separation packing. Algebra. Inequality. algebra inequality infinite packing recurrence separation sequence 数列 递推",
+    "keywords": [
+      "algebra",
+      "inequality",
+      "infinite",
+      "packing",
+      "recurrence",
+      "separation",
+      "sequence",
+      "数列",
+      "递推"
+    ],
+    "companions": []
+  },
+  {
+    "name": "zero-set-multiplicative-functional-structure",
+    "knowledge_area": "Algebra",
+    "method_family": "Functional Equation",
+    "routing_text": "Zero Set Multiplicative Functional Structure. zero set multiplicative functional structure. Algebra. Functional Equation. algebra equation for all real function functional functional equation multiplicative set structure zero 函数",
+    "keywords": [
+      "algebra",
+      "equation",
+      "for all real",
+      "function",
+      "functional",
+      "functional equation",
+      "multiplicative",
+      "set",
+      "structure",
+      "zero",
+      "函数"
+    ],
+    "companions": []
+  },
+  {
+    "name": "polynomial-log-derivative-root-exclusion",
+    "knowledge_area": "Algebra",
+    "method_family": "Equation",
+    "routing_text": "Polynomial Log Derivative Root Exclusion. polynomial log derivative root exclusion. Algebra. Equation. algebra derivative equation exclusion log polynomial root roots 多项式",
+    "keywords": [
+      "algebra",
+      "derivative",
+      "equation",
+      "exclusion",
+      "log",
+      "polynomial",
+      "root",
+      "roots",
+      "多项式"
+    ],
+    "companions": []
+  },
+  {
+    "name": "binary-form-invariant-ring",
+    "knowledge_area": "Algebra",
+    "method_family": "Polynomial",
+    "routing_text": "Binary Form Invariant Ring. binary form invariant ring. Algebra. Polynomial. algebra binary form invariant polynomial ring roots 多项式",
+    "keywords": [
+      "algebra",
+      "binary",
+      "form",
+      "invariant",
+      "polynomial",
+      "ring",
+      "roots",
+      "多项式"
+    ],
+    "companions": []
+  },
+  {
+    "name": "algebraic-number-minimal-polynomial-interpolation",
+    "knowledge_area": "Algebra",
+    "method_family": "Polynomial",
+    "routing_text": "Algebraic Number Minimal Polynomial Interpolation. algebraic number minimal polynomial interpolation. Algebra. Polynomial. algebra algebraic interpolation minimal number polynomial roots 多项式",
+    "keywords": [
+      "algebra",
+      "algebraic",
+      "interpolation",
+      "minimal",
+      "number",
+      "polynomial",
+      "roots",
+      "多项式"
+    ],
+    "companions": []
+  },
+  {
+    "name": "bounded-subset-sum-approximation",
+    "knowledge_area": "Algebra",
+    "method_family": "Sequence",
+    "routing_text": "Bounded Subset Sum Approximation. bounded subset sum approximation. Algebra. Sequence. algebra approximation bounded recurrence sequence subset sum 数列 递推",
+    "keywords": [
+      "algebra",
+      "approximation",
+      "bounded",
+      "recurrence",
+      "sequence",
+      "subset",
+      "sum",
+      "数列",
+      "递推"
+    ],
+    "companions": []
+  },
+  {
+    "name": "polynomial-root-multiplicity-self-duality",
+    "knowledge_area": "Algebra",
+    "method_family": "Sequence",
+    "routing_text": "Polynomial Root Multiplicity Self Duality. polynomial root multiplicity self duality. Algebra. Sequence. algebra duality multiplicity polynomial recurrence root roots self sequence 多项式 数列 递推",
+    "keywords": [
+      "algebra",
+      "duality",
+      "multiplicity",
+      "polynomial",
+      "recurrence",
+      "root",
+      "roots",
+      "self",
+      "sequence",
+      "多项式",
+      "数列",
+      "递推"
+    ],
+    "companions": []
+  },
+  {
+    "name": "finite-difference-polynomial-cancellation",
+    "knowledge_area": "Algebra",
+    "method_family": "Polynomial",
+    "routing_text": "Finite Difference Polynomial Cancellation. finite difference polynomial cancellation. Algebra. Polynomial. algebra cancellation difference finite polynomial roots 多项式",
+    "keywords": [
+      "algebra",
+      "cancellation",
+      "difference",
+      "finite",
+      "polynomial",
+      "roots",
+      "多项式"
+    ],
+    "companions": []
+  },
+  {
+    "name": "bounded-vector-quadratic-feasibility",
+    "knowledge_area": "Algebra",
+    "method_family": "Inequality",
+    "routing_text": "Bounded Vector Quadratic Feasibility. bounded vector quadratic feasibility. Algebra. Inequality. algebra bounded feasibility inequality quadratic vector",
+    "keywords": [
+      "algebra",
+      "bounded",
+      "feasibility",
+      "inequality",
+      "quadratic",
+      "vector"
+    ],
+    "companions": []
+  },
+  {
+    "name": "cyclic-quartic-equality-classification",
+    "knowledge_area": "Algebra",
+    "method_family": "Inequality",
+    "routing_text": "Cyclic Quartic Equality Classification. cyclic quartic equality classification. Algebra. Inequality. algebra classification cyclic equality inequality quartic",
+    "keywords": [
+      "algebra",
+      "classification",
+      "cyclic",
+      "equality",
+      "inequality",
+      "quartic"
+    ],
+    "companions": []
+  },
+  {
+    "name": "digit-dp-divisibility-counting",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Enumerative Combinatorics",
+    "routing_text": "Digit DP Divisibility Counting. digit dp divisibility counting. Combinatorics. Enumerative Combinatorics. combinatorics counting decimal digit digits divisibility divisible dp dynamic programming enumerative multiple state 数位 整除 状态 递推",
+    "keywords": [
+      "combinatorics",
+      "counting",
+      "decimal",
+      "digit",
+      "digits",
+      "divisibility",
+      "divisible",
+      "dp",
+      "dynamic programming",
+      "enumerative",
+      "multiple",
+      "state",
+      "数位",
+      "整除",
+      "状态",
+      "递推"
+    ],
+    "companions": []
+  },
+  {
+    "name": "adversarial-grid-polyomino-game",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Game Theory",
+    "routing_text": "Adversarial Grid Polyomino Game. adversarial grid polyomino game. Combinatorics. Game Theory. adversarial combinatorics game grid players polyomino strategy theory turn 博弈 轮流",
+    "keywords": [
+      "adversarial",
+      "combinatorics",
+      "game",
+      "grid",
+      "players",
+      "polyomino",
+      "strategy",
+      "theory",
+      "turn",
+      "博弈",
+      "轮流"
+    ],
+    "companions": []
+  },
+  {
+    "name": "domino-placement-lattice-path-bijection",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Enumerative Combinatorics",
+    "routing_text": "Domino Placement Lattice Path Bijection. domino placement lattice path bijection. Combinatorics. Enumerative Combinatorics. 1 x 2 2 x 1 bijection combinatorics domino enumerative grid lattice path placement 多米诺 格点 网格",
+    "keywords": [
+      "1 x 2",
+      "2 x 1",
+      "bijection",
+      "combinatorics",
+      "domino",
+      "enumerative",
+      "grid",
+      "lattice",
+      "path",
+      "placement",
+      "多米诺",
+      "格点",
+      "网格"
+    ],
+    "companions": []
+  },
+  {
+    "name": "regular-graph-round-scheduling",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Graph Theory",
+    "routing_text": "Regular Graph Round Scheduling. regular graph round scheduling. Combinatorics. Graph Theory. combinatorics edges graph matching regular round scheduling theory vertices 顶点",
+    "keywords": [
+      "combinatorics",
+      "edges",
+      "graph",
+      "matching",
+      "regular",
+      "round",
+      "scheduling",
+      "theory",
+      "vertices",
+      "顶点"
+    ],
+    "companions": []
+  },
+  {
+    "name": "triangular-lattice-hexagon-enumeration",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Enumerative Combinatorics",
+    "routing_text": "Triangular Lattice Hexagon Enumeration. triangular lattice hexagon enumeration. Combinatorics. Enumerative Combinatorics. combinatorics enumeration enumerative grid hexagon lattice triangular 格点 网格",
+    "keywords": [
+      "combinatorics",
+      "enumeration",
+      "enumerative",
+      "grid",
+      "hexagon",
+      "lattice",
+      "triangular",
+      "格点",
+      "网格"
+    ],
+    "companions": []
+  },
+  {
+    "name": "partizan-domino-strip-game-dp",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Game Theory",
+    "routing_text": "Partizan Domino Strip Game DP. partizan domino strip game dp. Combinatorics. Game Theory. 1 x 2 2 x 1 combinatorics domino dp dynamic programming game partizan players state strategy strip theory turn 博弈 多米诺 状态 轮流 递推",
+    "keywords": [
+      "1 x 2",
+      "2 x 1",
+      "combinatorics",
+      "domino",
+      "dp",
+      "dynamic programming",
+      "game",
+      "partizan",
+      "players",
+      "state",
+      "strategy",
+      "strip",
+      "theory",
+      "turn",
+      "博弈",
+      "多米诺",
+      "状态",
+      "轮流",
+      "递推"
+    ],
+    "companions": []
+  },
+  {
+    "name": "arithmetic-harmonic-mean-closure",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Operations",
+    "routing_text": "Arithmetic Harmonic Mean Closure. arithmetic harmonic mean closure. Combinatorics. Operations. arithmetic closure combinatorics harmonic mean operations",
+    "keywords": [
+      "arithmetic",
+      "closure",
+      "combinatorics",
+      "harmonic",
+      "mean",
+      "operations"
+    ],
+    "companions": []
+  },
+  {
+    "name": "mixed-polyomino-tiling-invariants",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Tiling",
+    "routing_text": "Mixed Polyomino Tiling Invariants. mixed polyomino tiling invariants. Combinatorics. Tiling. combinatorics domino invariants mixed polyomino tile tiling tromino 铺砌",
+    "keywords": [
+      "combinatorics",
+      "domino",
+      "invariants",
+      "mixed",
+      "polyomino",
+      "tile",
+      "tiling",
+      "tromino",
+      "铺砌"
+    ],
+    "companions": []
+  },
+  {
+    "name": "nonattacking-pillar-query-identification",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Extremal Combinatorics",
+    "routing_text": "Nonattacking Pillar Query Identification. nonattacking pillar query identification. Combinatorics. Extremal Combinatorics. combinatorics extremal identification largest maximum minimum nonattacking pillar query smallest 最值",
+    "keywords": [
+      "combinatorics",
+      "extremal",
+      "identification",
+      "largest",
+      "maximum",
+      "minimum",
+      "nonattacking",
+      "pillar",
+      "query",
+      "smallest",
+      "最值"
+    ],
+    "companions": []
+  },
+  {
+    "name": "spreading-process-barrier-speed",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Game Theory",
+    "routing_text": "Spreading Process Barrier Speed. spreading process barrier speed. Combinatorics. Game Theory. barrier combinatorics game players process speed spreading strategy theory turn 博弈 轮流",
+    "keywords": [
+      "barrier",
+      "combinatorics",
+      "game",
+      "players",
+      "process",
+      "speed",
+      "spreading",
+      "strategy",
+      "theory",
+      "turn",
+      "博弈",
+      "轮流"
+    ],
+    "companions": []
+  },
+  {
+    "name": "signed-conflict-graph-coverage",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Extremal Combinatorics",
+    "routing_text": "Signed Conflict Graph Coverage. signed conflict graph coverage. Combinatorics. Extremal Combinatorics. combinatorics conflict coverage edges extremal graph largest matching maximum minimum signed smallest vertices 最值 顶点",
+    "keywords": [
+      "combinatorics",
+      "conflict",
+      "coverage",
+      "edges",
+      "extremal",
+      "graph",
+      "largest",
+      "matching",
+      "maximum",
+      "minimum",
+      "signed",
+      "smallest",
+      "vertices",
+      "最值",
+      "顶点"
+    ],
+    "companions": []
+  },
+  {
+    "name": "weighted-chip-firing-prime-potentials",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Operations",
+    "routing_text": "Weighted Chip Firing Prime Potentials. weighted chip firing prime potentials. Combinatorics. Operations. chip combinatorics firing operations potentials prime weighted",
+    "keywords": [
+      "chip",
+      "combinatorics",
+      "firing",
+      "operations",
+      "potentials",
+      "prime",
+      "weighted"
+    ],
+    "companions": []
+  },
+  {
+    "name": "critical-line-cover-extremal-geometry",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Combinatorial Geometry",
+    "routing_text": "Critical Line Cover Extremal Geometry. critical line cover extremal geometry. Combinatorics. Combinatorial Geometry. circle combinatorial combinatorics cover covering critical extremal geometry largest line maximum minimum polygon smallest triangle 三角形 几何 最值 覆盖",
+    "keywords": [
+      "circle",
+      "combinatorial",
+      "combinatorics",
+      "cover",
+      "covering",
+      "critical",
+      "extremal",
+      "geometry",
+      "largest",
+      "line",
+      "maximum",
+      "minimum",
+      "polygon",
+      "smallest",
+      "triangle",
+      "三角形",
+      "几何",
+      "最值",
+      "覆盖"
+    ],
+    "companions": []
+  },
+  {
+    "name": "monochromatic-square-covering-tromino",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Tiling",
+    "routing_text": "Monochromatic Square Covering Tromino. monochromatic square covering tromino. Combinatorics. Tiling. combinatorics covering domino monochromatic square tile tiling tromino 铺砌",
+    "keywords": [
+      "combinatorics",
+      "covering",
+      "domino",
+      "monochromatic",
+      "square",
+      "tile",
+      "tiling",
+      "tromino",
+      "铺砌"
+    ],
+    "companions": []
+  },
+  {
+    "name": "doubling-increment-reachability-game",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Game Theory",
+    "routing_text": "Doubling Increment Reachability Game. doubling increment reachability game. Combinatorics. Game Theory. combinatorics doubling game increment players reachability strategy theory turn 博弈 轮流",
+    "keywords": [
+      "combinatorics",
+      "doubling",
+      "game",
+      "increment",
+      "players",
+      "reachability",
+      "strategy",
+      "theory",
+      "turn",
+      "博弈",
+      "轮流"
+    ],
+    "companions": []
+  },
+  {
+    "name": "local-square-toggle-closure",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Operations",
+    "routing_text": "Local Square Toggle Closure. local square toggle closure. Combinatorics. Operations. closure combinatorics local operations square toggle",
+    "keywords": [
+      "closure",
+      "combinatorics",
+      "local",
+      "operations",
+      "square",
+      "toggle"
+    ],
+    "companions": []
+  },
+  {
+    "name": "moving-particle-collision-invariants",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Operations",
+    "routing_text": "Moving Particle Collision Invariants. moving particle collision invariants. Combinatorics. Operations. collision combinatorics invariants moving operations particle",
+    "keywords": [
+      "collision",
+      "combinatorics",
+      "invariants",
+      "moving",
+      "operations",
+      "particle"
+    ],
+    "companions": []
+  },
+  {
+    "name": "overlapping-square-level-set-extremal",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Extremal Combinatorics",
+    "routing_text": "Overlapping Square Level Set Extremal. overlapping square level set extremal. Combinatorics. Extremal Combinatorics. combinatorics extremal largest level maximum minimum overlapping set smallest square 最值",
+    "keywords": [
+      "combinatorics",
+      "extremal",
+      "largest",
+      "level",
+      "maximum",
+      "minimum",
+      "overlapping",
+      "set",
+      "smallest",
+      "square",
+      "最值"
+    ],
+    "companions": []
+  },
+  {
+    "name": "bichromatic-point-line-separation",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Combinatorial Geometry",
+    "routing_text": "Bichromatic Point Line Separation. bichromatic point line separation. Combinatorics. Combinatorial Geometry. bichromatic circle combinatorial combinatorics geometry line point polygon separation triangle 三角形 几何",
+    "keywords": [
+      "bichromatic",
+      "circle",
+      "combinatorial",
+      "combinatorics",
+      "geometry",
+      "line",
+      "point",
+      "polygon",
+      "separation",
+      "triangle",
+      "三角形",
+      "几何"
+    ],
+    "companions": []
+  },
+  {
+    "name": "vector-parity-card-game",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Game Theory",
+    "routing_text": "Vector Parity Card Game. vector parity card game. Combinatorics. Game Theory. card combinatorics even game odd parity players strategy theory turn vector 博弈 奇偶 轮流",
+    "keywords": [
+      "card",
+      "combinatorics",
+      "even",
+      "game",
+      "odd",
+      "parity",
+      "players",
+      "strategy",
+      "theory",
+      "turn",
+      "vector",
+      "博弈",
+      "奇偶",
+      "轮流"
+    ],
+    "companions": []
+  },
+  {
+    "name": "lcm-gcd-cut-sequence",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Set Combinatorics",
+    "routing_text": "Lcm Gcd Cut Sequence. lcm gcd cut sequence. Combinatorics. Set Combinatorics. combinatorics cut gcd lcm recurrence sequence set 数列 递推",
+    "keywords": [
+      "combinatorics",
+      "cut",
+      "gcd",
+      "lcm",
+      "recurrence",
+      "sequence",
+      "set",
+      "数列",
+      "递推"
+    ],
+    "companions": []
+  },
+  {
+    "name": "personal-adjacency-avoidance-game",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Game Theory",
+    "routing_text": "Personal Adjacency Avoidance Game. personal adjacency avoidance game. Combinatorics. Game Theory. adjacency avoidance combinatorics game personal players strategy theory turn 博弈 轮流",
+    "keywords": [
+      "adjacency",
+      "avoidance",
+      "combinatorics",
+      "game",
+      "personal",
+      "players",
+      "strategy",
+      "theory",
+      "turn",
+      "博弈",
+      "轮流"
+    ],
+    "companions": []
+  },
+  {
+    "name": "marked-board-unique-perfect-matching",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Extremal Combinatorics",
+    "routing_text": "Marked Board Unique Perfect Matching. marked board unique perfect matching. Combinatorics. Extremal Combinatorics. board combinatorics extremal largest marked matching maximum minimum perfect smallest unique 最值",
+    "keywords": [
+      "board",
+      "combinatorics",
+      "extremal",
+      "largest",
+      "marked",
+      "matching",
+      "maximum",
+      "minimum",
+      "perfect",
+      "smallest",
+      "unique",
+      "最值"
+    ],
+    "companions": []
+  },
+  {
+    "name": "three-axis-slice-color-hypergraph",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Extremal Combinatorics",
+    "routing_text": "Three Axis Slice Color Hypergraph. three axis slice color hypergraph. Combinatorics. Extremal Combinatorics. axis color combinatorics extremal hypergraph largest maximum minimum slice smallest three 最值",
+    "keywords": [
+      "axis",
+      "color",
+      "combinatorics",
+      "extremal",
+      "hypergraph",
+      "largest",
+      "maximum",
+      "minimum",
+      "slice",
+      "smallest",
+      "three",
+      "最值"
+    ],
+    "companions": []
+  },
+  {
+    "name": "knight-independent-set-placement-game",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Extremal Combinatorics",
+    "routing_text": "Knight Independent Set Placement Game. knight independent set placement game. Combinatorics. Extremal Combinatorics. combinatorics extremal game independent knight largest maximum minimum placement players set smallest strategy turn 博弈 最值 轮流",
+    "keywords": [
+      "combinatorics",
+      "extremal",
+      "game",
+      "independent",
+      "knight",
+      "largest",
+      "maximum",
+      "minimum",
+      "placement",
+      "players",
+      "set",
+      "smallest",
+      "strategy",
+      "turn",
+      "博弈",
+      "最值",
+      "轮流"
+    ],
+    "companions": []
+  },
+  {
+    "name": "edge-ordering-vertex-span-minimization",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Extremal Combinatorics",
+    "routing_text": "Edge Ordering Vertex Span Minimization. edge ordering vertex span minimization. Combinatorics. Extremal Combinatorics. combinatorics edge extremal largest maximum minimization minimum ordering smallest span vertex 最值",
+    "keywords": [
+      "combinatorics",
+      "edge",
+      "extremal",
+      "largest",
+      "maximum",
+      "minimization",
+      "minimum",
+      "ordering",
+      "smallest",
+      "span",
+      "vertex",
+      "最值"
+    ],
+    "companions": []
+  },
+  {
+    "name": "binary-matrix-degree-pair-injectivity",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Extremal Combinatorics",
+    "routing_text": "Binary Matrix Degree Pair Injectivity. binary matrix degree pair injectivity. Combinatorics. Extremal Combinatorics. binary combinatorics condition number degree extremal injectivity largest matrix maximum minimum pair smallest 最值 条件数 矩阵",
+    "keywords": [
+      "binary",
+      "combinatorics",
+      "condition number",
+      "degree",
+      "extremal",
+      "injectivity",
+      "largest",
+      "matrix",
+      "maximum",
+      "minimum",
+      "pair",
+      "smallest",
+      "最值",
+      "条件数",
+      "矩阵"
+    ],
+    "companions": []
+  },
+  {
+    "name": "prefix-suffix-balancing-game",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Game Theory",
+    "routing_text": "Prefix Suffix Balancing Game. prefix suffix balancing game. Combinatorics. Game Theory. balancing combinatorics game players prefix strategy suffix theory turn 博弈 轮流",
+    "keywords": [
+      "balancing",
+      "combinatorics",
+      "game",
+      "players",
+      "prefix",
+      "strategy",
+      "suffix",
+      "theory",
+      "turn",
+      "博弈",
+      "轮流"
+    ],
+    "companions": []
+  },
+  {
+    "name": "ordered-interval-connectivity-intersection",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Graph Theory",
+    "routing_text": "Ordered Interval Connectivity Intersection. ordered interval connectivity intersection. Combinatorics. Graph Theory. combinatorics connectivity edges graph intersection interval matching ordered theory vertices 顶点",
+    "keywords": [
+      "combinatorics",
+      "connectivity",
+      "edges",
+      "graph",
+      "intersection",
+      "interval",
+      "matching",
+      "ordered",
+      "theory",
+      "vertices",
+      "顶点"
+    ],
+    "companions": []
+  },
+  {
+    "name": "fibonacci-difference-covering-set",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Extremal Combinatorics",
+    "routing_text": "Fibonacci Difference Covering Set. fibonacci difference covering set. Combinatorics. Extremal Combinatorics. combinatorics covering difference extremal fibonacci largest maximum minimum set smallest 最值",
+    "keywords": [
+      "combinatorics",
+      "covering",
+      "difference",
+      "extremal",
+      "fibonacci",
+      "largest",
+      "maximum",
+      "minimum",
+      "set",
+      "smallest",
+      "最值"
+    ],
+    "companions": []
+  },
+  {
+    "name": "merge-difference-blackboard-game",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Game Theory",
+    "routing_text": "Merge Difference Blackboard Game. merge difference blackboard game. Combinatorics. Game Theory. blackboard combinatorics difference game merge players strategy theory turn 博弈 轮流",
+    "keywords": [
+      "blackboard",
+      "combinatorics",
+      "difference",
+      "game",
+      "merge",
+      "players",
+      "strategy",
+      "theory",
+      "turn",
+      "博弈",
+      "轮流"
+    ],
+    "companions": []
+  },
+  {
+    "name": "permutation-code-distance-construction",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Extremal Combinatorics",
+    "routing_text": "Permutation Code Distance Construction. permutation code distance construction. Combinatorics. Extremal Combinatorics. code combinatorics construction distance extremal largest maximum minimum permutation smallest 最值",
+    "keywords": [
+      "code",
+      "combinatorics",
+      "construction",
+      "distance",
+      "extremal",
+      "largest",
+      "maximum",
+      "minimum",
+      "permutation",
+      "smallest",
+      "最值"
+    ],
+    "companions": []
+  },
+  {
+    "name": "bounded-gap-signed-subsequence",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Extremal Combinatorics",
+    "routing_text": "Bounded Gap Signed Subsequence. bounded gap signed subsequence. Combinatorics. Extremal Combinatorics. bounded combinatorics extremal gap largest maximum minimum signed smallest subsequence 最值",
+    "keywords": [
+      "bounded",
+      "combinatorics",
+      "extremal",
+      "gap",
+      "largest",
+      "maximum",
+      "minimum",
+      "signed",
+      "smallest",
+      "subsequence",
+      "最值"
+    ],
+    "companions": []
+  },
+  {
+    "name": "neighborhood-growth-adversarial-decrement",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Operations",
+    "routing_text": "Neighborhood Growth Adversarial Decrement. neighborhood growth adversarial decrement. Combinatorics. Operations. adversarial combinatorics decrement growth neighborhood operations",
+    "keywords": [
+      "adversarial",
+      "combinatorics",
+      "decrement",
+      "growth",
+      "neighborhood",
+      "operations"
+    ],
+    "companions": []
+  },
+  {
+    "name": "equal-transfer-box-merging-invariant",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Operations",
+    "routing_text": "Equal Transfer Box Merging Invariant. equal transfer box merging invariant. Combinatorics. Operations. box combinatorics equal invariant merging operations transfer",
+    "keywords": [
+      "box",
+      "combinatorics",
+      "equal",
+      "invariant",
+      "merging",
+      "operations",
+      "transfer"
+    ],
+    "companions": []
+  },
+  {
+    "name": "tropical-semiring-vector-generation",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Operations",
+    "routing_text": "Tropical Semiring Vector Generation. tropical semiring vector generation. Combinatorics. Operations. combinatorics generation operations semiring tropical vector",
+    "keywords": [
+      "combinatorics",
+      "generation",
+      "operations",
+      "semiring",
+      "tropical",
+      "vector"
+    ],
+    "companions": []
+  },
+  {
+    "name": "directed-grid-increasing-path-minimization",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Extremal Combinatorics",
+    "routing_text": "Directed Grid Increasing Path Minimization. directed grid increasing path minimization. Combinatorics. Extremal Combinatorics. combinatorics directed extremal grid increasing largest maximum minimization minimum path smallest 最值",
+    "keywords": [
+      "combinatorics",
+      "directed",
+      "extremal",
+      "grid",
+      "increasing",
+      "largest",
+      "maximum",
+      "minimization",
+      "minimum",
+      "path",
+      "smallest",
+      "最值"
+    ],
+    "companions": []
+  },
+  {
+    "name": "translation-monotone-grid-bijection-parity",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Other",
+    "routing_text": "Translation Monotone Grid Bijection Parity. translation monotone grid bijection parity. Combinatorics. Other. bijection combinatorics even grid monotone odd other parity translation 奇偶",
+    "keywords": [
+      "bijection",
+      "combinatorics",
+      "even",
+      "grid",
+      "monotone",
+      "odd",
+      "other",
+      "parity",
+      "translation",
+      "奇偶"
+    ],
+    "companions": []
+  },
+  {
+    "name": "missing-color-polyomino-connectivity",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Tiling",
+    "routing_text": "Missing Color Polyomino Connectivity. missing color polyomino connectivity. Combinatorics. Tiling. color combinatorics connectivity domino missing polyomino tile tiling tromino 铺砌",
+    "keywords": [
+      "color",
+      "combinatorics",
+      "connectivity",
+      "domino",
+      "missing",
+      "polyomino",
+      "tile",
+      "tiling",
+      "tromino",
+      "铺砌"
+    ],
+    "companions": []
+  },
+  {
+    "name": "complete-bipartite-homomorphism-density",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Graph Theory",
+    "routing_text": "Complete Bipartite Homomorphism Density. complete bipartite homomorphism density. Combinatorics. Graph Theory. bipartite combinatorics complete density edges graph homomorphism matching theory vertices 顶点",
+    "keywords": [
+      "bipartite",
+      "combinatorics",
+      "complete",
+      "density",
+      "edges",
+      "graph",
+      "homomorphism",
+      "matching",
+      "theory",
+      "vertices",
+      "顶点"
+    ],
+    "companions": []
+  },
+  {
+    "name": "bounded-neighborhood-growth-threshold",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Extremal Combinatorics",
+    "routing_text": "Bounded Neighborhood Growth Threshold. bounded neighborhood growth threshold. Combinatorics. Extremal Combinatorics. bounded combinatorics extremal growth largest maximum minimum neighborhood smallest threshold 最值",
+    "keywords": [
+      "bounded",
+      "combinatorics",
+      "extremal",
+      "growth",
+      "largest",
+      "maximum",
+      "minimum",
+      "neighborhood",
+      "smallest",
+      "threshold",
+      "最值"
+    ],
+    "companions": []
+  },
+  {
+    "name": "cyclic-permutation-elimination-rook-polynomial",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Enumerative Combinatorics",
+    "routing_text": "Cyclic Permutation Elimination Rook Polynomial. cyclic permutation elimination rook polynomial. Combinatorics. Enumerative Combinatorics. combinatorics cyclic elimination enumerative permutation polynomial rook roots 多项式",
+    "keywords": [
+      "combinatorics",
+      "cyclic",
+      "elimination",
+      "enumerative",
+      "permutation",
+      "polynomial",
+      "rook",
+      "roots",
+      "多项式"
+    ],
+    "companions": []
+  },
+  {
+    "name": "path-independence-polynomial",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Enumerative Combinatorics",
+    "routing_text": "Path Independence Polynomial. path independence polynomial. Combinatorics. Enumerative Combinatorics. combinatorics enumerative independence path polynomial roots 多项式",
+    "keywords": [
+      "combinatorics",
+      "enumerative",
+      "independence",
+      "path",
+      "polynomial",
+      "roots",
+      "多项式"
+    ],
+    "companions": []
+  },
+  {
+    "name": "two-pile-card-difference-game",
+    "knowledge_area": "Combinatorics",
+    "method_family": "Game Theory",
+    "routing_text": "Two Pile Card Difference Game. two pile card difference game. Combinatorics. Game Theory. card combinatorics difference game pile players strategy theory turn two 博弈 轮流",
+    "keywords": [
+      "card",
+      "combinatorics",
+      "difference",
+      "game",
+      "pile",
+      "players",
+      "strategy",
+      "theory",
+      "turn",
+      "two",
+      "博弈",
+      "轮流"
+    ],
+    "companions": []
+  },
+  {
+    "name": "right-triangle-cevian-trig-ratio",
+    "knowledge_area": "Geometry",
+    "method_family": "computation",
+    "routing_text": "Right Triangle Cevian Trig Ratio. right triangle cevian trig ratio. Geometry. computation. angle cevian circle computation geometry line polygon ratio right triangle trig 三角形 几何",
+    "keywords": [
+      "angle",
+      "cevian",
+      "circle",
+      "computation",
+      "geometry",
+      "line",
+      "polygon",
+      "ratio",
+      "right",
+      "triangle",
+      "trig",
+      "三角形",
+      "几何"
+    ],
+    "companions": []
+  },
+  {
+    "name": "equal-area-boundary-map-geometry",
+    "knowledge_area": "Geometry",
+    "method_family": "combinatorial_geometry",
+    "routing_text": "Equal Area Boundary Map Geometry. equal area boundary map geometry. Geometry. combinatorial_geometry. area boundary circle combinatorial equal geometry line map polygon triangle 三角形 几何",
+    "keywords": [
+      "area",
+      "boundary",
+      "circle",
+      "combinatorial",
+      "equal",
+      "geometry",
+      "line",
+      "map",
+      "polygon",
+      "triangle",
+      "三角形",
+      "几何"
+    ],
+    "companions": []
+  },
+  {
+    "name": "congruent-triangulation-tangential-polygon",
+    "knowledge_area": "Geometry",
+    "method_family": "combinatorial_geometry",
+    "routing_text": "Congruent Triangulation Tangential Polygon. congruent triangulation tangential polygon. Geometry. combinatorial_geometry. circle combinatorial congruent geometry line polygon tangential triangle triangulation 三角形 几何",
+    "keywords": [
+      "circle",
+      "combinatorial",
+      "congruent",
+      "geometry",
+      "line",
+      "polygon",
+      "tangential",
+      "triangle",
+      "triangulation",
+      "三角形",
+      "几何"
+    ],
+    "companions": []
+  },
+  {
+    "name": "angle-doubling-locus-root-count",
+    "knowledge_area": "Geometry",
+    "method_family": "computation",
+    "routing_text": "Angle Doubling Locus Root Count. angle doubling locus root count. Geometry. computation. angle circle computation count doubling geometry line locus polygon root triangle 三角形 几何",
+    "keywords": [
+      "angle",
+      "circle",
+      "computation",
+      "count",
+      "doubling",
+      "geometry",
+      "line",
+      "locus",
+      "polygon",
+      "root",
+      "triangle",
+      "三角形",
+      "几何"
+    ],
+    "companions": []
+  },
+  {
+    "name": "convex-polyhedron-face-visibility-duality",
+    "knowledge_area": "Geometry",
+    "method_family": "combinatorial_geometry",
+    "routing_text": "Convex Polyhedron Face Visibility Duality. convex polyhedron face visibility duality. Geometry. combinatorial_geometry. circle combinatorial convex duality face geometry line polygon polyhedron triangle visibility 三角形 几何",
+    "keywords": [
+      "circle",
+      "combinatorial",
+      "convex",
+      "duality",
+      "face",
+      "geometry",
+      "line",
+      "polygon",
+      "polyhedron",
+      "triangle",
+      "visibility",
+      "三角形",
+      "几何"
+    ],
+    "companions": []
+  },
+  {
+    "name": "tangent-circle-common-point-classification",
+    "knowledge_area": "Geometry",
+    "method_family": "proof_based_geometry",
+    "routing_text": "Tangent Circle Common Point Classification. tangent circle common point classification. Geometry. proof_based_geometry. based circle circumcircle classification common geometry line point polygon proof tangent triangle 三角形 几何 外接圆",
+    "keywords": [
+      "based",
+      "circle",
+      "circumcircle",
+      "classification",
+      "common",
+      "geometry",
+      "line",
+      "point",
+      "polygon",
+      "proof",
+      "tangent",
+      "triangle",
+      "三角形",
+      "几何",
+      "外接圆"
+    ],
+    "companions": []
+  },
+  {
+    "name": "tangent-chord-arc-midpoint-angle",
+    "knowledge_area": "Geometry",
+    "method_family": "computation",
+    "routing_text": "Tangent Chord Arc Midpoint Angle. tangent chord arc midpoint angle. Geometry. computation. angle arc chord circle computation geometry line midpoint polygon tangent triangle 三角形 几何",
+    "keywords": [
+      "angle",
+      "arc",
+      "chord",
+      "circle",
+      "computation",
+      "geometry",
+      "line",
+      "midpoint",
+      "polygon",
+      "tangent",
+      "triangle",
+      "三角形",
+      "几何"
+    ],
+    "companions": []
+  },
+  {
+    "name": "polar-lines-circumcircle-locus",
+    "knowledge_area": "Geometry",
+    "method_family": "locus_geometry",
+    "routing_text": "Polar Lines Circumcircle Locus. polar lines circumcircle locus. Geometry. locus_geometry. circle circumcircle geometry line lines locus polar polygon triangle 三角形 几何",
+    "keywords": [
+      "circle",
+      "circumcircle",
+      "geometry",
+      "line",
+      "lines",
+      "locus",
+      "polar",
+      "polygon",
+      "triangle",
+      "三角形",
+      "几何"
+    ],
+    "companions": []
+  },
+  {
+    "name": "fixed-diagonal-quadrilateral-area",
+    "knowledge_area": "Geometry",
+    "method_family": "extremal_geometry",
+    "routing_text": "Fixed Diagonal Quadrilateral Area. fixed diagonal quadrilateral area. Geometry. extremal_geometry. area circle diagonal extremal fixed geometry largest line maximum minimum polygon quadrilateral smallest triangle 三角形 几何 最值",
+    "keywords": [
+      "area",
+      "circle",
+      "diagonal",
+      "extremal",
+      "fixed",
+      "geometry",
+      "largest",
+      "line",
+      "maximum",
+      "minimum",
+      "polygon",
+      "quadrilateral",
+      "smallest",
+      "triangle",
+      "三角形",
+      "几何",
+      "最值"
+    ],
+    "companions": []
+  },
+  {
+    "name": "integer-root-closed-set-classification",
+    "knowledge_area": "Number theory",
+    "method_family": "Polynomial",
+    "routing_text": "Integer Root Closed Set Classification. integer root closed set classification. Number theory. Polynomial. classification closed integer number polynomial root roots set theory 多项式",
+    "keywords": [
+      "classification",
+      "closed",
+      "integer",
+      "number",
+      "polynomial",
+      "root",
+      "roots",
+      "set",
+      "theory",
+      "多项式"
+    ],
+    "companions": []
+  },
+  {
+    "name": "numerical-semigroup-gap-analysis",
+    "knowledge_area": "Number theory",
+    "method_family": "Representation",
+    "routing_text": "Numerical Semigroup Gap Analysis. numerical semigroup gap analysis. Number theory. Representation. analysis gap number numerical representation semigroup theory",
+    "keywords": [
+      "analysis",
+      "gap",
+      "number",
+      "numerical",
+      "representation",
+      "semigroup",
+      "theory"
+    ],
+    "companions": []
+  },
+  {
+    "name": "radical-diophantine-parameterization",
+    "knowledge_area": "Number theory",
+    "method_family": "Diophantine Equation",
+    "routing_text": "Radical Diophantine Parameterization. radical diophantine parameterization. Number theory. Diophantine Equation. diophantine equation integer pairs number parameterization positive integers radical theory 整数解",
+    "keywords": [
+      "diophantine",
+      "equation",
+      "integer pairs",
+      "number",
+      "parameterization",
+      "positive integers",
+      "radical",
+      "theory",
+      "整数解"
+    ],
+    "companions": []
+  },
+  {
+    "name": "rational-affine-orbit-functional-equation",
+    "knowledge_area": "Number theory",
+    "method_family": "Functional Equation",
+    "routing_text": "Rational Affine Orbit Functional Equation. rational affine orbit functional equation. Number theory. Functional Equation. affine equation for all real function functional functional equation number orbit rational theory 函数",
+    "keywords": [
+      "affine",
+      "equation",
+      "for all real",
+      "function",
+      "functional",
+      "functional equation",
+      "number",
+      "orbit",
+      "rational",
+      "theory",
+      "函数"
+    ],
+    "companions": []
+  },
+  {
+    "name": "divisibility-preserving-integer-functions",
+    "knowledge_area": "Number theory",
+    "method_family": "Functional Equation",
+    "routing_text": "Divisibility Preserving Integer Functions. divisibility preserving integer functions. Number theory. Functional Equation. divisibility divisible equation for all real function functional functional equation functions integer multiple number preserving theory 函数 整除",
+    "keywords": [
+      "divisibility",
+      "divisible",
+      "equation",
+      "for all real",
+      "function",
+      "functional",
+      "functional equation",
+      "functions",
+      "integer",
+      "multiple",
+      "number",
+      "preserving",
+      "theory",
+      "函数",
+      "整除"
+    ],
+    "companions": []
+  },
+  {
+    "name": "odd-part-congruence-window",
+    "knowledge_area": "Number theory",
+    "method_family": "Divisibility",
+    "routing_text": "Odd Part Congruence Window. odd part congruence window. Number theory. Divisibility. congruence divisibility divisible mod multiple multiple of number odd part theory window 同余 整除",
+    "keywords": [
+      "congruence",
+      "divisibility",
+      "divisible",
+      "mod",
+      "multiple",
+      "multiple of",
+      "number",
+      "odd",
+      "part",
+      "theory",
+      "window",
+      "同余",
+      "整除"
+    ],
+    "companions": []
+  },
+  {
+    "name": "quotient-lattice-word-metric-local-maxima",
+    "knowledge_area": "Number theory",
+    "method_family": "Diophantine Equation",
+    "routing_text": "Quotient Lattice Word Metric Local Maxima. quotient lattice word metric local maxima. Number theory. Diophantine Equation. diophantine equation grid integer pairs lattice local maxima metric number positive integers quotient theory word 整数解 格点 网格",
+    "keywords": [
+      "diophantine",
+      "equation",
+      "grid",
+      "integer pairs",
+      "lattice",
+      "local",
+      "maxima",
+      "metric",
+      "number",
+      "positive integers",
+      "quotient",
+      "theory",
+      "word",
+      "整数解",
+      "格点",
+      "网格"
+    ],
+    "companions": []
+  },
+  {
+    "name": "linear-recurrence-universal-coprimality",
+    "knowledge_area": "Number theory",
+    "method_family": "Divisibility",
+    "routing_text": "Linear Recurrence Universal Coprimality. linear recurrence universal coprimality. Number theory. Divisibility. coprimality divisibility divisible linear multiple number recurrence theory universal 整除",
+    "keywords": [
+      "coprimality",
+      "divisibility",
+      "divisible",
+      "linear",
+      "multiple",
+      "number",
+      "recurrence",
+      "theory",
+      "universal",
+      "整除"
+    ],
+    "companions": []
+  },
+  {
+    "name": "exponential-test-sequence-log-convexity",
+    "knowledge_area": "Number theory",
+    "method_family": "Diophantine Equation",
+    "routing_text": "Exponential Test Sequence Log Convexity. exponential test sequence log convexity. Number theory. Diophantine Equation. convexity diophantine equation exponential integer pairs log number positive integers recurrence sequence test theory 数列 整数解 递推",
+    "keywords": [
+      "convexity",
+      "diophantine",
+      "equation",
+      "exponential",
+      "integer pairs",
+      "log",
+      "number",
+      "positive integers",
+      "recurrence",
+      "sequence",
+      "test",
+      "theory",
+      "数列",
+      "整数解",
+      "递推"
+    ],
+    "companions": []
+  },
+  {
+    "name": "recursive-digit-deletion-divisibility",
+    "knowledge_area": "Number theory",
+    "method_family": "Base and Digit",
+    "routing_text": "Recursive Digit Deletion Divisibility. recursive digit deletion divisibility. Number theory. Base and Digit. and base decimal deletion digit digits divisibility divisible multiple number recursive theory 数位 整除",
+    "keywords": [
+      "and",
+      "base",
+      "decimal",
+      "deletion",
+      "digit",
+      "digits",
+      "divisibility",
+      "divisible",
+      "multiple",
+      "number",
+      "recursive",
+      "theory",
+      "数位",
+      "整除"
+    ],
+    "companions": []
+  },
+  {
+    "name": "diophantine-solution-parity-fixed-points",
+    "knowledge_area": "Number theory",
+    "method_family": "Diophantine Equation",
+    "routing_text": "Diophantine Solution Parity Fixed Points. diophantine solution parity fixed points. Number theory. Diophantine Equation. diophantine equation even fixed integer pairs number odd parity points positive integers solution theory 奇偶 整数解",
+    "keywords": [
+      "diophantine",
+      "equation",
+      "even",
+      "fixed",
+      "integer pairs",
+      "number",
+      "odd",
+      "parity",
+      "points",
+      "positive integers",
+      "solution",
+      "theory",
+      "奇偶",
+      "整数解"
+    ],
+    "companions": []
+  },
+  {
+    "name": "floor-inequality-fractional-order",
+    "knowledge_area": "Number theory",
+    "method_family": "Number Theoretic Functions",
+    "routing_text": "Floor Inequality Fractional Order. floor inequality fractional order. Number theory. Number Theoretic Functions. floor fractional functions inequality number order theoretic theory 取整",
+    "keywords": [
+      "floor",
+      "fractional",
+      "functions",
+      "inequality",
+      "number",
+      "order",
+      "theoretic",
+      "theory",
+      "取整"
+    ],
+    "companions": []
+  },
+  {
+    "name": "long-division-zero-digit-extremal",
+    "knowledge_area": "Number theory",
+    "method_family": "Base and Digit",
+    "routing_text": "Long Division Zero Digit Extremal. long division zero digit extremal. Number theory. Base and Digit. and base decimal digit digits division extremal largest long maximum minimum number smallest theory zero 数位 最值",
+    "keywords": [
+      "and",
+      "base",
+      "decimal",
+      "digit",
+      "digits",
+      "division",
+      "extremal",
+      "largest",
+      "long",
+      "maximum",
+      "minimum",
+      "number",
+      "smallest",
+      "theory",
+      "zero",
+      "数位",
+      "最值"
+    ],
+    "companions": []
+  },
+  {
+    "name": "consecutive-digit-sum-modular-window",
+    "knowledge_area": "Number theory",
+    "method_family": "Base and Digit",
+    "routing_text": "Consecutive Digit Sum Modular Window. consecutive digit sum modular window. Number theory. Base and Digit. and base consecutive decimal digit digits modular number sum theory window 数位",
+    "keywords": [
+      "and",
+      "base",
+      "consecutive",
+      "decimal",
+      "digit",
+      "digits",
+      "modular",
+      "number",
+      "sum",
+      "theory",
+      "window",
+      "数位"
+    ],
+    "companions": []
+  },
+  {
+    "name": "interval-prime-factor-intersection-family",
+    "knowledge_area": "Number theory",
+    "method_family": "Set",
+    "routing_text": "Interval Prime Factor Intersection Family. interval prime factor intersection family. Number theory. Set. factor family intersection interval number prime set theory",
+    "keywords": [
+      "factor",
+      "family",
+      "intersection",
+      "interval",
+      "number",
+      "prime",
+      "set",
+      "theory"
+    ],
+    "companions": []
+  },
+  {
+    "name": "quartic-splitting-field-galois-degree",
+    "knowledge_area": "Foundations",
+    "method_family": "Applied mathematics",
+    "routing_text": "Quartic Splitting Field Galois Degree. quartic splitting field galois degree. Foundations. Applied mathematics. applied degree field foundations galois mathematics quartic splitting splitting field 分裂域",
+    "keywords": [
+      "applied",
+      "degree",
+      "field",
+      "foundations",
+      "galois",
+      "mathematics",
+      "quartic",
+      "splitting",
+      "splitting field",
+      "分裂域"
+    ],
+    "companions": []
+  },
+  {
+    "name": "dihedral-subgroup-center-commutator",
+    "knowledge_area": "Foundations",
+    "method_family": "Applied mathematics",
+    "routing_text": "Dihedral Subgroup Center Commutator. dihedral subgroup center commutator. Foundations. Applied mathematics. applied center commutator d8 dihedral foundations mathematics subgroup 二面体",
+    "keywords": [
+      "applied",
+      "center",
+      "commutator",
+      "d8",
+      "dihedral",
+      "foundations",
+      "mathematics",
+      "subgroup",
+      "二面体"
+    ],
+    "companions": []
+  },
+  {
+    "name": "real-analysis-measurability-compactness-tests",
+    "knowledge_area": "Foundations",
+    "method_family": "Applied mathematics",
+    "routing_text": "Real Analysis Measurability Compactness Tests. real analysis measurability compactness tests. Foundations. Applied mathematics. analysis applied compactness foundations mathematics measurability real tests",
+    "keywords": [
+      "analysis",
+      "applied",
+      "compactness",
+      "foundations",
+      "mathematics",
+      "measurability",
+      "real",
+      "tests"
+    ],
+    "companions": []
+  },
+  {
+    "name": "binomial-tail-complete-graph-cover-time",
+    "knowledge_area": "Foundations",
+    "method_family": "Applied mathematics",
+    "routing_text": "Binomial Tail Complete Graph Cover Time. binomial tail complete graph cover time. Foundations. Applied mathematics. applied binomial complete cover covering edges foundations graph matching mathematics tail time time series vertices 时间序列 覆盖 顶点",
+    "keywords": [
+      "applied",
+      "binomial",
+      "complete",
+      "cover",
+      "covering",
+      "edges",
+      "foundations",
+      "graph",
+      "matching",
+      "mathematics",
+      "tail",
+      "time",
+      "time series",
+      "vertices",
+      "时间序列",
+      "覆盖",
+      "顶点"
+    ],
+    "companions": []
+  },
+  {
+    "name": "fourier-transform-central-difference",
+    "knowledge_area": "Foundations",
+    "method_family": "Applied mathematics",
+    "routing_text": "Fourier Transform Central Difference. fourier transform central difference. Foundations. Applied mathematics. applied central difference foundations fourier mathematics transform 傅里叶",
+    "keywords": [
+      "applied",
+      "central",
+      "difference",
+      "foundations",
+      "fourier",
+      "mathematics",
+      "transform",
+      "傅里叶"
+    ],
+    "companions": []
+  },
+  {
+    "name": "circle-laplacian-pde-discretization",
+    "knowledge_area": "Foundations",
+    "method_family": "Applied mathematics",
+    "routing_text": "Circle Laplacian PDE Discretization. circle laplacian pde discretization. Foundations. Applied mathematics. applied circle circumcircle discretization foundations laplace laplacian mathematics pde 外接圆 拉普拉斯",
+    "keywords": [
+      "applied",
+      "circle",
+      "circumcircle",
+      "discretization",
+      "foundations",
+      "laplace",
+      "laplacian",
+      "mathematics",
+      "pde",
+      "外接圆",
+      "拉普拉斯"
+    ],
+    "companions": []
+  },
+  {
+    "name": "cauchy-sequence-completeness-criteria",
+    "knowledge_area": "Foundations",
+    "method_family": "Applied mathematics",
+    "routing_text": "Cauchy Sequence Completeness Criteria. cauchy sequence completeness criteria. Foundations. Applied mathematics. applied cauchy completeness criteria foundations mathematics recurrence sequence 数列 递推",
+    "keywords": [
+      "applied",
+      "cauchy",
+      "completeness",
+      "criteria",
+      "foundations",
+      "mathematics",
+      "recurrence",
+      "sequence",
+      "数列",
+      "递推"
+    ],
+    "companions": []
+  },
+  {
+    "name": "lz78-dictionary-parsing-encoding",
+    "knowledge_area": "Foundations",
+    "method_family": "Applied mathematics",
+    "routing_text": "LZ78 Dictionary Parsing Encoding. lz78 dictionary parsing encoding. Foundations. Applied mathematics. applied compression dictionary encoding foundations lempel lz78 mathematics parsing phrase 编码",
+    "keywords": [
+      "applied",
+      "compression",
+      "dictionary",
+      "encoding",
+      "foundations",
+      "lempel",
+      "lz78",
+      "mathematics",
+      "parsing",
+      "phrase",
+      "编码"
+    ],
+    "companions": []
+  },
+  {
+    "name": "linear-duality-matrix-conditioning",
+    "knowledge_area": "Foundations",
+    "method_family": "Applied mathematics",
+    "routing_text": "Linear Duality Matrix Conditioning. linear duality matrix conditioning. Foundations. Applied mathematics. applied condition number conditioning duality foundations linear mathematics matrix 条件数 矩阵",
+    "keywords": [
+      "applied",
+      "condition number",
+      "conditioning",
+      "duality",
+      "foundations",
+      "linear",
+      "mathematics",
+      "matrix",
+      "条件数",
+      "矩阵"
+    ],
+    "companions": []
+  },
+  {
+    "name": "divergence-form-adjoint-operator",
+    "knowledge_area": "Foundations",
+    "method_family": "Applied mathematics",
+    "routing_text": "Divergence Form Adjoint Operator. divergence form adjoint operator. Foundations. Applied mathematics. adjoint applied divergence form foundations mathematics operator",
+    "keywords": [
+      "adjoint",
+      "applied",
+      "divergence",
+      "form",
+      "foundations",
+      "mathematics",
+      "operator"
+    ],
+    "companions": []
+  },
+  {
+    "name": "time-series-index-component-classification",
+    "knowledge_area": "Foundations",
+    "method_family": "Applied mathematics",
+    "routing_text": "Time Series Index Component Classification. time series index component classification. Foundations. Applied mathematics. applied classification component foundations index mathematics series time time series 时间序列",
+    "keywords": [
+      "applied",
+      "classification",
+      "component",
+      "foundations",
+      "index",
+      "mathematics",
+      "series",
+      "time",
+      "time series",
+      "时间序列"
+    ],
+    "companions": []
+  },
+  {
+    "name": "normal-parameters-dispersion-measures",
+    "knowledge_area": "Foundations",
+    "method_family": "Applied mathematics",
+    "routing_text": "Normal Parameters Dispersion Measures. normal parameters dispersion measures. Foundations. Applied mathematics. applied dispersion foundations mathematics measures normal parameters",
+    "keywords": [
+      "applied",
+      "dispersion",
+      "foundations",
+      "mathematics",
+      "measures",
+      "normal",
+      "parameters"
+    ],
+    "companions": []
+  },
+  {
+    "name": "seasonal-adjustment-distribution-visualization",
+    "knowledge_area": "Foundations",
+    "method_family": "Applied mathematics",
+    "routing_text": "Seasonal Adjustment Distribution Visualization. seasonal adjustment distribution visualization. Foundations. Applied mathematics. adjustment applied distribution foundations mathematics seasonal visualization",
+    "keywords": [
+      "adjustment",
+      "applied",
+      "distribution",
+      "foundations",
+      "mathematics",
+      "seasonal",
+      "visualization"
+    ],
+    "companions": []
+  },
+  {
+    "name": "regression-selection-heteroskedasticity-diagnostics",
+    "knowledge_area": "Foundations",
+    "method_family": "Applied mathematics",
+    "routing_text": "Regression Selection Heteroskedasticity Diagnostics. regression selection heteroskedasticity diagnostics. Foundations. Applied mathematics. applied diagnostics foundations heteroskedastic heteroskedasticity mathematics ols parameter estimation regression selection 回归 异方差",
+    "keywords": [
+      "applied",
+      "diagnostics",
+      "foundations",
+      "heteroskedastic",
+      "heteroskedasticity",
+      "mathematics",
+      "ols",
+      "parameter estimation",
+      "regression",
+      "selection",
+      "回归",
+      "异方差"
+    ],
+    "companions": []
+  }
+]

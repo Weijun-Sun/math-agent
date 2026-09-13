@@ -1,0 +1,83 @@
+{
+  "id": "NU04",
+  "name": "数值微分与数值积分",
+  "domain": "NU_数值分析",
+  "unit": "数值微积分",
+  "keywords": [
+    "数值分析",
+    "重积分换元",
+    "Taylor展开",
+    "Fourier展开",
+    "含参变量反常积分",
+    "一致收敛",
+    "Stolz定理",
+    "微分中值定理",
+    "数值微分与数值积分",
+    "数值微分",
+    "差商",
+    "数值积分",
+    "Newton-Cotes",
+    "梯形公式",
+    "Simpson",
+    "复合求积",
+    "Gauss求积",
+    "Romberg外推"
+  ],
+  "base_methods": [
+    "渐近与极值分析",
+    "特征分解与变换",
+    "反例与构造法",
+    "标准理论推导",
+    "差商公式与数值微分截断误差",
+    "Newton-Cotes 求积公式（梯形/Simpson）",
+    "复合求积公式与误差估计",
+    "Gauss-Legendre 求积（高代数精度）",
+    "Romberg 外推与 Richardson 外推"
+  ],
+  "cards": [
+    {
+      "name": "Gauss求积与Romberg外推",
+      "file": "references/Gauss求积与Romberg外推.md",
+      "triggers": [
+        "Gauss-Legendre 节点权",
+        "代数精度 2n-1",
+        "Romberg 表",
+        "Richardson 外推"
+      ]
+    },
+    {
+      "name": "Newton-Cotes与复合求积公式",
+      "file": "references/Newton-Cotes与复合求积公式.md",
+      "triggers": [
+        "梯形公式 (b-a)/2[f(a)+f(b)]",
+        "Simpson 公式",
+        "复合求积",
+        "代数精度"
+      ]
+    },
+    {
+      "name": "数值微分与差商误差",
+      "file": "references/数值微分与差商误差.md",
+      "triggers": [
+        "差商",
+        "数值微分",
+        "中心差分 f(x+h)-f(x-h)/2h",
+        "最优步长"
+      ]
+    },
+    {
+      "name": "数值微分与数值积分核心定理与标准化推导",
+      "file": "references/数值微分与数值积分核心定理与标准化推导.md",
+      "triggers": [
+        "微分中值定理",
+        "Taylor展开",
+        "一致收敛",
+        "含参变量反常积分",
+        "重积分换元",
+        "Stolz定理",
+        "Fourier展开",
+        "数值微分与数值积分"
+      ]
+    }
+  ]
+}
