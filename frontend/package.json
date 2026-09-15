@@ -1,0 +1,18 @@
+{
+  "name": "challenge-cup-solver-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^7.1.3"
+  },
+  "dependencies": {
+    "katex": "^0.18.4",
+    "lucide": "^1.34.0"
+  }
+}

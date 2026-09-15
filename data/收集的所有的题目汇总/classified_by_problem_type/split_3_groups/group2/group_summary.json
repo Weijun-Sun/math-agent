@@ -1,0 +1,43 @@
+﻿{
+    "group":  "group2",
+    "category_count":  6,
+    "question_count":  735,
+    "categories":  [
+                       {
+                           "order":  1,
+                           "problem_type":  "随机过程",
+                           "count":  81,
+                           "folder":  "01_随机过程"
+                       },
+                       {
+                           "order":  2,
+                           "problem_type":  "复分析",
+                           "count":  156,
+                           "folder":  "02_复分析"
+                       },
+                       {
+                           "order":  3,
+                           "problem_type":  "常微分方程",
+                           "count":  176,
+                           "folder":  "03_常微分方程"
+                       },
+                       {
+                           "order":  4,
+                           "problem_type":  "统计推断",
+                           "count":  180,
+                           "folder":  "04_统计推断"
+                       },
+                       {
+                           "order":  5,
+                           "problem_type":  "泛函分析",
+                           "count":  85,
+                           "folder":  "05_泛函分析"
+                       },
+                       {
+                           "order":  6,
+                           "problem_type":  "线性回归",
+                           "count":  57,
+                           "folder":  "06_线性回归"
+                       }
+                   ]
+}

@@ -199,8 +199,6 @@ def _sanitize_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
     forbidden = {
         "answer",
         "answers",
-        "fallback_answer",
-        "fallback_source",
         "final_answer",
         "gold_answer",
         "ground_truth",
@@ -211,11 +209,13 @@ def _sanitize_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
         "solution",
         "standard_answer",
     }
-    return {
-        str(key): value
-        for key, value in metadata.items()
-        if str(key).strip().lower() not in forbidden
-    }
+    sanitized: dict[str, Any] = {}
+    for key, value in metadata.items():
+        normalized_key = str(key).strip().lower()
+        if normalized_key in forbidden or normalized_key.endswith(("_answer", "_answers")):
+            continue
+        sanitized[str(key)] = value
+    return sanitized
 
 
 def _new_id(prefix: str) -> str:

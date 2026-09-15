@@ -1,0 +1,13 @@
+{
+  "item": "90",
+  "round": 4,
+  "variant": "combined_strict",
+  "elapsed": 99.31,
+  "finish_reason": "length",
+  "parse_ok": false,
+  "working_count": 1,
+  "candidate_answer": "E[T] = (N-1) H_{N-1} + 1",
+  "draft_chars": 0,
+  "raw_chars": 6944,
+  "raw_start": "<progress_update> <working_results><statement>Compute P(σ_s > C) by analyzing the discovery order of the N-1 non-start vertices and the avoidance of s during each inter-discovery waiting period. The route is: (1) justify that the first-visit order is a uniform random permutation; (2) compute the probability of avoiding s during the geometric waiting time for each new discovery; (3) multiply these factors to obtain P(σ_s > C) = 1/(N-1); (4) substitute into E[T] = (N-1)H_{N-1} + (N-1)·P(σ_s > C) t"
+}

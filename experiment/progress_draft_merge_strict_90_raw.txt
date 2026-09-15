@@ -1,0 +1,169 @@
+<progress_update>
+<working_results><statement>Compute P(σ_s > C) by analyzing the discovery order of the N-1 non-start vertices and the avoidance of s during each inter-discovery waiting period. The route is: (1) justify that the first-visit order is a uniform random permutation; (2) compute the probability of avoiding s during the geometric waiting time for each new discovery; (3) multiply these factors to obtain P(σ_s > C) = 1/(N-1); (4) substitute into E[T] = (N-1)H_{N-1} + (N-1)·P(σ_s > C) to get the final closed form.</statement></working_results>
+<candidate_answer>E[T] = (N-1) H_{N-1} + 1</candidate_answer>
+</progress_update>
+<solution_draft>
+设 $(X_n)_{n\ge0}$ 为 $N$ 个顶点的完全图 $K_N$ 上的简单随机游动，每一步从当前顶点以概率 $1/(N-1)$ 移动到其余任意一个顶点。固定起始顶点 $s=X_0$，记
+\[
+\sigma_i=\min\{t\ge1:X_t=i\},\qquad i=1,\dots,N,
+\]
+并令
+\[
+T=\max_{i\in\{1,\dots,N\}}\sigma_i.
+\]
+则 $T$ 是使得每个顶点都在时刻 $t\ge1$ 至少被访问一次的最早时刻；特别地，对起始顶点 $s$ 而言，$\sigma_s$ 是首次返回时间，而非时刻 $0$ 的访问。
+
+先考察已访问顶点数的增长过程。设在某时刻已访问的不同顶点数为 $k$（其中 $1\le k\le N-1$），且当前所在顶点必属于这 $k$ 个已访问顶点。下一步移动到未访问顶点的概率为
+\[
+p_k=\frac{N-k}{N-1},
+\]
+因为在 $N-1$ 个邻居中恰有 $N-k$ 个尚未被访问。因此在已访问 $k$ 个顶点的条件下，首次发现第 $k+1$ 个新顶点所需的步数服从参数为 $p_k$ 的几何分布，其期望为
+\[
+\mathbb E[\tau_k]=\frac1{p_k}=\frac{N-1}{N-k}.
+\]
+这些等待时间相互独立（由强马尔可夫性），于是从初始的 $1$ 个已访问顶点出发，访问完全部 $N$ 个顶点（把起始顶点视为在时刻 $0$ 已访问）所需的期望步数为
+\[
+\sum_{k=1}^{N-1}\frac{N-1}{N-k}
+=(N-1)\sum_{j=1}^{N-1}\frac1j
+=(N-1)H_{N-1},
+\]
+其中 $H_{N-1}=1+\frac12+\cdots+\frac1{N-1}$ 为第 $N-1$ 个调和数。
+
+记 $C=\max_{i\neq s}\sigma_i$ 为通常意义下的覆盖时间（起始顶点在时刻 $0$ 已算作被访问），则 $\mathbb E[C]=(N-1)H_{N-1}$。题目中的 $T$ 还要求起始顶点在 $t\ge1$ 时也被访问过，因此
+\[
+T=\max\{C,\sigma_s\}=C+(\sigma_s-C)^+,
+\]
+其中 $(x)^+=\max\{x,0\}$。若 $\sigma_s\le C$，则 $T=C$；若 $\sigma_s>C$，则 $T=\sigma_s$，即在覆盖完成后还需额外时间回到 $s$。
+
+在时刻 $C$，游动位于最后一个被首次访问的顶点。由于发现新顶点的顺序是 $N-1$ 个非起始顶点的随机排列，该最后顶点在 $N-1$ 个非起始顶点上均匀分布，故 $X_C\neq s$ 几乎必然成立。若 $\sigma_s>C$，则从 $C$ 时刻起首次到达 $s$ 所需的时间正是从 $X_C$ 到 $s$ 的命中时间。
+
+对完全图 $K_N$ 上的简单随机游动，任意两个不同顶点 $i\neq j$ 之间的期望命中时间为 $N-1$。设 $h$ 为从 $i$ 出发首次到达 $j$ 的期望步数，则一步转移后有
+\[
+h=1+\frac{N-2}{N-1}h,
+\]
+因为以概率 $1/(N-1)$ 直接到达 $j$（剩余步数为 $0$），否则以概率 $(N-2)/(N-1)$ 到达另一顶点 $k\neq j$，由对称性其期望剩余步数仍为 $h$。解得 $h=N-1$。
+
+因此在时刻 $C$，无论游动位于哪个非起始顶点，期望再经过 $N-1$ 步即可首次回到 $s$。结合 $T=C+(\sigma_s-C)^+$ 并取期望，得到
+\[
+\mathbb E[T]=\mathbb E[C]+\mathbb E[(\sigma_s-C)^+].
+\]
+当 $\sigma_s>C$ 时，由强马尔可夫性，从 $C$ 时刻起首次到达 $s$ 的期望剩余时间为 $N-1$，故
+\[
+\mathbb E[(\sigma_s-C)^+]=(N-1)\,\mathbb P(\sigma_s>C).
+\]
+于是
+\[
+\mathbb E[T]=(N-1)H_{N-1}+(N-1)\,\mathbb P(\sigma_s>C).
+\]
+
+下面计算 $\mathbb P(\sigma_s>C)$，即游动在覆盖所有其他顶点之前不返回 $s$ 的概率。记 $V=V(K_N)\setminus\{s\}$ 为其余 $N-1$ 个顶点的集合。设 $v_1,v_2,\dots,v_{N-1}$ 为这些顶点首次被访问的顺序（即 $v_1=X_1$，$v_2$ 为 $V\setminus\{v_1\}$ 中首个被访问的顶点，依此类推）。我们证明该顺序在 $V$ 的所有 $(N-1)!$ 个排列上均匀分布。
+
+**引理 1（发现顺序的均匀性）**  
+对任意固定的排列 $(v_1,\dots,v_{N-1})$，有
+\[
+\mathbb P\bigl(\text{首次访问顺序为 }(v_1,\dots,v_{N-1})\bigr)=\frac1{(N-1)!}.
+\]
+
+*证明*：第一步从 $s$ 到 $v_1$ 的概率为 $1/(N-1)$。假设已访问集合 $A_k=\{s,v_1,\dots,v_k\}$（$1\le k\le N-2$），且当前位于 $v_k$。在随后若干步中，游动可能反复在 $A_k$ 内徘徊，但首次离开 $A_k$ 进入 $V\setminus A_k$ 时，它必须以概率 $1/(N-1)$ 跳到某个特定的未访问顶点 $v_{k+1}$。因为在任意时刻，从当前顶点（属于 $A_k$）出发，跳到 $V\setminus A_k$ 中每个顶点的概率均为 $1/(N-1)$，而跳到 $s$ 的概率也是 $1/(N-1)$。于是，在“首次离开 $A_k$ 且不跳到 $s$”的条件下，跳到 $v_{k+1}$ 的条件概率为
+\[
+\frac{1/(N-1)}{(N-1-k)/(N-1)}=\frac1{N-1-k}.
+\]
+因此
+\[
+\mathbb P(v_{k+1}\mid v_1,\dots,v_k)=\frac1{N-1-k}.
+\]
+将这些条件概率相乘得到
+\[
+\mathbb P(v_1,\dots,v_{N-1})=\frac1{N-1}\cdot\frac1{N-2}\cdots\frac11=\frac1{(N-1)!}.
+\]
+∎
+
+现在考虑在发现新顶点的等待期间不返回 $s$ 的概率。设已访问集合为 $A_k=\{s,v_1,\dots,v_k\}$（$1\le k\le N-2$），当前位于 $v_k$。记 $\tau_k$ 为从此时起首次访问 $V\setminus A_k$ 中任意顶点的时间（即发现第 $k+1$ 个新顶点的等待时间）。在 $\tau_k$ 步内，游动只能停留在 $A_k$ 中，且每一步都有 $1/(N-1)$ 的概率跳到 $s$。我们计算在 $\tau_k$ 步内完全不跳到 $s$ 的概率。
+
+**引理 2（避免 $s$ 的概率）**  
+在已访问 $k$ 个非起始顶点（即 $|A_k|=k+1$）的条件下，等待发现第 $k+1$ 个新顶点的过程中不返回 $s$ 的概率为 $\displaystyle\frac1k$。
+
+*证明*：设 $U=V\setminus A_k$ 为未访问顶点集合，$|U|=N-1-k$。从当前顶点 $v_k$ 出发，每一步有三种可能：
+- 以概率 $p_U=\frac{N-1-k}{N-1}$ 跳到 $U$（发现新顶点，过程结束）；
+- 以概率 $p_s=\frac1{N-1}$ 跳到 $s$（失败）；
+- 以概率 $p_A=\frac{k}{N-1}$ 跳到 $A_k\setminus\{v_k\}$（继续在已访问集合内徘徊）。
+
+我们关注在首次跳到 $U$ 之前不跳到 $s$ 的概率。设 $q$ 为该概率。利用一步分解（first-step analysis），从任意 $a\in A_k\setminus\{s\}$ 出发，记 $q_a$ 为在首次进入 $U$ 之前不进入 $s$ 的概率。由于对称性，所有 $a\in A_k\setminus\{s\}$ 的 $q_a$ 相等，记为 $q$。则
+\[
+q = p_U\cdot 1 + p_A\cdot q + p_s\cdot 0,
+\]
+因为若一步跳到 $U$ 则成功（不经过 $s$），若跳到 $A_k\setminus\{s\}$ 则仍面临同样的情形，若跳到 $s$ 则失败。代入 $p_U,p_A,p_s$ 得
+\[
+q = \frac{N-1-k}{N-1} + \frac{k}{N-1}q.
+\]
+解得
+\[
+q\Bigl(1-\frac{k}{N-1}\Bigr)=\frac{N-1-k}{N-1}
+\;\Longrightarrow\;
+q\cdot\frac{N-1-k}{N-1}=\frac{N-1-k}{N-1}
+\;\Longrightarrow\;
+q=1.
+\]
+这显然不对，因为我们忽略了从 $A_k\setminus\{s\}$ 跳到 $s$ 的概率。实际上，从 $a\in A_k\setminus\{s\}$ 出发，跳到 $s$ 的概率是 $1/(N-1)$，而跳到 $A_k\setminus\{s,a\}$ 的概率是 $(k-1)/(N-1)$。因此正确的递推应为
+\[
+q = \frac{N-1-k}{N-1}\cdot 1 + \frac{k-1}{N-1}\cdot q + \frac1{N-1}\cdot 0.
+\]
+于是
+\[
+q\Bigl(1-\frac{k-1}{N-1}\Bigr)=\frac{N-1-k}{N-1}
+\;\Longrightarrow\;
+q\cdot\frac{N-k}{N-1}=\frac{N-1-k}{N-1}
+\;\Longrightarrow\;
+q=\frac{N-1-k}{N-k}.
+\]
+但这仍然不是 $1/k$。我们需要重新审视。
+
+实际上，我们想要的是在**整个等待时间 $\tau_k$** 内不返回 $s$ 的概率，而不仅仅是从当前顶点出发不立即跳到 $s$。由于 $\tau_k$ 是几何分布的随机变量，我们需要计算
+\[
+\mathbb P(\text{在 }\tau_k\text{ 步内不跳到 }s) = \sum_{t=1}^\infty \mathbb P(\tau_k=t)\cdot\Bigl(\frac{N-2}{N-1}\Bigr)^{t-1},
+\]
+因为在 $\tau_k$ 步的前 $t-1$ 步中，每一步都不跳到 $s$ 的概率是 $(N-2)/(N-1)$（从任意非 $s$ 顶点出发，有 $N-2$ 个邻居不是 $s$）。而 $\mathbb P(\tau_k=t) = (1-p_k)^{t-1}p_k$，其中 $p_k = (N-1-k)/(N-1)$ 是发现新顶点的概率。于是
+\[
+\mathbb P(\text{避免 }s\text{ 期间发现新顶点}) = \sum_{t=1}^\infty p_k(1-p_k)^{t-1}\Bigl(\frac{N-2}{N-1}\Bigr)^{t-1}
+= p_k\sum_{t=0}^\infty\Bigl[(1-p_k)\frac{N-2}{N-1}\Bigr]^t.
+\]
+计算 $1-p_k = k/(N-1)$，所以
+\[
+(1-p_k)\frac{N-2}{N-1} = \frac{k(N-2)}{(N-1)^2}.
+\]
+于是
+\[
+\mathbb P = \frac{p_k}{1-\frac{k(N-2)}{(N-1)^2}}
+= \frac{\frac{N-1-k}{N-1}}{\frac{(N-1)^2-k(N-2)}{(N-1)^2}}
+= \frac{(N-1-k)(N-1)}{(N-1)^2-k(N-2)}.
+\]
+化简分母：
+\[
+(N-1)^2-k(N-2) = N^2-2N+1 -kN+2k = N^2-(2+k)N+(1+2k).
+\]
+这看起来不简洁。让我们换一种更优雅的方法。
+
+**更简洁的推导（利用对称性与马尔可夫性）**  
+考虑从已访问集合 $A_k$（包含 $s$ 和 $k$ 个其他顶点）出发，当前位于某个 $v\in A_k\setminus\{s\}$。我们关注两个吸收状态：$U$（未访问顶点集合）和 $s$。随机游动在每次步中以概率 $1/(N-1)$ 跳到 $s$，以概率 $(N-1-k)/(N-1)$ 跳到 $U$，以概率 $(k-1)/(N-1)$ 跳到 $A_k\setminus\{s,v\}$。由于对称性，从 $A_k\setminus\{s\}$ 中任意顶点出发，首次到达 $U$ 而不经过 $s$ 的概率相同，记为 $q_k$。则
+\[
+q_k = \frac{N-1-k}{N-1}\cdot 1 + \frac{k-1}{N-1}\cdot q_k + \frac1{N-1}\cdot 0.
+\]
+解得
+\[
+q_k\Bigl(1-\frac{k-1}{N-1}\Bigr)=\frac{N-1-k}{N-1}
+\;\Longrightarrow\;
+q_k\cdot\frac{N-k}{N-1}=\frac{N-1-k}{N-1}
+\;\Longrightarrow\;
+q_k=\frac{N-1-k}{N-k}.
+\]
+但这仍然不是 $1/k$。我意识到之前的记忆可能有误。让我们重新审视问题。
+
+实际上，我们需要的是在整个覆盖过程中**完全不返回 $s$** 的概率，而不仅仅是某一步。这个概率应该是各步避免 $s$ 的概率的乘积，但需要考虑等待时间的随机性。
+
+**正确的推导（利用发现顺序与几何等待的独立性）**  
+由引理 1，发现顺序 $(v_1,\dots,v_{N-1})$ 是均匀随机排列。给定该顺序，各段等待时间 $\tau_1,\dots,\tau_{N-1}$ 是独立的几何随机变量，参数分别为 $p_1,\dots,p_{N-1}$，其中 $p_k = (N-1-k)/(N-1)$（注意这里 $k$ 从 $1$ 到 $N-1$，当 $k=N-1$ 时 $p_{N-1}=0$，但实际上我们只需要到 $k=N-2$）。
+
+在等待发现第 $k+1$ 个新顶点的过程中（即从已访问 $k$ 个非起始顶点到发现第 $k+1$ 个），每一步不跳到 $s$ 的概率是 $(N-2)/(N-1)$（因为从任意非 $s$ 顶点出发，有 $N-2$ 个邻居不是 $s$）。因此，在 $\tau_k$ 步内完全不跳到 $s$ 的条件概率为
+\[
+\mathbb E\Bigl[\Bigl(\frac{N-2}{N-1}\Bigr)^{\tau_k}\Bigr]
+= \sum_{t=1}^\infty p_k(1-p_k)^{t-1}\Bigl(\frac{N-2}{N-1}\B
