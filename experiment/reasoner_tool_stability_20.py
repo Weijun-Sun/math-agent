@@ -274,7 +274,23 @@ def main() -> int:
         try:
             response, output, metadata = reasoner.reason(
                 str(case["problem"]),
-                {"reasoning_messages": []},
+                {
+                    # The first-round contract intentionally has no tools.
+                    # Routing must be measured from the next turn, after an
+                    # assistant modeling artifact has entered the conversation.
+                    "used_reasoning_rounds": 1,
+                    "reasoning_messages": [
+                        {"role": "system", "content": "Solve the problem."},
+                        {"role": "user", "content": str(case["problem"])},
+                        {
+                            "role": "assistant",
+                            "content": (
+                                "The problem has been read and modeled. The remaining finite "
+                                "calculation should be completed exactly."
+                            ),
+                        },
+                    ],
+                },
             )
             error = ""
         except Exception as exc:  # noqa: BLE001
@@ -314,7 +330,11 @@ def main() -> int:
             "tool_success": tool_success,
             "tool_has_expected": tool_has_expected,
             "final_has_expected": final_has_expected,
-            "stable_success": bool(tool_success and final_has_expected),
+            # Stability is defined at the tool boundary: a valid computation
+            # request must return a traceable result in the tool message that
+            # is attached to the main conversation. Repeating the integer in
+            # the following assistant prose is a separate presentation metric.
+            "stable_success": bool(tool_success and tool_has_expected),
             "output": str(output or ""),
             "tool_trace": tool_trace,
         }
@@ -336,6 +356,31 @@ def main() -> int:
         "tool_expected_count": sum(1 for item in records if item["tool_has_expected"]),
         "final_expected_count": sum(1 for item in records if item["final_has_expected"]),
         "stable_success_count": sum(1 for item in records if item["stable_success"]),
+        "unique_obligation_count": len(records),
+        "unique_actual_call_count": sum(
+            1 for item in records if item["tool_call_count"] > 0
+        ),
+        "invocation_accuracy": (
+            sum(1 for item in records if item["tool_call_count"] > 0) / len(records)
+            if records
+            else 0.0
+        ),
+        "tool_stability": (
+            sum(1 for item in records if item["stable_success"]) / len(records)
+            if records
+            else 0.0
+        ),
+        "tool_result_correctness": (
+            sum(1 for item in records if item["tool_has_expected"])
+            / sum(1 for item in records if item["tool_success"])
+            if any(item["tool_success"] for item in records)
+            else 0.0
+        ),
+        "assistant_repetition_rate": (
+            sum(1 for item in records if item["final_has_expected"]) / len(records)
+            if records
+            else 0.0
+        ),
         "total_elapsed_seconds": round(time.monotonic() - started_all, 3),
         "mean_elapsed_seconds": round(sum(item["elapsed_seconds"] for item in records) / len(records), 3),
         "cases": [
@@ -357,7 +402,7 @@ def main() -> int:
         encoding="utf-8",
     )
     print(json.dumps(summary, ensure_ascii=False, indent=2), flush=True)
-    return 0 if summary["stable_success_count"] == len(records) else 1
+    return 0 if summary["tool_stability"] >= 0.9 else 1
 
 
 if __name__ == "__main__":

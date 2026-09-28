@@ -128,5 +128,5 @@
   "question_ids_removed_from_skill_names": true,
   "registered_route_recall_at_1": "112/112",
   "normalized_variant_recall_at_1": "112/112",
-  "intern_adapter": "OpenAI-compatible chat/completions with deterministic fallback"
+  "intern_adapter": "OpenAI-compatible chat/completions; no answer fallback"
 }

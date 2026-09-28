@@ -1,12 +1,20 @@
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 from typing import Any
 
 from math_agent.agent_algorithms.agents.thinking.compute_agent import ComputeAgentTool
+from math_agent.agent_algorithms.agents.thinking.initial_reasoning_agent import (
+    REASONER_SYSTEM_PROMPT,
+)
 from math_agent.agent_algorithms.agents.thinking.reason_agent import (
     ReasonerAgent,
     _normalize_tool_arguments,
+    _pseudo_compute_tool_call,
+)
+from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_workflow import (
+    COMPUTE_AGENT_TOOL,
 )
 from math_agent.agent_algorithms.state import reset_runtime_event_sink, set_runtime_event_sink
 
@@ -85,7 +93,198 @@ def _config() -> SimpleNamespace:
         compute_timeout_seconds=2.0,
         compute_max_output_chars=20000,
         max_compute_agent_calls_per_turn=3,
+        reasoner_empty_response_retries=1,
     )
+
+
+def test_compute_tool_requires_all_four_explained_fields() -> None:
+    schema = COMPUTE_AGENT_TOOL["function"]["parameters"]
+
+    assert schema["required"] == ["problem", "task", "context", "constraints"]
+    assert set(schema["required"]) == set(schema["properties"])
+    assert all(schema["properties"][field]["description"] for field in schema["required"])
+
+
+def test_host_never_forces_tool_call_from_problem_text() -> None:
+    problem = "Count all Hamiltonian paths in a directed graph with 60 vertices."
+    client = _TextClient()
+
+    _response, output, metadata = ReasonerAgent(client, _config()).reason(
+        problem,
+        {
+            "used_reasoning_rounds": 1,
+            "reasoning_messages": [
+                {"role": "system", "content": "Solve."},
+                {"role": "user", "content": problem},
+                {"role": "assistant", "content": "The mathematical model is established."},
+            ],
+        },
+    )
+
+    assert len(client.requests) == 1
+    assert client.requests[0]["tool_choice"] == "auto"
+    assert client.requests[0]["tools"] == [COMPUTE_AGENT_TOOL]
+    assert output == "先完成题意理解和数学建模。"
+    assert metadata["tool_call_count"] == 0
+
+
+def test_model_native_tool_request_is_executed_under_auto_choice(monkeypatch: Any) -> None:
+    client = _ToolClient()
+    executed: list[dict[str, Any]] = []
+
+    def fake_execute(self: ComputeAgentTool, request: dict[str, Any]) -> dict[str, Any]:
+        del self
+        executed.append(request)
+        return {"status": "success", "result": "5", "stdout": "5", "returncode": 0}
+
+    monkeypatch.setattr(ComputeAgentTool, "execute", fake_execute)
+    _response, output, metadata = ReasonerAgent(client, _config()).reason(
+        "Compute 2 + 3.",
+        {
+            "used_reasoning_rounds": 1,
+            "reasoning_messages": [
+                {"role": "system", "content": "Solve."},
+                {"role": "user", "content": "Compute 2 + 3."},
+                {"role": "assistant", "content": "The task is understood."},
+            ],
+        },
+    )
+
+    assert all(request["tool_choice"] == "auto" for request in client.requests)
+    assert len(executed) == 1
+    assert metadata["tool_call_count"] == 1
+    assert output.startswith("由工具得到 5")
+
+
+def test_empty_completion_is_retried_without_becoming_history() -> None:
+    class EmptyOnceClient:
+        def __init__(self) -> None:
+            self.responses = [
+                {"choices": [{"message": {"content": ""}, "finish_reason": "stop"}]},
+                {"choices": [{"message": {"content": "Continue from the established model."}, "finish_reason": "stop"}]},
+            ]
+            self.requests: list[dict[str, Any]] = []
+
+        def chat(self, **kwargs: Any) -> dict[str, Any]:
+            self.requests.append(kwargs)
+            return self.responses.pop(0)
+
+    client = EmptyOnceClient()
+    observed: list[tuple[str, dict[str, Any]]] = []
+    token = set_runtime_event_sink(
+        lambda event_type, **content: observed.append((event_type, content))
+    )
+    try:
+        response, output, metadata = ReasonerAgent(client, _config()).reason(
+            "P",
+            {"used_reasoning_rounds": 0, "reasoning_messages": []},
+        )
+    finally:
+        reset_runtime_event_sink(token)
+
+    assert len(client.requests) == 2
+    assert client.requests[1]["request_label"].endswith("interaction_2")
+    assert [item["role"] for item in client.requests[1]["messages"]] == [
+        "system",
+        "user",
+    ]
+    assert sum(item["role"] == "user" for item in client.requests[1]["messages"]) == 1
+    assert response.finish_reason == "stop"
+    assert output == "Continue from the established model."
+    assert metadata["reasoning_messages"][-1] == {
+        "role": "assistant",
+        "content": output,
+    }
+    assert all(message.get("content") != "" for message in metadata["reasoning_messages"])
+    retry = next(content for name, content in observed if name == "reasoner_empty_response_retry")
+    assert retry["retry"] == 1
+
+
+def test_empty_tool_enabled_response_retries_without_hidden_thinking(monkeypatch: Any) -> None:
+    class EmptyThenToolClient:
+        def __init__(self) -> None:
+            self.requests: list[dict[str, Any]] = []
+            self.responses = [
+                {
+                    "choices": [{"message": {"content": ""}, "finish_reason": "stop"}],
+                    "usage": {"completion_tokens": 0},
+                },
+                {
+                    "choices": [{
+                        "message": {
+                            "content": "",
+                            "tool_calls": [{
+                                "id": "call_retry",
+                                "type": "function",
+                                "function": {
+                                    "name": "compute_agent",
+                                    "arguments": '{"problem":"P","task":"T","context":"C","constraints":"K"}',
+                                },
+                            }],
+                        },
+                        "finish_reason": "tool_calls",
+                    }],
+                    "usage": {},
+                },
+                {
+                    "choices": [{"message": {"content": "工具结果已返回。"}, "finish_reason": "stop"}],
+                    "usage": {},
+                },
+            ]
+
+        def chat(self, **kwargs: Any) -> dict[str, Any]:
+            self.requests.append(kwargs)
+            return self.responses.pop(0)
+
+    def fake_execute(self: ComputeAgentTool, request: dict[str, Any]) -> dict[str, Any]:
+        del self, request
+        return {"status": "success", "result": "ok", "stdout": "ok", "returncode": 0}
+
+    monkeypatch.setattr(ComputeAgentTool, "execute", fake_execute)
+    client = EmptyThenToolClient()
+    _response, output, metadata = ReasonerAgent(client, _config()).reason(
+        "P",
+        {
+            "used_reasoning_rounds": 1,
+            "reasoning_messages": [
+                {"role": "system", "content": REASONER_SYSTEM_PROMPT},
+                {"role": "user", "content": "P"},
+                {"role": "assistant", "content": "模型已建立。"},
+            ],
+        },
+    )
+
+    assert len(client.requests) == 3
+    assert client.requests[0]["thinking_mode"] is False
+    assert client.requests[1]["thinking_mode"] is False
+    assert metadata["tool_call_count"] == 1
+    assert output == "工具结果已返回。"
+
+
+def test_repeated_empty_completion_is_returned_for_outer_retry() -> None:
+    class AlwaysEmptyClient:
+        def __init__(self) -> None:
+            self.requests: list[dict[str, Any]] = []
+
+        def chat(self, **kwargs: Any) -> dict[str, Any]:
+            self.requests.append(kwargs)
+            return {"choices": [{"message": {"content": ""}, "finish_reason": "stop"}], "usage": {"completion_tokens": 0}}
+
+    client = AlwaysEmptyClient()
+    response, output, metadata = ReasonerAgent(client, _config()).reason(
+        "P",
+        {"used_reasoning_rounds": 1, "reasoning_messages": [{"role": "system", "content": "S"}, {"role": "user", "content": "P"}]},
+    )
+
+    assert len(client.requests) == 2
+    assert output == ""
+    assert metadata["response_empty"] is True
+    assert metadata["reasoner_empty_response_streak"] == 1
+    assert metadata["reasoning_messages"] == [
+        {"role": "system", "content": REASONER_SYSTEM_PROMPT},
+        {"role": "user", "content": "P"},
+    ]
+    assert response.content == ""
 
 
 def test_tool_argument_normalization_recovers_common_malformed_payloads() -> None:
@@ -105,6 +304,329 @@ def test_tool_argument_normalization_recovers_common_malformed_payloads() -> Non
         assert values["context"] == ""
         assert values["constraints"] in {"", "K"}
         assert __import__("json").loads(canonical) == values
+
+
+def test_explicit_prose_compute_request_is_recovered_without_keyword_routing() -> None:
+    call = _pseudo_compute_tool_call(
+        "当前义务是有限 DP，需调用 compute_agent 完成余数状态递推。",
+        "Count the valid digit strings.",
+    )
+
+    assert call is not None
+    arguments = json.loads(call["function"]["arguments"])
+    assert arguments["problem"] == "Count the valid digit strings."
+    assert "有限 DP" in arguments["task"]
+
+
+def test_generic_code_tool_request_is_recovered() -> None:
+    call = _pseudo_compute_tool_call(
+        "当前未决目标是统计完整状态空间，必须调用代码工具完成精确计数。",
+        "Count the valid finite states.",
+    )
+
+    assert call is not None
+    arguments = json.loads(call["function"]["arguments"])
+    assert arguments["problem"] == "Count the valid finite states."
+
+
+def test_negative_prose_compute_statement_is_not_recovered() -> None:
+    assert _pseudo_compute_tool_call(
+        "本题是概念辨析，无需调用 compute_agent。",
+        "Choose the correct definition.",
+    ) is None
+
+
+def test_optional_modeling_plans_are_not_recovered_as_tool_requests() -> None:
+    optional_plans = [
+        "在双值假设下枚举参数并计算候选下界。",
+        "枚举 2 x 4 子棋盘的游戏进程，验证局部猜测。",
+        "核心义务是展开到 z15；仅需有限次二项式系数计算，无搜索或 DP 需求。",
+        "枚举 a 的可能取值，a >= 1，检查判别式是否为平方数。",
+    ]
+    for text in optional_plans:
+        assert _pseudo_compute_tool_call(
+            text,
+            "A mathematical proof problem.",
+            allow_finite_plan=True,
+        ) is None
+
+
+def test_unresolved_full_finite_plan_is_recovered() -> None:
+    call = _pseudo_compute_tool_call(
+        "核心未解决义务：精确计算全部 Hamilton 路径数，完整目标仍未完成。",
+        "Count Hamilton paths in the stated finite graph.",
+        allow_finite_plan=True,
+    )
+    assert call is not None
+
+
+def test_full_task_wins_over_optional_small_case_in_modeling_record() -> None:
+    text = (
+        "3. 可靠停點\n只对小规模样例做校验。\n"
+        "4. 下一步\n核心义务：统计 1 <= k <= 16 的全部合法数字串总数，"
+        "用模 3 余数 DP 求精确计数。"
+    )
+    call = _pseudo_compute_tool_call(
+        text,
+        "Count bounded digit strings.",
+        allow_finite_plan=True,
+    )
+
+    assert call is not None
+    assert "统计" in json.loads(call["function"]["arguments"])["task"]
+
+
+def test_full_english_finite_target_wins_over_optional_toy_check() -> None:
+    call = _pseudo_compute_tool_call(
+        "Next step: count all valid digit strings of length 16 with a divisibility constraint "
+        "using digit DP. A small example can be enumerated only as a check.",
+        "Count the original bounded digit strings.",
+        allow_finite_plan=True,
+    )
+
+    assert call is not None
+    arguments = json.loads(call["function"]["arguments"])
+    assert "length 16" in arguments["task"]
+
+
+def test_recovery_recognizes_finite_targets_hidden_by_no_tool_wording() -> None:
+    cases = [
+        (
+            "For each k=1..16, count every valid digit string and sum the exact counts; "
+            "no external tool is needed.",
+            "Count all bounded digit strings.",
+        ),
+        (
+            "Build the finite game recurrence and compute f(2020) exactly; this is an O(n) recurrence.",
+            "Compute the exact value of the finite game at n=2020.",
+        ),
+        (
+            "Evaluate the polynomial recurrence through a_15 and write the complete expansion.",
+            "Compute the exact polynomial a_15.",
+        ),
+    ]
+    for text, problem in cases:
+        assert _pseudo_compute_tool_call(
+            text,
+            problem,
+            allow_finite_plan=True,
+        ) is not None
+
+
+def test_prose_recovery_does_not_turn_unbounded_proofs_into_searches() -> None:
+    assert _pseudo_compute_tool_call(
+        "Next step: call compute_agent to enumerate the cases.",
+        "Find all functions A:R->R satisfying an equation for all real p and q.",
+        allow_finite_plan=True,
+    ) is None
+
+
+def test_first_valid_state_search_is_a_finite_compute_obligation() -> None:
+    call = _pseudo_compute_tool_call(
+        "Next step: for N=401,402,... compute W_N(1) successively until the first valid N.",
+        "Find the least N>400 for which the finite game is of type B.",
+        allow_finite_plan=True,
+    )
+    assert call is not None
+
+
+def test_finite_dimension_or_board_does_not_override_a_proof_obligation() -> None:
+    for problem, text in [
+        (
+            "Find the largest constant in the Sparkling tuple inequality for every m>=3.",
+            "Next step: solve the finite-dimensional optimization by enumeration.",
+        ),
+        (
+            "Find the maximal positive K regardless of Queenie's strategy in the 40x60 game.",
+            "Next step: enumerate the finite board configurations to prove the strategy bound.",
+        ),
+    ]:
+        assert _pseudo_compute_tool_call(
+            text,
+            problem,
+            allow_finite_plan=True,
+        ) is None
+
+
+def test_tiling_geometry_and_knowledge_questions_are_not_content_recovered() -> None:
+    cases = [
+        (
+            "Find the exact lower bound by enumerating the finite configurations.",
+            "Tile a 1008 x 1010 rectangle with dominoes and tetraminoes and prove the minimum.",
+        ),
+        (
+            "Compute the trigonometric expression by checking numerical cases.",
+            "In a right triangle, derive the exact ratio using tangent identities.",
+        ),
+        (
+            "Call compute_agent to enumerate the choices and return C.",
+            "Which regression model should be used when the functional form is unknown? A. linear B. polynomial C. logistic D. other",
+        ),
+        (
+            "Call compute_agent to calculate the value and return the textbook choice.",
+            "Heteroskedasticity affects the variance of the errors, a concept distinction question.",
+        ),
+    ]
+    for text, problem in cases:
+        assert _pseudo_compute_tool_call(
+            text,
+            problem,
+            allow_finite_plan=True,
+        ) is None
+    assert _pseudo_compute_tool_call(
+        "Next step: call compute_agent to enumerate all solutions.",
+        "Find all pairs of positive integers satisfying a Diophantine equation.",
+        allow_finite_plan=True,
+    ) is None
+
+
+def test_complete_counting_dp_wins_over_no_tool_claim() -> None:
+    call = _pseudo_compute_tool_call(
+        "下一步：对长度 1 到 16 的全部合法数字串进行精确计数，使用有限递推或 DP；"
+        "这是 16 项完整目标，虽然可以手算，但不应把完整计数当作已完成，暂时写成无需外部工具。",
+        "Count all bounded digit strings satisfying the stated divisibility condition.",
+        allow_finite_plan=True,
+    )
+
+    assert call is not None
+
+
+def test_complete_finite_target_is_not_suppressed_by_proof_language() -> None:
+    call = _pseudo_compute_tool_call(
+        "The invariant may guide the proof, but the unresolved obligation is the exact "
+        "count of all paths in the finite graph; run a finite DP over the stated graph.",
+        "Count all paths in the stated finite graph.",
+        allow_finite_plan=True,
+    )
+
+    assert call is not None
+
+
+def test_recovery_ignores_computation_words_outside_next_step() -> None:
+    text = (
+        "模型：统计所有长度的对象。\n"
+        "4. 下一步\n通过定义直接证明，不需要枚举、代码或数值计算。"
+    )
+
+    assert _pseudo_compute_tool_call(
+        text,
+        "A proof problem.",
+        allow_finite_plan=True,
+    ) is None
+
+
+def test_short_recurrence_and_trigonometric_identity_are_not_recovered() -> None:
+    texts = [
+        "4. 下一步\n用递推关系计算到 P15，只有 14 步；无需搜索或枚举。",
+        "4. 下一步\n用三角恒等式化简即可，无需数值计算。",
+    ]
+    for text in texts:
+        assert _pseudo_compute_tool_call(
+            text,
+            "A short derivation.",
+            allow_finite_plan=True,
+        ) is None
+
+
+def test_fixed_rule_lz_encoding_is_recovered_as_mechanical_computation() -> None:
+    call = _pseudo_compute_tool_call(
+        "题目要求 Lempel-Ziv 解析并输出精确二进制编码；"
+        "该过程是确定性的，不能手工代替程序。",
+        "Parse and encode the supplied finite string.",
+        allow_finite_plan=True,
+    )
+
+    assert call is not None
+
+
+def test_conditional_or_table_lookup_plan_is_not_recovered() -> None:
+    texts = [
+        "4. 下一步\n若涉及有限计算，再考虑写程序验证；当前先做上下界证明。",
+        "4. 下一步\n利用题面给出的 Phi 表代入公式，计算候选值并比较即可。",
+    ]
+    for text in texts:
+        assert _pseudo_compute_tool_call(
+            text,
+            "A proof or table-lookup problem.",
+            allow_finite_plan=True,
+        ) is None
+
+
+def test_reasoner_recovers_tag_shaped_tool_request_from_content(monkeypatch: Any) -> None:
+    class PseudoToolClient:
+        def __init__(self) -> None:
+            self.requests: list[dict[str, Any]] = []
+            self.responses = [
+                {
+                    "choices": [
+                        {
+                            "message": {
+                                "content": (
+                                    "先确定计算目标。\n"
+                                    "<tool_call><function=compute_agent>"
+                                    "<parameter=problem>Compute 2 + 3.</parameter>"
+                                    "<parameter=task>Calculate 2 + 3 exactly.</parameter>"
+                                    "<parameter name='context'>Current arithmetic step.</parameter>"
+                                    "<parameter name='constraints'>Exact integer.</parameter>"
+                                    "</function></tool_call>"
+                                )
+                            },
+                            "finish_reason": "stop",
+                        }
+                    ]
+                },
+                {
+                    "choices": [
+                        {
+                            "message": {
+                                "content": "工具结果已返回，继续推理。"
+                            },
+                            "finish_reason": "stop",
+                        }
+                    ]
+                },
+            ]
+
+        def chat(self, **kwargs: Any) -> dict[str, Any]:
+            self.requests.append(kwargs)
+            return self.responses.pop(0)
+
+    executed: list[dict[str, Any]] = []
+
+    def fake_execute(self: ComputeAgentTool, request: dict[str, Any]) -> dict[str, Any]:
+        del self
+        executed.append(request)
+        return {"status": "success", "stdout": "5\n", "result": "5", "returncode": 0}
+
+    monkeypatch.setattr(ComputeAgentTool, "execute", fake_execute)
+    client = PseudoToolClient()
+    _response, output, metadata = ReasonerAgent(client, _config()).reason(
+        "Compute 2 + 3.",
+        {
+            "used_reasoning_rounds": 1,
+            "reasoning_messages": [
+                {"role": "system", "content": "Solve."},
+                {"role": "user", "content": "Compute 2 + 3."},
+                {"role": "assistant", "content": "The model is established."},
+            ],
+        },
+    )
+
+    assert executed == [
+        {
+            "problem": "Compute 2 + 3.",
+            "task": "Calculate 2 + 3 exactly.",
+            "context": "Current arithmetic step.",
+            "constraints": "Exact integer.",
+        }
+    ]
+    assert output == "工具结果已返回，继续推理。"
+    assert metadata["tool_trace"][0]["arguments"] == executed[0]
+    messages = metadata["reasoning_messages"]
+    assert messages[3]["role"] == "assistant"
+    assert "<tool_call>" not in messages[3]["content"]
+    assert messages[4]["role"] == "tool"
+    assert messages[4]["content"] == "5"
 
 
 def test_reasoner_passes_structured_compute_request_without_state_injection(monkeypatch: Any) -> None:
@@ -293,6 +815,138 @@ def test_reasoner_emits_tool_execution_failure(monkeypatch: Any) -> None:
     assert failure["tool_name"] == "compute_agent"
     assert failure["error_type"] == "RuntimeError"
     assert failure["error"] == "compute exploded"
+
+
+def test_failed_full_compute_is_not_blindly_resent(monkeypatch: Any) -> None:
+    problem = "Count the Hamiltonian paths in a directed 20-column, three-row graph."
+    call = {
+        "id": "call_failed_full",
+        "type": "function",
+        "function": {
+            "name": "compute_agent",
+            "arguments": json.dumps(
+                {
+                    "problem": problem,
+                    "task": "Compute the exact requested count for the full 20-column instance.",
+                    "context": "The result is needed for the current proof.",
+                    "constraints": "Preserve direction and return an exact result or a diagnostic error.",
+                }
+            ),
+        },
+    }
+
+    class FailedComputeClient:
+        def __init__(self) -> None:
+            self.requests: list[dict[str, Any]] = []
+            self.responses = [
+                {"choices": [{"message": {"content": "", "tool_calls": [call]}, "finish_reason": "tool_calls"}]},
+                {"choices": [{"message": {"content": "工具返回错误，我将依据错误信息继续处理。"}, "finish_reason": "stop"}]},
+            ]
+
+        def chat(self, **kwargs: Any) -> dict[str, Any]:
+            self.requests.append(kwargs)
+            return self.responses.pop(0)
+
+    def failed_execute(self: ComputeAgentTool, request: dict[str, Any]) -> dict[str, Any]:
+        del self, request
+        return {
+            "status": "error",
+            "result": "COMPUTE_ERROR: code_repair_limit_exceeded",
+            "rejection_reason": "code_repair_limit_exceeded",
+            "stdout": "",
+        }
+
+    monkeypatch.setattr(ComputeAgentTool, "execute", failed_execute)
+    client = FailedComputeClient()
+    response, output, metadata = ReasonerAgent(client, _config()).reason(
+        problem,
+        {
+            "used_reasoning_rounds": 1,
+            "reasoning_messages": [
+                {"role": "system", "content": "Solve."},
+                {"role": "user", "content": problem},
+                {"role": "assistant", "content": "The model is established."},
+            ],
+        },
+    )
+
+    assert response.finish_reason == "stop"
+    assert output.startswith("工具返回错误")
+    assert len(client.requests) == 2
+    assert client.requests[0]["tool_choice"] == "auto"
+    assert client.requests[1]["tool_choice"] == "auto"
+    assert metadata["tool_call_count"] == 1
+    assert metadata["tool_trace"][0]["result"]["status"] == "error"
+
+
+def test_duplicate_compute_obligation_is_executed_once_and_replayed(
+    monkeypatch: Any,
+) -> None:
+    problem = "Count the exact number of paths in a 20-column finite graph."
+    arguments = json.dumps(
+        {
+            "problem": problem,
+            "task": "Compute the exact requested count for the full 20-column instance.",
+            "context": "The result is needed now.",
+            "constraints": "Use an exact finite algorithm.",
+        }
+    )
+
+    def call(call_id: str) -> dict[str, Any]:
+        return {
+            "id": call_id,
+            "type": "function",
+            "function": {"name": "compute_agent", "arguments": arguments},
+        }
+
+    class DuplicateClient:
+        def __init__(self) -> None:
+            self.requests: list[dict[str, Any]] = []
+            self.responses = [
+                {"choices": [{"message": {"content": "", "tool_calls": [call("one")]}, "finish_reason": "tool_calls"}]},
+                {"choices": [{"message": {"content": "", "tool_calls": [call("two")]}, "finish_reason": "tool_calls"}]},
+                {"choices": [{"message": {"content": "The exact result is available."}, "finish_reason": "stop"}]},
+            ]
+
+        def chat(self, **kwargs: Any) -> dict[str, Any]:
+            self.requests.append(kwargs)
+            return self.responses.pop(0)
+
+    executed: list[dict[str, Any]] = []
+
+    def fake_execute(self: ComputeAgentTool, request: dict[str, Any]) -> dict[str, Any]:
+        del self
+        executed.append(request)
+        return {
+            "status": "success",
+            "result": "count=42",
+            "stdout": "count=42",
+            "stderr": "",
+            "returncode": 0,
+        }
+
+    monkeypatch.setattr(ComputeAgentTool, "execute", fake_execute)
+    client = DuplicateClient()
+    _response, output, metadata = ReasonerAgent(client, _config()).reason(
+        problem,
+        {
+            "used_reasoning_rounds": 1,
+            "reasoning_messages": [
+                {"role": "system", "content": "Solve."},
+                {"role": "user", "content": problem},
+                {"role": "assistant", "content": "A finite count is required."},
+            ],
+        },
+    )
+
+    assert output == "The exact result is available."
+    assert len(executed) == 1
+    assert metadata["tool_call_count"] == 1
+    assert metadata["unique_compute_obligations"] == 1
+    assert metadata["reused_compute_calls"] == 1
+    assert [item["role"] for item in metadata["reasoning_messages"]].count("tool") == 2
+    assert metadata["reasoning_messages"][4]["tool_call_id"] == "one"
+    assert metadata["reasoning_messages"][6]["tool_call_id"] == "two"
 
 
 def test_initial_reasoner_does_not_send_compute_tool() -> None:

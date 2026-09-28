@@ -14,243 +14,45 @@ COMPUTE_AGENT_TOOL = {
     "function": {
         "name": "compute_agent",
         "description": """
-Execute a bounded and verifiable Python-based mathematical computation
-for a local subproblem during mathematical reasoning.
+Use this tool for one concrete finite computational obligation that is still
+unresolved and materially advances the current solution. The first action for a
+nontrivial exact enumeration, count, optimum, first occurrence, finite graph or
+path search, finite-state game/DP, bounded counterexample search, long recurrence,
+digit-constraint search, or fixed-rule encoding should be this tool call when the
+full target is executable. This also applies during exploration: computation is
+evidence, not a general proof.
 
-This tool is designed for situations where the mathematical reasoning
-requires an actual computation, enumeration, search, dynamic program,
-or exact numerical verification that is inefficient, error-prone,
-or impractical to perform manually.
-
-IMPORTANT:
-This tool does NOT replace mathematical reasoning or proof.
-The output is computational evidence only.
-A successful computation does not automatically prove a general theorem.
-The caller must interpret the result and integrate it into the proof.
-
-WHEN TO USE THIS TOOL DURING REASONING
-
-This tool may be used at two different stages of mathematical reasoning:
-
-1. Exploration stage
-
-Use the tool during exploration when computation can help discover, test, or reject a promising mathematical direction before a proof is established.
-
-Typical exploratory uses include:
-
-- compute small cases to reveal a possible pattern;
-- test a conjectured formula on bounded instances;
-- search for counterexamples to a tentative claim;
-- compare several candidate constructions or bounds;
-- inspect extremal or boundary cases;
-- enumerate small structures to understand what valid objects look like;
-- generate numerical evidence that may suggest an invariant, recurrence, threshold, parity phenomenon, or structural lemma;
-- determine whether a proposed proof direction is plausible before spending further reasoning effort on it.
-
-Exploratory computation is allowed even when the exact mathematical claim is not yet known.
-
-However, the caller must still formulate a concrete finite computational question such as:
-
-- "Compute the optimum for n = 3,...,12 and report the sequence."
-- "Search all cases up to n = 10 for a counterexample to this candidate inequality."
-- "Enumerate all extremal configurations for this small instance and summarize the observed structure."
-
-The result of exploratory computation is evidence for guiding subsequent reasoning. It must not be treated as a proof of a general statement.
-
-2. Solution stage
-
-Use the tool during an active solution when the reasoning has reached a specific bounded computational obligation whose result is needed to continue or verify the argument.
-
-Typical solution-stage uses include:
-
-- evaluate an explicitly defined recurrence or finite sum;
-- carry out an exact enumeration required by the current argument;
-- solve a finite-state dynamic program derived from the reasoning;
-- check a proposed construction against all required finite conditions;
-- verify boundary or exceptional cases left by a general proof;
-- calculate an exact constant, count, residue, optimum, or finite table;
-- independently check an intermediate result that is error-prone to calculate manually.
-
-At this stage, the computation should serve the current proof state directly. The caller should specify what mathematical uncertainty or obligation the result is intended to resolve.
-
-Choosing whether to call ComputeAgent
-
-Before calling the tool, ask:
-
-1. Is there a concrete finite computation whose result would materially help exploration or advance the current solution?
-2. Would executing code be more reliable or efficient than performing the same calculation manually?
-3. Can the computational objective be stated independently of the entire proof?
-
-If yes, call ComputeAgent.
-
-Do not postpone useful computation until the end of the solution. If a bounded computation can cheaply reject a false conjecture, expose a pattern, verify a difficult intermediate calculation, or choose between competing approaches, it is appropriate to use the tool immediately.
-
-Do not call ComputeAgent merely because computation is possible. Use direct reasoning when computation would not meaningfully reduce uncertainty, advance the proof, or improve reliability.
-
-USE THIS TOOL WHEN:
-
-1. Exact finite enumeration is required:
-   - counting valid configurations;
-   - counting permutations or combinations;
-   - counting graph structures;
-   - counting arrangements under constraints;
-   - enumerating subsets, tuples, sequences, partitions;
-   - exhaustive search over a finite state space;
-   - checking all cases for a small parameter range;
-   - verifying boundary cases.
-
-2. Dynamic programming or state-based computation is needed:
-   - finite-state DP;
-   - digit DP;
-   - interval DP;
-   - tree DP;
-   - graph DP;
-   - bitmask DP;
-   - memoized recursive search;
-   - shortest/longest path over finite states;
-   - counting paths or transitions.
-
-3. Algorithmic recurrence calculation is needed:
-   - evaluating recursively defined sequences;
-   - computing recurrence values for large indices;
-   - testing conjectured formulas on initial cases;
-   - matrix recurrence or transition-based computation.
-
-4. Graph and combinatorial search is needed:
-   - graph traversal;
-   - connectivity checking;
-   - matching/search problems;
-   - Hamiltonian path/cycle search for small instances;
-   - clique or independent set search for bounded graphs;
-   - constraint satisfaction problems.
-
-5. Modular arithmetic or exact arithmetic computation is needed:
-   - computing large integers modulo m;
-   - checking divisibility patterns;
-   - Chinese remainder calculations;
-   - exact rational arithmetic;
-   - symbolic finite verification.
-
-6. Counterexample or conjecture testing is needed:
-   - searching for counterexamples within a finite range;
-   - testing whether a conjectured statement fails;
-   - checking small cases before attempting a proof;
-   - validating a proposed construction.
-
-7. Numerical verification is needed:
-   - checking numerical behavior;
-   - comparing candidate formulas;
-   - testing optimization candidates;
-   - verifying approximate calculations.
-
-DO NOT USE THIS TOOL WHEN:
-
-- The problem can be solved by direct mathematical reasoning;
-- The task only requires algebraic manipulation;
-- The task only requires explaining a known theorem;
-- The computation is infinite or unbounded without a finite reduction;
-- The result requires a proof rather than experimental evidence;
-- The model can derive the result directly without enumeration or execution;
-- The computation would only repeat obvious arithmetic.
-
-The caller should first identify a precise finite computational subtask.
-Do not send the entire mathematical proof as a computation task.
-
-The computation should have:
-- a clear mathematical objective;
-- finite input space or bounded parameters;
-- explicit correctness requirements;
-- expected output format.
-
-The computation result must be treated as evidence, not as a replacement for proof.
+Do not call it for definitions, concept distinctions, theorem-condition checks,
+general invariant/geometry/functional-equation proofs, a few already-proved
+candidates, short arithmetic, or a toy check after the full proof is complete.
+Do not replace an unbounded problem with an arbitrary finite search. Preserve the
+original target scale, ranges, boundaries, direction/order, repetition rules and
+exactness requirements. Use the native function-call protocol and fill all four
+string fields. The tool must never receive a guessed answer or a task that only
+says "solve the whole problem".
 """.strip(),
         "parameters": {
             "type": "object",
-            "description": """
-A single bounded mathematical computation request.
-The request should describe one specific computational subproblem,
-not an entire mathematical proof.
-""".strip(),
+            "description": "Describe one concrete finite computation, not the whole proof. Supply all four strings; use an empty string only when context or extra constraints genuinely do not apply.",
             "properties": {
                 "problem": {
                     "type": "string",
-                    "description": """
-The complete original mathematical problem.
-
-Include the full statement when the computation depends on
-the original constraints, definitions, or mathematical objects.
-
-This field provides the global mathematical context.
-The computation should remain faithful to this original problem.
-""".strip(),
+                    "description": "Original problem or exact relevant fragment. Preserve definitions, variables, domains, quantifiers, open/closed boundaries, direction/order, repetition rules, modulus, and full target scale. Never replace the instance with a guessed smaller one.",
                 },
                 "task": {
                     "type": "string",
-                    "description": """
-The specific finite computation that should be executed.
-
-This must be a precise local computational objective.
-It should identify the finite range, state space, input data,
-or recurrence to be computed and the requested output.
-
-Examples:
-- Enumerate all valid permutations for n=10 and count those satisfying the condition.
-- Compute the first 100 values of the recurrence and compare with the conjectured formula.
-- Search all graphs with at most 8 vertices for a counterexample.
-- Run a DP to count all paths satisfying the given constraints.
-- Verify whether a proposed construction satisfies all finite conditions.
-
-Do not provide vague requests such as:
-'Help solve this problem'
-or
-'Find the answer'.
-
-The task must specify exactly what should be computed.
-""".strip(),
+                    "description": "The single finite obligation to execute. State exactly what to enumerate, count, optimize, search, recurse, or evaluate, including the complete size/range, desired output, and unresolved reasoning step. A small case is supplementary and cannot replace the original target.",
                 },
                 "context": {
                     "type": "string",
-                    "description": """
-Relevant mathematical context from the current reasoning.
-
-Include:
-- already established formulas;
-- current conjectures;
-- definitions introduced by the solver;
-- candidate constructions;
-- expected relationships;
-- why this computation is needed.
-
-This helps the computation agent align with the current proof direction.
-
-Do not assume that information in this field is automatically true.
-It is contextual guidance, not verified proof.
-""".strip(),
+                    "description": "Local background needed to interpret the task: definitions, derived formulas, candidate claims, and the uncertainty being checked. Mark unproved claims as hypotheses; never turn a conjecture into a fact.",
                 },
                 "constraints": {
                     "type": "string",
-                    "description": """
-Requirements and verification constraints for the computation.
-
-Specify:
-- exactness requirements;
-- parameter bounds;
-- allowed algorithms if necessary;
-- required cross-checks;
-- expected output format;
-- whether brute force, DP, symbolic computation,
-  or modular arithmetic should be used.
-
-Examples:
-- Use exact integer arithmetic.
-- Exhaustively enumerate all cases for n <= 12.
-- Compare DP results with brute force on small cases.
-- Do not use random sampling.
-- Return a counterexample if one exists.
-""".strip(),
+                    "description": "Extra bounds and execution requirements: exact/approximate arithmetic, ranges, endpoints, ordered/unordered counting, directed/undirected relations, repetition, time/output limits, and independent checks. Do not hide a smaller substitute for the full task here.",
                 },
             },
-            "required": ["problem", "task"],
+            "required": ["problem", "task", "context", "constraints"],
             "additionalProperties": False,
         },
     },
@@ -394,9 +196,11 @@ class ComputeAgentTool:
         *,
         client: Any | None = None,
         config: Any | None = None,
+        deadline_at: float | None = None,
     ) -> None:
         self.client = client
         self.config = config
+        self.deadline_at = deadline_at
 
     def execute(self, request: Any) -> dict[str, Any]:
         if not isinstance(request, dict):
@@ -437,6 +241,11 @@ class ComputeAgentTool:
             emit_runtime_event("compute_tool_failed", {"stage": "compute", **payload})
             return payload
         started = time.monotonic()
+        remaining_seconds = (
+            max(0.0, float(self.deadline_at) - time.monotonic())
+            if self.deadline_at is not None
+            else None
+        )
         try:
             result = ComputeWorkflow(client=self.client, config=self.config).run(
                 problem=problem,
@@ -444,6 +253,7 @@ class ComputeAgentTool:
                 done_when=str(request.get("constraints") or "").strip(),
                 known_context=str(request.get("context") or "").strip(),
                 round_number=0,
+                remaining_seconds=remaining_seconds,
             )
         except Exception as exc:
             payload = _error_payload(

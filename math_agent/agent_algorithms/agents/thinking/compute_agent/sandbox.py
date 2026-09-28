@@ -10,6 +10,7 @@ import ast
 from dataclasses import asdict, dataclass
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -114,6 +115,12 @@ class CodeSandbox:
             tree = ast.parse(source, mode="exec")
         except (MemoryError, SyntaxError, TypeError, ValueError) as exc:
             return False, f"syntax_error:{getattr(exc, 'msg', str(exc))}"
+        has_standard_main_guard = bool(
+            re.search(
+                r"\bif\s+__name__\s*==\s*['\"]__main__['\"]\s*:",
+                source,
+            )
+        )
         for node in ast.walk(tree):
             if isinstance(node, ast.Name) and node.id in FORBIDDEN_NAMES:
                 return False, f"forbidden_name:{node.id}"
@@ -130,7 +137,10 @@ class CodeSandbox:
             if isinstance(node, ast.Attribute) and node.attr.startswith("__"):
                 return False, f"forbidden_attribute:{node.attr}"
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
-                if "__" in node.value:
+                if "__" in node.value and not (
+                    has_standard_main_guard
+                    and node.value in {"__name__", "__main__"}
+                ):
                     return False, "forbidden_dunder_string"
             if isinstance(node, ast.Import):
                 for alias in node.names:

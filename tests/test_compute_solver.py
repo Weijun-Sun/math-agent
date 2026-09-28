@@ -50,7 +50,7 @@ DIRECTED_MODEL = (
 
 
 class _FakeClient:
-    def __init__(self, responses: list[str]) -> None:
+    def __init__(self, responses: list[Any]) -> None:
         self.responses = list(responses)
         self.labels: list[str] = []
         self.messages: list[list[dict[str, str]]] = []
@@ -60,11 +60,13 @@ class _FakeClient:
         self.messages.append(list(kwargs.get("messages") or []))
         if not self.responses:
             raise AssertionError("unexpected chat call")
+        value = self.responses.pop(0)
+        content, finish_reason = value if isinstance(value, tuple) else (value, "stop")
         return {
             "choices": [
                 {
-                    "message": {"content": self.responses.pop(0)},
-                    "finish_reason": "stop",
+                    "message": {"content": content},
+                    "finish_reason": finish_reason,
                 }
             ],
             "usage": {},
@@ -119,6 +121,62 @@ def test_lightweight_parsers_only_accept_explicit_tags() -> None:
     assert extract_modeling_result("自由文本，没有建模标签") == ""
     assert extract_python_code("<python_code>print(2)</python_code>") == "print(2)"
     assert extract_python_code("```python\nprint(2)\n```") == ""
+
+
+def test_truncated_tagged_model_and_code_are_recovered_without_closing_tags() -> None:
+    partial_model = (
+        "<modeling_result>"
+        "The state space is finite and exact. Transitions preserve direction. "
+        "The final constraint is and"
+    )
+    partial_code = "<python_code>count = 0\nfor value in values:\n    count += value"
+
+    recovered_model = extract_modeling_result(
+        partial_model,
+        finish_reason="length",
+    )
+    recovered_code = extract_python_code(partial_code, finish_reason="length")
+
+    assert recovered_model == (
+        "The state space is finite and exact. Transitions preserve direction."
+    )
+    assert "count += value" in recovered_code
+    assert extract_modeling_result(partial_model) == ""
+    assert extract_python_code(partial_code) == ""
+
+
+def test_compute_solver_continues_after_truncated_modeling_block() -> None:
+    partial_model = (
+        "<modeling_result>"
+        "The target is an exact integer count. The state space is finite. "
+        "Each transition follows the directed edge condition."
+        "The unfinished clause is and"
+    )
+    client = _FakeClient(
+        [
+            (partial_model, "length"),
+            "<python_code>print('answer = 5')</python_code>",
+            _pass_validation("answer = 5"),
+        ]
+    )
+
+    result = ComputeSolver(client=client, config=_config()).solve(
+        problem="P",
+        task="Compute the exact finite count.",
+    )
+
+    assert result["status"] == "validated"
+    assert client.labels == [
+        "compute_modeling",
+        "compute_coding",
+        "compute_validator_agent",
+    ]
+    modeling_event = next(
+        event for event in result["events"]
+        if event["event_type"] == "compute_modeling_completed"
+    )
+    assert modeling_event["parse_mode"] == "truncated_open_tag"
+    assert "unfinished clause" not in modeling_event["modeling_result"]
 
 
 def test_same_session_contains_modeling_before_coding() -> None:
@@ -285,6 +343,20 @@ def test_compute_solver_does_not_fail_open_on_model_parse_failure() -> None:
     assert client.labels == ["compute_modeling"]
 
 
+def test_compute_solver_enforces_local_total_request_budget() -> None:
+    client = _FakeClient([GOOD_MODEL])
+    result = ComputeSolver(
+        client=client,
+        config=_config(compute_max_total_requests=1),
+    ).solve(problem="P", task="Compute the exact finite count.")
+
+    assert result["status"] == "unresolved"
+    assert result["rejection_reason"] == "compute_request_budget_exhausted"
+    assert result["compute_request_count"] == 1
+    assert result["compute_request_budget"] == 1
+    assert client.labels == ["compute_modeling"]
+
+
 def test_compute_solver_converts_stage_exception_to_diagnostic_result() -> None:
     class _RaisingClient:
         def chat(self, **kwargs: Any) -> dict[str, Any]:
@@ -355,6 +427,30 @@ def test_validator_nonstandard_output_and_unavailable_fall_back_to_repair_code()
     assert unavailable.status == REPAIR_CODE
 
 
+def test_validator_preflight_rejects_failed_execution_before_model_pass() -> None:
+    class UnexpectedClient:
+        def chat(self, **kwargs: Any) -> Any:
+            raise AssertionError("semantic validator must not fail open")
+
+    result = ComputeValidator(client=UnexpectedClient(), model="m").validate(
+        problem="Compute an exact finite value.",
+        task="Enumerate the requested finite cases.",
+        modeling_result=GOOD_MODEL,
+        code="print('placeholder')",
+        execution=SandboxResult(
+            accepted=True,
+            returncode=1,
+            stdout="",
+            stderr="Traceback",
+            timed_out=False,
+            elapsed_seconds=0.01,
+        ),
+    )
+
+    assert result.status == REPAIR_CODE
+    assert result.reason == "sandbox_returncode:1"
+
+
 def test_validator_extracts_status_without_full_xml_wrapper() -> None:
     kwargs = {
         "problem": "P",
@@ -379,6 +475,41 @@ def test_validator_extracts_bare_status() -> None:
     }
     result = ComputeValidator(client=_FakeClient(["PASS"]), model="m").validate(**kwargs)
     assert result.status == PASS
+
+
+def test_validator_compacts_old_repair_history_and_records_request_size() -> None:
+    client = _FakeClient([_pass_validation("RESULT=5")])
+    validator = ComputeValidator(client=client, model="m")
+    history = [
+        {
+            "status": "REPAIR_CODE",
+            "reason": f"old-{index}-" + ("x" * 3000),
+            "model_feedback": "old model feedback",
+            "repair_feedback": "old repair feedback",
+        }
+        for index in range(5)
+    ]
+
+    result = validator.validate(
+        problem="Compute 2 + 3.",
+        task="Calculate the exact integer.",
+        modeling_result=GOOD_MODEL,
+        code="print(5)",
+        execution=SandboxResult(True, 0, "RESULT=5\n", "", False, 0.01),
+        repair_history=history,
+    )
+
+    assert result.status == PASS
+    diagnostics = validator.last_request_diagnostics
+    assert diagnostics["repair_history_original_count"] == 5
+    assert diagnostics["repair_history_sent_count"] == 2
+    assert diagnostics["message_chars"] > 0
+    request_content = client.messages[0][1]["content"]
+    assert "old-0-" not in request_content
+    assert "old-1-" not in request_content
+    assert "old-3-" in request_content
+    assert "old-4-" in request_content
+    assert "[truncated]" in request_content
 
 
 def test_validator_accepts_angle_brackets_inside_reason() -> None:
@@ -423,6 +554,21 @@ def test_sandbox_still_rejects_forbidden_import() -> None:
     result = CodeSandbox().run("import os\nprint(os.getcwd())")
     assert result.accepted is False
     assert result.rejection_reason == "module_not_allowed:os"
+
+
+def test_sandbox_allows_standard_main_guard() -> None:
+    result = CodeSandbox().run(
+        "def main():\n    print('ok')\n\nif __name__ == '__main__':\n    main()"
+    )
+    assert result.accepted is True
+    assert result.returncode == 0
+    assert result.stdout.strip() == "ok"
+
+
+def test_sandbox_does_not_allow_arbitrary_dunder_string() -> None:
+    valid, reason = CodeSandbox.validate("print('__name__')")
+    assert valid is False
+    assert reason == "forbidden_dunder_string"
 
 
 def test_compute_validator_passes_local_task_without_whole_proof() -> None:
@@ -478,6 +624,7 @@ def test_compute_agent_tool_routes_structured_task_to_workflow(monkeypatch: Any)
         "done_when": "Exact integer output",
         "known_context": "Arithmetic check",
         "round_number": 0,
+        "remaining_seconds": None,
     }
     assert result["status"] == "success"
     assert result["stdout"] == "RESULT=5\n"

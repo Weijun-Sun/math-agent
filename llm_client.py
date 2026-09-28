@@ -24,7 +24,14 @@ except ImportError:  # 本地调试壳可选，正式平台使用注入的 clien
 from math_agent.agent_algorithms.config import DEFAULT_CONFIG
 
 
-ERROR_CATEGORIES = {"protocol_error", "rate_limit", "transport_error", "timeout", "math_error"}
+ERROR_CATEGORIES = {
+    "protocol_error",
+    "context_limit",
+    "rate_limit",
+    "transport_error",
+    "timeout",
+    "math_error",
+}
 
 
 def classify_error(exc: Exception) -> str:
@@ -36,8 +43,35 @@ def classify_error(exc: Exception) -> str:
     text = str(exc).lower()
     if any(token in text for token in ("-20048", "request too frequent", "rate limit", "ratelimit")):
         return "rate_limit"
+    if any(
+        token in text
+        for token in (
+            "-20080",
+            "input tokens quota",
+            "input token quota",
+            "context length",
+            "maximum context",
+            "context window",
+            "上下文 tokens 配额",
+            "输入 tokens 配额",
+        )
+    ):
+        return "context_limit"
     if any(token in text for token in ("timeout", "timed out", "read timed out")):
         return "timeout"
+    if any(
+        token in text
+        for token in (
+            "connection reset",
+            "server disconnected",
+            "temporarily unavailable",
+            "service unavailable",
+            "bad gateway",
+            "gateway timeout",
+            "connecterror",
+        )
+    ):
+        return "transport_error"
     if any(
         token in text
         for token in (
@@ -519,17 +553,43 @@ class InternChatClient:
 def _response_summary(response: Any) -> dict[str, Any]:
     """Return useful local diagnostics without serializing the SDK object."""
 
-    choices = getattr(response, "choices", None) or []
+    choices = _value_from_obj(response, "choices") or []
     choice = choices[0] if choices else None
-    message = getattr(choice, "message", None) if choice else None
-    content = getattr(message, "content", "") if message else ""
-    finish_reason = getattr(choice, "finish_reason", "") if choice else ""
-    tool_calls = getattr(message, "tool_calls", None) or [] if message else []
-    usage = getattr(response, "usage", None)
+    message = _value_from_obj(choice, "message") if choice else None
+    content = _value_from_obj(message, "content") if message else ""
+    reasoning_content = _value_from_obj(message, "reasoning_content") if message else ""
+    refusal = _value_from_obj(message, "refusal") if message else ""
+    finish_reason = _value_from_obj(choice, "finish_reason") if choice else ""
+    tool_calls = _value_from_obj(message, "tool_calls") or [] if message else []
+    usage = _value_from_obj(response, "usage")
+    completion_details = _value_from_obj(usage, "completion_tokens_details")
     generation = inspect_generation(content, finish_reason=finish_reason)
+    prompt_tokens = int(_value_from_obj(usage, "prompt_tokens") or 0)
+    completion_tokens = int(_value_from_obj(usage, "completion_tokens") or 0)
+    if tool_calls:
+        response_state = "native_tool_calls"
+    elif str(content or "").strip():
+        response_state = "text_content"
+    elif str(finish_reason or "").lower() in {"length", "token_limit"}:
+        response_state = "empty_after_output_limit"
+    elif str(finish_reason or "").lower() == "stop" and completion_tokens == 0:
+        response_state = "empty_stop_zero_completion"
+    elif str(finish_reason or "").lower() == "stop":
+        response_state = "empty_stop"
+    else:
+        response_state = "empty_unknown"
     return {
+        "response_id": str(_value_from_obj(response, "id") or ""),
+        "response_model": str(_value_from_obj(response, "model") or ""),
+        "system_fingerprint": str(_value_from_obj(response, "system_fingerprint") or ""),
         "finish_reason": finish_reason,
+        "response_state": response_state,
         "content": str(content or "")[:4000],
+        "content_chars": len(str(content or "")),
+        "reasoning_content_chars": len(str(reasoning_content or "")),
+        "refusal_chars": len(str(refusal or "")),
+        "message_fields": _response_field_names(message),
+        "choice_fields": _response_field_names(choice),
         "generation_status": generation["generation_status"],
         "generation_degenerated": generation["generation_degenerated"],
         "repeat_fragment": generation["repeat_fragment"],
@@ -537,15 +597,34 @@ def _response_summary(response: Any) -> dict[str, Any]:
         "clean_prefix_chars": generation["clean_prefix_chars"],
         "usable_as_history": generation["usable_as_history"],
         "tool_calls": [
-            str(getattr(getattr(call, "function", None), "name", "") or "")
+            str(_value_from_obj(_value_from_obj(call, "function"), "name") or "")
             for call in tool_calls
         ],
+        "tool_call_count": len(tool_calls),
         "usage": {
-            "prompt_tokens": int(getattr(usage, "prompt_tokens", 0) or 0),
-            "completion_tokens": int(getattr(usage, "completion_tokens", 0) or 0),
-            "total_tokens": int(getattr(usage, "total_tokens", 0) or 0),
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "total_tokens": int(_value_from_obj(usage, "total_tokens") or 0),
+            "reasoning_tokens": int(
+                _value_from_obj(completion_details, "reasoning_tokens") or 0
+            ),
         },
     }
+
+
+def _response_field_names(value: Any) -> list[str]:
+    if value is None:
+        return []
+    if isinstance(value, dict):
+        return sorted(str(key) for key in value)
+    for attribute in ("model_fields_set", "__fields_set__"):
+        names = getattr(value, attribute, None)
+        if names:
+            return sorted(str(name) for name in names)
+    try:
+        return sorted(str(name) for name in vars(value))
+    except TypeError:
+        return []
 
 
 def _value_from_obj(value: Any, key: str) -> Any:
@@ -627,10 +706,24 @@ def _request_summary(request: dict[str, Any]) -> dict[str, Any]:
 
     messages = request.get("messages")
     tools = request.get("tools")
+    message_chars = 0
+    estimated_input_tokens = 0
+    if isinstance(messages, list):
+        for message in messages:
+            if not isinstance(message, dict):
+                continue
+            content = str(message.get("content") or "")
+            message_chars += len(content)
+            non_ascii = sum(1 for char in content if ord(char) > 127)
+            estimated_input_tokens += non_ascii + max(
+                0, (len(content) - non_ascii + 3) // 4
+            ) + 4
     return {
         "fields": sorted(str(key) for key in request if key != "messages"),
         "model": request.get("model", ""),
         "message_count": len(messages) if isinstance(messages, list) else 0,
+        "message_chars": message_chars,
+        "estimated_input_tokens": estimated_input_tokens,
         "message_roles": [
             str(message.get("role") or "")
             for message in messages

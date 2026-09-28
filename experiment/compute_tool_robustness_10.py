@@ -212,9 +212,9 @@ def cases() -> list[dict[str, Any]]:
             "id": "06_medium_recurrence_big_n",
             "clarity": "medium",
             "problem": "Sequence starts 2, 5, 17. After that each term is 7 times the previous, minus 10 times the one before that, plus 3 times the one before that.",
-            "task": "Give the millionth term modulo 1000000007, indexing the first three as F0=2,F1=5,F2=17.",
+            "task": "Give the millionth term modulo 1000000007. With zero-based indexing F0=2,F1=5,F2=17, the millionth term is F999999.",
             "constraints": common,
-            "expected": recurrence_value(1_000_000, 1_000_000_007),
+            "expected": recurrence_value(999_999, 1_000_000_007),
         },
         {
             "id": "07_noisy_subset_cards",

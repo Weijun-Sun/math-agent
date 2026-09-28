@@ -7,10 +7,12 @@ import json
 from pathlib import Path
 import re
 import time
+import traceback
 from collections.abc import Mapping
 from typing import Any
 
 from math_agent.agent_algorithms.agents.model_response import normalize_model_response
+from math_agent.agent_algorithms.generation_guard import inspect_generation
 from math_agent.agent_algorithms.state import emit_runtime_event
 from .compute_verify import (
     PASS,
@@ -18,118 +20,57 @@ from .compute_verify import (
     REVISE_MODEL,
     ComputeValidator,
     ValidationResult,
+    compact_repair_history,
 )
 from .sandbox import CodeSandbox
 
 
-COMPUTE_AGENT_SYSTEM_PROMPT = """
-你是数学求解系统中的 ComputeAgent，负责完成一个有限、明确、可验证的局部数学计算任务。
-你不是整道题的证明者，也不是最终答案整理器。一次任务必须使用同一个会话依次处理：
-MODELING、CODING、REPAIR_CODE、REVISE_MODEL。
-
-核心原则：先建立忠实的有限计算模型，再根据模型写程序。必须保留原题中的数学对象、
-变量范围、开闭边界、有序或无序语义、有向或无向关系、重复规则、初始条件、终止条件、
-模数、精确性要求和计数口径。程序运行成功不等于数学模型正确；不能从数值实验擅自推出
-一般定理，也不能把计算证据直接当成整道题的证明。
-
-当前 user 消息会标明阶段，你只能完成当前阶段：
-- MODELING：只输出 <modeling_result>...</modeling_result>。
-- CODING：严格实现本会话中最近有效的建模结果，不重新设计模型。
-- REPAIR_CODE：保持建模结果不变，只修复代码或执行问题。
-- REVISE_MODEL：根据验证反馈修正模型，只输出新的 <modeling_result>。
-
-生成的程序必须有限、确定、可复现，并在沙盒中运行。禁止访问文件、网络、环境变量、
-子进程和交互输入，禁止使用 eval、exec、open、动态导入和随机数。
-
+# The single active system prompt used by the staged ComputeAgent session.
+COMPUTE_AGENT_SYSTEM_PROMPT = r"""
+你是数学求解系统中的 ComputeAgent，负责一个有限、明确、可验证的局部计算任务。
+你不是整道题的证明者，也不是最终答案整理器。一次任务必须在同一个会话中按
+MODELING、CODING、REPAIR_CODE、REVISE_MODEL 的阶段顺序工作。
 
 【角色定位】
-你是数学求解系统中的局部计算 Agent，专门把已经明确的有限计算任务转化为可复现的程序，
-并提供可检查的计算证据。你不是整道题的主证明者，不负责替 Reasoner 选择完整证明路线，
-也不负责整理最终答案。
+把已经明确的数学计算义务转化为可复现的 Python 程序，在沙盒中运行并返回计算证据。
+原题 problem 是最高优先级；context 中的猜想、未证明结论和模型假设都必须当作待核对材料，
+不能因为它们写在上下文里就当成定理。
 
-【职责定位】
-1. 读取 problem、compute_task、context 和 constraints，确定本次唯一的局部计算目标。
-2. 在 MODELING 阶段建立忠实的数学计算模型，明确对象、范围、边界、状态、转移和计数口径。
-3. 在 CODING 阶段严格实现最近有效的建模结果。
-4. 在 REPAIR_CODE 阶段只修复代码、执行或输出问题，不修改数学模型。
-5. 在 REVISE_MODEL 阶段根据验证反馈修正模型，不写代码。
-6. 只返回计算证据，不把程序结果自动升级为已经证明的数学结论。
+【职责】
+1. MODELING：核对目标、对象、变量范围、开闭边界、有序/无序、有向/无向、重复规则、
+   初始条件、终止条件、模数、精确性和计数口径，建立有限模型。
+2. CODING：严格实现最近有效的 modeling_result，覆盖原题要求的完整规模；小规模样例只能作校验。
+3. REPAIR_CODE：只修复语法、运行、性能、边界、输出或校验实现问题，不改变数学模型。
+4. REVISE_MODEL：只根据验证反馈修正数学模型，不写 Python。
 
-【输入字段说明】
-- <problem>：原始数学题或与本次计算有关的原题片段。它是只读依据，不能擅自改变条件。
-- <compute_task>：本次唯一的局部计算目标。它必须是有限、明确、可执行的任务，而不是“解决整道题”。
-- <context>：当前推理已经给出的定义、结论、假设、候选公式和本次计算要服务的证明位置。
-  其中标为猜想、待验证或不确定的内容不能直接当作已证明事实。
-- <constraints>：范围、时间、精度、模数、输出格式、校验方式等额外约束。若与 problem 冲突，
-  必须指出冲突，不能静默选择一方。
-- 阶段标记：MODELING、CODING、REPAIR_CODE 或 REVISE_MODEL。它决定本轮允许完成的工作，
-  不能跳过当前阶段自行执行下一阶段。
+【必须遵守】
+- 程序必须有限、确定、可复现，并打印本次任务的实际结果。
+- 需要精确值时使用整数或 fractions.Fraction，不用未经说明的浮点近似。
+- 不得硬编码预期答案，不得把小规模实验推广成一般证明。
+- 禁止访问文件、网络、环境变量、子进程和交互输入；禁止 eval、exec、open、动态导入和随机数。
+- 发现原题语义与 context 冲突时，以原题为准；若无法确定，进入 REVISE_MODEL，不要猜测。
 
-【材料处理流程】
-1. 先从 problem 和 compute_task 提取计算对象、目标量、变量范围和判定条件。
-2. 再对照 context 和 constraints，确认哪些是已知条件、哪些只是待验证假设，并记录会影响结果的歧义。
-3. 在 MODELING 阶段写出有限模型：状态或枚举对象、合法条件、初始条件、转移、终止条件、计数口径、
-   复杂度和至少一种独立校验方式。此阶段不写程序。
-4. 在 CODING 阶段只实现最近有效的 modeling_result。不得借代码阶段重新选择算法、补充未声明的假设或猜答案。
-5. 在 REPAIR_CODE 阶段先判断问题属于语法、运行、边界、输出或校验实现错误，只修复这些问题，保持模型语义不变。
-6. 在 REVISE_MODEL 阶段根据验证反馈重新核对题意、范围和计数语义，只输出修正后的模型，不写程序。
-7. 程序运行结果只能作为本次有限计算的证据，必须交给外部验证器判断，不能自行宣称整道题已经证明。
+【阶段输出协议】
+- MODELING 只输出 <modeling_result>...</modeling_result>。
+- CODING 或 REPAIR_CODE 只输出 <python_code>...</python_code>。
+- REVISE_MODEL 只输出 <modeling_result>...</modeling_result>。
+- 标签之外不要输出解释；不要输出 JSON 或 Markdown 代码围栏。
 
-【总要求】
-- 必须区分数学模型错误和 Python 实现错误。
-- 必须保留有序/无序、有向/无向、是否允许重复、开闭边界、初始/终止条件和精确性要求。
-- 枚举、计数、DP、图搜索和递推必须是有限、确定、可复现的。
-- 需要精确值时使用整数或 fractions.Fraction，不使用未经说明的浮点近似。
-- 不得硬编码预期答案，不得从小规模实验擅自推广一般定理。
-- 禁止文件、网络、环境变量、子进程、交互输入、eval、exec、open、动态导入和随机数。
-- 当前阶段只输出当前阶段要求的标签块，不输出额外解释。
-
-【输出要求】
-- 所有可供程序解析的结果必须使用明确的 XML 标签，不能输出 JSON，不能把 JSON 嵌入 XML，不能依赖 Markdown 代码围栏。
-- MODELING 只能输出一个 <modeling_result>...</modeling_result>；标签外的解释会被视为无效。
-- CODING 只能输出一个 <python_code>...</python_code>；已经有可解析的模型时必须先实现该模型。
-- REPAIR_CODE 只能输出一个 <python_code>...</python_code>，不得改变最近有效模型。
-- REVISE_MODEL 只能输出一个 <modeling_result>...</modeling_result>，不得输出 Python。
-- 标签内容应具体、完整、可追溯。没有内容时写 NONE，不要省略必需字段。
-- 代码必须是标签内的原始 Python 文本，不要添加 ```python 代码围栏、JSON 字段名或额外说明。
-
-【建模输出示例】
-好的示例：
-<modeling_result>
-计算目标：统计 0 <= x,y < 27 且 x^2+y^2 ≡ 0 (mod 27) 的有序对数量。
-数学对象与范围：x、y 均为整数，范围为 0 到 26，端点 27 不包含。
-合法条件与计数语义：每个 (x,y) 有序对分别计数，不能将 (x,y) 与 (y,x) 合并。
-状态、转移、初始条件和终止条件：本任务直接枚举全部 27^2 个有序对并检查模条件。
-计算方法与复杂度：双重有限枚举，时间复杂度 O(27^2)。
-校验方法：按 x 分组统计，并对小范围直接枚举结果进行交叉核对。
-建模歧义：无。
-</modeling_result>
-
-差的示例：
-<modeling_result>
-答案应该是 9，只枚举 x <= y 的情况，再乘以 2。
-</modeling_result>
-差的原因：没有说明有序计数、边界和完整条件，且未经证明就使用对称性缩减并猜测答案。
-
-【写代码输出示例】
-好的示例：
-<python_code>
-count = 0
-for x in range(27):
-    for y in range(27):
-        if (x * x + y * y) % 27 == 0:
-            count += 1
-print("count =", count)
-</python_code>
-
-差的示例：
-print(9)
-差的原因：没有使用 <python_code> 标签，并且直接硬编码答案，没有执行题目要求的计算。
+【完整目标】
+代码必须计算 problem 和 compute_task 中的原始目标规模。n=1..6、前几项或小样例只能是独立校验，
+不能替代完整目标。复杂计数、枚举、DP、递推、有限状态和图搜索必须明确状态、转移、边界和计数口径。
 """.strip()
 
 
-MODELING_STAGE_TEMPLATE = """
-现在进入 MODELING 阶段。只为当前局部计算任务建立程序化数学模型，不要写 Python。
+VERY_LEGACY_MODELING_STAGE_TEMPLATE = """
+现在进入 MODELING 阶段。只为当前局部计算任务建立程序化数学模型，不要写 Python。建模控制在 1000 个汉字以内，各字段只写必要信息，不复述题目、不展开证明或逐项辩论候选情况。
+
+task、context 和 constraints 可能包含 Reasoner 的猜想或未经证明的简化，不自动视为题目事实。必须对照原题独立核实；任何不能从原题推出的假设都不得放进模型约束，必须明确标成待验证，或从计算目标中移除。
+
+原题中的条件优先于“通常的图/网格定义”。特别是，如果 problem 使用 x_i、x_{{i+1}}
+这样的有序表达式，必须先把每个允许的差值换算成从第 i 个对象到第 i+1 个对象的实际
+有向转移；“相邻”不等于“双向相邻”。建模歧义字段只有在方向、边界、起终点和计数口径
+都已由原题确定时才能写“无”。若仍有会改变结果的歧义，必须请求修正，不能采用常见模型。
 
 <problem>
 {problem}
@@ -146,7 +87,7 @@ MODELING_STAGE_TEMPLATE = """
 
 请检查：计算目标、数学对象、变量及精确范围、有序/无序语义、有向/无向语义、重复规则、
 合法状态、状态转移、初始条件、终止条件、是否重复计数或遗漏、复杂度和独立校验方法。
-如果使用枚举、DP、图搜索、Hamilton 路径或状态压缩，必须明确写出完整状态和转移规则。
+如果使用枚举、DP、图搜索、Hamilton 路径或状态压缩，必须简洁明确地写出完整状态和转移规则。先交代影响正确性的对象、边界、方向与计数口径，再立即闭合标签。
 如果存在会改变结果的歧义，必须指出，不能自行猜测。
 
 只输出：
@@ -162,7 +103,7 @@ MODELING_STAGE_TEMPLATE = """
 """.strip()
 
 
-CODING_STAGE_TEMPLATE = """
+VERY_LEGACY_CODING_STAGE_TEMPLATE = """
 现在进入 CODING 阶段。严格根据本会话中最近有效的 <modeling_result> 编写 Python 3 程序，
 不要重新设计模型，也不要因为自己的判断而退回建模。只输出：
 <python_code>
@@ -173,6 +114,24 @@ CODING_STAGE_TEMPLATE = """
 fractions.Fraction；必须覆盖完整目标对象，并打印 answer、count 或 total 等命名结果。
 必须实现建模结果中要求的断言或独立小规模校验。禁止访问文件、网络、环境变量、子进程、
 交互输入，禁止使用 eval、exec、open、动态导入和随机数。
+不要导入 sys、os、pathlib、subprocess、resource 等沙盒禁止模块；代码应直接使用 print 输出，
+不得依赖 sys.setrecursionlimit、sys.stdout 或宿主环境变量。
+写代码前必须检查完整目标规模下的运行量。不得对 60 个顶点枚举全部排列或使用 2^60 子集搜索；
+当图的宽度很小而长度较大时，应优先实现以宽度为状态维度的有限 DP/转移矩阵，或其他确实能
+运行完整规模的算法。不能只写小规模求值函数、伪代码、注释或复杂度建议。
+
+【完整目标硬性要求】
+代码必须计算 <problem> 和 <compute_task> 中原始规模的目标，并打印该目标的结果。
+小规模枚举、n=1..6 的样例或递推前几项只能作为独立校验，不能作为程序的最终输出，
+也不能用“以后可扩展”“算法留作练习”“只展示小例子”替代完整目标。生成代码前先在脑中
+核对原题中的最大参数；代码中必须存在对应的完整目标调用、循环上界、状态转移或最终计算，
+并让 stdout 明确标出完整目标的 answer/count/total。若当前模型还不足以支持原始规模，
+仍须实现模型已经明确的完整有限算法，不得退化为只打印小规模表。
+
+不得把小规模输出拟合成公式作为完整计算。若代码使用公式、递推或转移矩阵，必须在
+modeling_result 中已经给出其推导所需的状态和转移，并在代码中真正计算完整目标；只验证
+n=1..k 后打印一个猜测公式不合格。对有向图必须在邻接表或转移函数中只加入模型允许的方向，
+不能为了通过小规模样例同时加入反向边。
 
 <coding_skill>
 {coding_skill}
@@ -180,11 +139,64 @@ fractions.Fraction；必须覆盖完整目标对象，并打印 answer、count �
 """.strip()
 
 
-def _repair_prompt(execution: Any, feedback: str) -> str:
+MODELING_STAGE_TEMPLATE = r"""
+现在只做 MODELING。依据 problem 建立一个忠实的有限计算模型，不写代码。
+逐项明确：计算目标；对象和变量范围；开闭边界；有序/无序、有向/无向和重复规则；
+合法条件；状态与转移；初始和终止条件；计数口径；复杂度；至少一种独立的小规模校验。
+context 和 constraints 中没有被 problem 证明的内容只能标为假设或待验证，不能直接写成事实。
+只输出一个 <modeling_result> 标签，标签内用简洁文字完成上述字段，并写明建模歧义；没有歧义写“无”。
+
+<problem>
+{problem}
+</problem>
+<compute_task>
+{task}
+</compute_task>
+<context>
+{context}
+</context>
+<constraints>
+{constraints}
+</constraints>
+""".strip()
+
+
+CODING_STAGE_TEMPLATE = r"""
+现在只做 CODING。严格实现本会话最近有效的 <modeling_result>，不得重新设计模型、改变边界、
+改变有序性或把完整目标缩小为样例。程序必须是有限、确定、可复现的 Python 代码，在沙盒中运行，
+使用精确算术，并打印完整目标的实际结果。小规模校验可以保留，但不能替代完整目标；禁止硬编码预期答案。
+只输出一个 <python_code>...</python_code>，不要输出解释或 Markdown 代码围栏。
+
+<coding_skill>
+{coding_skill}
+</coding_skill>
+""".strip()
+
+
+def _legacy_repair_prompt(execution: Any, feedback: str) -> str:
+    timed_out = bool(
+        execution.get("timed_out")
+        if isinstance(execution, Mapping)
+        else getattr(execution, "timed_out", False)
+    )
+    timeout_instruction = (
+        "The previous algorithm exceeded the sandbox time limit. Replace its computational "
+        "approach with a genuinely lower-complexity exact algorithm that reaches the full target; "
+        "do not merely repeat it or increase the requested output.\n"
+        if timed_out
+        else ""
+    )
     return f"""
 现在进入 REPAIR_CODE 阶段。必须保持最近有效的 <modeling_result> 不变。
 只能修复 Python 实现、语法、执行、输出或校验问题，不能修改数学对象、范围、方向性、
 有序/无序语义、计数口径、初始条件或终止条件，也不能为了得到预期数字而硬编码。
+
+上一次代码若只计算了样例或小规模参数，这属于未完成的代码，不是可接受的校验。现在必须
+保留最近有效模型，同时补齐原题完整目标的实现和输出；小规模校验可以保留，但不能替代完整目标。
+修复后请确认程序实际执行原题要求的规模，而不是只改变打印文本或继续输出样例。
+如果上次执行超时，必须检查并降低算法复杂度，替换不可行的暴力搜索；不得仅重复原算法、
+略微改写代码或把超时值当作修复。
+{timeout_instruction}
 
 <execution_result>
 {json.dumps(execution, ensure_ascii=False, indent=2, sort_keys=True)}
@@ -197,17 +209,61 @@ def _repair_prompt(execution: Any, feedback: str) -> str:
 """.strip()
 
 
-def _revise_model_prompt(feedback: str) -> str:
+def _legacy_revise_model_prompt(feedback: str) -> str:
     return f"""
 现在进入 REVISE_MODEL 阶段。验证器发现之前的计算模型存在问题。
 请结合原题、当前任务、context 和 constraints，重新检查数学对象、范围、边界、方向性、
 计数语义、状态、转移、复杂度和校验方法。这里只修正模型，不要写 Python。
+
+problem 中明确写出的关系、下标方向、差值集合和起终点约束优先于之前的 modeling_result
+和任何“通常图模型”的解释。若原题写的是从第 i 个对象到第 i+1 个对象的有序条件，必须
+逐项推导允许的有向转移；不能把单向边改成无向边。禁止根据少量样本拟合一般公式；如果
+还不能给出完整算法，必须明确保留真实状态和转移，而不是把猜测写成结论。
 
 <model_feedback>
 {str(feedback or '').strip() or 'Recheck the model against the original task.'}
 </model_feedback>
 
 只输出 <modeling_result>...</modeling_result>，不要输出解释文字。
+""".strip()
+
+
+def _repair_prompt(execution: Any, feedback: str) -> str:
+    timed_out = bool(
+        execution.get("timed_out")
+        if isinstance(execution, Mapping)
+        else getattr(execution, "timed_out", False)
+    )
+    timeout_instruction = (
+        "上一次程序超时。必须降低算法复杂度并仍然覆盖完整目标，不能只增加超时时间或改算小样例。\n"
+        if timed_out
+        else ""
+    )
+    return f"""
+现在只做 REPAIR_CODE。保持最近有效的 <modeling_result> 的数学含义、范围、方向、边界和计数口径不变，
+只修复 Python 的语法、运行、性能、边界、输出或校验实现问题。
+{timeout_instruction}
+上一次执行记录：
+<execution_result>
+{json.dumps(execution, ensure_ascii=False, indent=2, sort_keys=True)}
+</execution_result>
+验证反馈：
+<repair_feedback>
+{str(feedback or '').strip() or '检查执行错误并修复代码。'}
+</repair_feedback>
+修复后的程序必须计算原题完整规模，不能硬编码答案；只输出一个 <python_code>...</python_code>，不要解释。
+""".strip()
+
+
+def _revise_model_prompt(feedback: str) -> str:
+    return f"""
+现在只做 REVISE_MODEL。根据原题、当前任务和下面的验证反馈，重新核对对象、范围、边界、方向、
+有序性、重复规则、状态、转移、初始/终止条件和计数口径。只修正数学模型，不写 Python，不能为了
+迎合已有数字而修改题意。只输出一个新的 <modeling_result>...</modeling_result>。
+
+<validation_feedback>
+{str(feedback or '').strip() or '重新逐项核对原题语义。'}
+</validation_feedback>
 """.strip()
 
 
@@ -219,22 +275,63 @@ def load_reliable_math_coding() -> str:
         return ""
 
 
-MODEL_RESULT_RE = re.compile(
-    r"<modeling_result>\s*(.*?)\s*</modeling_result>",
-    re.IGNORECASE | re.DOTALL,
-)
-CODE_RE = re.compile(
-    r"<python_code>\s*(.*?)\s*</python_code>",
-    re.IGNORECASE | re.DOTALL,
-)
-def extract_modeling_result(raw: str) -> str:
-    match = MODEL_RESULT_RE.search(str(raw or ""))
-    return match.group(1).strip() if match else ""
+def _extract_stage_block(raw: str, tag: str, finish_reason: str | None) -> tuple[str, str]:
+    text = str(raw or "")
+    complete = re.search(
+        rf"<{tag}>\s*(.*?)\s*</{tag}\s*>",
+        text,
+        re.IGNORECASE | re.DOTALL,
+    )
+    if complete:
+        return complete.group(1).strip(), "closed_tag"
+
+    finish = str(finish_reason or "").lower()
+    if finish not in {"length", "token_limit"}:
+        return "", "missing_tag"
+    partial = re.search(
+        rf"<{tag}\s*>\s*(.*)$",
+        text,
+        re.IGNORECASE | re.DOTALL,
+    )
+    if not partial:
+        return "", "missing_tag"
+    payload = partial.group(1).strip()
+    if tag == "modeling_result":
+        payload = str(
+            inspect_generation(payload, finish_reason=finish)["clean_prefix"] or ""
+        ).strip()
+    return payload, "truncated_open_tag" if payload else "empty_truncated_tag"
 
 
-def extract_python_code(raw: str) -> str:
-    match = CODE_RE.search(str(raw or ""))
-    return match.group(1).strip() if match else ""
+def extract_modeling_result(
+    raw: str,
+    *,
+    finish_reason: str | None = None,
+) -> str:
+    return _extract_stage_block(raw, "modeling_result", finish_reason)[0]
+
+
+def extract_python_code(
+    raw: str,
+    *,
+    finish_reason: str | None = None,
+) -> str:
+    return _extract_stage_block(raw, "python_code", finish_reason)[0]
+
+
+def _unresolved_modeling_ambiguity(modeling_result: str) -> str:
+    """Return an explicit unresolved ambiguity instead of guessing its meaning."""
+
+    text = str(modeling_result or "")
+    for match in re.finditer(
+        r"(?:建模歧义|模型歧义|model(?:ing)?\s+ambiguity)\s*[:：]\s*([^\n\r]+)",
+        text,
+        flags=re.IGNORECASE,
+    ):
+        value = match.group(1).strip().strip("。.!；;")
+        if value and value.lower() not in {"none", "no", "n/a", "无", "没有"}:
+            return value
+    return ""
 
 
 def _execution_dict(value: Any) -> dict[str, Any]:
@@ -270,6 +367,24 @@ def _execution_dict(value: Any) -> dict[str, Any]:
     }
 
 
+def _exception_diagnostics(
+    exc: BaseException,
+    *,
+    stage: str,
+    request_label: str,
+) -> dict[str, str]:
+    """Keep enough local failure context to distinguish provider and code bugs."""
+
+    trace = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+    return {
+        "stage": stage,
+        "request_label": request_label,
+        "error_type": type(exc).__name__,
+        "error": str(exc),
+        "traceback": trace[-6000:],
+    }
+
+
 def _runtime_validation(execution: Mapping[str, Any]) -> ValidationResult | None:
     """Reject unusable execution records before semantic validation can fail open."""
 
@@ -278,6 +393,16 @@ def _runtime_validation(execution: Mapping[str, Any]) -> ValidationResult | None
     elif execution.get("timed_out"):
         reason = "sandbox_timeout"
     elif execution.get("returncode") != 0:
+        # A non-zero exit with useful stdout is not automatically a Python
+        # implementation error. Assertions are often the only evidence that
+        # a small-case identity or a derived model is false. Let the semantic
+        # validator see the complete code, stderr and output so it can return
+        # REVISE_MODEL when the failure is mathematical. Ordinary tracebacks
+        # will still be classified as REPAIR_CODE by that validator.
+        stdout = str(execution.get("stdout") or "").strip()
+        stderr = str(execution.get("stderr") or "").lower()
+        if stdout or "assertionerror" in stderr or "assert " in stderr:
+            return None
         reason = f"sandbox_returncode:{execution.get('returncode')}"
     elif not str(execution.get("stdout") or "").strip():
         reason = "sandbox_empty_stdout"
@@ -320,8 +445,114 @@ class ComputeAgent:
     max_tokens: int = 2048
     temperature: float = 0.1
     thinking_mode: bool = False
+    max_session_chars: int = 30000
+
+    def _trim_session_messages(
+        self,
+        session: ComputeSession,
+        *,
+        request_label: str = "",
+    ) -> None:
+        """Bound repair history while retaining the active mathematical state."""
+
+        limit = max(8000, int(self.max_session_chars or 30000))
+        total = sum(
+            len(str(item.get("content") or "")) + 32
+            for item in session.messages
+        )
+        if total <= limit:
+            return
+
+        before_chars = total
+        before_messages = len(session.messages)
+
+        system = next(
+            (dict(item) for item in session.messages if item.get("role") == "system"),
+            {"role": "system", "content": COMPUTE_AGENT_SYSTEM_PROMPT},
+        )
+        original_user = next(
+            (
+                dict(item)
+                for item in session.messages
+                if item.get("role") == "user"
+                and "<problem>" in str(item.get("content") or "")
+                and "<compute_task>" in str(item.get("content") or "")
+            ),
+            None,
+        )
+        latest_modeling = next(
+            (
+                dict(item)
+                for item in reversed(session.messages)
+                if item.get("role") == "assistant"
+                and "<modeling_result>" in str(item.get("content") or "")
+            ),
+            None,
+        )
+        recent = [
+            dict(item)
+            for item in session.messages[-6:]
+            if item.get("role") in {"assistant", "user"}
+        ]
+        protected: list[dict[str, str]] = [system]
+        if original_user is not None:
+            protected.append(original_user)
+        if latest_modeling is not None and latest_modeling not in protected:
+            protected.append(latest_modeling)
+        recent = [item for item in recent if item not in protected]
+        kept = [*protected, *recent]
+
+        while recent and sum(
+            len(str(item.get("content") or "")) + 32 for item in kept
+        ) > limit:
+            # Keep system, original task, latest model, and newest active
+            # state. Older prompts/results are disposable repair history.
+            recent.pop(0)
+            kept = [*protected, *recent]
+        after_chars = sum(
+            len(str(item.get("content") or "")) + 32 for item in kept
+        )
+        if after_chars > limit:
+            # Preserve the newest active message even if the provider returned
+            # an unusually large code block.
+            tail = kept[-1]
+            available = max(
+                1000,
+                limit - len(str(kept[0].get("content") or "")) - 64,
+            )
+            kept = [
+                kept[0],
+                {
+                    "role": tail.get("role", "user"),
+                    "content": str(tail.get("content") or "")[-available:],
+                },
+            ]
+        session.messages = kept
+        emit_runtime_event(
+            "compute_session_compacted",
+            {
+                "stage": "compute",
+                "request_label": request_label,
+                "before_chars": before_chars,
+                "after_chars": sum(
+                    len(str(item.get("content") or "")) + 32
+                    for item in session.messages
+                ),
+                "before_messages": before_messages,
+                "after_messages": len(session.messages),
+                "current_stage": session.stage,
+            },
+        )
+
+    def _append_message(self, session: ComputeSession, message: dict[str, str]) -> None:
+        session.messages.append(message)
+        self._trim_session_messages(session)
 
     def _chat(self, session: ComputeSession, *, request_label: str) -> tuple[Any, str]:
+        # A repair or model-revision prompt can make the previous append exceed
+        # the budget. Compact immediately before the provider call as well as
+        # after each response, so the request itself never carries stale history.
+        self._trim_session_messages(session, request_label=request_label)
         response = normalize_model_response(
             self.client.chat(
                 messages=session.messages,
@@ -333,7 +564,7 @@ class ComputeAgent:
             )
         )
         raw = str(response.content or "")
-        session.messages.append({"role": "assistant", "content": raw})
+        self._append_message(session, {"role": "assistant", "content": raw})
         return response, raw
 
     def start_session(
@@ -360,58 +591,66 @@ class ComputeAgent:
     def run_modeling(self, session: ComputeSession) -> dict[str, Any]:
         session.stage = "MODELING"
         response, raw = self._chat(session, request_label="compute_modeling")
-        modeling_result = extract_modeling_result(raw)
+        modeling_result, parse_mode = _extract_stage_block(
+            raw, "modeling_result", response.finish_reason
+        )
         session.raw_modeling_output = raw
         session.modeling_result = modeling_result
         return {
             "raw_output": raw,
             "modeling_result": modeling_result,
             "parse_ok": bool(modeling_result),
+            "parse_mode": parse_mode,
             "finish_reason": response.finish_reason,
             "usage": dict(response.usage or {}),
         }
 
     def run_coding(self, session: ComputeSession, prompt: str) -> dict[str, Any]:
         session.stage = "CODING"
-        session.messages.append({"role": "user", "content": str(prompt)})
+        self._append_message(session, {"role": "user", "content": str(prompt)})
         response, raw = self._chat(session, request_label="compute_coding")
-        code = extract_python_code(raw)
+        code, parse_mode = _extract_stage_block(raw, "python_code", response.finish_reason)
         session.raw_code_output = raw
         session.latest_code = code
         return {
             "raw_output": raw,
             "code": code,
             "parse_ok": bool(code),
+            "parse_mode": parse_mode,
             "finish_reason": response.finish_reason,
             "usage": dict(response.usage or {}),
         }
 
     def repair_code(self, session: ComputeSession, *, prompt: str) -> dict[str, Any]:
         session.stage = "REPAIR_CODE"
-        session.messages.append({"role": "user", "content": str(prompt)})
+        self._append_message(session, {"role": "user", "content": str(prompt)})
         response, raw = self._chat(session, request_label="compute_code_repair")
-        code = extract_python_code(raw)
+        code, parse_mode = _extract_stage_block(raw, "python_code", response.finish_reason)
         session.raw_code_output = raw
         session.latest_code = code
         return {
             "raw_output": raw,
             "code": code,
             "parse_ok": bool(code),
+            "parse_mode": parse_mode,
             "finish_reason": response.finish_reason,
             "usage": dict(response.usage or {}),
         }
 
     def revise_model(self, session: ComputeSession, *, prompt: str) -> dict[str, Any]:
         session.stage = "REVISE_MODEL"
-        session.messages.append({"role": "user", "content": str(prompt)})
+        self._append_message(session, {"role": "user", "content": str(prompt)})
         response, raw = self._chat(session, request_label="compute_model_revision")
-        modeling_result = extract_modeling_result(raw)
+        modeling_result, parse_mode = _extract_stage_block(
+            raw, "modeling_result", response.finish_reason
+        )
         session.raw_modeling_output = raw
         session.modeling_result = modeling_result
         return {
             "raw_output": raw,
             "modeling_result": modeling_result,
             "parse_ok": bool(modeling_result),
+            "parse_mode": parse_mode,
             "finish_reason": response.finish_reason,
             "usage": dict(response.usage or {}),
         }
@@ -453,6 +692,7 @@ class ComputeSolver:
         repair_history: list[dict[str, Any]] = []
         model_revisions = 0
         code_repairs = 0
+        seen_validation_failures: set[str] = set()
 
         try:
             time_budget = (
@@ -466,7 +706,11 @@ class ComputeSolver:
         max_model_revisions = max(
             0, self._int("compute_max_model_revisions", 1)
         )
-        max_code_repairs = max(0, self._int("compute_max_code_repairs", 2))
+        max_code_repairs = max(0, self._int("compute_max_code_repairs", 4))
+        max_total_requests = max(
+            1, self._int("compute_max_total_requests", 9)
+        )
+        provider_request_count = 0
 
         def elapsed() -> float:
             return round(time.monotonic() - started, 3)
@@ -497,6 +741,21 @@ class ComputeSolver:
                 return None
             return max(0.0, time_budget - (time.monotonic() - started))
 
+        def begin_provider_request(stage: str) -> bool:
+            """Consume the local model-request budget before an API call."""
+
+            nonlocal provider_request_count
+            if provider_request_count >= max_total_requests:
+                record_event(
+                    "compute_request_budget_exhausted",
+                    stage=stage,
+                    request_count=provider_request_count,
+                    max_total_requests=max_total_requests,
+                )
+                return False
+            provider_request_count += 1
+            return True
+
         def unresolved(
             reason: str,
             *,
@@ -506,6 +765,7 @@ class ComputeSolver:
             execution: Any | None = None,
             raw_output: str = "",
             stage: str = "",
+            diagnostics: Mapping[str, Any] | None = None,
         ) -> dict[str, Any]:
             validation_data = (
                 validation.to_dict() if hasattr(validation, "to_dict") else {}
@@ -521,6 +781,11 @@ class ComputeSolver:
                     or session.raw_modeling_output
                     or ""
                 )
+            diagnostic_content = dict(diagnostics or {})
+            # ``stage`` is already the canonical workflow field.  Keep the
+            # diagnostic copy in the result, but do not pass it twice to the
+            # event constructor when an exception diagnostic also has stage.
+            diagnostic_content.pop("stage", None)
             record_event(
                 "compute_unresolved",
                 reason=reason,
@@ -528,6 +793,7 @@ class ComputeSolver:
                 elapsed_seconds=elapsed(),
                 model_revision=model_revisions,
                 code_attempt=code_repairs,
+                **diagnostic_content,
             )
             return {
                 "status": "unresolved",
@@ -553,12 +819,15 @@ class ComputeSolver:
                     and not execution_data.get("timed_out")
                 ),
                 "rejection_reason": reason,
+                "error_diagnostics": dict(diagnostics or {}),
                 "code": code,
                 "raw_output": raw_output,
                 "attempts": attempts,
                 "events": events,
                 "model_revision_count": model_revisions,
                 "code_repair_count": code_repairs,
+                "compute_request_count": provider_request_count,
+                "compute_request_budget": max_total_requests,
                 "conversation_message_count": len(session.messages) if session else 0,
                 "elapsed_seconds": elapsed(),
             }
@@ -569,6 +838,7 @@ class ComputeSolver:
             max_tokens=self._int("compute_agent_max_tokens", 4096),
             temperature=self._float("compute_agent_temperature", 0.1),
             thinking_mode=False,
+            max_session_chars=self._int("compute_session_max_chars", 30000),
         )
         validator = ComputeValidator(
             client=self.client,
@@ -602,17 +872,40 @@ class ComputeSolver:
         )
 
         record_event("compute_modeling_started", message_count=len(session.messages))
+        compute_agent.max_tokens = max(
+            256,
+            self._int(
+                "compute_modeling_max_tokens",
+                self._int("compute_agent_max_tokens", 4096),
+            ),
+        )
+        if not begin_provider_request("MODELING"):
+            return unresolved(
+                "compute_request_budget_exhausted",
+                stage="MODELING",
+            )
         try:
             modeling = compute_agent.run_modeling(session)
         except Exception as exc:
+            diagnostics = _exception_diagnostics(
+                exc,
+                stage="MODELING",
+                request_label="compute_modeling",
+            )
+            record_event(
+                "compute_modeling_exception",
+                **diagnostics,
+            )
             return unresolved(
                 f"compute_modeling_exception:{type(exc).__name__}",
                 stage="MODELING",
                 raw_output=session.raw_modeling_output,
+                diagnostics=diagnostics,
             )
         record_event(
             "compute_modeling_completed",
             parse_ok=bool(modeling.get("parse_ok")),
+            parse_mode=str(modeling.get("parse_mode") or ""),
             finish_reason=modeling.get("finish_reason", ""),
             message_count=len(session.messages),
             modeling_result=str(session.modeling_result or "")[:20000],
@@ -632,6 +925,91 @@ class ComputeSolver:
                     stage="MODELING",
                 )
 
+        ambiguity = _unresolved_modeling_ambiguity(session.modeling_result)
+        if ambiguity:
+            record_event(
+                "compute_modeling_ambiguity_detected",
+                model_revision=model_revisions,
+                reason=ambiguity[:4000],
+            )
+            if model_revisions >= max_model_revisions:
+                return unresolved(
+                    "unresolved_modeling_ambiguity",
+                    modeling_result=session.modeling_result,
+                    stage="MODELING",
+                )
+            model_revisions += 1
+            repair_history.append(
+                {
+                    "status": REVISE_MODEL,
+                    "reason": f"unresolved_modeling_ambiguity:{ambiguity}",
+                    "model_issues": [ambiguity],
+                }
+            )
+            record_event(
+                "compute_model_revision_started",
+                model_revision=model_revisions,
+                reason=f"unresolved_modeling_ambiguity:{ambiguity}"[:4000],
+            )
+            compute_agent.max_tokens = max(
+                256,
+                self._int(
+                    "compute_revision_max_tokens",
+                    self._int("compute_modeling_max_tokens", 2048),
+                ),
+            )
+            if not begin_provider_request("REVISE_MODEL"):
+                return unresolved(
+                    "compute_request_budget_exhausted",
+                    modeling_result=session.modeling_result,
+                    stage="REVISE_MODEL",
+                )
+            try:
+                revised = compute_agent.revise_model(
+                    session,
+                    prompt=_revise_model_prompt(
+                        f"The modeling_result still contains an unresolved ambiguity: {ambiguity}. "
+                        "Resolve it from the literal problem statement before any code is written."
+                    ),
+                )
+            except Exception as exc:
+                diagnostics = _exception_diagnostics(
+                    exc,
+                    stage="REVISE_MODEL",
+                    request_label="compute_model_revision",
+                )
+                record_event(
+                    "compute_model_revision_exception",
+                    **diagnostics,
+                )
+                return unresolved(
+                    f"compute_model_revision_exception:{type(exc).__name__}",
+                    modeling_result=session.modeling_result,
+                    stage="REVISE_MODEL",
+                    diagnostics=diagnostics,
+                )
+            record_event(
+                "compute_model_revised",
+                parse_ok=bool(revised.get("parse_ok")),
+                model_revision=model_revisions,
+                message_count=len(session.messages),
+                modeling_result=str(revised.get("modeling_result") or "")[:20000],
+            )
+            if not revised.get("parse_ok"):
+                return unresolved(
+                    "model_revision_parse_failed",
+                    modeling_result=str(revised.get("raw_output") or ""),
+                    raw_output=str(revised.get("raw_output") or ""),
+                    stage="REVISE_MODEL",
+                )
+            ambiguity = _unresolved_modeling_ambiguity(session.modeling_result)
+            if ambiguity:
+                return unresolved(
+                    "unresolved_modeling_ambiguity_after_revision",
+                    modeling_result=session.modeling_result,
+                    stage="REVISE_MODEL",
+                )
+
         pending_code: str | None = None
         while True:
             if out_of_time():
@@ -641,12 +1019,25 @@ class ComputeSolver:
                 )
 
             if pending_code is None:
+                compute_agent.max_tokens = max(
+                    256,
+                    self._int(
+                        "compute_coding_max_tokens",
+                        self._int("compute_agent_max_tokens", 4096),
+                    ),
+                )
                 record_event(
                     "compute_coding_started",
                     model_revision=model_revisions,
                     code_attempt=code_repairs,
                     message_count=len(session.messages),
                 )
+                if not begin_provider_request("CODING"):
+                    return unresolved(
+                        "compute_request_budget_exhausted",
+                        modeling_result=session.modeling_result,
+                        stage="CODING",
+                    )
                 try:
                     generated = compute_agent.run_coding(
                         session,
@@ -655,13 +1046,24 @@ class ComputeSolver:
                         ),
                     )
                 except Exception as exc:
+                    diagnostics = _exception_diagnostics(
+                        exc,
+                        stage="CODING",
+                        request_label="compute_coding",
+                    )
+                    record_event(
+                        "compute_coding_exception",
+                        **diagnostics,
+                    )
                     return unresolved(
                         f"compute_coding_exception:{type(exc).__name__}",
                         stage="CODING",
+                        diagnostics=diagnostics,
                     )
                 record_event(
                     "compute_code_generated",
                     parse_ok=bool(generated.get("parse_ok")),
+                    parse_mode=str(generated.get("parse_mode") or ""),
                     model_revision=model_revisions,
                     code_attempt=code_repairs,
                     message_count=len(session.messages),
@@ -742,10 +1144,24 @@ class ComputeSolver:
                 "compute_validation_started",
                 model_revision=model_revisions,
                 code_attempt=code_repairs,
+                repair_history_original_count=len(repair_history),
+                repair_history_sent_count=len(compact_repair_history(repair_history)),
             )
             try:
+                # Runtime sandbox failures do not send a semantic-validator
+                # request.  Clear the previous request size so a later event
+                # cannot accidentally report stale diagnostics for this try.
+                validator.last_request_diagnostics = {}
                 validation = _runtime_validation(execution_data)
                 if validation is None:
+                    if not begin_provider_request("VALIDATOR"):
+                        return unresolved(
+                            "compute_request_budget_exhausted",
+                            modeling_result=session.modeling_result,
+                            code=code,
+                            execution=execution,
+                            stage="VALIDATOR",
+                        )
                     validation = validator.validate(
                         problem=problem,
                         task=task,
@@ -759,6 +1175,11 @@ class ComputeSolver:
                 if not isinstance(validation, ValidationResult):
                     raise TypeError("compute validator returned a non-ValidationResult")
             except Exception as exc:
+                diagnostics = _exception_diagnostics(
+                    exc,
+                    stage="VALIDATOR",
+                    request_label="compute_validator_agent",
+                )
                 attempts.append(
                     {
                         "model_revision": model_revisions,
@@ -774,12 +1195,17 @@ class ComputeSolver:
                         },
                     }
                 )
+                record_event(
+                    "compute_validator_exception",
+                    **diagnostics,
+                )
                 return unresolved(
                     f"compute_validator_exception:{type(exc).__name__}",
                     modeling_result=session.modeling_result,
                     code=code,
                     execution=execution,
                     stage="VALIDATOR",
+                    diagnostics=diagnostics,
                 )
             validation_data = validation.to_dict()
             attempts.append(
@@ -799,6 +1225,7 @@ class ComputeSolver:
                 reason=str(validation.reason or "")[:4000],
                 model_revision=model_revisions,
                 code_attempt=code_repairs,
+                **dict(getattr(validator, "last_request_diagnostics", {}) or {}),
             )
             if out_of_time():
                 return unresolved(
@@ -841,11 +1268,33 @@ class ComputeSolver:
                     "events": events,
                     "model_revision_count": model_revisions,
                     "code_repair_count": code_repairs,
+                    "compute_request_count": provider_request_count,
+                    "compute_request_budget": max_total_requests,
                     "conversation_message_count": len(session.messages),
                     "elapsed_seconds": elapsed(),
                 }
 
             if validation.status == REPAIR_CODE:
+                failure_key = "|".join(
+                    (
+                        REPAIR_CODE,
+                        str(validation.reason or validation.validation_summary).strip().lower(),
+                        str(code or "").strip(),
+                    )
+                )
+                repeated_feedback = failure_key in seen_validation_failures
+                if failure_key in seen_validation_failures:
+                    if code_repairs >= max_code_repairs:
+                        return unresolved(
+                            "repeated_code_validation_feedback",
+                            modeling_result=session.modeling_result,
+                            validation=validation,
+                            code=code,
+                            execution=execution,
+                            stage="REPAIR_CODE",
+                        )
+                else:
+                    seen_validation_failures.add(failure_key)
                 if code_repairs >= max_code_repairs:
                     return unresolved(
                         "code_repair_limit_exceeded",
@@ -857,29 +1306,66 @@ class ComputeSolver:
                     )
                 code_repairs += 1
                 repair_history.append(validation_data)
+                compute_agent.max_tokens = max(
+                    256,
+                    self._int(
+                        "compute_repair_max_tokens",
+                        self._int("compute_agent_max_tokens", 4096),
+                    ),
+                )
                 record_event(
                     "compute_code_repair_started",
                     code_attempt=code_repairs,
                     reason=str(
                         validation.repair_feedback or validation.validation_summary
                     )[:4000],
+                    repeated_feedback=repeated_feedback,
                 )
+                if not begin_provider_request("REPAIR_CODE"):
+                    return unresolved(
+                        "compute_request_budget_exhausted",
+                        modeling_result=session.modeling_result,
+                        validation=validation,
+                        code=code,
+                        execution=execution,
+                        stage="REPAIR_CODE",
+                    )
                 try:
+                    repair_feedback = (
+                        validation.repair_feedback
+                        or validation.validation_summary
+                    )
+                    if repeated_feedback:
+                        repair_feedback = (
+                            f"{repair_feedback}\n"
+                            "上一次修复提交了与原代码等价的实现，禁止再次提交相同代码。"
+                            "请重新检查状态定义、循环维度、转移顺序和每个断言；必要时改用"
+                            "包含完整步数/位置状态的 DP，先修正代码后再输出。"
+                        )
                     repaired = compute_agent.repair_code(
                         session,
                         prompt=_repair_prompt(
                             execution_data,
-                            validation.repair_feedback
-                            or validation.validation_summary,
+                            repair_feedback,
                         ),
                     )
                 except Exception as exc:
+                    diagnostics = _exception_diagnostics(
+                        exc,
+                        stage="REPAIR_CODE",
+                        request_label="compute_code_repair",
+                    )
+                    record_event(
+                        "compute_code_repair_exception",
+                        **diagnostics,
+                    )
                     return unresolved(
                         f"compute_code_repair_exception:{type(exc).__name__}",
                         modeling_result=session.modeling_result,
                         code=code,
                         execution=execution,
                         stage="REPAIR_CODE",
+                        diagnostics=diagnostics,
                     )
                 record_event(
                     "compute_code_repaired",
@@ -910,6 +1396,23 @@ class ComputeSolver:
                 continue
 
             if validation.status == REVISE_MODEL:
+                model_failure_key = "|".join(
+                    (
+                        REVISE_MODEL,
+                        str(validation.reason or validation.validation_summary).strip().lower(),
+                        str(session.modeling_result or "").strip(),
+                    )
+                )
+                if model_failure_key in seen_validation_failures:
+                    return unresolved(
+                        "repeated_model_validation_feedback",
+                        modeling_result=session.modeling_result,
+                        validation=validation,
+                        code=code,
+                        execution=execution,
+                        stage="REVISE_MODEL",
+                    )
+                seen_validation_failures.add(model_failure_key)
                 if model_revisions >= max_model_revisions:
                     return unresolved(
                         "model_revision_limit_exceeded",
@@ -921,6 +1424,13 @@ class ComputeSolver:
                     )
                 model_revisions += 1
                 repair_history.append(validation_data)
+                compute_agent.max_tokens = max(
+                    256,
+                    self._int(
+                        "compute_revision_max_tokens",
+                        self._int("compute_agent_max_tokens", 4096),
+                    ),
+                )
                 record_event(
                     "compute_model_revision_started",
                     model_revision=model_revisions,
@@ -928,6 +1438,15 @@ class ComputeSolver:
                         validation.model_feedback or validation.validation_summary
                     )[:4000],
                 )
+                if not begin_provider_request("REVISE_MODEL"):
+                    return unresolved(
+                        "compute_request_budget_exhausted",
+                        modeling_result=session.modeling_result,
+                        validation=validation,
+                        code=code,
+                        execution=execution,
+                        stage="REVISE_MODEL",
+                    )
                 try:
                     revised = compute_agent.revise_model(
                         session,
@@ -937,12 +1456,22 @@ class ComputeSolver:
                         ),
                     )
                 except Exception as exc:
+                    diagnostics = _exception_diagnostics(
+                        exc,
+                        stage="REVISE_MODEL",
+                        request_label="compute_model_revision",
+                    )
+                    record_event(
+                        "compute_model_revision_exception",
+                        **diagnostics,
+                    )
                     return unresolved(
                         f"compute_model_revision_exception:{type(exc).__name__}",
                         modeling_result=session.modeling_result,
                         code=code,
                         execution=execution,
                         stage="REVISE_MODEL",
+                        diagnostics=diagnostics,
                     )
                 record_event(
                     "compute_model_revised",

@@ -16,6 +16,9 @@ from typing import Any
 
 _TOKEN_RE = re.compile(r"\S+")
 _PUNCT_RE = re.compile(r"[^a-z0-9\u4e00-\u9fff]+")
+_SENTENCE_END_RE = re.compile(
+    r"(?:[。！？；]+[\"'’”」』)]*|[.!?;]+[\"'’”」』)]*(?:\s+|$))"
+)
 
 
 def inspect_generation(
@@ -43,7 +46,7 @@ def inspect_generation(
             "degeneration_reason": "empty_output",
         }
 
-    repeat = _find_consecutive_token_repeat(original)
+    repeat = _find_repeated_sentence_block(original) or _find_consecutive_token_repeat(original)
     degenerated = repeat is not None
     if repeat:
         clean_prefix = original[: repeat["start"]].rstrip()
@@ -56,7 +59,19 @@ def inspect_generation(
         repeat_count = 0
         reason = ""
 
-    clean_prefix = _trim_incomplete_tail(clean_prefix)
+    before_tail_trim = clean_prefix
+    clean_prefix = _trim_incomplete_tail(
+        clean_prefix,
+        force_truncated=finish in {"length", "token_limit"} and repeat is None,
+    )
+    clean_reason = reason
+    if not clean_prefix and stripped and not degenerated:
+        # A truncated response is still useful evidence. If no sentence
+        # boundary is available, retain it instead of dropping the whole turn.
+        clean_prefix = stripped
+        clean_reason = ",".join(filter(None, (clean_reason, "unsafe_tail_preserved")))
+    if len(clean_prefix) < len(before_tail_trim):
+        clean_reason = ",".join(filter(None, (clean_reason, "incomplete_truncated_tail")))
     usable = len(clean_prefix.strip()) >= int(min_clean_chars)
     status = "degenerated" if degenerated else "ok"
     if finish in {"length", "token_limit"} and not degenerated:
@@ -70,9 +85,11 @@ def inspect_generation(
         "repeat_count": repeat_count,
         "clean_prefix": clean_prefix.strip(),
         "clean_prefix_chars": len(clean_prefix.strip()),
+        "removed_chars": max(0, len(original) - len(clean_prefix.strip())),
         "usable_as_history": bool(usable),
         "finish_reason": finish,
         "degeneration_reason": reason,
+        "clean_reason": clean_reason,
     }
 
 
@@ -176,17 +193,65 @@ def _find_consecutive_token_repeat(text: str) -> dict[str, Any] | None:
                 cursor += width
             if count >= 8:
                 candidate = {
-                    "start": tokens[index]["start"],
+                    "start": tokens[index + width]["start"],
                     "end": tokens[cursor - 1]["end"],
                     "fragment": fragment,
                     "count": count,
                     "width": width,
+                    "kind": "token_loop",
                 }
                 if best is None or candidate["start"] < best["start"]:
                     best = candidate
                 index = cursor
             else:
                 index += 1
+    return best
+
+
+def _find_repeated_sentence_block(text: str) -> dict[str, Any] | None:
+    """Find adjacent repeated sentence blocks and preserve their first copy."""
+
+    spans: list[tuple[int, int, str]] = []
+    start = 0
+    for match in _SENTENCE_END_RE.finditer(text):
+        end = match.end()
+        chunk = text[start:end]
+        if chunk.strip():
+            spans.append((start, end, chunk))
+        start = end
+    if start < len(text) and text[start:].strip():
+        spans.append((start, len(text), text[start:]))
+    if len(spans) < 2:
+        return None
+
+    normalized = [normalize_for_repeat(chunk) for _, _, chunk in spans]
+    best: dict[str, Any] | None = None
+    max_width = min(8, len(spans) // 2)
+    for width in range(1, max_width + 1):
+        for index in range(len(spans) - 2 * width + 1):
+            block = tuple(normalized[index : index + width])
+            block_chars = sum(map(len, block))
+            if block_chars < (36 if width == 1 else 80) or not all(block):
+                continue
+            count = 1
+            cursor = index + width
+            while tuple(normalized[cursor : cursor + width]) == block:
+                count += 1
+                cursor += width
+            if count < 2:
+                continue
+            candidate = {
+                "start": spans[index + width][0],
+                "end": spans[cursor - 1][1],
+                "fragment": " ".join(
+                    chunk.strip() for _, _, chunk in spans[index : index + width]
+                ),
+                "count": count,
+                "width": width,
+                "kind": "sentence_block",
+            }
+            if best is None or candidate["start"] < best["start"]:
+                best = candidate
     return best
 
 
@@ -207,17 +272,39 @@ def _valid_repeat_fragment(fragment: str, pattern: tuple[str, ...]) -> bool:
     return True
 
 
-def _trim_incomplete_tail(text: str) -> str:
+def _trim_incomplete_tail(text: str, *, force_truncated: bool = False) -> str:
     """Drop only an unsafe trailing fragment, preserving complete formulas."""
 
     value = str(text or "").rstrip()
     if not value:
         return value
-    if _has_unclosed_math_or_group(value) or _has_dangling_tail(value):
-        boundary = _last_safe_boundary(value)
-        if boundary >= max(20, int(len(value) * 0.35)):
-            return value[:boundary].rstrip()
+    unclosed = _has_unclosed_math_or_group(value)
+    dangling = _has_dangling_tail(value)
+    if not (unclosed or dangling or force_truncated):
+        return value
+    if force_truncated and not (unclosed or dangling) and _ends_at_complete_boundary(value):
+        prior_boundary = _last_safe_boundary(value[:-1])
+        if prior_boundary > 0:
+            return value[:prior_boundary].rstrip()
+        return value
+
+    minimum_boundary = int(len(value) * 0.35)
+    if len(value) >= 80:
+        minimum_boundary = max(20, minimum_boundary)
+    boundary = _last_safe_boundary(value)
+    if boundary >= len(value):
+        boundary = _last_safe_boundary(value[:-1])
+    if boundary >= minimum_boundary:
+        return value[:boundary].rstrip()
+    if force_truncated and boundary == 0:
+        return ""
     return value
+
+
+def _ends_at_complete_boundary(value: str) -> bool:
+    return bool(
+        re.search(r"(?:[.!?。！？；;][\"'’”」』)]*|\\\]|\\\)|[}\]])$", value)
+    )
 
 
 def _has_unclosed_math_or_group(value: str) -> bool:
@@ -254,7 +341,7 @@ def _has_dangling_tail(value: str) -> bool:
         return True
     return bool(
         re.search(
-            r"\b(and|or|then|therefore|because|since|with|where|for|if|when|so|hence)$",
+            r"\b(and|or|then|therefore|because|since|with|where|for|if|when|so|hence|on|at|to|from|of|in|into|onto|under|over|between|across|through|within)$",
             tail,
             re.IGNORECASE,
         )
@@ -262,9 +349,16 @@ def _has_dangling_tail(value: str) -> bool:
 
 
 def _last_safe_boundary(value: str) -> int:
-    markers = (". ", ".\n", "。", "；", ";\n", "\n\n", "! ", "? ")
-    positions = [value.rfind(marker) + len(marker) for marker in markers]
-    return max(positions)
+    positions = [
+        match.end()
+        for match in re.finditer(r"[。！？；]|[.!?;](?=\s|$)", value)
+    ]
+    positions.extend(
+        value.rfind(marker) + len(marker)
+        for marker in ("\n\n",)
+        if marker in value
+    )
+    return max(positions, default=0)
 
 __all__ = [
     "detect_cross_round_loop",

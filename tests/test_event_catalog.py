@@ -29,6 +29,7 @@ def test_result_event_catalog_contains_current_pipeline_events() -> None:
         "reasoner_tool_result_attached",
         "reasoner_interaction_started",
         "reasoner_interaction_completed",
+        "reasoner_empty_response_retry",
         "coverage_check_started",
         "coverage_check_completed",
         "compute_completed",

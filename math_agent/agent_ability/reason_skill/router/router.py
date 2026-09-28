@@ -48,7 +48,7 @@ class InternAdapter:
                  model: str | None = None, timeout: int = 45):
         self.base_url = (base_url or os.getenv("INTERN_BASE_URL", "")).rstrip("/")
         self.api_key = api_key or os.getenv("INTERN_API_KEY", "")
-        self.model = model or os.getenv("INTERN_MODEL", "internlm")
+        self.model = model or os.getenv("INTERN_MODEL", "intern-s2")
         self.timeout = timeout
 
     @property

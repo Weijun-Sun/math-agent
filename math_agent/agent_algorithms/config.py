@@ -11,7 +11,9 @@ from dataclasses import replace
 @dataclass
 class AgentConfig:
     local_max_concurrency: int = 4
-    intern_max_concurrency: int = 30
+    # Keep local batch traffic below the provider's transient connection and
+    # rate-limit threshold. The official platform injects its own client.
+    intern_max_concurrency: int = 4
     item_timeout_seconds: float = 20 * 60
     api_timeout_seconds: float = 300
     item_heartbeat_seconds: float = 30.0
@@ -19,10 +21,11 @@ class AgentConfig:
 
     intern_api_key: str = ""
     intern_base_url: str = "https://chat.intern-ai.org.cn/api/v1/"
-    intern_model: str = "Intern-S2-Preview-397B"
+    intern_model: str = "intern-s2"
     intern_timeout_seconds: float = 300.0
-    # Single-round mode makes one provider attempt only.
-    intern_max_retries: int = 0
+    # One retry covers transient timeout/transport failures without multiplying
+    # the request budget. Rate limits still use the shared cooldown controller.
+    intern_max_retries: int = 2
     intern_rate_limit_breaker: int = 3
     intern_rate_limit_base_delay: float = 2.0
 
@@ -33,15 +36,35 @@ class AgentConfig:
     reasoner_first_round_max_tokens: int = 2048
     reasoner_max_tokens: int = 4096
     reasoner_thinking_mode: bool = True
-    max_compute_agent_calls_per_turn: int = 3
+    # The first post-modeling turn is a routing decision as well as a proof
+    # turn.  Keeping hidden deliberation off for that one request gives the
+    # model room to emit a native tool call before the visible budget is
+    # exhausted; later turns use the normal reasoning mode.
+    reasoner_tool_first_thinking_mode: bool = False
+    # One new computation per Reasoner turn is enough.  A repeated request is
+    # replayed from the obligation cache instead of consuming another run.
+    max_compute_agent_calls_per_turn: int = 1
+    reasoner_empty_response_retries: int = 1
 
     compute_agent_max_tokens: int = 4096
+    compute_modeling_max_tokens: int = 2048
+    compute_coding_max_tokens: int = 4096
+    compute_repair_max_tokens: int = 3072
+    compute_revision_max_tokens: int = 2048
     compute_agent_temperature: float = 0.1
-    compute_validator_max_tokens: int = 4096
+    compute_validator_max_tokens: int = 2048
     compute_validator_temperature: float = 0.1
-    compute_max_model_revisions: int = 1
-    compute_max_code_repairs: int = 2
-    compute_timeout_seconds: float = 10.0
+    compute_max_model_revisions: int = 2
+    compute_max_code_repairs: int = 4
+    compute_max_total_requests: int = 9
+    # Keep one compute task's staged conversation bounded.  The current
+    # modeling result, latest code, and active execution feedback are enough
+    # for a repair; replaying every earlier code version only inflates input
+    # tokens and makes later requests more likely to hit provider limits.
+    compute_session_max_chars: int = 30000
+    # A finite DP/search may need more than a trivial arithmetic timeout; the
+    # per-item deadline remains the outer bound.
+    compute_timeout_seconds: float = 60.0
     compute_max_output_chars: int = 20000
 
     answer_formatter_max_tokens: int = 4096

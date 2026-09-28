@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 import json
 import re
 from typing import Any, Mapping
@@ -16,11 +16,14 @@ REVISE_MODEL = "REVISE_MODEL"
 MODEL_VALIDATION_STATUSES = {PASS, REPAIR_CODE, REVISE_MODEL}
 VALIDATION_STATUSES = {PASS, REPAIR_CODE, REVISE_MODEL}
 
+_REPAIR_HISTORY_MAX_ITEMS = 2
+_REPAIR_HISTORY_FIELD_CHARS = 1200
+
 VALIDATION_RE = re.compile(
     r"<validation_result>\s*(.*?)\s*</validation_result>",
     re.IGNORECASE | re.DOTALL,
 )
-VALIDATOR_SYSTEM_PROMPT = r"""
+VERY_LEGACY_VALIDATOR_SYSTEM_PROMPT = r"""
 【角色定位】
 你是数学求解系统中的 Compute Verification Agent，负责对一次局部计算任务进行独立、保守、
 可追溯的验收。你不是整道题的证明者，不负责替 Reasoner 选择证明路线，不负责修改 Python，
@@ -49,6 +52,9 @@ VALIDATOR_SYSTEM_PROMPT = r"""
    哪个答案格式。不要只沿用 modeling_result 的说法；modeling_result 本身也需要被审查。
 2. 检查 modeling_result：核对计算目标、变量和范围、开闭边界、模数、初始/终止条件、状态与转移、
    有序/无序、有向/无向、重复计数、精确性和复杂度。缺少关键语义或与原题冲突时，判定模型问题。
+   对 problem 中形如 x_i - x_{i+1}、a_i 到 a_{i+1} 的有序条件，必须逐字检查允许的出边；
+   如果模型把明确的单向关系改成双向相邻，或把“通常的圆柱/网格”当成原题条件，必须返回
+   REVISE_MODEL。小规模结果不能为这种语义改写提供豁免。
 3. 特别核对自然语言中的下标、序号和命名歧义。遇到 “第 N 项 / Nth term / millionth term / 第一个”
    这类说法时，必须结合 problem 和 compute_task 判断到底是 F_N 还是 F_{N-1}；若输入已经明确
    “indexing as F0=...” 或 “F(1000000)” 等符号目标，必须以这个显式目标为准。若 modeling_result
@@ -143,8 +149,109 @@ VALIDATOR_SYSTEM_PROMPT = r"""
 """.strip()
 
 
-VALIDATOR_USER_TEMPLATE = """
+VALIDATOR_SYSTEM_PROMPT = r"""
+你是数学 ComputeAgent 的验证器。你只检查一次局部有限计算，不证明整道题，不修改代码，不选择主证明路线。
+
+【角色定位】
+独立判断 modeling_result 是否忠实于 problem 和 compute_task，python_code 是否忠实实现该模型，
+execution_result 是否来自真实沙盒且结果可追溯。程序运行成功不等于模型正确，stdout 有数字也不等于 PASS。
+
+【输入字段】
+- problem：最高优先级的原题或原题片段，检查对象、目标和语义。
+- compute_task：本次唯一的有限计算义务，检查是否保持完整目标规模。
+- done_when：本次计算的完成标准，不把整道题证明要求混入其中。
+- known_context：Reasoner 的背景、猜想和已知结论；未证明内容只能当作待验证材料。
+- modeling_result：ComputeAgent 最近提交的数学模型。
+- python_code：根据模型生成的程序。
+- execution_result：真实沙盒的 accepted、returncode、stdout、stderr、timed_out 等记录。
+- repair_history：此前的验证反馈，只用于识别重复错误。
+
+【处理流程】
+1. 先从 problem 和 compute_task 确定本次目标、完整参数和完成口径。
+2. 检查模型：对象、变量范围、开闭边界、下标、模数、有序/无序、有向/无向、重复规则、
+   初始/终止条件、状态转移、计数是否遗漏或重复。模型改写题意、缩小目标或存在关键歧义，返回 REVISE_MODEL。
+3. 只有模型可接受时再检查代码：循环/递推/DP 的状态、转移、缓存键、边界、特殊例外、完整目标调用、
+   输出和精确算术是否逐项实现。模型正确但代码、输出或执行有问题，返回 REPAIR_CODE。
+4. 检查沙盒：拒绝、超时、非零返回、空输出、占位符、硬编码答案都不能 PASS。
+5. 模型正确、代码忠实、执行成功且证据足够才 PASS。小规模样例只能作校验，不能替代完整目标或一般证明。
+
+【判定优先级】
+- 题意/模型错误或无法消除的关键歧义：REVISE_MODEL。
+- 模型正确但 Python/边界/性能/输出/沙盒执行错误：REPAIR_CODE。
+- 全部通过：PASS。
+- 不要输出其他状态，不要 fail-open；若材料不足，按最直接的缺陷归属到上述两种修复状态，并在 reason 说明缺失材料。
+
+【输出要求】
+只输出 XML 标签，不输出 JSON 或 Markdown。先完整写 <reason>，最后写唯一的 <status>。
+<reason>必须引用实际检查依据，指出模型、代码、执行和边界中看到了什么；PASS 也不能只写“运行成功”。
+
+<reason>具体检查结论</reason>
+<status>PASS|REPAIR_CODE|REVISE_MODEL</status>
+""".strip()
+
+
+VERY_LEGACY_VALIDATOR_USER_TEMPLATE = r"""
+请按验证器系统提示词检查以下材料。不要重新求解整道题，不要改写代码。
+
+<problem>
+{problem}
+</problem>
+<compute_task>
+{task}
+</compute_task>
+<done_when>
+{done_when}
+</done_when>
+<known_context>
+{known_context}
+</known_context>
+<modeling_result>
+{modeling_result}
+</modeling_result>
+<python_code>
+{code}
+</python_code>
+<execution_result>
+{execution_json}
+</execution_result>
+<repair_history>
+{repair_history}
+</repair_history>
+""".strip()
+
+
+LEGACY_VALIDATOR_USER_TEMPLATE = """
 请对下面材料进行模型、代码和执行的一致性检查。
+
+<problem>
+{problem}
+</problem>
+<compute_task>
+{task}
+</compute_task>
+<done_when>
+{done_when}
+</done_when>
+<known_context>
+{known_context}
+</known_context>
+<modeling_result>
+{modeling_result}
+</modeling_result>
+<python_code>
+{code}
+</python_code>
+<execution_result>
+{execution_json}
+</execution_result>
+<repair_history>
+{repair_history}
+</repair_history>
+""".strip()
+
+
+VALIDATOR_USER_TEMPLATE = r"""
+请按验证器系统提示词检查以下材料。不要重新求解整道题，不要改写代码。
 
 <problem>
 {problem}
@@ -242,6 +349,166 @@ def _execution_dict(execution: Any) -> dict[str, Any]:
         "timed_out": bool(data.get("timed_out")),
         "elapsed_seconds": data.get("elapsed_seconds", 0.0),
         "rejection_reason": str(data.get("rejection_reason") or ""),
+    }
+
+
+def _preflight_validation(
+    *,
+    modeling_result: str,
+    code: str,
+    execution: Mapping[str, Any],
+) -> ValidationResult | None:
+    """Reject objective protocol failures before semantic judgment.
+
+    These checks are intentionally narrow and evidence-based.  They prevent a
+    validator response such as ``<status>PASS</status>`` from masking a
+    timeout, failed process, empty output, or missing stage artifact.  Semantic
+    questions remain with the model validator.
+    """
+
+    if not str(modeling_result or "").strip():
+        return ValidationResult(
+            status=REVISE_MODEL,
+            is_trustworthy=False,
+            reason="missing_modeling_result",
+            model_issues=["missing_modeling_result"],
+            model_feedback="先提交完整的 modeling_result，再生成代码。",
+            validation_summary="missing_modeling_result",
+            remaining_obligations=["modeling_result_required"],
+        )
+    if not str(code or "").strip():
+        return ValidationResult(
+            status=REPAIR_CODE,
+            is_trustworthy=False,
+            reason="missing_python_code",
+            code_issues=["missing_python_code"],
+            repair_feedback="没有可执行的 Python 程序。",
+            validation_summary="missing_python_code",
+            remaining_obligations=["python_code_required"],
+        )
+    if not bool(execution.get("accepted")):
+        reason = str(execution.get("rejection_reason") or "sandbox_rejected_code")
+        return ValidationResult(
+            status=REPAIR_CODE,
+            is_trustworthy=False,
+            reason=reason,
+            code_issues=[reason],
+            repair_feedback=reason,
+            validation_summary=reason,
+            remaining_obligations=[reason],
+        )
+    if bool(execution.get("timed_out")):
+        return ValidationResult(
+            status=REPAIR_CODE,
+            is_trustworthy=False,
+            reason="sandbox_timeout",
+            code_issues=["sandbox_timeout"],
+            repair_feedback="程序超时，必须更换为覆盖完整目标的低复杂度算法。",
+            validation_summary="sandbox_timeout",
+            remaining_obligations=["full_target_must_finish_within_sandbox"],
+        )
+    if execution.get("returncode") not in (0, None):
+        reason = f"sandbox_returncode:{execution.get('returncode')}"
+        return ValidationResult(
+            status=REPAIR_CODE,
+            is_trustworthy=False,
+            reason=reason,
+            code_issues=[reason],
+            repair_feedback=str(execution.get("stderr") or reason),
+            validation_summary=reason,
+            remaining_obligations=[reason],
+        )
+    if not str(execution.get("stdout") or "").strip():
+        return ValidationResult(
+            status=REPAIR_CODE,
+            is_trustworthy=False,
+            reason="sandbox_empty_stdout",
+            code_issues=["sandbox_empty_stdout"],
+            repair_feedback="程序没有输出可追溯的计算结果。",
+            validation_summary="sandbox_empty_stdout",
+            remaining_obligations=["traceable_result_required"],
+        )
+    return None
+
+
+def _short_history_text(value: Any, *, limit: int = _REPAIR_HISTORY_FIELD_CHARS) -> str:
+    """Keep validator feedback useful without replaying old code and stdout."""
+
+    text = str(value or "").strip()
+    if len(text) <= limit:
+        return text
+    return text[: max(0, limit - 24)].rstrip() + " ... [truncated]"
+
+
+def compact_repair_history(
+    history: list[dict[str, Any]] | None,
+    *,
+    max_items: int = _REPAIR_HISTORY_MAX_ITEMS,
+) -> list[dict[str, Any]]:
+    """Retain only recent semantic feedback for the next validator request.
+
+    The current modeling result, code, and real execution record are sent
+    separately and remain complete.  Replaying every prior code attempt here
+    only repeats stale material and can push the validator over the provider
+    context limit.
+    """
+
+    if not isinstance(history, list):
+        return []
+    limit = max(0, int(max_items))
+    if limit == 0:
+        return []
+    compacted: list[dict[str, Any]] = []
+    for item in history[-limit:]:
+        if not isinstance(item, Mapping):
+            continue
+        entry: dict[str, Any] = {
+            "status": _short_history_text(item.get("status"), limit=80),
+            "reason": _short_history_text(item.get("reason")),
+            "model_feedback": _short_history_text(item.get("model_feedback")),
+            "repair_feedback": _short_history_text(item.get("repair_feedback")),
+            "validation_summary": _short_history_text(item.get("validation_summary")),
+        }
+        for key in ("model_issues", "code_issues", "remaining_obligations"):
+            values = item.get(key)
+            if isinstance(values, (list, tuple)):
+                kept = [
+                    _short_history_text(value, limit=600)
+                    for value in values[:4]
+                    if str(value or "").strip()
+                ]
+                if kept:
+                    entry[key] = kept
+        compacted.append(
+            {
+                key: value
+                for key, value in entry.items()
+                if value not in ("", [], None)
+            }
+        )
+    return compacted
+
+
+def _validator_request_diagnostics(
+    messages: list[dict[str, str]],
+    *,
+    original_history_count: int,
+    sent_history_count: int,
+) -> dict[str, Any]:
+    """Return stable size information for diagnosing provider failures."""
+
+    message_chars = sum(len(str(message.get("content") or "")) for message in messages)
+    estimated_tokens = 0
+    for message in messages:
+        content = str(message.get("content") or "")
+        non_ascii = sum(1 for char in content if ord(char) > 127)
+        ascii_chars = len(content) - non_ascii
+        estimated_tokens += non_ascii + max(0, (ascii_chars + 3) // 4) + 4
+    return {
+        "message_chars": message_chars,
+        "estimated_input_tokens": estimated_tokens,
+        "repair_history_original_count": max(0, int(original_history_count)),
+        "repair_history_sent_count": max(0, int(sent_history_count)),
     }
 
 
@@ -346,6 +613,7 @@ class ComputeValidator:
     max_tokens: int = 1024
     temperature: float = 0.1
     thinking_mode: bool = False
+    last_request_diagnostics: dict[str, Any] = field(default_factory=dict)
 
     def validate(
         self,
@@ -364,6 +632,17 @@ class ComputeValidator:
         # shallow text heuristics before the validator could inspect them.
         execution_data = _execution_dict(execution)
         stdout = str(execution_data.get("stdout") or "").strip()
+        preflight = _preflight_validation(
+            modeling_result=modeling_result,
+            code=code,
+            execution=execution_data,
+        )
+        if preflight is not None:
+            self.last_request_diagnostics = {
+                "preflight_status": preflight.status,
+                "preflight_reason": preflight.reason,
+            }
+            return preflight
         if self.client is None or not self.model:
             return ValidationResult(
                 status=REPAIR_CODE,
@@ -375,6 +654,8 @@ class ComputeValidator:
                 remaining_obligations=["semantic_validation_not_available"],
             )
 
+        original_history = repair_history or []
+        sent_history = compact_repair_history(original_history)
         messages = [
             {"role": "system", "content": VALIDATOR_SYSTEM_PROMPT},
             {
@@ -393,7 +674,7 @@ class ComputeValidator:
                         sort_keys=True,
                     ),
                     repair_history=json.dumps(
-                        repair_history or [],
+                        sent_history,
                         ensure_ascii=False,
                         indent=2,
                         sort_keys=True,
@@ -401,6 +682,11 @@ class ComputeValidator:
                 ),
             },
         ]
+        self.last_request_diagnostics = _validator_request_diagnostics(
+            messages,
+            original_history_count=len(original_history),
+            sent_history_count=len(sent_history),
+        )
         response = normalize_model_response(
             self.client.chat(
                 messages=messages,
@@ -420,4 +706,5 @@ __all__ = [
     "REVISE_MODEL",
     "ComputeValidator",
     "ValidationResult",
+    "compact_repair_history",
 ]

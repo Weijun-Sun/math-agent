@@ -40,27 +40,7 @@ def append_assistant_message(
     return result
 
 
-def append_coverage_feedback(
-    messages: list[Mapping[str, Any]] | None,
-    *,
-    missing: str,
-    reason: str,
-) -> list[dict[str, Any]]:
-    """Add checker feedback as assistant context for the next math turn."""
-
-    feedback = (
-        "<coverage_feedback>\n"
-        f"<missing>{str(missing or 'NONE').strip()}</missing>\n"
-        f"<reason>{str(reason or '').strip()}</reason>\n"
-        "请直接处理上述未完成的数学缺口，从上一条 assistant 推理的停点继续；"
-        "不要重复已经完成的推导。\n"
-        "</coverage_feedback>"
-    )
-    return append_assistant_message(messages, feedback)
-
-
 __all__ = [
     "append_assistant_message",
-    "append_coverage_feedback",
     "assemble_reasoning_messages",
 ]

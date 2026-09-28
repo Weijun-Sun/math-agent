@@ -13,7 +13,6 @@ from typing import Any, Dict, Mapping
 
 from math_agent.agent_algorithms.agents.thinking.context_assembler import (
     append_assistant_message,
-    append_coverage_feedback,
     assemble_reasoning_messages,
 )
 from math_agent.agent_algorithms.agents.thinking.coverage_check import (
@@ -24,6 +23,9 @@ from math_agent.agent_algorithms.agents.thinking.reason_agent import (
     ReasoningDeadlineReached,
     ReasonerAgent,
     _estimate_message_tokens,
+)
+from math_agent.agent_algorithms.agents.thinking.solving_state_maintainer.problem_modeling_agent import (
+    ProblemModelingAgent,
 )
 from math_agent.agent_algorithms.generation_guard import inspect_generation
 from math_agent.agent_algorithms.state import (
@@ -86,12 +88,14 @@ def _request_reasoner(
     problem: str,
     round_number: int,
     messages: list[dict[str, Any]],
+    reasoner_empty_response_streak: int = 0,
     deadline_at: float | None = None,
 ) -> tuple[Any, str, Dict[str, Any], float]:
     started = time.perf_counter()
     local_state = {
         "used_reasoning_rounds": max(0, int(round_number) - 1),
         "reasoning_messages": messages,
+        "reasoner_empty_response_streak": max(0, int(reasoner_empty_response_streak)),
     }
     set_guard = getattr(agent.client, "set_runtime_guard", None)
     clear_guard = getattr(agent.client, "clear_runtime_guard", None)
@@ -120,25 +124,70 @@ def _request_reasoner(
     generation_report["tool_call_count"] = int(metadata.get("tool_call_count") or 0)
     generation_report["tool_trace"] = list(metadata.get("tool_trace") or [])
     generation_report["tools_enabled"] = bool(metadata.get("tools_enabled"))
+    generation_report["response_empty"] = bool(metadata.get("response_empty"))
+    generation_report["provider_response_empty"] = bool(
+        metadata.get("provider_response_empty")
+    )
+    generation_report["preserved_text_after_empty_response"] = bool(
+        metadata.get("preserved_text_after_empty_response")
+    )
+    generation_report["response_empty_reason"] = str(
+        metadata.get("response_empty_reason") or ""
+    )
+    generation_report["compute_tool_available"] = bool(
+        metadata.get("compute_tool_available")
+    )
+    generation_report["compute_tool_calls_requested"] = int(
+        metadata.get("compute_tool_calls_requested") or 0
+    )
+    generation_report["reasoner_empty_response_streak"] = int(
+        metadata.get("reasoner_empty_response_streak") or 0
+    )
     generation_report["conversation_messages"] = list(
         metadata.get("conversation_messages") or metadata.get("reasoning_messages") or messages
     )
     generation_report["conversation_before_final"] = list(
         metadata.get("conversation_before_final") or messages
     )
-    return response, str(output or "").strip(), generation_report, round(
+    return response, str(output or ""), generation_report, round(
         time.perf_counter() - started,
         3,
     )
 
 
-def _history_output(report: Mapping[str, Any], fallback: str = "") -> str:
+def _generation_clean_output(report: Mapping[str, Any], fallback: str = "") -> str:
     clean_prefix = str(report.get("clean_prefix") or "").strip()
+    finish_reason = str(report.get("finish_reason") or "").lower()
+    needs_cleanup = bool(
+        report.get("generation_degenerated")
+        or report.get("clean_reason")
+        or finish_reason in {"length", "token_limit"}
+    )
+    # ``inspect_generation`` always supplies the normalized prefix for a
+    # non-empty response.  Use it even when no degeneration was found so
+    # leading/trailing transport whitespace never becomes conversation state.
     if clean_prefix:
         return clean_prefix
-    if bool(report.get("generation_degenerated")):
-        return ""
-    return str(fallback or "").strip()
+    return str(fallback or "").strip() if not needs_cleanup else ""
+
+
+def _history_output(
+    report: Mapping[str, Any],
+    fallback: str = "",
+    *,
+    round_number: int = 0,
+) -> str:
+    """Return the cleaned assistant text that belongs in the main conversation.
+
+    The first-round modeling extract is a control-layer record.  It must not
+    replace the assistant turn in the continuous conversation, otherwise the
+    next Reasoner turn loses valid first-round context and the stored protocol
+    no longer reflects what the model actually said.
+    """
+
+    del round_number
+    clean_output = _generation_clean_output(report, fallback)
+    return clean_output
 
 
 def _store_reasoning_round(
@@ -159,30 +208,51 @@ def _store_reasoning_round(
         or ""
     ).lower()
     length_truncated = bool(response.was_truncated) or finish_reason in {"length", "token_limit"}
-    clean_output = _history_output(generation_report, output)
+    clean_output = _history_output(
+        generation_report,
+        output,
+        round_number=round_number,
+    )
+    modeling_output = (
+        ProblemModelingAgent().extract(clean_output)
+        if round_number == 1 and clean_output
+        else ""
+    )
     if length_truncated:
         base = generation_report.get("conversation_before_final") or request_messages
-        messages = append_assistant_message(list(base), clean_output)
+        messages = (
+            append_assistant_message(list(base), clean_output)
+            if clean_output
+            else [dict(item) for item in base if isinstance(item, Mapping)]
+        )
     else:
         messages = [
             dict(item)
             for item in list(generation_report.get("conversation_messages") or request_messages)
             if isinstance(item, Mapping)
         ]
-        if messages and messages[-1].get("role") == "assistant":
-            messages = messages[:-1]
-        messages = append_assistant_message(messages, clean_output)
+        if messages and messages[-1].get("role") == "assistant" and not messages[-1].get("tool_calls"):
+            if clean_output:
+                messages[-1] = {**messages[-1], "content": clean_output}
+            else:
+                messages.pop()
+        elif clean_output:
+            messages = append_assistant_message(messages, clean_output)
 
     return merge_solve_state(
         solve_state,
         current_phase="reasoning_in_progress",
         reasoning_messages=messages,
+        problem_modeling=(modeling_output if round_number == 1 else None),
         reasoning_context_tokens=_estimate_message_tokens(messages),
         last_clean_prefix=clean_output,
         last_original_chars=int(generation_report.get("original_chars") or len(output)),
         last_generation_status=str(generation_report.get("generation_status") or "ok"),
         last_generation_degenerated=bool(generation_report.get("generation_degenerated")),
         last_usable_as_history=bool(clean_output),
+        reasoner_empty_response_streak=int(
+            generation_report.get("reasoner_empty_response_streak") or 0
+        ),
         reasoning_elapsed_seconds=round(float(reason_elapsed_seconds), 3),
         finish_reason=finish_reason,
         used_reasoning_rounds=int(solve_state.get("used_reasoning_rounds", 0) or 0) + 1,
@@ -214,9 +284,11 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     event_name = "initial_reason" if round_number == 1 else "reason"
     started_content = {
         "round": round_number,
+        "attempt": int(solve_state.get("reasoner_empty_response_streak", 0) or 0) + 1,
         "message_count": len(request_messages),
         "roles": [str(item.get("role") or "") for item in request_messages],
         "context_tokens": _estimate_message_tokens(request_messages),
+        "compute_tool_available": round_number > 1,
     }
     emit_runtime_event(f"{event_name}_started", started_content)
     trace: list[Dict[str, Any]] = [
@@ -230,6 +302,9 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         problem=problem,
         round_number=round_number,
         messages=request_messages,
+        reasoner_empty_response_streak=int(
+            solve_state.get("reasoner_empty_response_streak", 0) or 0
+        ),
         deadline_at=deadline_at,
     )
     try:
@@ -274,17 +349,52 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     finally:
         executor.shutdown(wait=False, cancel_futures=True)
 
+    generation_clean_output = _generation_clean_output(report, output)
+    effective_clean_output = _history_output(
+        report,
+        output,
+        round_number=round_number,
+    )
     finished_content = {
         "round": round_number,
         "elapsed_seconds": round(float(elapsed), 3),
         "finish_reason": getattr(response, "finish_reason", ""),
         "output": output,
+        "raw_chars": len(output),
+        "clean_chars": len(generation_clean_output),
+        "history_chars": len(effective_clean_output),
+        "generation_removed_chars": max(0, len(output) - len(generation_clean_output)),
+        "removed_chars": max(0, len(output) - len(effective_clean_output)),
+        "repeat_count": int(report.get("repeat_count") or 0),
+        "clean_reason": str(report.get("clean_reason") or ""),
     }
     emit_runtime_event(
         f"{event_name}_finished",
         finished_content,
     )
     trace.append(_runtime_trace_event("reason", f"{event_name}_finished", finished_content))
+    if round_number == 1 and effective_clean_output:
+        modeling_output = ProblemModelingAgent().extract(effective_clean_output)
+        modeling_content = {
+            "round": round_number,
+            "method": "control_layer_modeling_extract",
+            "raw_chars": len(output),
+            "generation_clean_chars": len(generation_clean_output),
+            "history_chars": len(effective_clean_output),
+            "modeling_chars": len(modeling_output),
+            "generation_removed_chars": max(0, len(output) - len(generation_clean_output)),
+            "modeling_removed_chars": max(0, len(effective_clean_output) - len(modeling_output)),
+            "removed_chars": max(0, len(output) - len(modeling_output)),
+            "content": modeling_output,
+        }
+        emit_runtime_event("initial_modeling_extracted", modeling_content)
+        trace.append(
+            _runtime_trace_event(
+                "initial_reason",
+                "initial_modeling_extracted",
+                modeling_content,
+            )
+        )
     for item in list(report.get("tool_trace") or []):
         if not isinstance(item, Mapping):
             continue
@@ -314,8 +424,120 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 },
             )
         )
-    if not output:
-        raise RuntimeError("Reasoner returned an empty response.")
+    if not output.strip():
+        empty_streak = int(report.get("reasoner_empty_response_streak") or 1)
+        if empty_streak >= 2:
+            if report.get("tool_trace"):
+                # A provider may return an empty follow-up after a successful
+                # tool exchange. Persist the native assistant/tool protocol
+                # before ending the bounded retry window; otherwise the tool
+                # result disappears from the core conversation.
+                empty_report = dict(report)
+                empty_report["finish_reason"] = "empty_response"
+                updated = _store_reasoning_round(
+                    solve_state=solve_state,
+                    response=response,
+                    output="",
+                    generation_report=empty_report,
+                    round_number=round_number,
+                    request_messages=request_messages,
+                    reason_elapsed_seconds=elapsed,
+                )
+                updated = merge_solve_state(
+                    updated,
+                    problem=problem,
+                    current_phase="reasoning_empty_response_exhausted",
+                    next_decision="format_answer",
+                    finish_reason="empty_response",
+                    reasoner_empty_response_streak=empty_streak,
+                    answer_entry_reason="reasoner_empty_response_exhausted",
+                    action_started_at=node_started,
+                    action_finished_at=time.monotonic(),
+                )
+                failure_content = {
+                    "round": round_number,
+                    "consecutive_empty_rounds": empty_streak,
+                    "reason": "Reasoner returned no follow-up text after preserving a tool result.",
+                    "empty_response_reason": str(
+                        report.get("response_empty_reason") or "unknown_empty_response"
+                    ),
+                    "finish_reason": str(getattr(response, "finish_reason", "") or ""),
+                    "tool_result_preserved": True,
+                }
+                emit_runtime_event("reason_empty_response_exhausted", failure_content)
+                trace.append(
+                    _runtime_trace_event(
+                        "reason",
+                        "reason_empty_response_exhausted",
+                        failure_content,
+                    )
+                )
+                return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
+            failure_content = {
+                "round": round_number,
+                "consecutive_empty_rounds": empty_streak,
+                "reason": "Reasoner returned no text or tool call after bounded retries.",
+                "empty_response_reason": str(
+                    report.get("response_empty_reason") or "unknown_empty_response"
+                ),
+                "finish_reason": str(getattr(response, "finish_reason", "") or ""),
+                "usage": dict(getattr(response, "usage", {}) or {}),
+            }
+            emit_runtime_event("reason_empty_response_exhausted", failure_content)
+            trace.append(
+                _runtime_trace_event(
+                    "reason",
+                    "reason_empty_response_exhausted",
+                    failure_content,
+                )
+            )
+            updated = merge_solve_state(
+                solve_state,
+                problem=problem,
+                current_phase="reasoning_empty_response_exhausted",
+                next_decision="format_answer",
+                finish_reason="empty_response",
+                reasoner_empty_response_streak=empty_streak,
+                answer_entry_reason="reasoner_empty_response_exhausted",
+                action_started_at=node_started,
+                action_finished_at=time.monotonic(),
+            )
+            return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
+
+        if report.get("tool_trace"):
+            empty_report = dict(report)
+            empty_report["finish_reason"] = "empty_response"
+            updated = _store_reasoning_round(
+                solve_state=solve_state,
+                response=response,
+                output="",
+                generation_report=empty_report,
+                round_number=round_number,
+                request_messages=request_messages,
+                reason_elapsed_seconds=elapsed,
+            )
+            updated = merge_solve_state(
+                updated,
+                problem=problem,
+                current_phase="tool_result_preserved_after_empty_response",
+                next_decision="reason",
+                finish_reason="empty_response",
+                reasoner_empty_response_streak=empty_streak,
+                action_started_at=node_started,
+                action_finished_at=time.monotonic(),
+            )
+        else:
+            updated = merge_solve_state(
+                solve_state,
+                problem=problem,
+                current_phase="reasoning_empty_response",
+                next_decision="reason",
+                finish_reason="empty_response",
+                reasoner_empty_response_streak=empty_streak,
+                action_started_at=node_started,
+                action_finished_at=time.monotonic(),
+            )
+        return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
 
     updated = _store_reasoning_round(
         solve_state=solve_state,
@@ -380,23 +602,13 @@ def reasoning_coverage_check_node(agent: Any, state: Dict[str, Any]) -> NodeResu
         "reason": str(result.get("reason") or "覆盖检查未能给出可用结论。").strip(),
         "round": int(solve_state.get("used_reasoning_rounds", 0) or 0),
     }
-    messages = [dict(item) for item in list(solve_state.get("reasoning_messages", []) or []) if isinstance(item, Mapping)]
-    if status in {"insufficient", "unavailable"}:
-        messages = append_coverage_feedback(
-            messages,
-            missing=record["missing"],
-            reason=record["reason"],
-        )
     next_decision = "format_answer" if status in {"sufficient", "unavailable"} else "reason"
     updated = merge_solve_state(
         solve_state,
         latest_coverage_check=record,
-        reasoning_messages=messages,
-        reasoning_context_tokens=_estimate_message_tokens(messages),
         coverage_status=status,
         next_decision=next_decision,
         answer_entry_reason="coverage_sufficient" if status == "sufficient" else "",
-        coverage_feedback=record["reason"],
         action_started_at=started_at,
         action_finished_at=time.monotonic(),
     )

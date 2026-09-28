@@ -145,6 +145,7 @@ def _thinking_summary(state: dict[str, Any]) -> dict[str, Any]:
         solve_state = {}
     return {
         "rounds": int(solve_state.get("used_reasoning_rounds", 0) or 0),
+        "problem_modeling": str(solve_state.get("problem_modeling") or ""),
         "latest_coverage_check": dict(
             solve_state.get("latest_coverage_check", {}) or {}
         ),

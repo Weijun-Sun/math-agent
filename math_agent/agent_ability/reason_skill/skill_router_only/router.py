@@ -17,7 +17,7 @@ except ImportError as exc:  # pragma: no cover
 
 
 DEFAULT_BASE_URL = "https://chat.intern-ai.org.cn/api/v1/"
-DEFAULT_MODEL = "Intern-S2-Preview-397B"
+DEFAULT_MODEL = "intern-s2"
 
 SKILL_ROUTER_SYSTEM_PROMPT = """
 你是数学智能体的 skill 路由器。
