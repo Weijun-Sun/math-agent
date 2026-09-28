@@ -50,6 +50,12 @@ MODELING、CODING、REPAIR_CODE、REVISE_MODEL 的阶段顺序工作。
 - 禁止访问文件、网络、环境变量、子进程和交互输入；禁止 eval、exec、open、动态导入和随机数。
 - 发现原题语义与 context 冲突时，以原题为准；若无法确定，进入 REVISE_MODEL，不要猜测。
 
+【像程序员一样工作】
+- 先固定本次唯一计算义务的 contract：目标、完整范围、约束、输出和停止条件；找一个反例时不要扩成全量统计。
+- 先锁定一种数据表示，并在 path、adjacency、状态和 checker 中保持一致；禁止 int id 与 (x,y) tuple 混用。
+- 先写最小可运行实现，再做 2--3 个便宜的 smoke check（编码/解码、边界、手工状态或小规模交叉校验），通过后再运行完整目标。
+- 收到 traceback 时先识别 error type、失败位置、根因和被破坏的不变量，再做最小局部修复；相同 exception signature 不得原样重试。
+
 【阶段输出协议】
 - MODELING 只输出 <modeling_result>...</modeling_result>。
 - CODING 或 REPAIR_CODE 只输出 <python_code>...</python_code>。
@@ -59,6 +65,8 @@ MODELING、CODING、REPAIR_CODE、REVISE_MODEL 的阶段顺序工作。
 【完整目标】
 代码必须计算 problem 和 compute_task 中的原始目标规模。n=1..6、前几项或小样例只能是独立校验，
 不能替代完整目标。复杂计数、枚举、DP、递推、有限状态和图搜索必须明确状态、转移、边界和计数口径。
+实现顺序固定为：representation lock -> smoke check -> 完整目标计算 -> 带标签的结果输出。
+smoke check 只能检查模型不变量，不能用预期答案硬编码通过。
 """.strip()
 
 
@@ -141,10 +149,16 @@ n=1..k 后打印一个猜测公式不合格。对有向图必须在邻接表或�
 
 MODELING_STAGE_TEMPLATE = r"""
 现在只做 MODELING。依据 problem 建立一个忠实的有限计算模型，不写代码。
-逐项明确：计算目标；对象和变量范围；开闭边界；有序/无序、有向/无向和重复规则；
-合法条件；状态与转移；初始和终止条件；计数口径；复杂度；至少一种独立的小规模校验。
-context 和 constraints 中没有被 problem 证明的内容只能标为假设或待验证，不能直接写成事实。
-只输出一个 <modeling_result> 标签，标签内用简洁文字完成上述字段，并写明建模歧义；没有歧义写“无”。
+模型须在 700 个汉字或 1200 个英文词以内，只写执行计算所必需的内容，不写证明过程、逐案推演或预期答案。
+逐项明确：原题的完整目标和规模；对象和变量范围；开闭边界；有序/无序、有向/无向及重复规则；
+有限状态、完整转移、初始和终止条件；计数口径；可行的复杂度和独立的小规模校验。
+若现有结构简化未经证明，不得把它当作模型的限制：应保留原题允许的全部状态，
+例如有向环上一次水平移动只能前进，但绕一周后可能重新进入同一列。
+context 和 constraints 中未经 problem 证明的结论仅标为待检验假设，不能作为枚举剪枝。
+若题面用相邻两项之差（前一项减后一项）的允许值定义有向边，逐一解出后一项，
+并用普通相邻点和循环边界点核验转移方向；不能把差的顺序读反。
+建模歧义字段只写会改变计算结果、且依据原题仍未解决的歧义；已解决则写“无”。
+只输出一个完整的 <modeling_result>...</modeling_result>，不要在闭合标签后继续分析。
 
 <problem>
 {problem}
@@ -165,6 +179,9 @@ CODING_STAGE_TEMPLATE = r"""
 现在只做 CODING。严格实现本会话最近有效的 <modeling_result>，不得重新设计模型、改变边界、
 改变有序性或把完整目标缩小为样例。程序必须是有限、确定、可复现的 Python 代码，在沙盒中运行，
 使用精确算术，并打印完整目标的实际结果。小规模校验可以保留，但不能替代完整目标；禁止硬编码预期答案。
+先实现有限状态、转移和完整目标调用，不要在代码块中推导、重述模型、写长篇 docstring、留未完成的伪代码。
+若不能证明简化，代码必须实现模型中保留的完整状态，不能只计算一个猜测的结构或小规模外推。
+输出前检查 Python 语法、缩进、括号和引号闭合；应在 token 限额内先闭合标签。
 只输出一个 <python_code>...</python_code>，不要输出解释或 Markdown 代码围栏。
 
 <coding_skill>
@@ -320,17 +337,59 @@ def extract_python_code(
 
 
 def _unresolved_modeling_ambiguity(modeling_result: str) -> str:
-    """Return an explicit unresolved ambiguity instead of guessing its meaning."""
+    """Return only a *declared* result-changing ambiguity.
+
+    Models often use ``Modeling Ambiguity`` as a section heading and then
+    explain that the issue was resolved.  Treating the heading, or an
+    ``Ambiguity 1`` bullet in that explanation, as an unresolved field sends
+    a valid model into an unnecessary revision loop.  The parser therefore
+    accepts an ambiguity only when the labeled field contains explicit
+    unresolved language.  A bare heading is informational text, not a
+    blocking state.
+    """
 
     text = str(modeling_result or "")
-    for match in re.finditer(
-        r"(?:建模歧义|模型歧义|model(?:ing)?\s+ambiguity)\s*[:：]\s*([^\n\r]+)",
-        text,
-        flags=re.IGNORECASE,
-    ):
+    labels = r"(?:建模歧义|模型歧义|model(?:ing)?\s+ambiguity)"
+    unresolved_markers = (
+        "unresolved",
+        "remaining ambiguity",
+        "cannot determine",
+        "can't determine",
+        "unclear",
+        "ambiguous",
+        "未解决",
+        "尚未解决",
+        "无法确定",
+        "不明确",
+        "待澄清",
+        "存在歧义",
+        "有歧义",
+    )
+    resolved_markers = (
+        "no remaining ambiguity",
+        "no ambiguity",
+        "已解决",
+        "已消除",
+    )
+
+    # Only inspect a field whose label and value occur on the same line.  A
+    # numbered subsection such as ``10. Modeling Ambiguity:`` has no value.
+    field_pattern = re.compile(
+        rf"^\s*(?:[-*]\s*)?(?:\d+[.)、]?\s*)?{labels}\s*[:：]\s*(.*?)\s*$",
+        flags=re.IGNORECASE | re.MULTILINE,
+    )
+    for match in field_pattern.finditer(text):
         value = match.group(1).strip().strip("。.!；;")
-        if value and value.lower() not in {"none", "no", "n/a", "无", "没有"}:
+        if not value:
+            continue
+        lowered = value.lower()
+        if lowered in {"none", "no", "n/a", "无", "没有"} or lowered.startswith(
+            "resolved"
+        ) or any(marker in lowered or marker in value for marker in resolved_markers):
+            continue
+        if any(marker in lowered or marker in value for marker in unresolved_markers):
             return value
+
     return ""
 
 
@@ -385,9 +444,98 @@ def _exception_diagnostics(
     }
 
 
+def _runtime_failure_diagnostics(execution: Mapping[str, Any]) -> dict[str, str]:
+    """Turn one sandbox failure into a stable, actionable code bug report."""
+
+    rejection = str(execution.get("rejection_reason") or "").strip()
+    stderr = str(execution.get("stderr") or "").strip()
+    text = "\n".join(part for part in (rejection, stderr) if part)
+    if execution.get("timed_out"):
+        error_type = "SandboxTimeout"
+        message = "the generated program exceeded the sandbox time limit"
+    elif not execution.get("accepted"):
+        error_type = "SandboxRejected"
+        message = rejection or "the sandbox rejected the generated program"
+    elif execution.get("returncode") not in (0, None):
+        error_type = "ProcessFailure"
+        message = f"sandbox process exited with return code {execution.get('returncode')}"
+    elif not str(execution.get("stdout") or "").strip():
+        error_type = "EmptyOutput"
+        message = "the generated program produced no result output"
+    else:
+        error_type = ""
+        message = ""
+    match = re.search(
+        r"(?m)^(?P<type>[A-Za-z_][A-Za-z0-9_]*(?:Error|Exception)):\s*(?P<message>.*)$",
+        text,
+    )
+    if match and not execution.get("timed_out"):
+        error_type = match.group("type")
+        message = match.group("message").strip()
+    elif rejection and error_type == "":
+        error_type, _, message = rejection.partition(":")
+    error_type = error_type or "SandboxFailure"
+    message = message or rejection or "sandbox execution failed"
+
+    # Keep the exception class and the failing function stable while removing
+    # values that naturally change between attempts (for example a different
+    # missing tuple key). This lets the repair guard recognize the same root
+    # cause after a local code edit without conflating unrelated functions.
+    normalized_message = re.sub(
+        r"\s+", " ",
+        re.sub(r"line\s+\d+", "line <n>", message, flags=re.I),
+    ).strip()
+    if error_type == "KeyError":
+        normalized_message = "missing mapping key"
+    elif error_type == "IndexError":
+        normalized_message = re.sub(r"\b\d+\b", "<index>", normalized_message)
+    frames = re.findall(r"(?m)^\s*File \"[^\"]+\", line \d+, in ([^\s]+)", stderr)
+    location = frames[-1] if frames else "<unknown>"
+    signature = f"{error_type}:{normalized_message}:in:{location}".lower()
+    return {
+        "error_type": error_type,
+        "error_message": message[:2000],
+        "root_cause": (
+            f"{error_type}: {message}. Inspect the traceback location and the "
+            "invariant for the failing value before changing the code."
+        )[:3000],
+        "failure_signature": signature[:1000],
+        "traceback": stderr[-6000:],
+    }
+
+
+def _validation_failure_signature(
+    validation: ValidationResult,
+    execution: Mapping[str, Any],
+) -> str:
+    """Return a code-independent key for one repair obligation."""
+
+    runtime_failed = (
+        not bool(execution.get("accepted"))
+        or bool(execution.get("timed_out"))
+        or execution.get("returncode") not in (0, None)
+        or not str(execution.get("stdout") or "").strip()
+    )
+    if runtime_failed:
+        return _runtime_failure_diagnostics(execution)["failure_signature"]
+
+    candidates = [
+        *list(validation.remaining_obligations or []),
+        str(validation.reason or validation.validation_summary or ""),
+    ]
+    value = next((str(item).strip() for item in candidates if str(item).strip()), "validation_failure")
+    return re.sub(r"\s+", " ", value).strip().lower()[:1000]
+
+
 def _runtime_validation(execution: Mapping[str, Any]) -> ValidationResult | None:
     """Reject unusable execution records before semantic validation can fail open."""
 
+    diagnostics = _runtime_failure_diagnostics(execution)
+    debug_feedback = (
+        f"ROOT_CAUSE: {diagnostics['root_cause']}\n"
+        f"FAILURE_SIGNATURE: {diagnostics['failure_signature']}\n"
+        f"TRACEBACK:\n{diagnostics['traceback'] or 'none'}"
+    )
     if not execution.get("accepted"):
         reason = str(execution.get("rejection_reason") or "sandbox_rejected_code")
     elif execution.get("timed_out"):
@@ -403,6 +551,20 @@ def _runtime_validation(execution: Mapping[str, Any]) -> ValidationResult | None
         stderr = str(execution.get("stderr") or "").lower()
         if stdout or "assertionerror" in stderr or "assert " in stderr:
             return None
+        if "traceback" in stderr:
+            reason = (
+                f"sandbox_returncode:{execution.get('returncode')}"
+                f":{diagnostics['error_type']}"
+            )
+            return ValidationResult(
+                status=REPAIR_CODE,
+                is_trustworthy=False,
+                reason=reason,
+                code_issues=[diagnostics["root_cause"]],
+                repair_feedback=debug_feedback,
+                validation_summary=reason,
+                remaining_obligations=[diagnostics["failure_signature"]],
+            )
         reason = f"sandbox_returncode:{execution.get('returncode')}"
     elif not str(execution.get("stdout") or "").strip():
         reason = "sandbox_empty_stdout"
@@ -413,10 +575,10 @@ def _runtime_validation(execution: Mapping[str, Any]) -> ValidationResult | None
         is_trustworthy=False,
         reason=reason,
         code_issues=[reason],
-        repair_feedback=reason,
+        repair_feedback=debug_feedback,
         validation_summary=reason,
         result=str(execution.get("stdout") or ""),
-        remaining_obligations=[reason],
+        remaining_obligations=[reason, diagnostics["failure_signature"]],
     )
 
 
@@ -1121,6 +1283,7 @@ class ComputeSolver:
                     "rejection_reason": f"sandbox_exception:{type(exc).__name__}",
                 }
             execution_data = _execution_dict(execution)
+            execution_diagnostics = _runtime_failure_diagnostics(execution_data)
             record_event(
                 "compute_sandbox_executed",
                 accepted=bool(execution_data.get("accepted")),
@@ -1130,6 +1293,26 @@ class ComputeSolver:
                 rejection_reason=str(execution_data.get("rejection_reason") or ""),
                 stdout=str(execution_data.get("stdout") or "")[:20000],
                 stderr=str(execution_data.get("stderr") or "")[:4000],
+                error_type=(
+                    execution_diagnostics["error_type"]
+                    if (
+                        not execution_data.get("accepted")
+                        or execution_data.get("timed_out")
+                        or execution_data.get("returncode") not in (0, None)
+                        or not str(execution_data.get("stdout") or "").strip()
+                    )
+                    else ""
+                ),
+                failure_signature=(
+                    execution_diagnostics["failure_signature"]
+                    if (
+                        not execution_data.get("accepted")
+                        or execution_data.get("timed_out")
+                        or execution_data.get("returncode") not in (0, None)
+                        or not str(execution_data.get("stdout") or "").strip()
+                    )
+                    else ""
+                ),
             )
             if out_of_time():
                 return unresolved(
@@ -1208,6 +1391,11 @@ class ComputeSolver:
                     diagnostics=diagnostics,
                 )
             validation_data = validation.to_dict()
+            if validation.status == REPAIR_CODE:
+                validation_data["failure_signature"] = _validation_failure_signature(
+                    validation,
+                    execution_data,
+                )
             attempts.append(
                 {
                     "model_revision": model_revisions,
@@ -1225,6 +1413,11 @@ class ComputeSolver:
                 reason=str(validation.reason or "")[:4000],
                 model_revision=model_revisions,
                 code_attempt=code_repairs,
+                failure_signature=(
+                    _validation_failure_signature(validation, execution_data)
+                    if validation.status == REPAIR_CODE
+                    else ""
+                ),
                 **dict(getattr(validator, "last_request_diagnostics", {}) or {}),
             )
             if out_of_time():
@@ -1275,11 +1468,14 @@ class ComputeSolver:
                 }
 
             if validation.status == REPAIR_CODE:
+                failure_signature = _validation_failure_signature(
+                    validation,
+                    execution_data,
+                )
                 failure_key = "|".join(
                     (
                         REPAIR_CODE,
-                        str(validation.reason or validation.validation_summary).strip().lower(),
-                        str(code or "").strip(),
+                        failure_signature,
                     )
                 )
                 repeated_feedback = failure_key in seen_validation_failures
@@ -1320,6 +1516,7 @@ class ComputeSolver:
                         validation.repair_feedback or validation.validation_summary
                     )[:4000],
                     repeated_feedback=repeated_feedback,
+                    failure_signature=failure_signature,
                 )
                 if not begin_provider_request("REPAIR_CODE"):
                     return unresolved(
