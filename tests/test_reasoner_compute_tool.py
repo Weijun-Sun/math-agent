@@ -12,6 +12,7 @@ from math_agent.agent_algorithms.agents.thinking.reason_agent import (
     ReasonerAgent,
     _normalize_tool_arguments,
     _pseudo_compute_tool_call,
+    _tool_scope_warning,
 )
 from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_workflow import (
     COMPUTE_AGENT_TOOL,
@@ -105,6 +106,48 @@ def test_compute_tool_requires_all_four_explained_fields() -> None:
     assert all(schema["properties"][field]["description"] for field in schema["required"])
 
 
+def test_tool_scope_warning_handles_single_parameter_and_zero_based_problem_domain() -> None:
+    warning = _tool_scope_warning(
+        {
+            "problem": "The original graph has 20 columns with 0 <= x <= 19.",
+            "task": "Enumerate the case n=2.",
+        }
+    )
+
+    assert "COMPUTE_SCOPE_WARNING" in warning
+    assert "maximum 2" in warning
+    assert "maximum 20" in warning
+
+
+def test_tool_scope_warning_handles_ranges_lists_and_mismatched_variable_names() -> None:
+    problem = "The original instance has n=20 columns."
+    assert "COMPUTE_SCOPE_WARNING" in _tool_scope_warning(
+        {"problem": problem, "task": "Enumerate n=2..5."}
+    )
+    assert "COMPUTE_SCOPE_WARNING" in _tool_scope_warning(
+        {"problem": problem, "task": "Enumerate m=3,4."}
+    )
+    assert "COMPUTE_SCOPE_WARNING" in _tool_scope_warning(
+        {"problem": problem, "task": "Enumerate x in {0,1,2}."}
+    )
+
+
+def test_tool_scope_warning_does_not_warn_for_full_scope_or_unknown_scope() -> None:
+    problem = "The original instance has n=20 columns."
+    assert _tool_scope_warning(
+        {"problem": problem, "task": "Compute the complete range n=1..20."}
+    ) == ""
+    assert _tool_scope_warning(
+        {"problem": "Classify the definition of a prime number.", "task": "Explain the concept."}
+    ) == ""
+    assert _tool_scope_warning(
+        {"problem": "A graph has n=20 columns and 60 vertices.", "task": "Count n=20."}
+    ) == ""
+    assert _tool_scope_warning(
+        {"problem": "A graph has 20 columns and 60 vertices.", "task": "Count m=20."}
+    ) == ""
+
+
 def test_host_never_forces_tool_call_from_problem_text() -> None:
     problem = "Count all Hamiltonian paths in a directed graph with 60 vertices."
     client = _TextClient()
@@ -154,6 +197,65 @@ def test_model_native_tool_request_is_executed_under_auto_choice(monkeypatch: An
     assert len(executed) == 1
     assert metadata["tool_call_count"] == 1
     assert output.startswith("由工具得到 5")
+
+
+def test_code_tool_disabled_continues_with_reasoning_without_exposing_tool(monkeypatch: Any) -> None:
+    client = _TextClient()
+    config = _config()
+    config.enable_compute_tool = False
+
+    def fail_execute(self: ComputeAgentTool, request: dict[str, Any]) -> dict[str, Any]:
+        raise AssertionError("compute tool must not run")
+
+    monkeypatch.setattr(ComputeAgentTool, "execute", fail_execute)
+    _response, output, metadata = ReasonerAgent(client, config).reason(
+        "Compute 2 + 3.",
+        {
+            "used_reasoning_rounds": 1,
+            "reasoning_messages": [
+                {"role": "system", "content": "Solve."},
+                {"role": "user", "content": "Compute 2 + 3."},
+                {"role": "assistant", "content": "The task is understood."},
+            ],
+        },
+    )
+
+    assert output == "先完成题意理解和数学建模。"
+    assert len(client.requests) == 1
+    assert "tools" not in client.requests[0]
+    assert "tool_choice" not in client.requests[0]
+    assert "【纯推理模式】" in client.requests[0]["messages"][0]["content"]
+    assert "【计算工具的调用门】" not in client.requests[0]["messages"][0]["content"]
+    assert metadata["compute_tool_available"] is False
+    assert metadata["tool_trace"] == []
+
+
+def test_code_tool_disabled_ignores_unexpected_native_call(monkeypatch: Any) -> None:
+    client = _ToolClient()
+    client.responses[1]["choices"][0]["message"]["content"] = "直接计算得到 5。"
+    config = _config()
+    config.enable_compute_tool = False
+
+    def fail_execute(self: ComputeAgentTool, request: dict[str, Any]) -> dict[str, Any]:
+        raise AssertionError("compute tool must not run")
+
+    monkeypatch.setattr(ComputeAgentTool, "execute", fail_execute)
+    _response, output, metadata = ReasonerAgent(client, config).reason(
+        "Compute 2 + 3.",
+        {
+            "used_reasoning_rounds": 1,
+            "reasoning_messages": [
+                {"role": "system", "content": "Solve."},
+                {"role": "user", "content": "Compute 2 + 3."},
+                {"role": "assistant", "content": "The task is understood."},
+            ],
+        },
+    )
+
+    assert output == "直接计算得到 5。"
+    assert all("tools" not in request for request in client.requests)
+    assert metadata["tool_trace"] == []
+    assert not any(message.get("role") == "tool" for message in metadata["reasoning_messages"])
 
 
 def test_empty_completion_is_retried_without_becoming_history() -> None:
@@ -271,19 +373,25 @@ def test_repeated_empty_completion_is_returned_for_outer_retry() -> None:
             return {"choices": [{"message": {"content": ""}, "finish_reason": "stop"}], "usage": {"completion_tokens": 0}}
 
     client = AlwaysEmptyClient()
-    response, output, metadata = ReasonerAgent(client, _config()).reason(
+    config = _config()
+    config.reasoner_thinking_mode = True
+    response, output, metadata = ReasonerAgent(client, config).reason(
         "P",
         {"used_reasoning_rounds": 1, "reasoning_messages": [{"role": "system", "content": "S"}, {"role": "user", "content": "P"}]},
     )
 
     assert len(client.requests) == 2
+    assert client.requests[0]["thinking_mode"] is False
+    assert client.requests[1]["thinking_mode"] is True
+    assert "tools" in client.requests[0]
+    assert "tools" not in client.requests[1]
     assert output == ""
     assert metadata["response_empty"] is True
     assert metadata["reasoner_empty_response_streak"] == 1
-    assert metadata["reasoning_messages"] == [
-        {"role": "system", "content": REASONER_SYSTEM_PROMPT},
-        {"role": "user", "content": "P"},
-    ]
+    assert metadata["reasoning_messages"][0]["role"] == "system"
+    assert metadata["reasoning_messages"][0]["content"].startswith(REASONER_SYSTEM_PROMPT)
+    assert "<controller_state>" in metadata["reasoning_messages"][0]["content"]
+    assert metadata["reasoning_messages"][1] == {"role": "user", "content": "P"}
     assert response.content == ""
 
 
@@ -879,6 +987,87 @@ def test_failed_full_compute_is_not_blindly_resent(monkeypatch: Any) -> None:
     assert metadata["tool_trace"][0]["result"]["status"] == "error"
 
 
+def test_repeated_failed_compute_stops_local_retry_loop(monkeypatch: Any) -> None:
+    problem = "Count the exact number of paths in the finite graph."
+    arguments = json.dumps(
+        {
+            "problem": problem,
+            "task": "Count every valid path in the complete stated graph exactly.",
+            "context": "The count is the unresolved finite obligation.",
+            "constraints": "Preserve direction and count each path once.",
+        }
+    )
+
+    def call(call_id: str) -> dict[str, Any]:
+        return {
+            "id": call_id,
+            "type": "function",
+            "function": {"name": "compute_agent", "arguments": arguments},
+        }
+
+    class RepeatingFailedComputeClient:
+        def __init__(self) -> None:
+            self.requests: list[dict[str, Any]] = []
+            self.responses = [
+                {
+                    "choices": [
+                        {
+                            "message": {"content": "", "tool_calls": [call("first")]},
+                            "finish_reason": "tool_calls",
+                        }
+                    ],
+                    "usage": {},
+                },
+                {
+                    "choices": [
+                        {
+                            "message": {"content": "", "tool_calls": [call("repeat")]},
+                            "finish_reason": "tool_calls",
+                        }
+                    ],
+                    "usage": {},
+                },
+            ]
+
+        def chat(self, **kwargs: Any) -> dict[str, Any]:
+            self.requests.append(kwargs)
+            return self.responses.pop(0)
+
+    executions: list[dict[str, Any]] = []
+
+    def failed_execute(self: ComputeAgentTool, request: dict[str, Any]) -> dict[str, Any]:
+        del self
+        executions.append(request)
+        return {
+            "status": "error",
+            "result": "COMPUTE_ERROR: compute_request_budget_exhausted",
+            "rejection_reason": "compute_request_budget_exhausted",
+            "stdout": "",
+        }
+
+    monkeypatch.setattr(ComputeAgentTool, "execute", failed_execute)
+    client = RepeatingFailedComputeClient()
+    response, output, metadata = ReasonerAgent(client, _config()).reason(
+        problem,
+        {
+            "used_reasoning_rounds": 1,
+            "reasoning_messages": [
+                {"role": "system", "content": "Solve."},
+                {"role": "user", "content": problem},
+                {"role": "assistant", "content": "The finite graph is modeled."},
+            ],
+        },
+    )
+
+    assert response.finish_reason == "tool_calls"
+    assert len(client.requests) == 2
+    assert len(executions) == 1
+    assert metadata["tool_call_count"] == 1
+    assert metadata["reused_compute_calls"] == 1
+    assert metadata["repeated_failed_compute"] is True
+    assert output.startswith("COMPUTE_ERROR: identical computation already failed")
+
+
 def test_duplicate_compute_obligation_is_executed_once_and_replayed(
     monkeypatch: Any,
 ) -> None:
@@ -961,3 +1150,138 @@ def test_initial_reasoner_does_not_send_compute_tool() -> None:
     assert metadata["tool_call_count"] == 0
     assert "tools" not in client.requests[0]
     assert "tool_choice" not in client.requests[0]
+
+
+def test_cross_round_repetition_is_retried_without_polluting_history() -> None:
+    previous = (
+        "We have reduced the original statement to a single algebraic identity. "
+        "The domain restrictions have been recorded, and the remaining task is to "
+        "prove the necessity direction without introducing a stronger assumption. "
+    ) * 3
+
+    class RepetitionClient:
+        def __init__(self) -> None:
+            self.requests: list[dict[str, Any]] = []
+            self.responses = [
+                {
+                    "choices": [
+                        {"message": {"content": previous}, "finish_reason": "stop"}
+                    ],
+                    "usage": {},
+                },
+                {
+                    "choices": [
+                        {
+                            "message": {
+                                "content": (
+                                    "Substituting the original relation now proves the "
+                                    "necessity direction, so the remaining boundary case is x=0."
+                                )
+                            },
+                            "finish_reason": "stop",
+                        }
+                    ],
+                    "usage": {},
+                },
+            ]
+
+        def chat(self, **kwargs: Any) -> dict[str, Any]:
+            self.requests.append(kwargs)
+            return self.responses.pop(0)
+
+    observed: list[tuple[str, dict[str, Any]]] = []
+    token = set_runtime_event_sink(
+        lambda event_type, **content: observed.append((event_type, content))
+    )
+    client = RepetitionClient()
+    try:
+        _response, output, metadata = ReasonerAgent(client, _config()).reason(
+            "Prove the stated identity.",
+            {
+                "used_reasoning_rounds": 1,
+                "reasoning_messages": [
+                    {"role": "system", "content": "Solve."},
+                    {"role": "user", "content": "Prove the stated identity."},
+                    {"role": "assistant", "content": previous},
+                ],
+            },
+        )
+    finally:
+        reset_runtime_event_sink(token)
+
+    assert len(client.requests) == 2
+    assert output.startswith("Substituting the original relation")
+    assert metadata["reasoning_messages"][-1]["content"] == output
+    assert sum(
+        item.get("content") == previous
+        for item in metadata["reasoning_messages"]
+        if item.get("role") == "assistant"
+    ) == 1
+    retry_directive = client.requests[1]["messages"][-1]
+    assert retry_directive["role"] == "system"
+    assert "不得复述" in retry_directive["content"]
+    assert "chosen_next_step" in retry_directive["content"]
+    assert any(
+        event_type == "reasoner_repeated_response_retry"
+        for event_type, _content in observed
+    )
+
+
+def test_repeated_finite_plan_is_not_promoted_to_a_compute_call(
+    monkeypatch: Any,
+) -> None:
+    previous = (
+        "4. 下一步\n核心义务：统计 1 <= k <= 16 的全部合法数字串总数，"
+        "用模 3 余数 DP 求精确计数，并对完整有限范围执行状态转移。"
+    ) * 5
+
+    class RepeatedPlanClient:
+        def __init__(self) -> None:
+            self.requests: list[dict[str, Any]] = []
+            self.responses = [
+                {
+                    "choices": [
+                        {"message": {"content": previous}, "finish_reason": "stop"}
+                    ],
+                    "usage": {},
+                },
+                {
+                    "choices": [
+                        {
+                                "message": {"content": "我现在核对边界条件，并给出新的数学推导。"},
+                            "finish_reason": "stop",
+                        }
+                    ],
+                    "usage": {},
+                },
+            ]
+
+        def chat(self, **kwargs: Any) -> dict[str, Any]:
+            self.requests.append(kwargs)
+            return self.responses.pop(0)
+
+    executed: list[dict[str, Any]] = []
+
+    def fake_execute(self: ComputeAgentTool, request: dict[str, Any]) -> dict[str, Any]:
+        del self
+        executed.append(request)
+        return {"status": "success", "result": "unexpected"}
+
+    monkeypatch.setattr(ComputeAgentTool, "execute", fake_execute)
+    client = RepeatedPlanClient()
+    _response, output, metadata = ReasonerAgent(client, _config()).reason(
+        "Count bounded digit strings.",
+        {
+            "used_reasoning_rounds": 1,
+            "reasoning_messages": [
+                {"role": "system", "content": "Solve."},
+                {"role": "user", "content": "Count bounded digit strings."},
+                {"role": "assistant", "content": previous},
+            ],
+        },
+    )
+
+    assert len(client.requests) == 2
+    assert output == "我现在核对边界条件，并给出新的数学推导。"
+    assert executed == []
+    assert metadata["tool_call_count"] == 0

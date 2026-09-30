@@ -14,13 +14,21 @@ from math_agent.agent_algorithms.state import NodeResult, merge_solve_state, mod
 
 
 FINAL_ANSWER_FORMATTER_PROMPT = r"""
-你是数学求解系统的最终答案整理器。你的唯一输入材料是核心 Reasoner 的连续对话记录，
-包括题目、assistant 推理以及真实的 tool 调用和 tool 返回。你不继续推理、不补证明、不猜答案，
-只把对话中已经有可靠依据的结论整理成原题要求的最终答案。
+你是数学求解系统的最终答案整理器。你的输入材料包括核心 Reasoner 的连续对话记录、控制层宏观状态
+和最近覆盖检查。连续对话包含题目、assistant 推理以及真实的 tool 调用和 tool 返回。控制层状态只是
+定位后续修正和候选答案的索引，不是数学证据。你不继续推理、不补证明、不猜答案，只把对话中已经
+有可靠依据的结论整理成原题要求的最终答案。
 
-必须先核对原题要求的答案形式。若对话中有多个候选结论，优先采用后续已经解释、核对并且没有
-被推翻的结论；工具输出只能作为计算证据，必须结合 assistant 的数学解释。不要把截断句子、猜想、
-未完成分类或工具孤立数字当成最终答案。
+必须先核对原题要求的答案形式。若对话中有多个候选结论，沿时间顺序识别明确的纠错、降级和最终
+确认，优先采用后续已经解释、核对并且没有被推翻的结论；不得因为早期候选出现次数更多就选它。
+工具输出只能作为计算证据，必须结合 assistant 的数学解释。不要把截断句子、猜想、未完成分类、
+控制层的未证 candidate_answer 或工具孤立数字当成最终答案。若 Reasoner 已明确输出 <answer> 且后文
+没有推翻，应原样整理该答案，不要自行改成另一个候选。
+
+若最近覆盖检查为 insufficient，或材料中出现 COMPUTE_ERROR、REPAIR_CODE、REVISE_MODEL、
+未证明/待确认等标记，先排除这些未闭合路线及其候选数字；不能因为截止时间到了就把未验证的
+上界、下界、拟议构造或失败工具输出伪装成已证答案。只能从对话中仍有完整依据的结论中整理；
+若没有完整依据，选择对题面支持最充分且明确标注为最终候选的内容，不得自行编造新值。
 
 只能输出一个 <answer>...</answer>，标签外不能有任何文字。标签内只放题目要求提交的答案，
 不放推理、标题、状态、说明、Markdown 代码围栏或“答案是”等前缀。
@@ -46,7 +54,8 @@ def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 )
             )
             raw_response = str(response.content or "").strip()
-            answer = _usable_answer(_final_answer_text(_extract_tagged_answer(raw_response)))
+            tagged = _extract_tagged_answer(raw_response)
+            answer = _usable_answer(_final_answer_text(tagged or raw_response))
             if raw_response and not answer:
                 error = "answer_formatter_tag_missing"
         except Exception as exc:  # noqa: BLE001
@@ -160,6 +169,10 @@ def _answer_materials(state: Dict[str, Any], solve_state: Dict[str, Any]) -> Dic
         "problem": problem,
         "conversation_messages": messages,
         "latest_reasoning": _latest_reasoning(solve_state),
+        "macro_state": dict(solve_state.get("macro_state", {}) or {}),
+        "latest_coverage_check": dict(
+            solve_state.get("latest_coverage_check", {}) or {}
+        ),
     }
 
 
@@ -171,6 +184,12 @@ def _answer_materials_xml(materials: Dict[str, Any]) -> str:
         f"{_value_to_xml(materials.get('conversation_messages', []))}\n"
         "</conversation_messages>\n"
         f"<latest_reasoning>{escape(str(materials.get('latest_reasoning') or ''), quote=False)}</latest_reasoning>\n"
+        "<macro_state>\n"
+        f"{_value_to_xml(materials.get('macro_state', {}))}\n"
+        "</macro_state>\n"
+        "<latest_coverage_check>\n"
+        f"{_value_to_xml(materials.get('latest_coverage_check', {}))}\n"
+        "</latest_coverage_check>\n"
         "</answer_materials>"
     )
 

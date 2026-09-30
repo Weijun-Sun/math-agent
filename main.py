@@ -21,9 +21,9 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 
 # Local batch-test defaults. The official platform uses user_agent.py, not this
 # local runner, so absolute paths are kept here for fast experiment switching.
-LOCAL_INPUT_FILE = Path(r"E:\挑战杯实验\eval_112.json")
+LOCAL_INPUT_FILE = Path(r"E:\挑战杯实验\problems_new.jsonl")
 LOCAL_OUTPUT_DIR: Path | None = Path(
-    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\output\eval_112-V16"
+    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\output\eval_112-10.1"
 )
 LOCAL_OUTPUT_ROOT = PROJECT_ROOT / "output"
 
@@ -50,6 +50,7 @@ _RESULT_EVENTS_BY_STAGE = {
         "reasoner_interaction_started", "reasoner_interaction_completed",
         "reasoner_interaction_failed",
         "reasoner_empty_response_retry",
+        "reasoner_repeated_response_retry",
         "reason_empty_response_exhausted",
         "initial_modeling_extracted",
         "length_prefix_cleaned", "length_continuation_prepared",
@@ -66,6 +67,9 @@ _RESULT_EVENTS_BY_STAGE = {
     "coverage_check": (
         "coverage_check_started", "coverage_check_completed", "coverage_check_failed",
     ),
+    "macro_control": (
+        "macro_control_started", "macro_control_updated", "macro_control_failed",
+    ),
     "compute": (
         "compute_modeling_started", "compute_modeling_completed",
         "compute_modeling_ambiguity_detected",
@@ -76,7 +80,8 @@ _RESULT_EVENTS_BY_STAGE = {
         "compute_code_repair_started", "compute_code_repaired",
         "compute_code_repair_exception",
         "compute_model_revision_started", "compute_model_revised",
-        "compute_model_revision_exception", "compute_validator_exception",
+        "compute_model_revision_exception", "compute_verification_started",
+        "compute_verification_completed", "compute_verification_exception",
         "compute_tool_started", "compute_tool_completed",
         "compute_completed", "compute_unresolved", "compute_tool_failed",
     ),
@@ -306,6 +311,8 @@ def build_output_record(item: Dict, agent_result: Dict) -> Dict:
         "error",
         "latest_coverage_check",
         "coverage_check",
+        "macro_state",
+        "macro_metrics",
         "reasoning_messages",
         "trace",
     ):
@@ -374,6 +381,12 @@ def parse_args() -> argparse.Namespace:
         type=int,
         default=None,
         help="Maximum concurrent problems; use 1 for a serial experiment.",
+    )
+    parser.add_argument(
+        "--code-tool",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Enable or disable the compute code tool (default: enabled).",
     )
     return parser.parse_args()
 
@@ -666,6 +679,8 @@ async def run(args: argparse.Namespace) -> None:##只负责执行
     """创建本地 Client 和 Agent 并批量执行题目。"""
 
     runtime_config = load_agent_config()
+    if getattr(args, "code_tool", None) is not None:
+        runtime_config.enable_compute_tool = args.code_tool
     input_path = resolve_input_path(args)
     output_dir = resolve_output_dir(args, input_path)
 

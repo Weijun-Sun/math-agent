@@ -1,256 +1,128 @@
+"""Reproducible orchestration benchmark with actual Sandbox executions.
+
+The model responses here are scripted. This measures debugging-loop and
+tool-result stability, not live model accuracy on unseen math problems.
+"""
+
 from __future__ import annotations
 
+from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any
 
-import pytest
-
-from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_workflow import (
-    ComputeAgentTool,
-    ComputeWorkflow,
-)
+from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_solver import ComputeSolver
 
 
-MODEL = (
-    "<modeling_result>"
-    "计算目标：完成一个有限、精确且可复现的计算。"
-    "数学对象与范围：由 compute_task 给出，边界按原题执行。"
-    "合法条件与计数语义：逐项检查，不擅自合并有序对象。"
-    "状态、转移、初始条件和终止条件：按任务中的有限算法实现。"
-    "建模歧义：无。"
-    "</modeling_result>"
-)
-PASS = (
-    "<validation_result>"
-    "<reason>模型、代码、边界和沙盒输出一致，结果可追溯。</reason>"
-    "<status>PASS</status>"
-    "</validation_result>"
-)
+MODEL = "<modeling_result>Compute the requested full finite target. Use one representation and test the boundary.</modeling_result>"
+VERIFY = "<verify_result><reason>All required constraints and executable checks agree with the printed full target.</reason><status>PASS</status></verify_result>"
 
 
-class _SequenceClient:
-    def __init__(self, responses: list[Any]) -> None:
-        self.responses = list(responses)
-        self.labels: list[str] = []
-
-    def chat(self, **kwargs: Any) -> dict[str, Any]:
-        self.labels.append(str(kwargs.get("request_label") or ""))
-        if not self.responses:
-            raise AssertionError("unexpected compute-agent request")
-        response = self.responses.pop(0)
-        if isinstance(response, BaseException):
-            raise response
-        return {
-            "choices": [
-                {
-                    "message": {"content": str(response)},
-                    "finish_reason": "stop",
-                }
-            ],
-            "usage": {},
-        }
+def code(source: str) -> str:
+    return f"<python_code>\n{source}\n</python_code>"
 
 
-def _config(**overrides: Any) -> SimpleNamespace:
-    values = {
-        "intern_model": "fake-model",
-        "compute_agent_max_tokens": 2048,
-        "compute_agent_temperature": 0.1,
-        "compute_validator_max_tokens": 1024,
-        "compute_validator_temperature": 0.1,
-        "compute_timeout_seconds": 0.2,
-        "compute_max_output_chars": 20000,
-        "compute_max_model_revisions": 1,
-        "compute_max_code_repairs": 2,
-    }
-    values.update(overrides)
-    return SimpleNamespace(**values)
+@dataclass(frozen=True)
+class Case:
+    name: str
+    task: str
+    expected: str
+    program: str
+    broken: str = ""
 
 
-def _code(source: str) -> str:
-    return f"<python_code>\n{source.strip()}\n</python_code>"
-
-
-GOOD_ENUMERATION = _code(
-    """
-count = 0
-for n in range(100):
-    if n % 7 == 0:
-        count += 1
-print('RESULT =', count)
-"""
-)
-GOOD_DP = _code(
-    """
-target = 30
-ways = [0] * (target + 1)
-ways[0] = 1
-for coin in (1, 3, 4):
-    for total in range(coin, target + 1):
-        ways[total] += ways[total - coin]
-print('RESULT =', ways[target])
-"""
-)
-GOOD_GRAPH = _code(
-    """
-from collections import deque
-graph = {0: [1, 2], 1: [3], 2: [3], 3: []}
-queue = deque([(0, 0)])
-seen = {0}
-answer = None
-while queue:
-    node, distance = queue.popleft()
-    if node == 3:
-        answer = distance
-        break
-    for nxt in graph[node]:
-        if nxt not in seen:
-            seen.add(nxt)
-            queue.append((nxt, distance + 1))
-print('RESULT =', answer)
-"""
-)
-GOOD_RECURRENCE = _code(
-    """
-values = [1, 1]
-for _ in range(18):
-    values.append(values[-1] + values[-2])
-print('RESULT =', values[19])
-"""
-)
-
-
-TASKS = [
-    ("finite enumeration", GOOD_ENUMERATION, None),
-    ("integer dynamic programming", GOOD_DP, None),
-    ("finite graph search", GOOD_GRAPH, None),
-    ("exact recurrence", GOOD_RECURRENCE, None),
-    (
-        "syntax error then repair",
-        _code("for n in range(3) print(n)"),
-        GOOD_ENUMERATION,
-    ),
-    (
-        "forbidden import then repair",
-        _code("import os\nprint(os.getcwd())"),
-        GOOD_ENUMERATION,
-    ),
-    (
-        "dunder access then repair",
-        _code("print('__name__')"),
-        GOOD_ENUMERATION,
-    ),
-    (
-        "runtime exception then repair",
-        _code("raise ValueError('deliberate failure')"),
-        GOOD_ENUMERATION,
-    ),
-    (
-        "timeout then repair",
-        _code("while True:\n    pass"),
-        GOOD_ENUMERATION,
-    ),
-    (
-        "empty stdout then repair",
-        _code("answer = 42"),
-        GOOD_ENUMERATION,
-    ),
+CASES = [
+    Case("arithmetic", "Compute 2 + 3 exactly.", "answer = 5",
+         "print('answer =', 2 + 3)"),
+    Case("large_integer", "Compute Fibonacci index 100 exactly.",
+         "answer = 354224848179261915075",
+         "a,b=0,1\nfor _ in range(100): a,b=b,a+b\nprint('answer =',a)"),
+    Case("enumeration", "Enumerate x in [0,100) divisible by 7.", "answer = 15",
+         "def count(n): return sum(x%7==0 for x in range(n))\n"
+         "assert count(8)==2\nprint('answer =',count(100))"),
+    Case("directed_graph", "Find shortest path 0 to 3 using edges 0->1, 1->3, 0->2, 2->3.",
+         "answer = 2", "adj={0:(1,2),1:(3,),2:(3,),3:()}\n"
+         "assert 0 not in adj[1]\nfront=[(0,0)];seen={0}\n"
+         "for v,d in front:\n    if v==3: break\n"
+         "    for w in adj[v]:\n        if w not in seen: seen.add(w);front.append((w,d+1))\n"
+         "print('answer =',d)"),
+    Case("dp", "Use DP to count unordered coin multisets of 1,3,4 totaling 6.",
+         "answer = 4", "def ways(n):\n    dp=[0]*(n+1);dp[0]=1\n"
+         "    for c in (1,3,4):\n        for s in range(c,n+1): dp[s]+=dp[s-c]\n"
+         "    return dp[n]\nassert ways(3)==2\nprint('answer =',ways(6))"),
+    Case("syntax_repair", "Compute the exact sum of 2+3.", "answer = 5",
+         "print('answer =', 2 + 3)", "for x in range(3) print(x)"),
+    Case("import_repair", "Compute the exact sum of 2+3.", "answer = 5",
+         "print('answer =', 2 + 3)", "import os\nprint(os.getcwd())"),
+    Case("dunder_repair", "Compute the exact sum of 2+3.", "answer = 5",
+         "print('answer =', 2 + 3)", "print('__class__')"),
+    Case("runtime_repair", "Compute the exact sum of 2+3.", "answer = 5",
+         "print('answer =', 2 + 3)", "print(1/0)"),
+    Case("empty_output_repair", "Compute the exact sum of 2+3.", "answer = 5",
+         "print('answer =', 2 + 3)", "answer=2+3"),
+    Case("representation_repair", "Search a directed graph path from 0 to 2 with integer vertex IDs.",
+         "answer = [0, 1, 2]", "adj={0:[1],1:[2],2:[]}\n"
+         "path=[0,1,2]\nassert all(v in adj for v in path)\n"
+         "assert all(b in adj[a] for a,b in zip(path,path[1:]))\nprint('answer =',path)",
+         "adj={0:[1],1:[2],2:[]}\npath=[0,1,2]\nprint(adj[(path[0],0)])"),
+    Case("timeout_repair", "Compute the exact sum of 2+3.", "answer = 5",
+         "print('answer =', 2 + 3)", "while True:\n    pass"),
+    Case("assertion_repair", "Use a recurrence a0=0,a1=1 to find a10.", "answer = 55",
+         "a=[0,1]\nfor i in range(2,11): a.append(a[-1]+a[-2])\n"
+         "assert a[2]==1\nprint('answer =',a[10])",
+         "a=[0,1]\nfor i in range(2,11): a.append(a[-1]+a[-2])\n"
+         "assert a[2]==2\nprint('answer =',a[10])"),
 ]
 
 
-@pytest.mark.parametrize("task_name,initial_code,repaired_code", TASKS)
-def test_ten_adversarial_compute_tasks_return_a_result(
-    task_name: str,
-    initial_code: str,
-    repaired_code: str | None,
-) -> None:
-    del task_name
-    responses = [MODEL, initial_code]
-    if repaired_code is None:
-        responses.append(PASS)
-    else:
-        responses.extend([repaired_code, PASS])
-    client = _SequenceClient(responses)
-    result = ComputeAgentTool(client=client, config=_config()).execute(
-        {
-            "problem": "在有限范围内完成精确算法计算。",
-            "task": "执行当前测试任务并打印带标签的 RESULT。",
-            "context": "这是 ComputeAgent 链路鲁棒性测试。",
-            "constraints": "必须在沙盒中有限、确定地运行。",
-        }
-    )
+class ScriptedClient:
+    def __init__(self, responses: list[str]) -> None:
+        self.responses = responses
+        self.labels: list[str] = []
+        self.history: list[list[dict[str, Any]]] = []
 
-    assert set(
-        (
-            "status",
-            "result",
-            "stdout",
-            "stderr",
-            "execution_time",
-            "returncode",
-            "rejection_reason",
-            "validation_summary",
-            "remaining_obligations",
-        )
-    ).issubset(result)
-    assert result["status"] == "success"
-    assert result["result"] or result["stdout"]
-    assert result["returncode"] == 0
-    assert result["rejection_reason"] == ""
+    def chat(self, **kwargs: Any) -> dict[str, Any]:
+        self.labels.append(kwargs["request_label"])
+        self.history.append([dict(message) for message in kwargs["messages"]])
+        if not self.responses:
+            raise AssertionError("scripted model ran out of responses")
+        return {"choices": [{"message": {"content": self.responses.pop(0)},
+                             "finish_reason": "stop"}], "usage": {}}
 
 
-def test_malformed_validator_followed_by_bad_repair_still_returns_structured_error() -> None:
-    client = _SequenceClient(
-        [MODEL, GOOD_ENUMERATION, "not validator output", "free text without code"]
-    )
-    result = ComputeAgentTool(client=client, config=_config()).execute(
-        {"problem": "P", "task": "T"}
-    )
-
-    assert result["status"] == "error"
-    assert result["result"].startswith("COMPUTE_ERROR:")
-    assert result["rejection_reason"] == "code_repair_parse_failed"
-    assert isinstance(result["remaining_obligations"], list)
-
-
-def test_invalid_workflow_return_is_not_allowed_to_escape(monkeypatch: Any) -> None:
-    monkeypatch.setattr(ComputeWorkflow, "run", lambda self, **kwargs: None)
-    result = ComputeAgentTool(client=object(), config=_config()).execute(
-        {"problem": "P", "task": "T"}
-    )
-
-    assert result["status"] == "error"
-    assert result["rejection_reason"] == "compute_workflow_returned_invalid_result"
-    assert result["result"]
+def run_case(case: Case) -> tuple[dict[str, Any], ScriptedClient]:
+    responses = [MODEL, code(case.broken or case.program)]
+    if case.broken:
+        responses.append(code(case.program))
+    responses.append(VERIFY)
+    client = ScriptedClient(responses)
+    result = ComputeSolver(client=client, config=SimpleNamespace(
+        intern_model="scripted", compute_max_code_repairs=3,
+        compute_max_model_revisions=1, compute_max_total_requests=11,
+        compute_timeout_seconds=0.4, compute_session_max_chars=30000,
+    )).solve(problem=case.task, task=case.task)
+    return result, client
 
 
-def test_empty_success_is_converted_to_structured_error(monkeypatch: Any) -> None:
-    monkeypatch.setattr(
-        ComputeWorkflow,
-        "run",
-        lambda self, **kwargs: {
-            "status": "validated",
-            "result": "",
-            "stdout": "",
-            "stderr": "",
-            "returncode": 0,
-        },
-    )
-    result = ComputeAgentTool(client=object(), config=_config()).execute(
-        {"problem": "P", "task": "T"}
-    )
-
-    assert result["status"] == "error"
-    assert result["rejection_reason"] == "compute_workflow_success_without_result"
-    assert result["result"].startswith("COMPUTE_ERROR:")
-
-
-def test_validator_exception_is_returned_as_tool_error() -> None:
-    client = _SequenceClient([MODEL, GOOD_ENUMERATION, RuntimeError("validator down")])
-    result = ComputeAgentTool(client=client, config=_config()).execute(
-        {"problem": "P", "task": "T"}
-    )
-
-    assert result["status"] == "error"
-    assert result["rejection_reason"] == "compute_validator_exception:RuntimeError"
-    assert result["result"].startswith("COMPUTE_ERROR:")
+def test_sandbox_stability_benchmark() -> None:
+    passed = 0
+    first_run = 0
+    repaired = 0
+    for case in CASES:
+        result, client = run_case(case)
+        successful = (result["status"] == "validated" and result["result"] == case.expected
+                      and result["returncode"] == 0 and result["execution_ok"]
+                      and len(result["attempts"]) == 1 + bool(case.broken)
+                      and result["attempts"][-1]["execution"]["accepted"]
+                      and client.labels.count("compute_verify") == 1
+                      and not client.responses)
+        print(f"{case.name}: {'PASS' if successful else 'FAIL'}; "
+              f"sandbox_runs={len(result['attempts'])}; "
+              f"repairs={result['code_repair_count']}; reason={result['rejection_reason']}")
+        passed += successful
+        first_run += successful and not case.broken
+        repaired += successful and bool(case.broken)
+    print(f"overall_sandbox_success_rate={passed}/{len(CASES)}={passed/len(CASES):.1%}")
+    print(f"first_run_success_rate={first_run}/{len(CASES)}={first_run/len(CASES):.1%}")
+    print(f"success_after_repair_rate={repaired}/{sum(bool(c.broken) for c in CASES)}")
+    assert passed / len(CASES) >= 0.8
+    assert passed == len(CASES)

@@ -81,12 +81,15 @@ def test_initial_assistant_response_is_preserved_in_next_reasoner_request() -> N
     assert first_messages[-1] == {"role": "assistant", "content": raw_initial.strip()}
     assert client.requests[0]["messages"][0]["content"] == INITIAL_REASONING_SYSTEM_PROMPT
     second = reason_node(agent, {"problem": "P", "solve_state": first["solve_state"]})
-    assert client.requests[1]["messages"][0]["content"] == REASONER_SYSTEM_PROMPT
-    assert client.requests[1]["messages"][1:] == first_messages[1:]
+    assert client.requests[1]["messages"][0]["content"].startswith(REASONER_SYSTEM_PROMPT)
+    assert "<controller_state>" in client.requests[1]["messages"][0]["content"]
+    assert client.requests[1]["messages"][1:-1] == first_messages[1:]
+    assert client.requests[1]["messages"][-1]["role"] == "system"
     assert [item["role"] for item in client.requests[1]["messages"]] == [
         "system",
         "user",
         "assistant",
+        "system",
     ]
     assert client.requests[1]["tool_choice"] == "auto"
     assert second["solve_state"]["used_reasoning_rounds"] == 2
@@ -258,6 +261,8 @@ def test_tool_limit_after_real_call_preserves_native_protocol_messages() -> None
     assert [item["role"] for item in messages][-3:] == ["assistant", "tool", "assistant"]
     assert messages[-3]["tool_calls"][0]["id"] == "call_small_wrong_scope"
     assert messages[-2]["tool_call_id"] == "call_small_wrong_scope"
+    assert "COMPUTE_SCOPE_WARNING:" in messages[-2]["content"]
+    assert "maximum 3" in messages[-2]["content"]
     assert messages[-1]["content"] == "The small-case tool result is only exploratory evidence."
     assert result["solve_state"]["current_phase"] != "tool_result_preserved_after_limit"
     assert result["solve_state"]["next_decision"] == "reason"
@@ -302,6 +307,7 @@ def test_empty_reasoner_output_retries_reasoning_instead_of_answer_formatting() 
     next_state = result["solve_state"]
 
     assert len(client.requests) == 2
+    assert client.requests[0]["thinking_mode"] is False
     assert next_state["next_decision"] == "reason"
     assert next_state["finish_reason"] == "empty_response"
     assert after_reason(None, {"solve_state": next_state}) == "reason"
@@ -488,17 +494,24 @@ def test_coverage_result_is_control_only_and_not_sent_to_reasoner() -> None:
     assert checked_state["reasoning_messages"] == original_messages
     assert checked_state["latest_coverage_check"]["missing"] == "尚未完成最终计数"
     assert checked_state["coverage_status"] == "insufficient"
-    assert after_material_coverage(agent, {"solve_state": checked_state}) == "reason"
+    assert after_material_coverage(agent, {"solve_state": checked_state}) == "macro_control"
 
     reason_node(agent, {"problem": "P", "solve_state": checked_state})
-    assert client.requests[0]["messages"][0]["content"] == REASONER_SYSTEM_PROMPT
-    assert client.requests[0]["messages"][1:] == original_messages[1:]
+    assert client.requests[0]["messages"][0]["content"].startswith(REASONER_SYSTEM_PROMPT)
+    assert "尚未完成最终计数" in client.requests[0]["messages"][0]["content"]
+    assert client.requests[0]["messages"][1:-1] == original_messages[1:]
+    assert client.requests[0]["messages"][-1]["role"] == "system"
     assert [item["role"] for item in client.requests[0]["messages"]] == [
         "system",
         "user",
         "assistant",
+        "system",
     ]
-    assert all("待验证分支" not in str(item) for item in client.requests[0]["messages"])
+    assert "待验证分支" in client.requests[0]["messages"][0]["content"]
+    assert all(
+        "待验证分支" not in str(item)
+        for item in client.requests[0]["messages"][1:-1]
+    )
 
 
 def test_runtime_state_has_no_parallel_math_state() -> None:
@@ -511,3 +524,23 @@ def test_runtime_state_has_no_parallel_math_state() -> None:
         "reasoning_anchor",
     }
     assert removed.isdisjoint(state)
+
+
+def test_answer_formatter_accepts_boxed_fallback_when_xml_tag_is_missing() -> None:
+    client = _Client([_response(r"\boxed{错误}")])
+    state = initial_solve_state({})
+    state.update(
+        {
+            "problem": "判断命题是否正确。",
+            "reasoning_messages": build_initial_reasoning_messages("判断命题是否正确。")
+            + [{"role": "assistant", "content": r"结论为 \boxed{错误}。"}],
+        }
+    )
+
+    result = format_answer_node(
+        SimpleNamespace(client=client, config=_config()),
+        {"problem": "判断命题是否正确。", "solve_state": state},
+    )
+
+    assert result["solve_state"]["formatted_answer"] == r"\boxed{错误}"
+    assert result["trace"][0]["event_type"] == "answer_formatted"

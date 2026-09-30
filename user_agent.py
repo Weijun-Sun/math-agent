@@ -86,6 +86,15 @@ def _build_initial_state(problem: str, metadata: dict[str, Any], config: AgentCo
         float(config.answer_finalization_deadline_seconds),
         max(60.0, float(config.problem_timeout_seconds) - reserve_seconds),
     )
+    # The deadline gates normal nodes, while the formatter still needs a
+    # provider round of its own. Reserve the configured safety margin inside
+    # the solve budget so a long in-flight Reasoner request cannot push the
+    # complete item past the advertised wall-clock limit.
+    safety_buffer = max(
+        0.0,
+        float(getattr(config, "reasoning_deadline_safety_buffer_seconds", 0.0)),
+    )
+    answer_deadline = max(60.0, answer_deadline - safety_buffer)
     solve_state["reasoning_deadline_seconds"] = answer_deadline
     solve_state["answer_finalization_deadline_seconds"] = answer_deadline
     solve_state["reasoning_deadline_at"] = reasoning_started_at + answer_deadline
@@ -149,6 +158,26 @@ def _thinking_summary(state: dict[str, Any]) -> dict[str, Any]:
         "latest_coverage_check": dict(
             solve_state.get("latest_coverage_check", {}) or {}
         ),
+        "macro_state": dict(solve_state.get("macro_state", {}) or {}),
+        "macro_metrics": {
+            "checkpoint_count": int(solve_state.get("macro_checkpoint_count", 0) or 0),
+            "controller_failures": int(solve_state.get("macro_controller_failures", 0) or 0),
+            "dynamic_skill_injections": int(
+                solve_state.get("dynamic_skill_injections", 0) or 0
+            ),
+            "dynamic_skill_none_count": int(
+                solve_state.get("dynamic_skill_none_count", 0) or 0
+            ),
+            "dynamic_skill_last_trigger": str(
+                solve_state.get("dynamic_skill_last_trigger") or "NONE"
+            ),
+            "first_representation_round": int(
+                solve_state.get("first_representation_round", 0) or 0
+            ),
+            "first_sufficiency_round": int(
+                solve_state.get("first_sufficiency_round", 0) or 0
+            ),
+        },
         "reasoning_messages": list(solve_state.get("reasoning_messages", []) or []),
     }
 

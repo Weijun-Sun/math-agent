@@ -9,7 +9,8 @@ from .compute_solver import (
     extract_python_code,
 )
 from .compute_workflow import COMPUTE_AGENT_TOOL, ComputeAgentTool, ComputeWorkflow
-from .compute_verify import ComputeValidator, ValidationResult
+from .check_result import ValidationResult
+from .deterministic_check import deterministic_code_check
 from .sandbox import CodeSandbox, SandboxResult
 
 __all__ = [
@@ -19,11 +20,11 @@ __all__ = [
     "ComputeSession",
     "ComputeWorkflow",
     "ComputeSolver",
-    "ComputeValidator",
     "COMPUTE_AGENT_SYSTEM_PROMPT",
     "COMPUTE_AGENT_TOOL",
     "SandboxResult",
     "ValidationResult",
+    "deterministic_code_check",
     "extract_modeling_result",
     "extract_python_code",
 ]

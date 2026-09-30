@@ -1,689 +1,410 @@
 from __future__ import annotations
 
+import json
 import time
 from types import SimpleNamespace
 from typing import Any
 
-from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_solver import (
-    ComputeAgent,
-    extract_modeling_result,
-    extract_python_code,
+import pytest
+
+from math_agent.agent_algorithms.agents.thinking.compute_agent.check_result import (
+    PASS, REPAIR_CODE, ValidationResult,
 )
 from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_solver import (
-    ComputeSolver,
+    ComputeAgent, ComputeSolver, _declared_unresolved_output, _parse_self_verification,
+    _requires_executable_smoke_test, _unresolved_modeling_ambiguity,
+    extract_modeling_result, extract_python_code,
 )
 from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_workflow import (
-    ComputeAgentTool,
-    ComputeWorkflow,
+    ComputeAgentTool, ComputeWorkflow,
 )
-from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_verify import (
-    PASS,
-    REPAIR_CODE,
-    ComputeValidator,
-)
-from math_agent.agent_algorithms.agents.thinking.compute_agent.sandbox import (
-    CodeSandbox,
-    SandboxResult,
-)
-from math_agent.agent_algorithms.state import (
-    reset_runtime_event_sink,
-    set_runtime_event_sink,
-)
+from math_agent.agent_algorithms.agents.thinking.compute_agent.sandbox import CodeSandbox
+from math_agent.agent_algorithms.agents.thinking.compute_agent.deterministic_check import deterministic_code_check
+from math_agent.agent_algorithms.state import reset_runtime_event_sink, set_runtime_event_sink
 
 
-GOOD_MODEL = (
-    "<modeling_result>"
-    "计算目标：精确计算 2+3。"
-    "数学对象与范围：整数 2 和 3。"
-    "合法条件与计数语义：直接整数运算。"
-    "建模歧义：无"
-    "</modeling_result>"
-)
-DIRECTED_MODEL = (
-    "<modeling_result>"
-    "计算目标：统计有向路径。"
-    "数学对象与范围：有向边 x -> x+1。"
-    "合法条件与计数语义：只允许正向转移。"
-    "建模歧义：无"
-    "</modeling_result>"
-)
+MODEL = "<modeling_result>Target: exact integer sum. Representation: int. No ambiguity.</modeling_result>"
+VERIFY = "<verify_result><reason>Full task and sandbox output agree.</reason><status>PASS</status></verify_result>"
 
 
-class _FakeClient:
+def code(source: str) -> str:
+    return f"<python_code>{source}</python_code>"
+
+
+class FakeClient:
     def __init__(self, responses: list[Any]) -> None:
         self.responses = list(responses)
         self.labels: list[str] = []
-        self.messages: list[list[dict[str, str]]] = []
+        self.messages: list[list[dict[str, Any]]] = []
 
     def chat(self, **kwargs: Any) -> dict[str, Any]:
-        self.labels.append(str(kwargs.get("request_label") or ""))
-        self.messages.append(list(kwargs.get("messages") or []))
+        self.labels.append(str(kwargs.get("request_label")))
+        self.messages.append([dict(message) for message in kwargs["messages"]])
         if not self.responses:
-            raise AssertionError("unexpected chat call")
-        value = self.responses.pop(0)
-        content, finish_reason = value if isinstance(value, tuple) else (value, "stop")
-        return {
-            "choices": [
-                {
-                    "message": {"content": content},
-                    "finish_reason": finish_reason,
-                }
-            ],
-            "usage": {},
-        }
+            raise AssertionError("unexpected model request")
+        response = self.responses.pop(0)
+        if isinstance(response, BaseException):
+            raise response
+        content, reason = response if isinstance(response, tuple) else (response, "stop")
+        return {"choices": [{"message": {"content": content}, "finish_reason": reason}], "usage": {}}
 
 
-def _config(**overrides: Any) -> SimpleNamespace:
-    data = {
-        "intern_model": "fake-model",
-        "compute_agent_max_tokens": 4096,
-        "compute_agent_temperature": 0.1,
-        "compute_validator_max_tokens": 4096,
-        "compute_validator_temperature": 0.1,
-        "compute_timeout_seconds": 3.0,
-        "compute_max_output_chars": 20000,
-        "compute_max_model_revisions": 1,
-        "compute_max_code_repairs": 2,
-    }
-    data.update(overrides)
-    return SimpleNamespace(**data)
+def config(**changes: Any) -> SimpleNamespace:
+    base = dict(intern_model="fake", compute_timeout_seconds=2,
+                compute_max_code_repairs=3, compute_max_model_revisions=1,
+                compute_max_total_requests=11, compute_session_max_chars=30000)
+    base.update(changes)
+    return SimpleNamespace(**base)
 
 
-def _pass_validation(result: str = "answer = 5") -> str:
-    return (
-        "<validation_result>"
-        "<status>PASS</status>"
-        "<reason>建模、代码和沙盒执行结果一致，结果可追溯。</reason>"
-        "</validation_result>"
-    )
+def solve(client: FakeClient, **options: Any) -> dict[str, Any]:
+    return ComputeSolver(client=client, config=config(**options)).solve(
+        problem="Compute 2 + 3.", task="Return the exact sum.")
 
 
-def _repair_validation(reason: str = "code does not compute the requested value") -> str:
-    return (
-        "<validation_result>"
-        "<status>REPAIR_CODE</status>"
-        f"<reason>{reason}</reason>"
-        "</validation_result>"
-    )
+def test_parsers_and_ambiguity() -> None:
+    assert extract_modeling_result(MODEL).startswith("Target:")
+    assert extract_python_code(code("print(5)")) == "print(5)"
+    assert extract_python_code("```python\nprint(5)\n```") == ""
+    assert _unresolved_modeling_ambiguity("Modeling Ambiguity: No remaining ambiguity.") == ""
+    assert "unresolved" in _unresolved_modeling_ambiguity("Modeling Ambiguity: unresolved endpoints")
+    assert _declared_unresolved_output("answer = unresolved\n") == "unresolved"
+    assert _declared_unresolved_output("diagnostic\nresult: insufficient_input") == "insufficient_input"
+    assert _declared_unresolved_output("answer = 5\n") == ""
 
 
-def _revise_validation(reason: str = "the model uses the wrong transition direction") -> str:
-    return (
-        "<validation_result>"
-        "<status>REVISE_MODEL</status>"
-        f"<reason>{reason}</reason>"
-        "</validation_result>"
-    )
+def test_explicit_unresolved_output_is_fail_closed() -> None:
+    client = FakeClient([
+        MODEL,
+        code("assert 1 + 1 == 2\nprint('answer = unresolved')"),
+        VERIFY,
+    ])
+    result = solve(client)
+    assert result["status"] == "unresolved"
+    assert result["result"] == ""
+    assert result["rejection_reason"] == "compute_agent_declared_unresolved:unresolved"
+    assert result["execution_ok"] is True
 
 
-def test_lightweight_parsers_only_accept_explicit_tags() -> None:
-    assert extract_modeling_result(GOOD_MODEL).startswith("计算目标")
-    assert extract_modeling_result("自由文本，没有建模标签") == ""
-    assert extract_python_code("<python_code>print(2)</python_code>") == "print(2)"
-    assert extract_python_code("```python\nprint(2)\n```") == ""
-
-
-def test_truncated_tagged_model_and_code_are_recovered_without_closing_tags() -> None:
-    partial_model = (
-        "<modeling_result>"
-        "The state space is finite and exact. Transitions preserve direction. "
-        "The final constraint is and"
-    )
-    partial_code = "<python_code>count = 0\nfor value in values:\n    count += value"
-
-    recovered_model = extract_modeling_result(
-        partial_model,
-        finish_reason="length",
-    )
-    recovered_code = extract_python_code(partial_code, finish_reason="length")
-
-    assert recovered_model == (
-        "The state space is finite and exact. Transitions preserve direction."
-    )
-    assert "count += value" in recovered_code
-    assert extract_modeling_result(partial_model) == ""
-    assert extract_python_code(partial_code) == ""
-
-
-def test_compute_solver_continues_after_truncated_modeling_block() -> None:
-    partial_model = (
-        "<modeling_result>"
-        "The target is an exact integer count. The state space is finite. "
-        "Each transition follows the directed edge condition."
-        "The unfinished clause is and"
-    )
-    client = _FakeClient(
-        [
-            (partial_model, "length"),
-            "<python_code>print('answer = 5')</python_code>",
-            _pass_validation("answer = 5"),
-        ]
-    )
-
-    result = ComputeSolver(client=client, config=_config()).solve(
-        problem="P",
-        task="Compute the exact finite count.",
-    )
-
+def test_truncated_model_recovered_and_verified() -> None:
+    client = FakeClient([
+        ("<modeling_result>The exact sum has finite integer state. The final clause is and", "length"),
+        code("print('answer =', 2 + 3)"), VERIFY,
+    ])
+    result = solve(client)
     assert result["status"] == "validated"
-    assert client.labels == [
-        "compute_modeling",
-        "compute_coding",
-        "compute_validator_agent",
-    ]
-    modeling_event = next(
-        event for event in result["events"]
-        if event["event_type"] == "compute_modeling_completed"
-    )
-    assert modeling_event["parse_mode"] == "truncated_open_tag"
-    assert "unfinished clause" not in modeling_event["modeling_result"]
+    assert result["result"] == "answer = 5"
+    assert next(e for e in result["events"] if e["event_type"] == "compute_modeling_completed")["parse_mode"] == "truncated_open_tag"
 
 
-def test_same_session_contains_modeling_before_coding() -> None:
-    client = _FakeClient([GOOD_MODEL, "<python_code>print(5)</python_code>"])
-    agent = ComputeAgent(client=client, model="m")
+def test_persistent_model_tool_execution_and_verify() -> None:
+    client = FakeClient([MODEL, code("print('answer =', 2 + 3)"), VERIFY])
+    result = solve(client)
+    assert result["status"] == "validated"
+    assert result["execution_ok"] and result["returncode"] == 0
+    assert result["validation"]["checks"][-1] == "code_agent_self_verified"
+    assert client.labels == ["compute_modeling", "compute_coding", "compute_verify"]
+    verification_request = client.messages[2]
+    assert MODEL in verification_request[2]["content"]
+    call = next(message for message in verification_request if message.get("tool_calls"))
+    tool = next(message for message in verification_request if message["role"] == "tool")
+    assert tool["tool_call_id"] == call["tool_calls"][0]["id"]
+    assert '"returncode": 0' in tool["content"] and "answer = 5" in tool["content"]
+    assert len(result["attempts"]) == 1
+
+
+def test_compaction_keeps_current_program_and_its_sandbox_reply() -> None:
+    agent = ComputeAgent(client=object(), model="fake", max_session_chars=8000)
     session = agent.start_session(
-        problem="P",
-        task="compute 2+3",
-        system_prompt="compute system",
-        modeling_prompt="modeling prompt",
+        problem="P", task="T", system_prompt="engineer",
+        modeling_prompt="<problem>P</problem><compute_task>T</compute_task>",
     )
-    modeling = agent.run_modeling(session)
-    coding = agent.run_coding(session, "coding prompt")
+    session.messages.append({"role": "assistant", "content": "<modeling_result>int IDs</modeling_result>"})
+    for index in range(12):
+        session.messages.extend([
+            {"role": "user", "content": f"old attempt {index} " + "x" * 360},
+            {"role": "assistant", "content": f"old answer {index} " + "y" * 360},
+        ])
+    session.messages.extend([
+        {"role": "assistant", "content": "<python_code>print(42)</python_code>",
+         "tool_calls": [{"id": "run_current", "type": "function",
+                         "function": {"name": "sandbox_execute", "arguments": "{}"}}]},
+        {"role": "tool", "tool_call_id": "run_current", "content": "traceback for current program"},
+        {"role": "user", "content": "VERIFY format retry " + "z" * 3000},
+        {"role": "assistant", "content": "incomplete verify reply " + "q" * 1700},
+    ])
 
-    assert modeling["parse_ok"] is True
-    assert coding["parse_ok"] is True
-    assert client.labels == ["compute_modeling", "compute_coding"]
-    coding_request = client.messages[1]
-    assert coding_request[0]["content"] == client.messages[0][0]["content"]
-    assert coding_request[1]["role"] == "user"
-    assert coding_request[2]["role"] == "assistant"
-    assert GOOD_MODEL in coding_request[2]["content"]
-    assert coding_request[3]["role"] == "user"
-
-
-def test_compute_solver_validates_simple_program() -> None:
-    client = _FakeClient(
-        [
-            GOOD_MODEL,
-            "<python_code>answer = 2 + 3\nprint('answer =', answer)</python_code>",
-            _pass_validation(),
-        ]
-    )
-    result = ComputeSolver(client=client, config=_config()).solve(
-        problem="Compute 2 + 3.",
-        task="Compute 2 + 3 exactly.",
-    )
-
-    assert result["status"] == "validated"
-    assert "answer = 5" in result["result"]
-    assert result["modeling_result"].startswith("计算目标")
-    assert "computation_spec" not in result
-    assert client.labels == [
-        "compute_modeling",
-        "compute_coding",
-        "compute_validator_agent",
-    ]
+    agent._trim_session_messages(session, request_label="compute_verify")
+    messages = session.messages
+    assert sum(len(json.dumps(item, ensure_ascii=False)) for item in messages) <= 8000
+    assert [item["role"] for item in messages[:3]] == ["system", "user", "assistant"]
+    assert "int IDs" in messages[2]["content"]
+    current = next(i for i, item in enumerate(messages) if "print(42)" in item["content"])
+    assert messages[current + 1]["role"] == "tool"
+    assert messages[current + 1]["tool_call_id"] == "run_current"
+    assert messages[-1]["content"].startswith("incomplete verify reply")
 
 
-def test_compute_solver_emits_every_success_stage_live() -> None:
-    client = _FakeClient(
-        [
-            GOOD_MODEL,
-            "<python_code>answer = 2 + 3\nprint('answer =', answer)</python_code>",
-            _pass_validation(),
-        ]
-    )
-    observed: list[str] = []
-    token = set_runtime_event_sink(
-        lambda event_type, **content: observed.append(event_type)
-    )
-    try:
-        result = ComputeSolver(client=client, config=_config()).solve(
-            problem="Compute 2 + 3.",
-            task="Compute 2 + 3 exactly.",
-        )
-    finally:
-        reset_runtime_event_sink(token)
-
-    assert result["status"] == "validated"
-    assert observed == [
-        "compute_session_started",
-        "compute_modeling_started",
-        "compute_modeling_completed",
-        "compute_coding_started",
-        "compute_code_generated",
-        "compute_sandbox_started",
-        "compute_sandbox_executed",
-        "compute_validation_started",
-        "compute_validation_completed",
-        "compute_completed",
-    ]
+def test_second_compute_task_starts_a_fresh_context() -> None:
+    client = FakeClient([
+        MODEL, code("print('answer =', 2 + 3)"), VERIFY,
+        MODEL, code("print('answer =', 4 + 3)"), VERIFY,
+    ])
+    solver = ComputeSolver(client=client, config=config())
+    assert solver.solve(problem="FIRST_TASK", task="Return 5.")["status"] == "validated"
+    assert solver.solve(problem="SECOND_TASK", task="Return 7.")["status"] == "validated"
+    assert "FIRST_TASK" not in str(client.messages[3])
+    assert "print('answer =', 2 + 3)" not in str(client.messages[3])
+    assert "SECOND_TASK" in str(client.messages[3])
 
 
-def test_repair_code_reuses_same_session_and_model() -> None:
-    client = _FakeClient(
-        [
-            GOOD_MODEL,
-            "<python_code>pass\nprint(0)</python_code>",
-            _repair_validation(),
-            "<python_code>answer = 2 + 3\nprint('answer =', answer)</python_code>",
-            _pass_validation(),
-        ]
-    )
-    result = ComputeSolver(client=client, config=_config()).solve(
-        problem="P",
-        task="Compute 2 + 3 exactly.",
-    )
-
+def test_same_agent_repairs_after_real_exception() -> None:
+    client = FakeClient([MODEL, code("print(missing)"), code("print('answer =', 2 + 3)"), VERIFY])
+    result = solve(client)
     assert result["status"] == "validated"
     assert result["code_repair_count"] == 1
     assert len(result["attempts"]) == 2
-    assert client.labels == [
-        "compute_modeling",
-        "compute_coding",
-        "compute_validator_agent",
-        "compute_code_repair",
-        "compute_validator_agent",
-    ]
-    repair_request = client.messages[3]
-    assert GOOD_MODEL in repair_request[2]["content"]
-    assert "pass" in repair_request[4]["content"]
+    repair_request = client.messages[2]
+    assert MODEL in repair_request[2]["content"]
+    assert "NameError" in next(message["content"] for message in repair_request if message["role"] == "tool")
+    assert client.labels == ["compute_modeling", "compute_coding", "compute_code_repair", "compute_verify"]
 
 
-def test_revise_model_reuses_same_session_then_codes_again() -> None:
-    wrong_model = (
-        "<modeling_result>计算目标：统计有向路径。"
-        "模型使用无向边 0 <-> 1。建模歧义：无</modeling_result>"
-    )
-    revised_model = (
-        "<modeling_result>计算目标：统计有向路径。"
-        "模型使用有向边 0 -> 1。建模歧义：无</modeling_result>"
-    )
-    client = _FakeClient(
-        [
-            wrong_model,
-            "<python_code>print('count =', 1)</python_code>",
-            _revise_validation(),
-            revised_model,
-            "<python_code>count = 1\nprint('count =', count)</python_code>",
-            _pass_validation("count = 1"),
-        ]
-    )
-    result = ComputeSolver(client=client, config=_config()).solve(
-        problem="Count directed paths.",
-        task="Count directed paths from 0 to 1.",
-    )
-
-    assert result["status"] == "validated"
-    assert result["model_revision_count"] == 1
-    assert client.labels == [
-        "compute_modeling",
-        "compute_coding",
-        "compute_validator_agent",
-        "compute_model_revision",
-        "compute_coding",
-        "compute_validator_agent",
-    ]
-    revision_request = client.messages[3]
-    assert wrong_model in revision_request[2]["content"]
-    final_coding_request = client.messages[4]
-    assert revised_model in final_coding_request[-2]["content"]
+def test_same_agent_verification_can_request_repair() -> None:
+    client = FakeClient([MODEL, code("print('answer =', 4)"),
+                         "<verify_result><reason>Wrong addition.</reason><status>REPAIR_CODE</status></verify_result>",
+                         code("print('answer =', 2 + 3)"), VERIFY])
+    result = solve(client)
+    assert result["status"] == "validated" and result["result"] == "answer = 5"
+    assert len(result["attempts"]) == 2
+    assert result["attempts"][0]["validation"]["status"] == REPAIR_CODE
+    assert client.labels.count("compute_verify") == 2
 
 
-def test_compute_solver_does_not_fail_open_on_model_parse_failure() -> None:
-    client = _FakeClient(["自由文本，没有 modeling_result 标签"])
-    result = ComputeSolver(
-        client=client,
-        config=_config(compute_max_model_revisions=0),
-    ).solve(problem="P", task="T")
-
-    assert result["status"] == "unresolved"
-    assert result["rejection_reason"] == "modeling_result_parse_failed"
-    assert client.labels == ["compute_modeling"]
+def test_untrusted_verify_is_never_accepted() -> None:
+    hard = ValidationResult(status=REPAIR_CODE, reason="sandbox_timeout")
+    assert _parse_self_verification(VERIFY, hard).status == REPAIR_CODE
+    assert _parse_self_verification("PASS", ValidationResult(status=PASS, is_trustworthy=True)).status == REPAIR_CODE
+    result = solve(FakeClient([MODEL, code("print(5)"), "PASS", "PASS"]), compute_max_code_repairs=0)
+    assert result["status"] == "unresolved" and result["rejection_reason"] == "compute_verify_parse_failed"
+    assert result["code_repair_count"] == 0
 
 
-def test_compute_solver_enforces_local_total_request_budget() -> None:
-    client = _FakeClient([GOOD_MODEL])
-    result = ComputeSolver(
-        client=client,
-        config=_config(compute_max_total_requests=1),
-    ).solve(problem="P", task="Compute the exact finite count.")
-
-    assert result["status"] == "unresolved"
-    assert result["rejection_reason"] == "compute_request_budget_exhausted"
-    assert result["compute_request_count"] == 1
-    assert result["compute_request_budget"] == 1
-    assert client.labels == ["compute_modeling"]
-
-
-def test_compute_solver_converts_stage_exception_to_diagnostic_result() -> None:
-    class _RaisingClient:
-        def chat(self, **kwargs: Any) -> dict[str, Any]:
-            del kwargs
-            raise RuntimeError("upstream unavailable")
-
-    result = ComputeSolver(client=_RaisingClient(), config=_config()).solve(
-        problem="P", task="T"
-    )
-
-    assert result["status"] == "unresolved"
-    assert result["rejection_reason"] == "compute_modeling_exception:RuntimeError"
-    assert result["events"][-1]["event_type"] == "compute_unresolved"
-    assert result["events"][-1]["stage"] == "MODELING"
-
-
-def test_compute_solver_keeps_validation_attempt_when_deadline_expires(
-    monkeypatch: Any,
-) -> None:
-    client = _FakeClient(
-        [
-            GOOD_MODEL,
-            "<python_code>answer = 2 + 3\nprint('answer =', answer)</python_code>",
-            _pass_validation(),
-        ]
-    )
-    original_validate = ComputeValidator.validate
-
-    def delayed_validate(self: ComputeValidator, **kwargs: Any) -> Any:
-        time.sleep(0.1)
-        return original_validate(self, **kwargs)
-
-    monkeypatch.setattr(ComputeValidator, "validate", delayed_validate)
-    monkeypatch.setattr(
-        CodeSandbox,
-        "run",
-        lambda self, code: SandboxResult(
-            True, 0, "answer = 5\n", "", False, 0.0
-        ),
-    )
-    result = ComputeSolver(client=client, config=_config()).solve(
-        problem="P", task="Compute 2 + 3 exactly.", remaining_seconds=0.05
-    )
-
-    assert result["status"] == "unresolved"
-    assert result["rejection_reason"] == "compute_solver_deadline_after_validation"
+def test_verify_protocol_retry_preserves_correct_code_and_sandbox_record() -> None:
+    client = FakeClient([MODEL, code("print('answer =', 2 + 3)"), "PASS", VERIFY])
+    result = solve(client)
+    assert result["status"] == "validated" and result["result"] == "answer = 5"
+    assert result["code_repair_count"] == 0
     assert len(result["attempts"]) == 1
-    assert result["attempts"][0]["validation"]["status"] == PASS
-    assert any(
-        event["event_type"] == "compute_validation_completed"
-        for event in result["events"]
+    assert client.labels == ["compute_modeling", "compute_coding", "compute_verify", "compute_verify"]
+    assert any(event["event_type"] == "compute_verification_format_error" for event in result["events"])
+    assert any(message["role"] == "tool" for message in client.messages[-1])
+
+
+def test_model_revision_is_same_session() -> None:
+    wrong = "<modeling_result>Modeling Ambiguity: unresolved endpoints</modeling_result>"
+    client = FakeClient([wrong, MODEL, code("print(2 + 3)"), VERIFY])
+    result = solve(client)
+    assert result["status"] == "validated" and result["model_revision_count"] == 1
+    assert client.labels == ["compute_modeling", "compute_model_revision", "compute_coding", "compute_verify"]
+    assert wrong in client.messages[1][2]["content"]
+
+
+def test_budget_and_missing_model_are_fail_closed() -> None:
+    result = solve(FakeClient([MODEL]), compute_max_total_requests=1)
+    assert result["status"] == "unresolved" and result["compute_request_count"] == 1
+    result = solve(FakeClient(["free prose"]), compute_max_model_revisions=0)
+    assert result["rejection_reason"] == "modeling_result_parse_failed"
+    result = solve(FakeClient([MODEL, code("print(5)")]), compute_max_total_requests=2)
+    assert result["status"] == "unresolved" and result["rejection_reason"] == "compute_request_budget_exhausted"
+
+
+def test_verify_exception_is_structured_error() -> None:
+    result = solve(FakeClient([MODEL, code("print(5)"), RuntimeError("provider down")]))
+    assert result["status"] == "unresolved"
+    assert result["rejection_reason"] == "compute_verify_exception:RuntimeError"
+    assert result["attempts"] == []  # Failed verification cannot turn a run into a validated attempt.
+
+
+@pytest.mark.parametrize("problem,task,expected", [
+    ("Compute 2+3.", "Return the exact sum.", False),
+    ("Compute a finite count of 2+3.", "Return the number.", False),
+    ("Compute a recurrence.", "Evaluate a_10.", True),
+    ("Count directed paths.", "Enumerate states.", True),
+    ("Use DP to count subsets.", "Return total.", True),
+])
+def test_smoke_gate_is_structural(problem: str, task: str, expected: bool) -> None:
+    assert _requires_executable_smoke_test(problem, task, "Generic finite state model") is expected
+
+
+def test_unexecuted_smoke_assertion_does_not_pass_hard_check() -> None:
+    result = deterministic_code_check(
+        modeling_result="count graph paths", code="def unused():\n    assert 1 == 2\nprint(3)",
+        execution={"accepted": True, "returncode": 0, "stdout": "3", "timed_out": False},
+        require_smoke_test=True,
     )
-    assert result["code"]
-
-
-def test_validator_nonstandard_output_and_unavailable_fall_back_to_repair_code() -> None:
-    kwargs = {
-        "problem": "P",
-        "task": "compute exact value",
-        "modeling_result": GOOD_MODEL,
-        "code": "answer = 2 + 3\nprint('answer =', answer)",
-        "execution": SandboxResult(True, 0, "answer = 5\n", "", False, 0.01),
-    }
-    parsed = ComputeValidator(client=_FakeClient(["not xml"]), model="m").validate(**kwargs)
-    assert parsed.status == REPAIR_CODE
-    assert "not xml" in parsed.reason
-    unavailable = ComputeValidator(client=None, model="").validate(**kwargs)
-    assert unavailable.status == REPAIR_CODE
-
-
-def test_validator_preflight_rejects_failed_execution_before_model_pass() -> None:
-    class UnexpectedClient:
-        def chat(self, **kwargs: Any) -> Any:
-            raise AssertionError("semantic validator must not fail open")
-
-    result = ComputeValidator(client=UnexpectedClient(), model="m").validate(
-        problem="Compute an exact finite value.",
-        task="Enumerate the requested finite cases.",
-        modeling_result=GOOD_MODEL,
-        code="print('placeholder')",
-        execution=SandboxResult(
-            accepted=True,
-            returncode=1,
-            stdout="",
-            stderr="Traceback",
-            timed_out=False,
-            elapsed_seconds=0.01,
-        ),
-    )
-
     assert result.status == REPAIR_CODE
-    assert result.reason == "sandbox_returncode:1"
+    assert "executable_top_level_smoke_assertion_required" in result.reason
 
 
-def test_validator_extracts_status_without_full_xml_wrapper() -> None:
-    kwargs = {
-        "problem": "P",
-        "task": "compute exact value",
-        "modeling_result": GOOD_MODEL,
-        "code": "answer = 2 + 3\nprint('RESULT=5')",
-        "execution": SandboxResult(True, 0, "RESULT=5\n", "", False, 0.01),
-    }
-    raw = "<status>PASS</status><reason>ok with RESULT=<integer></reason>"
-    result = ComputeValidator(client=_FakeClient([raw]), model="m").validate(**kwargs)
-    assert result.status == PASS
-    assert "RESULT=<integer>" in result.reason
-
-
-def test_validator_extracts_bare_status() -> None:
-    kwargs = {
-        "problem": "P",
-        "task": "compute exact value",
-        "modeling_result": GOOD_MODEL,
-        "code": "answer = 2 + 3\nprint('RESULT=5')",
-        "execution": SandboxResult(True, 0, "RESULT=5\n", "", False, 0.01),
-    }
-    result = ComputeValidator(client=_FakeClient(["PASS"]), model="m").validate(**kwargs)
-    assert result.status == PASS
-
-
-def test_validator_compacts_old_repair_history_and_records_request_size() -> None:
-    client = _FakeClient([_pass_validation("RESULT=5")])
-    validator = ComputeValidator(client=client, model="m")
-    history = [
-        {
-            "status": "REPAIR_CODE",
-            "reason": f"old-{index}-" + ("x" * 3000),
-            "model_feedback": "old model feedback",
-            "repair_feedback": "old repair feedback",
-        }
-        for index in range(5)
-    ]
-
-    result = validator.validate(
-        problem="Compute 2 + 3.",
-        task="Calculate the exact integer.",
-        modeling_result=GOOD_MODEL,
-        code="print(5)",
-        execution=SandboxResult(True, 0, "RESULT=5\n", "", False, 0.01),
-        repair_history=history,
+def test_directly_called_function_smoke_assertion_passes_hard_check() -> None:
+    result = deterministic_code_check(
+        modeling_result="count graph paths",
+        code="def solve():\n    assert 1 + 1 == 2\n    print(3)\nsolve()",
+        execution={"accepted": True, "returncode": 0, "stdout": "3", "timed_out": False},
+        require_smoke_test=True,
     )
-
     assert result.status == PASS
-    diagnostics = validator.last_request_diagnostics
-    assert diagnostics["repair_history_original_count"] == 5
-    assert diagnostics["repair_history_sent_count"] == 2
-    assert diagnostics["message_chars"] > 0
-    request_content = client.messages[0][1]["content"]
-    assert "old-0-" not in request_content
-    assert "old-1-" not in request_content
-    assert "old-3-" in request_content
-    assert "old-4-" in request_content
-    assert "[truncated]" in request_content
+    assert "meaningful_smoke_assertion_present" in result.checks
 
 
-def test_validator_accepts_angle_brackets_inside_reason() -> None:
-    kwargs = {
-        "problem": "P",
-        "task": "compute exact value",
-        "modeling_result": GOOD_MODEL,
-        "code": "answer = 2 + 3\nprint('RESULT=5')",
-        "execution": SandboxResult(True, 0, "RESULT=5\n", "", False, 0.01),
-    }
-    raw = (
-        "<validation_result>"
-        "<status>PASS</status>"
-        "<reason>stdout uses RESULT=<integer> and the range is 0<=n<10.</reason>"
-        "</validation_result>"
-    )
-    result = ComputeValidator(client=_FakeClient([raw]), model="m").validate(**kwargs)
-    assert result.status == PASS
-    assert "RESULT=<integer>" in result.reason
-
-
-def test_validator_accepts_reason_before_status() -> None:
-    kwargs = {
-        "problem": "P",
-        "task": "compute exact value",
-        "modeling_result": GOOD_MODEL,
-        "code": "answer = 2 + 3\nprint('RESULT=5')",
-        "execution": SandboxResult(True, 0, "RESULT=5\n", "", False, 0.01),
-    }
-    raw = (
-        "<validation_result>"
-        "<reason>先核对模型、代码、边界和执行，再给结论。</reason>"
-        "<status>PASS</status>"
-        "</validation_result>"
-    )
-    result = ComputeValidator(client=_FakeClient([raw]), model="m").validate(**kwargs)
-    assert result.status == PASS
-    assert result.reason.startswith("先核对模型")
-
-
-def test_sandbox_still_rejects_forbidden_import() -> None:
-    result = CodeSandbox().run("import os\nprint(os.getcwd())")
-    assert result.accepted is False
-    assert result.rejection_reason == "module_not_allowed:os"
-
-
-def test_sandbox_allows_standard_main_guard() -> None:
-    result = CodeSandbox().run(
-        "def main():\n    print('ok')\n\nif __name__ == '__main__':\n    main()"
-    )
-    assert result.accepted is True
-    assert result.returncode == 0
-    assert result.stdout.strip() == "ok"
-
-
-def test_sandbox_does_not_allow_arbitrary_dunder_string() -> None:
-    valid, reason = CodeSandbox.validate("print('__name__')")
-    assert valid is False
-    assert reason == "forbidden_dunder_string"
-
-
-def test_compute_validator_passes_local_task_without_whole_proof() -> None:
-    client = _FakeClient([_pass_validation("sequence = [1, 2, 4, 8]")])
-    result = ComputeValidator(client=client, model="m").validate(
-        problem="Prove a general formula for a_n.",
-        task="enumerate a_n for n <= 4",
-        done_when="print the first four exact values",
-        known_context="recurrence a_{n+1}=2a_n",
-        modeling_result=(
-            "<modeling_result>枚举 n<=4 的精确整数序列；建模歧义：无"
-            "</modeling_result>"
+def test_main_guard_smoke_assertion_passes_hard_check() -> None:
+    result = deterministic_code_check(
+        modeling_result="count graph paths",
+        code=(
+            "def solve():\n"
+            "    return 3\n"
+            "if __name__ == '__main__':\n"
+            "    assert solve() == 3\n"
+            "    print('answer =', solve())\n"
         ),
-        code="values = [1]\nfor _ in range(3): values.append(values[-1] * 2)\nprint(values)",
-        execution=SandboxResult(True, 0, "sequence = [1, 2, 4, 8]\n", "", False, 0.01),
+        execution={"accepted": True, "returncode": 0, "stdout": "answer = 3\n", "timed_out": False},
+        require_smoke_test=True,
     )
     assert result.status == PASS
-    assert result.reason == "建模、代码和沙盒执行结果一致，结果可追溯。"
+    assert "meaningful_smoke_assertion_present" in result.checks
 
 
-def test_compute_agent_tool_routes_structured_task_to_workflow(monkeypatch: Any) -> None:
-    captured: dict[str, Any] = {}
-
-    def fake_run(self: ComputeWorkflow, **kwargs: Any) -> dict[str, Any]:
-        del self
-        captured.update(kwargs)
-        return {
-            "status": "validated",
-            "result": "RESULT=5",
-            "stdout": "RESULT=5\n",
-            "stderr": "",
-            "elapsed_seconds": 0.123,
-            "returncode": 0,
-            "rejection_reason": "",
-            "validation_summary": "ok",
-            "remaining_obligations": [],
-        }
-
-    monkeypatch.setattr(ComputeWorkflow, "run", fake_run)
-    tool = ComputeAgentTool(client=object(), config=_config())
-    result = tool.execute(
-        {
-            "problem": "Compute 2+3",
-            "task": "Add the two integers",
-            "context": "Arithmetic check",
-            "constraints": "Exact integer output",
-        }
+def test_main_guard_called_function_smoke_assertion_passes_hard_check() -> None:
+    result = deterministic_code_check(
+        modeling_result="count directed graph paths",
+        code=(
+            "def main():\n"
+            "    value = 3\n"
+            "    assert value == 3\n"
+            "    print('answer =', value)\n"
+            "if __name__ == '__main__':\n"
+            "    main()\n"
+        ),
+        execution={"accepted": True, "returncode": 0, "stdout": "answer = 3\n", "timed_out": False},
+        require_smoke_test=True,
     )
-
-    assert captured == {
-        "problem": "Compute 2+3",
-        "task": "Add the two integers",
-        "done_when": "Exact integer output",
-        "known_context": "Arithmetic check",
-        "round_number": 0,
-        "remaining_seconds": None,
-    }
-    assert result["status"] == "success"
-    assert result["stdout"] == "RESULT=5\n"
+    assert result.status == PASS
+    assert "meaningful_smoke_assertion_present" in result.checks
 
 
-def test_compute_agent_tool_rejects_legacy_direct_code(monkeypatch: Any) -> None:
-    def fail_if_called(self: ComputeWorkflow, **kwargs: Any) -> dict[str, Any]:
-        del self, kwargs
-        raise AssertionError("legacy code must not enter the compute workflow")
-
-    monkeypatch.setattr(ComputeWorkflow, "run", fail_if_called)
-
-    result = ComputeAgentTool(client=object(), config=_config()).execute(
-        {"code": "print(42)"}
+def test_assignment_called_function_smoke_assertion_passes_hard_check() -> None:
+    result = deterministic_code_check(
+        modeling_result="count Hamilton paths",
+        code=(
+            "def solve():\n"
+            "    assert 2 + 2 == 4\n"
+            "    return 4\n"
+            "answer = solve()\n"
+            "print('answer =', answer)\n"
+        ),
+        execution={"accepted": True, "returncode": 0, "stdout": "answer = 4\n", "timed_out": False},
+        require_smoke_test=True,
     )
+    assert result.status == PASS
+    assert "meaningful_smoke_assertion_present" in result.checks
 
-    assert result["status"] == "error"
-    assert result["rejection_reason"] == "problem_and_task_are_required"
 
-
-def test_compute_agent_tool_emits_live_stage_events(monkeypatch: Any) -> None:
-    def fake_run(self: ComputeWorkflow, **kwargs: Any) -> dict[str, Any]:
-        del self, kwargs
-        return {
-            "status": "validated",
-            "result": "42",
-            "stdout": "answer = 42\n",
-            "stderr": "",
-            "elapsed_seconds": 0.25,
-            "returncode": 0,
-            "rejection_reason": "",
-            "validation_summary": "passed",
-            "remaining_obligations": [],
-            "events": [{"event_type": "compute_completed"}],
-        }
-
-    monkeypatch.setattr(ComputeWorkflow, "run", fake_run)
-    observed: list[tuple[str, dict[str, Any]]] = []
-    token = set_runtime_event_sink(
-        lambda event_type, **content: observed.append((event_type, content))
+def test_nested_call_chain_smoke_assertion_passes_hard_check() -> None:
+    result = deterministic_code_check(
+        modeling_result="count Hamilton paths",
+        code=(
+            "def helper():\n"
+            "    assert 2 + 2 == 4\n"
+            "def smoke_check():\n"
+            "    helper()\n"
+            "def main():\n"
+            "    smoke_check()\n"
+            "    print('answer =', 4)\n"
+            "if __name__ == '__main__':\n"
+            "    main()\n"
+        ),
+        execution={"accepted": True, "returncode": 0, "stdout": "answer = 4\n", "timed_out": False},
+        require_smoke_test=True,
     )
+    assert result.status == PASS
+    assert "meaningful_smoke_assertion_present" in result.checks
+
+
+@pytest.mark.parametrize("source", [
+    (
+        "def helper():\n    assert 2 + 2 == 4\n"
+        "def smoke_check():\n    pass\n"
+        "def main():\n    smoke_check()\n    print(4)\n"
+        "main()\n"
+    ),
+    (
+        "def main():\n"
+        "    def unused():\n        assert 2 + 2 == 4\n"
+        "    print(4)\n"
+        "main()\n"
+    ),
+    "if __name__ == '__main__':\n    print(4)\nelse:\n    assert 2 + 2 == 4\n",
+    "if False:\n    assert 2 + 2 == 4\nprint(4)\n",
+])
+def test_unreachable_smoke_assertion_does_not_pass_hard_check(source: str) -> None:
+    result = deterministic_code_check(
+        modeling_result="count Hamilton paths", code=source,
+        execution={"accepted": True, "returncode": 0, "stdout": "4\n", "timed_out": False},
+        require_smoke_test=True,
+    )
+    assert result.status == REPAIR_CODE
+    assert "executable_top_level_smoke_assertion_required" in result.reason
+
+
+def test_bare_assertion_failure_is_reported_as_assertion_error() -> None:
+    result = deterministic_code_check(
+        modeling_result="count graph paths", code="assert 1 == 2\nprint(3)",
+        execution={"accepted": True, "returncode": 1,
+                   "stdout": "", "stderr": "Traceback (most recent call last):\nAssertionError\n",
+                   "timed_out": False},
+    )
+    assert result.status == REPAIR_CODE
+    assert "ERROR_TYPE: AssertionError" in result.repair_feedback
+
+
+def test_event_stream_contains_verify_stage() -> None:
+    client = FakeClient([MODEL, code("print(2 + 3)"), VERIFY])
+    observed: list[str] = []
+    token = set_runtime_event_sink(lambda event_type, **content: observed.append(event_type))
     try:
-        result = ComputeAgentTool(client=object(), config=_config()).execute(
-            {
-                "problem": "P",
-                "task": "Compute T",
-                "context": "C",
-                "constraints": "K",
-            }
-        )
+        result = solve(client)
     finally:
         reset_runtime_event_sink(token)
+    assert result["status"] == "validated"
+    assert "compute_sandbox_executed" in observed
+    assert "compute_verification_started" in observed
+    assert "compute_verification_completed" in observed
 
-    assert result["status"] == "success"
-    assert [event_type for event_type, _ in observed] == [
-        "compute_tool_started",
-        "compute_tool_completed",
-    ]
-    assert observed[0][1]["task"] == "Compute T"
-    assert observed[1][1]["internal_events"] == [
-        {"event_type": "compute_completed"}
-    ]
+
+@pytest.mark.parametrize("source,reason", [
+    ("import os\nprint(os.getcwd())", "module_not_allowed:os"),
+    ("print('__class__')", "forbidden_dunder_string"),
+])
+def test_sandbox_rejects_unsafe_code(source: str, reason: str) -> None:
+    execution = CodeSandbox().run(source)
+    assert not execution.accepted and execution.rejection_reason == reason
+
+
+def test_structured_tool_adapter(monkeypatch: Any) -> None:
+    def fake_run(self: ComputeWorkflow, **kwargs: Any) -> dict[str, Any]:
+        assert kwargs["done_when"] == "Exact integer output"
+        return {"status": "validated", "result": "RESULT=5", "stdout": "RESULT=5\n", "returncode": 0}
+
+    monkeypatch.setattr(ComputeWorkflow, "run", fake_run)
+    tool = ComputeAgentTool(client=object(), config=config())
+    assert tool.execute({"problem": "P", "task": "T", "constraints": "Exact integer output"})["status"] == "success"
+    assert tool.execute({"code": "print(42)"})["rejection_reason"] == "problem_and_task_are_required"
+
+
+def test_adapter_rejects_invalid_or_empty_workflow_result(monkeypatch: Any) -> None:
+    monkeypatch.setattr(ComputeWorkflow, "run", lambda self, **kwargs: None)
+    tool = ComputeAgentTool(client=object(), config=config())
+    assert tool.execute({"problem": "P", "task": "T"})["status"] == "error"
+    monkeypatch.setattr(ComputeWorkflow, "run", lambda self, **kwargs: {"status": "validated", "result": "", "stdout": ""})
+    assert tool.execute({"problem": "P", "task": "T"})["rejection_reason"] == "compute_workflow_success_without_result"

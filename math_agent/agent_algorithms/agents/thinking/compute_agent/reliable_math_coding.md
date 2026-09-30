@@ -13,6 +13,19 @@ This skill is injected only into the code-generation stage of ComputeAgent.
 - Use only allowed Python standard-library modules accepted by `CodeSandbox`.
 - Do not use files, network, environment variables, subprocesses, random numbers, or interactive input.
 - Do not use `eval`, `exec`, `input`, `open`, `__import__`, reflection, or dynamic imports.
+- For ordinary numerical functions such as `sin`, `cos`, `exp`, `log`, `sqrt`,
+  `atan`, and `pi`, prefer the trusted allowed `math` module. Do not hand-write
+  Taylor series or arbitrary-precision transcendental functions unless the
+  task explicitly requires it and the truncation error is controlled and
+  independently checked. A longer numeric implementation is not automatically
+  more accurate.
+- Preserve the numerical method named by the task. A midpoint-rule request asks
+  for the finite sum at the specified midpoints, not the exact integral and not
+  a different closed-form quantity. If a closed form is used as a cross-check,
+  first establish that it is exactly the same finite sum and keep the requested
+  method represented. For a twice differentiable concave-down function,
+  midpoint rectangles overestimate the integral on each interval; do not
+  reverse this error-direction sanity check.
 
 ## Modeling Fidelity
 
@@ -28,7 +41,31 @@ This skill is injected only into the code-generation stage of ComputeAgent.
 - When possible, implement a small independent check.
 - For dynamic programming, test at least one tiny instance by brute force.
 - For formulas, test small values against direct enumeration.
+- For a nontrivial exact finite count whose requested instance is modest,
+  cross-check the full target with a structurally independent implementation
+  before printing it. Examples are direct enumeration versus DP, or forward DP
+  versus a memoized recurrence. The second check must not call the primary
+  helper or reuse the same transition loop. If this is infeasible, keep the
+  full target parameters explicit and test the exact boundary/transition
+  semantics that control the count.
 - Use `assert` for invariant checks and cross-checks.
+- Treat every smoke assertion as a claim that must itself be valid. On an
+  `AssertionError`, inspect the inputs, expected value, and representation or
+  state invariant before changing the algorithm. For a nontrivial expected
+  count, obtain it from an independent tiny exhaustive computation rather than
+  a guessed literal. Never assert that a coarse numerical approximation is
+  exactly equal to an analytic value; use a justified error tolerance or an
+  exact boundary identity.
+- Debug in layers: syntax/parsing, interface/representation, algorithm
+  implementation, then mathematical-model or verifier-assumption. A property
+  introduced by a checker but absent from the original contract is a hypothesis,
+  not a constraint. If an independently found legal witness violates that
+  property, stop repairing the solver to satisfy it; repair or downgrade the
+  checker and report the invalid assumption.
+- When shrinking a cyclic or modular problem for a smoke test, rebuild the
+  smaller instance using its own modulus and transition rules. Do not take an
+  induced subgraph by filtering the full-size edges, because that can silently
+  remove the smaller instance's wrap-around transitions.
 - Print named outputs such as `answer = ...`, `count = ...`, or `total = ...`.
 - Print only compact diagnostics; avoid large lists unless a small sample helps.
 - The original target is mandatory: code must execute and print the full size/range requested by
@@ -40,7 +77,12 @@ This skill is injected only into the code-generation stage of ComputeAgent.
 
 ## Repair Discipline
 
-- Treat repair feedback as an implementation bug report.
+- Treat repair feedback as evidence to diagnose, not proof that the implementation
+  is wrong. Keep the current code and already passing checks across revisions;
+  identify one root cause, make the smallest justified change, then run again.
+- If a hand-written witness fails an assertion, verify each original constraint
+  before editing the witness. Derive a legal witness from a checked search when
+  possible; do not repeatedly guess new examples to satisfy the same assertion.
 - Keep the same modeling result during REPAIR_CODE; only REVISE_MODEL may change it.
 - Remove placeholders, stubs, `pass`, TODOs, and hard-coded constants.
 - If the previous code only computed examples or a reduced parameter, implement the complete
@@ -48,3 +90,6 @@ This skill is injected only into the code-generation stage of ComputeAgent.
 - If execution timed out, replace the infeasible algorithm with a lower-complexity exact method;
   repeating the same search with cosmetic code changes is not a repair.
 - If the previous code timed out, reduce complexity by memoization, DP, pruning, or a mathematically equivalent computation already justified by the spec.
+- If the same assertion remains after one local repair, escalate to an audit of
+  the test's mathematical meaning and the original contract. Do not repeat a
+  cosmetic implementation patch against an unproven verifier.

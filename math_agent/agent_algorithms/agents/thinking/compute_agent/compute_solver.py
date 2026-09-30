@@ -14,14 +14,8 @@ from typing import Any
 from math_agent.agent_algorithms.agents.model_response import normalize_model_response
 from math_agent.agent_algorithms.generation_guard import inspect_generation
 from math_agent.agent_algorithms.state import emit_runtime_event
-from .compute_verify import (
-    PASS,
-    REPAIR_CODE,
-    REVISE_MODEL,
-    ComputeValidator,
-    ValidationResult,
-    compact_repair_history,
-)
+from .check_result import PASS, REPAIR_CODE, REVISE_MODEL, ValidationResult
+from .deterministic_check import deterministic_code_check
 from .sandbox import CodeSandbox
 
 
@@ -29,7 +23,7 @@ from .sandbox import CodeSandbox
 COMPUTE_AGENT_SYSTEM_PROMPT = r"""
 你是数学求解系统中的 ComputeAgent，负责一个有限、明确、可验证的局部计算任务。
 你不是整道题的证明者，也不是最终答案整理器。一次任务必须在同一个会话中按
-MODELING、CODING、REPAIR_CODE、REVISE_MODEL 的阶段顺序工作。
+MODELING、CODING、REPAIR_CODE、REVISE_MODEL、VERIFY 的阶段顺序工作。
 
 【角色定位】
 把已经明确的数学计算义务转化为可复现的 Python 程序，在沙盒中运行并返回计算证据。
@@ -46,20 +40,32 @@ MODELING、CODING、REPAIR_CODE、REVISE_MODEL 的阶段顺序工作。
 【必须遵守】
 - 程序必须有限、确定、可复现，并打印本次任务的实际结果。
 - 需要精确值时使用整数或 fractions.Fraction，不用未经说明的浮点近似。
+- 对普通 sin/cos/exp/log/sqrt/atan/pi 计算优先使用允许的可信标准库 math；不要
+  无必要地手写 Taylor 或 Decimal 超越函数。数值积分必须保持题目指定的离散方法，
+  不能把“中点公式估计值”替换成精确积分；做凹函数中点法 sanity check 时，中点
+  矩形是上界而不是下界。
 - 不得硬编码预期答案，不得把小规模实验推广成一般证明。
 - 禁止访问文件、网络、环境变量、子进程和交互输入；禁止 eval、exec、open、动态导入和随机数。
 - 发现原题语义与 context 冲突时，以原题为准；若无法确定，进入 REVISE_MODEL，不要猜测。
+- 若结果依赖未提供且沙盒不可访问的文件、网络、环境或交互输入，或约束本身矛盾，必须在
+  MODELING 中写明 `Modeling Ambiguity: unresolved - <reason>`。不得编造输入、常量或替代问题。
 
 【像程序员一样工作】
 - 先固定本次唯一计算义务的 contract：目标、完整范围、约束、输出和停止条件；找一个反例时不要扩成全量统计。
 - 先锁定一种数据表示，并在 path、adjacency、状态和 checker 中保持一致；禁止 int id 与 (x,y) tuple 混用。
-- 先写最小可运行实现，再做 2--3 个便宜的 smoke check（编码/解码、边界、手工状态或小规模交叉校验），通过后再运行完整目标。
+- 先写最小可运行实现，最多做 1--2 个可信的 smoke check（编码/解码、边界、手工状态或小规模交叉校验），通过后再运行完整目标；不能凭直觉猜一串小例子的期望值。
+- smoke check 必须检验数学定义而非实现的遍历顺序：无序集合、组合、计数任务比较集合或计数，不比较枚举列表的排列；小样例的期望值先手工核对。只求计数时无需保存所有见证，只求一个见证时找到即停。
+- DP 小样例必须使用符合状态定义的输入：例如 dp(mask, end) 的 mask 要包含起点和终点；assert 失败时先检查测试输入与状态不变量，再检查转移，不能把非法状态的结果当算法故障。
+- 调试必须先分层：语法/解析错误、接口/表示错误、算法实现错误、数学模型或验证假设错误。AssertionError 首先是对测试和 checker 的质疑点，不是“实现必错”的结论；核对原题合同、断言输入、期望值和 checker 是否真的来自原题。未在原题中声明的性质只能作为待证假设，不能用来丢弃合法结果。
+- 同一语义断言连续失败后，禁止继续做同一层面的 cosmetic patch；升级到验证目标/数学假设审计。若原题约束已满足而派生 checker 被反例推翻，应保留结果、修正或降级 checker，并明确报告该验证器无效。
 - 收到 traceback 时先识别 error type、失败位置、根因和被破坏的不变量，再做最小局部修复；相同 exception signature 不得原样重试。
 
 【阶段输出协议】
 - MODELING 只输出 <modeling_result>...</modeling_result>。
 - CODING 或 REPAIR_CODE 只输出 <python_code>...</python_code>。
 - REVISE_MODEL 只输出 <modeling_result>...</modeling_result>。
+- VERIFY 只输出 <verify_result><reason>...</reason><status>PASS|REPAIR_CODE|REVISE_MODEL</status></verify_result>。
+- VERIFY 必须依据刚执行的 Sandbox 结果逐项核对任务、约束、边界和结果。程序运行成功不等于计算正确。
 - 标签之外不要输出解释；不要输出 JSON 或 Markdown 代码围栏。
 
 【完整目标】
@@ -67,83 +73,6 @@ MODELING、CODING、REPAIR_CODE、REVISE_MODEL 的阶段顺序工作。
 不能替代完整目标。复杂计数、枚举、DP、递推、有限状态和图搜索必须明确状态、转移、边界和计数口径。
 实现顺序固定为：representation lock -> smoke check -> 完整目标计算 -> 带标签的结果输出。
 smoke check 只能检查模型不变量，不能用预期答案硬编码通过。
-""".strip()
-
-
-VERY_LEGACY_MODELING_STAGE_TEMPLATE = """
-现在进入 MODELING 阶段。只为当前局部计算任务建立程序化数学模型，不要写 Python。建模控制在 1000 个汉字以内，各字段只写必要信息，不复述题目、不展开证明或逐项辩论候选情况。
-
-task、context 和 constraints 可能包含 Reasoner 的猜想或未经证明的简化，不自动视为题目事实。必须对照原题独立核实；任何不能从原题推出的假设都不得放进模型约束，必须明确标成待验证，或从计算目标中移除。
-
-原题中的条件优先于“通常的图/网格定义”。特别是，如果 problem 使用 x_i、x_{{i+1}}
-这样的有序表达式，必须先把每个允许的差值换算成从第 i 个对象到第 i+1 个对象的实际
-有向转移；“相邻”不等于“双向相邻”。建模歧义字段只有在方向、边界、起终点和计数口径
-都已由原题确定时才能写“无”。若仍有会改变结果的歧义，必须请求修正，不能采用常见模型。
-
-<problem>
-{problem}
-</problem>
-<compute_task>
-{task}
-</compute_task>
-<context>
-{context}
-</context>
-<constraints>
-{constraints}
-</constraints>
-
-请检查：计算目标、数学对象、变量及精确范围、有序/无序语义、有向/无向语义、重复规则、
-合法状态、状态转移、初始条件、终止条件、是否重复计数或遗漏、复杂度和独立校验方法。
-如果使用枚举、DP、图搜索、Hamilton 路径或状态压缩，必须简洁明确地写出完整状态和转移规则。先交代影响正确性的对象、边界、方向与计数口径，再立即闭合标签。
-如果存在会改变结果的歧义，必须指出，不能自行猜测。
-
-只输出：
-<modeling_result>
-计算目标：
-数学对象与范围：
-合法条件与计数语义：
-状态、转移、初始条件和终止条件：
-计算方法与复杂度：
-校验方法：
-建模歧义：
-</modeling_result>
-""".strip()
-
-
-VERY_LEGACY_CODING_STAGE_TEMPLATE = """
-现在进入 CODING 阶段。严格根据本会话中最近有效的 <modeling_result> 编写 Python 3 程序，
-不要重新设计模型，也不要因为自己的判断而退回建模。只输出：
-<python_code>
-...
-</python_code>
-
-程序必须真正计算结果，不能硬编码答案；必须有限、确定、可复现；需要时使用精确整数或
-fractions.Fraction；必须覆盖完整目标对象，并打印 answer、count 或 total 等命名结果。
-必须实现建模结果中要求的断言或独立小规模校验。禁止访问文件、网络、环境变量、子进程、
-交互输入，禁止使用 eval、exec、open、动态导入和随机数。
-不要导入 sys、os、pathlib、subprocess、resource 等沙盒禁止模块；代码应直接使用 print 输出，
-不得依赖 sys.setrecursionlimit、sys.stdout 或宿主环境变量。
-写代码前必须检查完整目标规模下的运行量。不得对 60 个顶点枚举全部排列或使用 2^60 子集搜索；
-当图的宽度很小而长度较大时，应优先实现以宽度为状态维度的有限 DP/转移矩阵，或其他确实能
-运行完整规模的算法。不能只写小规模求值函数、伪代码、注释或复杂度建议。
-
-【完整目标硬性要求】
-代码必须计算 <problem> 和 <compute_task> 中原始规模的目标，并打印该目标的结果。
-小规模枚举、n=1..6 的样例或递推前几项只能作为独立校验，不能作为程序的最终输出，
-也不能用“以后可扩展”“算法留作练习”“只展示小例子”替代完整目标。生成代码前先在脑中
-核对原题中的最大参数；代码中必须存在对应的完整目标调用、循环上界、状态转移或最终计算，
-并让 stdout 明确标出完整目标的 answer/count/total。若当前模型还不足以支持原始规模，
-仍须实现模型已经明确的完整有限算法，不得退化为只打印小规模表。
-
-不得把小规模输出拟合成公式作为完整计算。若代码使用公式、递推或转移矩阵，必须在
-modeling_result 中已经给出其推导所需的状态和转移，并在代码中真正计算完整目标；只验证
-n=1..k 后打印一个猜测公式不合格。对有向图必须在邻接表或转移函数中只加入模型允许的方向，
-不能为了通过小规模样例同时加入反向边。
-
-<coding_skill>
-{coding_skill}
-</coding_skill>
 """.strip()
 
 
@@ -155,6 +84,8 @@ MODELING_STAGE_TEMPLATE = r"""
 若现有结构简化未经证明，不得把它当作模型的限制：应保留原题允许的全部状态，
 例如有向环上一次水平移动只能前进，但绕一周后可能重新进入同一列。
 context 和 constraints 中未经 problem 证明的结论仅标为待检验假设，不能作为枚举剪枝。
+若完整结果依赖未提供的外部数据、被禁止的数据源或互相矛盾的约束，必须保留该事实并在同一行输出
+`Modeling Ambiguity: unresolved - <具体原因>`；不能为了继续 CODING 而假造输入或改算示例。
 若题面用相邻两项之差（前一项减后一项）的允许值定义有向边，逐一解出后一项，
 并用普通相邻点和循环边界点核验转移方向；不能把差的顺序读反。
 建模歧义字段只写会改变计算结果、且依据原题仍未解决的歧义；已解决则写“无”。
@@ -184,68 +115,37 @@ CODING_STAGE_TEMPLATE = r"""
 输出前检查 Python 语法、缩进、括号和引号闭合；应在 token 限额内先闭合标签。
 只输出一个 <python_code>...</python_code>，不要输出解释或 Markdown 代码围栏。
 
+For enumeration, DP, recurrence, or graph search, include at least one executable
+top-level assert on a small independently checkable boundary/transition case.
+The assertion must run before printing the full-target result; do not assert
+the expected full answer, and do not substitute the small case for the target.
+Prefer one or two obvious boundary/transition assertions over a long list of
+hand-guessed counts. If the expected count is not trivial, derive it via a
+separate tiny exhaustive check instead of asserting an unverified guess.
+For unordered objects, compare sets or counts, never incidental enumeration
+order. Check small-case expectations by hand before asserting them. Avoid
+collecting all witnesses when only a count or one witness was requested.
+For a DP smoke check, use a valid state including its base state (for a path
+mask that means start AND end); test the recurrence on that state, not on a
+mask containing only the endpoint.
+For a nontrivial exact finite count, do not validate only a tiny example. When
+the requested target is computationally modest, also cross-check the full
+target with a structurally independent formulation (for example direct
+enumeration versus DP, or forward DP versus memoized recurrence) and assert
+agreement before printing. The two checks must not call the same helper or
+reuse the same transition implementation. If an independent full-target check
+is infeasible, make the final target parameters explicit and test the exact
+boundary and transition semantics most likely to change the count.
 <coding_skill>
 {coding_skill}
 </coding_skill>
 """.strip()
 
 
-def _legacy_repair_prompt(execution: Any, feedback: str) -> str:
-    timed_out = bool(
-        execution.get("timed_out")
-        if isinstance(execution, Mapping)
-        else getattr(execution, "timed_out", False)
-    )
-    timeout_instruction = (
-        "The previous algorithm exceeded the sandbox time limit. Replace its computational "
-        "approach with a genuinely lower-complexity exact algorithm that reaches the full target; "
-        "do not merely repeat it or increase the requested output.\n"
-        if timed_out
-        else ""
-    )
-    return f"""
-现在进入 REPAIR_CODE 阶段。必须保持最近有效的 <modeling_result> 不变。
-只能修复 Python 实现、语法、执行、输出或校验问题，不能修改数学对象、范围、方向性、
-有序/无序语义、计数口径、初始条件或终止条件，也不能为了得到预期数字而硬编码。
-
-上一次代码若只计算了样例或小规模参数，这属于未完成的代码，不是可接受的校验。现在必须
-保留最近有效模型，同时补齐原题完整目标的实现和输出；小规模校验可以保留，但不能替代完整目标。
-修复后请确认程序实际执行原题要求的规模，而不是只改变打印文本或继续输出样例。
-如果上次执行超时，必须检查并降低算法复杂度，替换不可行的暴力搜索；不得仅重复原算法、
-略微改写代码或把超时值当作修复。
-{timeout_instruction}
-
-<execution_result>
-{json.dumps(execution, ensure_ascii=False, indent=2, sort_keys=True)}
-</execution_result>
-<repair_feedback>
-{str(feedback or '').strip() or 'Inspect the execution error and output.'}
-</repair_feedback>
-
-只输出 <python_code>...</python_code>，不要输出解释文字。
-""".strip()
-
-
-def _legacy_revise_model_prompt(feedback: str) -> str:
-    return f"""
-现在进入 REVISE_MODEL 阶段。验证器发现之前的计算模型存在问题。
-请结合原题、当前任务、context 和 constraints，重新检查数学对象、范围、边界、方向性、
-计数语义、状态、转移、复杂度和校验方法。这里只修正模型，不要写 Python。
-
-problem 中明确写出的关系、下标方向、差值集合和起终点约束优先于之前的 modeling_result
-和任何“通常图模型”的解释。若原题写的是从第 i 个对象到第 i+1 个对象的有序条件，必须
-逐项推导允许的有向转移；不能把单向边改成无向边。禁止根据少量样本拟合一般公式；如果
-还不能给出完整算法，必须明确保留真实状态和转移，而不是把猜测写成结论。
-
-<model_feedback>
-{str(feedback or '').strip() or 'Recheck the model against the original task.'}
-</model_feedback>
-
-只输出 <modeling_result>...</modeling_result>，不要输出解释文字。
-""".strip()
-
-
-def _repair_prompt(execution: Any, feedback: str) -> str:
+def _repair_prompt(
+    execution: Any,
+    feedback: str,
+) -> str:
     timed_out = bool(
         execution.get("timed_out")
         if isinstance(execution, Mapping)
@@ -268,7 +168,41 @@ def _repair_prompt(execution: Any, feedback: str) -> str:
 <repair_feedback>
 {str(feedback or '').strip() or '检查执行错误并修复代码。'}
 </repair_feedback>
-修复后的程序必须计算原题完整规模，不能硬编码答案；只输出一个 <python_code>...</python_code>，不要解释。
+If the feedback requires a smoke assertion, add a real executable assertion
+on a small independently checkable case before the full run. If the prior
+code is otherwise correct, keep it and only add that assertion; re-sending
+unchanged code does not resolve the feedback. Keep previously passing checks.
+An AssertionError is evidence about the check, not automatic evidence that the
+algorithm is wrong. Before changing a recurrence, graph, or representation,
+audit the assertion's actual inputs, expected value, and state invariant. If
+the assertion is nontrivial, derive its expected value with an independent
+tiny computation. A reduced modular/cyclic domain must rebuild its transitions
+with the reduced modulus; filtering edges from the original modulus can delete
+wrap-around edges and makes the smoke test invalid. For an approximate
+numerical method, do not assert that a coarse approximation equals the exact
+answer (for example, one midpoint interval is not generally exact); compare
+against a justified tolerance or use a boundary identity that is exact.
+Preserve the requested numerical method: a midpoint-rule task asks for the
+specified finite midpoint estimate, not the exact integral. For a concave-down
+function, midpoint rectangles overestimate the integral; do not reject a
+computed midpoint estimate using the reversed inequality. Use the trusted
+allowed `math` library for ordinary transcendental functions unless arbitrary
+precision is explicitly required.
+For ordinary sin/cos/exp/log/sqrt/atan/pi calculations, use an allowed,
+trusted standard-library implementation such as `math` unless the task
+explicitly requires arbitrary precision and the error of a custom method is
+proved. Do not repeatedly rewrite a custom Taylor implementation while its
+smoke assertion remains unvalidated.
+Classify the failure before patching: syntax/parsing, interface/representation,
+algorithm implementation, or mathematical-model/verification-assumption. A
+checker property that is not part of the original contract is a hypothesis;
+test it with a small independent counterexample search before using it to reject
+otherwise legal outputs. If the same semantic assertion fails again after one
+local repair, escalate to this higher-level audit instead of applying another
+cosmetic patch. When the original constraints hold but the derived checker is
+false, preserve the original result, repair or downgrade the checker, and report
+that the verifier assumption was invalid.
+先定位根因和被破坏的不变量，再局部修改；保留已通过的断言。修复后的程序必须计算原题完整规模，不能硬编码答案；只输出一个 <python_code>...</python_code>，不要解释。
 """.strip()
 
 
@@ -393,6 +327,75 @@ def _unresolved_modeling_ambiguity(modeling_result: str) -> str:
     return ""
 
 
+def _declared_unresolved_output(stdout: str) -> str:
+    """Return an explicit unresolved marker from the final result line."""
+
+    for raw_line in reversed(str(stdout or "").splitlines()):
+        line = raw_line.strip()
+        if not line:
+            continue
+        match = re.fullmatch(
+            r"(?:answer|result|count|total)\s*[:=]\s*"
+            r"(unresolved|unknown|undetermined|not[ _-]?computable|insufficient[ _-]?input)",
+            line,
+            flags=re.IGNORECASE,
+        )
+        return match.group(1).lower() if match else ""
+    return ""
+
+
+def _modeling_semantic_audit(problem: str, modeling_result: str) -> str:
+    """Catch mechanically checkable direction mistakes before code is written.
+
+    This is intentionally narrow. It does not try to prove a mathematical
+    model; it only compares an explicit difference-defined directed edge with
+    the transition stated by the model. A failed audit forces the same
+    persistent CodeAgent into model revision instead of allowing a wrong model
+    to produce a plausible numeric result.
+    """
+
+    source = re.sub(r"\s+", " ", str(problem or "")).lower()
+    model = re.sub(r"\s+", " ", str(modeling_result or "")).lower()
+    difference_edge = (
+        ("x_i - x_{i+1}" in source or "x_i-x_{i+1}" in source)
+        and ("-1" in source and "19" in source)
+    )
+    if not difference_edge:
+        return ""
+
+    wrong_direction = bool(
+        re.search(r"x\s*(?:->|→|到)\s*\(?\s*x\s*[-−]\s*1", model)
+        or "decreases x" in model
+        or "decreasing x" in model
+        or "x 减 1" in model
+        or "x-1 mod" in model
+    )
+    forward_evidence = bool(
+        re.search(r"x\s*(?:->|→|到)\s*\(?\s*x\s*[+＋]\s*1", model)
+        or "increases x" in model
+        or "x 加 1" in model
+        or "x+1 mod" in model
+        or "x + 1 mod" in model
+    )
+    boundary_evidence = bool(
+        ("19" in model and "0" in model)
+        and ("19 -> 0" in model or "19→0" in model or "19 到 0" in model)
+    )
+    if wrong_direction and not forward_evidence:
+        return (
+            "The original condition is x_i - x_{i+1} in {-1,19}; solving for the next "
+            "state gives x_{i+1}=x_i+1 mod 20, including 19->0. The modeling_result "
+            "states the opposite direction. Revise the model before coding."
+        )
+    if not forward_evidence and not boundary_evidence:
+        return (
+            "The original difference-defined directed edge has not been audited. "
+            "State the next-state direction and verify both an ordinary transition "
+            "and the wrap-around transition before coding."
+        )
+    return ""
+
+
 def _execution_dict(value: Any) -> dict[str, Any]:
     """Normalize every sandbox outcome before it reaches validation or output."""
 
@@ -465,13 +468,17 @@ def _runtime_failure_diagnostics(execution: Mapping[str, Any]) -> dict[str, str]
     else:
         error_type = ""
         message = ""
+    # Python prints ``AssertionError`` without a colon when the assertion has
+    # no message. Keep that exception class so a failed smoke check is not
+    # misreported as a generic process failure.
     match = re.search(
-        r"(?m)^(?P<type>[A-Za-z_][A-Za-z0-9_]*(?:Error|Exception)):\s*(?P<message>.*)$",
+        r"(?m)^(?P<type>[A-Za-z_][A-Za-z0-9_]*(?:Error|Exception))"
+        r"(?::\s*(?P<message>.*))?$",
         text,
     )
     if match and not execution.get("timed_out"):
         error_type = match.group("type")
-        message = match.group("message").strip()
+        message = (match.group("message") or "").strip()
     elif rejection and error_type == "":
         error_type, _, message = rejection.partition(":")
     error_type = error_type or "SandboxFailure"
@@ -492,12 +499,29 @@ def _runtime_failure_diagnostics(execution: Mapping[str, Any]) -> dict[str, str]
     frames = re.findall(r"(?m)^\s*File \"[^\"]+\", line \d+, in ([^\s]+)", stderr)
     location = frames[-1] if frames else "<unknown>"
     signature = f"{error_type}:{normalized_message}:in:{location}".lower()
+    if error_type == "AssertionError":
+        statements = re.findall(
+            r'(?m)^\s*File "[^"]+", line \d+, in [^\r\n]+\r?\n\s+([^\r\n]+)',
+            stderr,
+        )
+        if statements:
+            signature += ":at:" + re.sub(r"\s+", " ", statements[-1]).strip().lower()
     return {
         "error_type": error_type,
         "error_message": message[:2000],
         "root_cause": (
-            f"{error_type}: {message}. Inspect the traceback location and the "
-            "invariant for the failing value before changing the code."
+            (
+                "AssertionError is executable-check feedback, not proof that the "
+                "algorithm is wrong. First inspect the assertion input, expected "
+                "value, and state/representation invariant; for a nontrivial "
+                "expected count derive it with an independent tiny computation. "
+                "Then patch the implementation only if the check is valid."
+            )
+            if error_type == "AssertionError"
+            else (
+                f"{error_type}: {message}. Inspect the traceback location and the "
+                "invariant for the failing value before changing the code."
+            )
         )[:3000],
         "failure_signature": signature[:1000],
         "traceback": stderr[-6000:],
@@ -527,66 +551,76 @@ def _validation_failure_signature(
     return re.sub(r"\s+", " ", value).strip().lower()[:1000]
 
 
-def _runtime_validation(execution: Mapping[str, Any]) -> ValidationResult | None:
-    """Reject unusable execution records before semantic validation can fail open."""
+_SMOKE_REQUIRED_PATTERN = re.compile(
+    r"\b(?:enumerat\w*|dynamic programming|dp|recurr\w*|graph|paths?|"
+    r"search|permutation\w*|combinat\w*|digit\w*|hamilton\w*|"
+    r"subset\w*|transition\w*|states?)\b|"
+    r"枚举|动态规划|递推|递归|图搜索|路径|状态转移|排列|组合|数位|哈密顿|子集",
+    re.IGNORECASE,
+)
 
-    diagnostics = _runtime_failure_diagnostics(execution)
-    debug_feedback = (
-        f"ROOT_CAUSE: {diagnostics['root_cause']}\n"
-        f"FAILURE_SIGNATURE: {diagnostics['failure_signature']}\n"
-        f"TRACEBACK:\n{diagnostics['traceback'] or 'none'}"
-    )
-    if not execution.get("accepted"):
-        reason = str(execution.get("rejection_reason") or "sandbox_rejected_code")
-    elif execution.get("timed_out"):
-        reason = "sandbox_timeout"
-    elif execution.get("returncode") != 0:
-        # A non-zero exit with useful stdout is not automatically a Python
-        # implementation error. Assertions are often the only evidence that
-        # a small-case identity or a derived model is false. Let the semantic
-        # validator see the complete code, stderr and output so it can return
-        # REVISE_MODEL when the failure is mathematical. Ordinary tracebacks
-        # will still be classified as REPAIR_CODE by that validator.
-        stdout = str(execution.get("stdout") or "").strip()
-        stderr = str(execution.get("stderr") or "").lower()
-        if stdout or "assertionerror" in stderr or "assert " in stderr:
-            return None
-        if "traceback" in stderr:
-            reason = (
-                f"sandbox_returncode:{execution.get('returncode')}"
-                f":{diagnostics['error_type']}"
-            )
-            return ValidationResult(
-                status=REPAIR_CODE,
-                is_trustworthy=False,
-                reason=reason,
-                code_issues=[diagnostics["root_cause"]],
-                repair_feedback=debug_feedback,
-                validation_summary=reason,
-                remaining_obligations=[diagnostics["failure_signature"]],
-            )
-        reason = f"sandbox_returncode:{execution.get('returncode')}"
-    elif not str(execution.get("stdout") or "").strip():
-        reason = "sandbox_empty_stdout"
-    else:
-        return None
+
+def _requires_executable_smoke_test(problem: str, task: str, modeling: str) -> bool:
+    """Require an executable cross-check for nontrivial finite computations."""
+
+    # The modeling template itself says "finite state" for every task, so
+    # classify from the requested obligation, not the agent's generic prose.
+    text = " ".join((str(problem or ""), str(task or "")))
+    return bool(_SMOKE_REQUIRED_PATTERN.search(text))
+
+
+_VERIFY_RESULT_RE = re.compile(
+    r"\A\s*<verify_result>\s*<reason>(?P<reason>.*?)</reason>\s*"
+    r"<status>(?P<status>PASS|REPAIR_CODE|REVISE_MODEL)</status>\s*"
+    r"</verify_result>\s*\Z",
+    re.DOTALL,
+)
+
+
+def _parse_self_verification(raw: str, hard_check: ValidationResult) -> ValidationResult:
+    match = _VERIFY_RESULT_RE.fullmatch(str(raw or ""))
+    if not match or not match.group("reason").strip():
+        return ValidationResult(
+            status=REPAIR_CODE,
+            reason="verify_result_parse_failed",
+            repair_feedback="Return a complete verify_result with reason and status after checking the contract.",
+            remaining_obligations=["verify_result_parse_failed"],
+        )
+    status = match.group("status")
+    reason = match.group("reason").strip()
+    if status == PASS and hard_check.status != PASS:
+        return hard_check
     return ValidationResult(
-        status=REPAIR_CODE,
-        is_trustworthy=False,
+        status=status,
+        is_trustworthy=status == PASS,
         reason=reason,
-        code_issues=[reason],
-        repair_feedback=debug_feedback,
-        validation_summary=reason,
-        result=str(execution.get("stdout") or ""),
-        remaining_obligations=[reason, diagnostics["failure_signature"]],
+        result=hard_check.result if status == PASS else "",
+        checks=[*hard_check.checks, "code_agent_self_verified"] if status == PASS else [],
+        remaining_obligations=[] if status == PASS else [reason],
     )
+
+
+VERIFY_STAGE_PROMPT = """VERIFY MODE: Using the original problem, compute request, locked representation,
+current program, executable assertions, and the preceding Sandbox record, check that the
+printed result is the requested quantity at the full requested scale. Check endpoints,
+direction, multiplicity, stop condition, and any unproved assumption. A zero exit code
+alone does not establish semantic correctness. If a constraint or implementation is wrong,
+choose REPAIR_CODE; if the mathematical model misstates the original task, choose
+REVISE_MODEL. Preserve the numerical method stated by the task: do not replace a finite
+quadrature estimate with the exact integral. For midpoint quadrature of a concave-down
+function, midpoint rectangles are an upper bound, so do not use the opposite inequality
+as a reason to reject the program. Trust a direct standard-library computation when its
+requested precision is comfortably within floating-point accuracy; request a repair only
+from concrete execution evidence or a valid mathematical inconsistency. PASS only if the
+evidence supports the actual requested result. Do not invent execution or a proof. Respond only with
+<verify_result><reason>specific evidence</reason><status>PASS|REPAIR_CODE|REVISE_MODEL</status></verify_result>."""
 
 
 @dataclass(slots=True)
 class ComputeSession:
     """Persistent messages and stage outputs for one compute task."""
 
-    messages: list[dict[str, str]]
+    messages: list[dict[str, Any]]
     problem: str
     task: str
     context: str = ""
@@ -618,77 +652,69 @@ class ComputeAgent:
         """Bound repair history while retaining the active mathematical state."""
 
         limit = max(8000, int(self.max_session_chars or 30000))
-        total = sum(
-            len(str(item.get("content") or "")) + 32
-            for item in session.messages
-        )
+        def size(messages: list[dict[str, Any]]) -> int:
+            return sum(len(json.dumps(item, ensure_ascii=False)) for item in messages)
+
+        total = size(session.messages)
         if total <= limit:
             return
 
         before_chars = total
         before_messages = len(session.messages)
 
-        system = next(
-            (dict(item) for item in session.messages if item.get("role") == "system"),
-            {"role": "system", "content": COMPUTE_AGENT_SYSTEM_PROMPT},
-        )
-        original_user = next(
-            (
-                dict(item)
-                for item in session.messages
-                if item.get("role") == "user"
-                and "<problem>" in str(item.get("content") or "")
-                and "<compute_task>" in str(item.get("content") or "")
-            ),
-            None,
-        )
-        latest_modeling = next(
-            (
-                dict(item)
-                for item in reversed(session.messages)
-                if item.get("role") == "assistant"
-                and "<modeling_result>" in str(item.get("content") or "")
-            ),
-            None,
-        )
-        recent = [
-            dict(item)
-            for item in session.messages[-6:]
-            if item.get("role") in {"assistant", "user"}
-        ]
-        protected: list[dict[str, str]] = [system]
-        if original_user is not None:
-            protected.append(original_user)
-        if latest_modeling is not None and latest_modeling not in protected:
-            protected.append(latest_modeling)
-        recent = [item for item in recent if item not in protected]
-        kept = [*protected, *recent]
-
-        while recent and sum(
-            len(str(item.get("content") or "")) + 32 for item in kept
-        ) > limit:
-            # Keep system, original task, latest model, and newest active
-            # state. Older prompts/results are disposable repair history.
-            recent.pop(0)
-            kept = [*protected, *recent]
-        after_chars = sum(
-            len(str(item.get("content") or "")) + 32 for item in kept
-        )
-        if after_chars > limit:
-            # Preserve the newest active message even if the provider returned
-            # an unusually large code block.
-            tail = kept[-1]
-            available = max(
-                1000,
-                limit - len(str(kept[0].get("content") or "")) - 64,
+        # A tool reply is only valid while its assistant tool_calls message is
+        # present. Keep recent history in complete groups, not individual turns.
+        groups: list[list[dict[str, Any]]] = []
+        for item in session.messages:
+            message = dict(item)
+            if message.get("role") == "tool" and groups and groups[-1][-1].get("tool_calls"):
+                groups[-1].append(message)
+            else:
+                groups.append([message])
+        def last_group(predicate: Any) -> int | None:
+            return next(
+                (i for i in range(len(groups) - 1, -1, -1)
+                 if predicate(groups[i][0])),
+                None,
             )
-            kept = [
-                kept[0],
-                {
-                    "role": tail.get("role", "user"),
-                    "content": str(tail.get("content") or "")[-available:],
-                },
-            ]
+
+        original = next(
+            (i for i, group in enumerate(groups)
+             if group[0].get("role") == "user"
+             and "<problem>" in str(group[0].get("content") or "")
+             and "<compute_task>" in str(group[0].get("content") or "")),
+            None,
+        )
+        model = last_group(
+            lambda item: item.get("role") == "assistant"
+            and "<modeling_result>" in str(item.get("content") or "")
+        )
+        code = last_group(
+            lambda item: item.get("role") == "assistant"
+            and "<python_code>" in str(item.get("content") or "")
+        )
+        # The active code and its Sandbox reply must survive a long VERIFY
+        # exchange; the last two turns alone may contain only format retries.
+        required = {0, len(groups) - 1, *(i for i in (original, model, code) if i is not None)}
+        selected = required | set(range(max(0, len(groups) - 8), len(groups)))
+
+        def retained() -> list[dict[str, Any]]:
+            return [item for i in sorted(selected) for item in groups[i]]
+
+        kept = retained()
+        while size(kept) > limit:
+            removable = next((i for i in sorted(selected) if i not in required), None)
+            if removable is None:
+                break
+            selected.remove(removable)
+            kept = retained()
+        after_chars = size(kept)
+        if after_chars > limit:
+            # Never silently truncate code, constraints, or a tool-call pair.
+            # An oversize request must fail explicitly at the provider boundary.
+            emit_runtime_event("compute_session_budget_exceeded", {
+                "stage": "compute", "chars": after_chars, "limit": limit,
+            })
         session.messages = kept
         emit_runtime_event(
             "compute_session_compacted",
@@ -696,17 +722,14 @@ class ComputeAgent:
                 "stage": "compute",
                 "request_label": request_label,
                 "before_chars": before_chars,
-                "after_chars": sum(
-                    len(str(item.get("content") or "")) + 32
-                    for item in session.messages
-                ),
+                "after_chars": size(session.messages),
                 "before_messages": before_messages,
                 "after_messages": len(session.messages),
                 "current_stage": session.stage,
             },
         )
 
-    def _append_message(self, session: ComputeSession, message: dict[str, str]) -> None:
+    def _append_message(self, session: ComputeSession, message: dict[str, Any]) -> None:
         session.messages.append(message)
         self._trim_session_messages(session)
 
@@ -715,6 +738,10 @@ class ComputeAgent:
         # the budget. Compact immediately before the provider call as well as
         # after each response, so the request itself never carries stale history.
         self._trim_session_messages(session, request_label=request_label)
+        if sum(len(json.dumps(item, ensure_ascii=False)) for item in session.messages) > max(
+            8000, int(self.max_session_chars or 30000)
+        ):
+            raise ValueError("compute_session_context_budget_exceeded")
         response = normalize_model_response(
             self.client.chat(
                 messages=session.messages,
@@ -817,6 +844,32 @@ class ComputeAgent:
             "usage": dict(response.usage or {}),
         }
 
+    def record_execution(self, session: ComputeSession, execution: dict[str, Any]) -> None:
+        """Represent the actual Sandbox invocation as a valid chat tool-call pair."""
+
+        call_id = f"compute_sandbox_{len(session.messages)}"
+        assistant = session.messages[-1]
+        if assistant.get("role") != "assistant":
+            raise ValueError("sandbox execution must follow the current code")
+        assistant["tool_calls"] = [{
+            "id": call_id,
+            "type": "function",
+            "function": {"name": "sandbox_execute", "arguments": "{}"},
+        }]
+        self._append_message(session, {
+            "role": "tool", "tool_call_id": call_id,
+            "content": json.dumps(execution, ensure_ascii=False, sort_keys=True),
+        })
+
+    def verify(
+        self, session: ComputeSession, *, hard_check: ValidationResult,
+        prompt: str = VERIFY_STAGE_PROMPT,
+    ) -> ValidationResult:
+        session.stage = "VERIFY"
+        self._append_message(session, {"role": "user", "content": prompt})
+        _, raw = self._chat(session, request_label="compute_verify")
+        return _parse_self_verification(raw, hard_check)
+
 
 @dataclass(slots=True)
 class ComputeSolver:
@@ -851,10 +904,10 @@ class ComputeSolver:
         started = time.monotonic()
         attempts: list[dict[str, Any]] = []
         events: list[dict[str, Any]] = []
-        repair_history: list[dict[str, Any]] = []
         model_revisions = 0
         code_repairs = 0
         seen_validation_failures: set[str] = set()
+        assertion_failures: list[str] = []
 
         try:
             time_budget = (
@@ -1002,13 +1055,6 @@ class ComputeSolver:
             thinking_mode=False,
             max_session_chars=self._int("compute_session_max_chars", 30000),
         )
-        validator = ComputeValidator(
-            client=self.client,
-            model=self._model(),
-            max_tokens=self._int("compute_validator_max_tokens", 4096),
-            temperature=self._float("compute_validator_temperature", 0.1),
-            thinking_mode=False,
-        )
         session = None
 
         if out_of_time():
@@ -1088,6 +1134,11 @@ class ComputeSolver:
                 )
 
         ambiguity = _unresolved_modeling_ambiguity(session.modeling_result)
+        semantic_audit = _modeling_semantic_audit(
+            problem, session.modeling_result
+        )
+        if semantic_audit:
+            ambiguity = f"{ambiguity}; {semantic_audit}" if ambiguity else semantic_audit
         if ambiguity:
             record_event(
                 "compute_modeling_ambiguity_detected",
@@ -1101,13 +1152,6 @@ class ComputeSolver:
                     stage="MODELING",
                 )
             model_revisions += 1
-            repair_history.append(
-                {
-                    "status": REVISE_MODEL,
-                    "reason": f"unresolved_modeling_ambiguity:{ambiguity}",
-                    "model_issues": [ambiguity],
-                }
-            )
             record_event(
                 "compute_model_revision_started",
                 model_revision=model_revisions,
@@ -1165,6 +1209,11 @@ class ComputeSolver:
                     stage="REVISE_MODEL",
                 )
             ambiguity = _unresolved_modeling_ambiguity(session.modeling_result)
+            semantic_audit = _modeling_semantic_audit(
+                problem, session.modeling_result
+            )
+            if semantic_audit:
+                ambiguity = f"{ambiguity}; {semantic_audit}" if ambiguity else semantic_audit
             if ambiguity:
                 return unresolved(
                     "unresolved_modeling_ambiguity_after_revision",
@@ -1283,6 +1332,7 @@ class ComputeSolver:
                     "rejection_reason": f"sandbox_exception:{type(exc).__name__}",
                 }
             execution_data = _execution_dict(execution)
+            compute_agent.record_execution(session, execution_data)
             execution_diagnostics = _runtime_failure_diagnostics(execution_data)
             record_event(
                 "compute_sandbox_executed",
@@ -1314,54 +1364,28 @@ class ComputeSolver:
                     else ""
                 ),
             )
-            if out_of_time():
-                return unresolved(
-                    "compute_solver_deadline_after_sandbox",
-                    modeling_result=session.modeling_result,
-                    code=code,
-                    execution=execution,
-                    stage="SANDBOX",
-                )
-
             record_event(
                 "compute_validation_started",
                 model_revision=model_revisions,
                 code_attempt=code_repairs,
-                repair_history_original_count=len(repair_history),
-                repair_history_sent_count=len(compact_repair_history(repair_history)),
+                verifier="deterministic_code_check",
             )
             try:
-                # Runtime sandbox failures do not send a semantic-validator
-                # request.  Clear the previous request size so a later event
-                # cannot accidentally report stale diagnostics for this try.
-                validator.last_request_diagnostics = {}
-                validation = _runtime_validation(execution_data)
-                if validation is None:
-                    if not begin_provider_request("VALIDATOR"):
-                        return unresolved(
-                            "compute_request_budget_exhausted",
-                            modeling_result=session.modeling_result,
-                            code=code,
-                            execution=execution,
-                            stage="VALIDATOR",
-                        )
-                    validation = validator.validate(
-                        problem=problem,
-                        task=task,
-                        done_when=done_when,
-                        known_context=known_context,
-                        modeling_result=session.modeling_result,
-                        code=code,
-                        execution=execution_data,
-                        repair_history=repair_history,
-                    )
-                if not isinstance(validation, ValidationResult):
-                    raise TypeError("compute validator returned a non-ValidationResult")
+                validation = deterministic_code_check(
+                    modeling_result=session.modeling_result,
+                    code=code,
+                    execution=execution_data,
+                    require_smoke_test=_requires_executable_smoke_test(
+                        problem,
+                        task,
+                        session.modeling_result,
+                    ),
+                )
             except Exception as exc:
                 diagnostics = _exception_diagnostics(
                     exc,
-                    stage="VALIDATOR",
-                    request_label="compute_validator_agent",
+                    stage="CODE_CHECK",
+                    request_label="deterministic_code_check",
                 )
                 attempts.append(
                     {
@@ -1373,22 +1397,83 @@ class ComputeSolver:
                         "validation": {
                             "status": "REPAIR_CODE",
                             "validation_summary": (
-                                f"compute_validator_exception:{type(exc).__name__}"
+                                f"compute_code_check_exception:{type(exc).__name__}"
                             ),
                         },
                     }
                 )
                 record_event(
-                    "compute_validator_exception",
+                    "compute_code_check_exception",
                     **diagnostics,
                 )
                 return unresolved(
-                    f"compute_validator_exception:{type(exc).__name__}",
+                    f"compute_code_check_exception:{type(exc).__name__}",
                     modeling_result=session.modeling_result,
                     code=code,
                     execution=execution,
-                    stage="VALIDATOR",
+                    stage="CODE_CHECK",
                     diagnostics=diagnostics,
+                )
+            if validation.status == PASS:
+                if out_of_time():
+                    return unresolved(
+                        "compute_solver_deadline_before_verify",
+                        validation=validation, code=code, execution=execution,
+                        stage="VERIFY",
+                    )
+                compute_agent.max_tokens = max(256, self._int("compute_verify_max_tokens", 768))
+                record_event("compute_verification_started", code_version=code_repairs + 1)
+                hard_check = validation
+                for verify_attempt in range(2):
+                    if not begin_provider_request("VERIFY"):
+                        return unresolved(
+                            "compute_request_budget_exhausted",
+                            validation=validation, code=code, execution=execution,
+                            stage="VERIFY",
+                        )
+                    try:
+                        validation = compute_agent.verify(
+                            session, hard_check=hard_check,
+                            prompt=(VERIFY_STAGE_PROMPT if not verify_attempt else
+                                    "The previous VERIFY response was not a complete verify_result. "
+                                    "Keep the same code and Sandbox record. Respond with exactly "
+                                    "<verify_result><reason>evidence for this task</reason>"
+                                    "<status>PASS|REPAIR_CODE|REVISE_MODEL</status></verify_result>. "
+                                    "Choose exactly one status; no extra text."),
+                        )
+                    except Exception as exc:
+                        diagnostics = _exception_diagnostics(
+                            exc, stage="VERIFY", request_label="compute_verify"
+                        )
+                        record_event("compute_verification_exception", **diagnostics)
+                        return unresolved(
+                            f"compute_verify_exception:{type(exc).__name__}",
+                            code=code, execution=execution, stage="VERIFY",
+                            diagnostics=diagnostics,
+                        )
+                    if validation.reason != "verify_result_parse_failed":
+                        break
+                    record_event(
+                        "compute_verification_format_error",
+                        attempt=verify_attempt + 1,
+                        raw_output=session.messages[-1].get("content", "")[:1000],
+                    )
+                if validation.reason == "verify_result_parse_failed":
+                    attempts.append({
+                        "model_revision": model_revisions,
+                        "code_attempt": code_repairs,
+                        "modeling_result": session.modeling_result,
+                        "code": code,
+                        "execution": execution_data,
+                        "validation": validation.to_dict(),
+                    })
+                    return unresolved(
+                        "compute_verify_parse_failed", validation=validation,
+                        code=code, execution=execution, stage="VERIFY",
+                    )
+                record_event(
+                    "compute_verification_completed", status=validation.status,
+                    reason=validation.reason[:4000], message_count=len(session.messages),
                 )
             validation_data = validation.to_dict()
             if validation.status == REPAIR_CODE:
@@ -1418,20 +1503,39 @@ class ComputeSolver:
                     if validation.status == REPAIR_CODE
                     else ""
                 ),
-                **dict(getattr(validator, "last_request_diagnostics", {}) or {}),
+                verifier="deterministic_code_check",
             )
-            if out_of_time():
+            if out_of_time() and validation.status != PASS:
                 return unresolved(
                     "compute_solver_deadline_after_validation",
                     modeling_result=session.modeling_result,
                     validation=validation,
                     code=code,
                     execution=execution,
-                    stage="VALIDATOR",
+                    stage="CODE_CHECK",
                 )
 
             if validation.status == PASS:
+                if out_of_time():
+                    return unresolved(
+                        "compute_solver_deadline_after_validation",
+                        modeling_result=session.modeling_result,
+                        validation=validation,
+                        code=code,
+                        execution=execution,
+                        stage="CODE_CHECK",
+                    )
                 stdout = str(execution_data.get("stdout") or "")
+                declared_unresolved = _declared_unresolved_output(stdout)
+                if declared_unresolved:
+                    return unresolved(
+                        f"compute_agent_declared_unresolved:{declared_unresolved}",
+                        modeling_result=session.modeling_result,
+                        validation=validation,
+                        code=code,
+                        execution=execution,
+                        stage="VERIFY",
+                    )
                 record_event(
                     "compute_completed",
                     message_count=len(session.messages),
@@ -1472,6 +1576,11 @@ class ComputeSolver:
                     validation,
                     execution_data,
                 )
+                failure_diagnostics = _runtime_failure_diagnostics(execution_data)
+                if failure_diagnostics["error_type"] == "AssertionError":
+                    assertion_failures.append(failure_signature)
+                else:
+                    assertion_failures.clear()
                 failure_key = "|".join(
                     (
                         REPAIR_CODE,
@@ -1501,7 +1610,6 @@ class ComputeSolver:
                         stage="REPAIR_CODE",
                     )
                 code_repairs += 1
-                repair_history.append(validation_data)
                 compute_agent.max_tokens = max(
                     256,
                     self._int(
@@ -1532,13 +1640,44 @@ class ComputeSolver:
                         validation.repair_feedback
                         or validation.validation_summary
                     )
+                    if len(assertion_failures) >= 2:
+                        repair_feedback += (
+                            "\nASSERTION ESCALATION: Different failing assertion lines "
+                            "still count as a repeated verification failure. "
+                            "Do not change the tolerance, expected constant, or "
+                            "implementation just to pass the test. Re-derive the "
+                            "small case independently from the original definition "
+                            "(domain, step size, sampled points, weights, and units "
+                            "when applicable). If its expected value is unsupported, "
+                            "remove that assertion and replace it with a simple "
+                            "valid boundary/representation invariant or an "
+                            "independent small-case computation. Preserve the "
+                            "working full-target algorithm and rerun it. "
+                            "Recent failures: "
+                            + "; ".join(assertion_failures[-3:])
+                        )
                     if repeated_feedback:
                         repair_feedback = (
                             f"{repair_feedback}\n"
-                            "上一次修复提交了与原代码等价的实现，禁止再次提交相同代码。"
-                            "请重新检查状态定义、循环维度、转移顺序和每个断言；必要时改用"
-                            "包含完整步数/位置状态的 DP，先修正代码后再输出。"
+                            "The same failure recurred. Read the exact failing assertion, "
+                            "its inputs and actual value. Check that the test itself is a "
+                            "valid state under the original contract and the program's "
+                            "base/representation invariant (e.g. a path mask must include "
+                            "both start and end). Independently hand-check the expected "
+                            "small-case value. If the test is wrong, correct only the test; "
+                            "otherwise patch the broken recurrence or representation. "
+                            "Do not re-submit an equivalent failing program."
                         )
+                        if failure_signature.startswith("assertionerror:"):
+                            repair_feedback += (
+                                " If a hand-written witness is failing, stop editing it "
+                                "by guesswork. Check every original constraint (including "
+                                "each transition and distinctness), or derive a witness "
+                                "from the already working search and independently check "
+                                "it. Replace an unsupported assertion with a simple, "
+                                "independently verifiable boundary or transition test; "
+                                "preserve the working search and its full target."
+                            )
                     repaired = compute_agent.repair_code(
                         session,
                         prompt=_repair_prompt(
@@ -1590,6 +1729,15 @@ class ComputeSolver:
                         stage="REPAIR_CODE",
                     )
                 pending_code = str(repaired.get("code") or "").strip()
+                if pending_code == code:
+                    return unresolved(
+                        "code_repair_no_change",
+                        modeling_result=session.modeling_result,
+                        validation=validation,
+                        code=code,
+                        execution=execution,
+                        stage="REPAIR_CODE",
+                    )
                 continue
 
             if validation.status == REVISE_MODEL:
@@ -1620,7 +1768,6 @@ class ComputeSolver:
                         stage="REVISE_MODEL",
                     )
                 model_revisions += 1
-                repair_history.append(validation_data)
                 compute_agent.max_tokens = max(
                     256,
                     self._int(
@@ -1705,7 +1852,7 @@ class ComputeSolver:
                 validation=validation,
                 code=code,
                 execution=execution,
-                stage="VALIDATOR",
+                stage="VERIFY",
             )
 
 

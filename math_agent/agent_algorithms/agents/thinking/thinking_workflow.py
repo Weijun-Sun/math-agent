@@ -1,13 +1,15 @@
 """Core mathematical conversation workflow.
 
-The Reasoner conversation is the source of truth.  The workflow does not
-maintain a parallel progress state or a long-term solution draft.
+The Reasoner conversation is the source of mathematical truth.  A bounded
+macro state stores search-control decisions but never replaces proof text or
+acts as a long-term solution draft.
 """
 
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from contextvars import copy_context
+import re
 import time
 from typing import Any, Dict, Mapping
 
@@ -18,6 +20,14 @@ from math_agent.agent_algorithms.agents.thinking.context_assembler import (
 from math_agent.agent_algorithms.agents.thinking.coverage_check import (
     CoverageCheckerAgent,
     _unavailable_result,
+)
+from math_agent.agent_algorithms.agents.thinking.macro_control import (
+    MacroControllerAgent,
+    merge_macro_state,
+)
+from math_agent.agent_algorithms.agents.thinking.dynamic_skills import (
+    effective_trigger,
+    nudge_for_trigger,
 )
 from math_agent.agent_algorithms.agents.thinking.reason_agent import (
     ReasoningDeadlineReached,
@@ -82,6 +92,36 @@ def _latest_assistant(solve_state: Mapping[str, Any]) -> str:
     return ""
 
 
+def _recent_evidence(solve_state: Mapping[str, Any], *, max_chars: int = 16000) -> str:
+    """Return the newest assistant/tool evidence without replaying the full history."""
+
+    messages = solve_state.get("reasoning_messages")
+    if not isinstance(messages, list):
+        return ""
+    chunks: list[str] = []
+    used = 0
+    for item in reversed(messages):
+        if not isinstance(item, Mapping):
+            continue
+        role = str(item.get("role") or "").strip()
+        if role not in {"assistant", "tool"}:
+            continue
+        content = str(item.get("content") or "").strip()
+        if role == "assistant" and item.get("tool_calls"):
+            content = f"{content}\n[tool_calls] {item.get('tool_calls')}".strip()
+        if not content:
+            continue
+        chunk = f"[{role}]\n{content}"
+        remaining = max_chars - used
+        if remaining <= 0:
+            break
+        if len(chunk) > remaining:
+            chunk = chunk[-remaining:]
+        chunks.append(chunk)
+        used += len(chunk)
+    return "\n\n".join(reversed(chunks))
+
+
 def _request_reasoner(
     *,
     agent: Any,
@@ -89,6 +129,9 @@ def _request_reasoner(
     round_number: int,
     messages: list[dict[str, Any]],
     reasoner_empty_response_streak: int = 0,
+    macro_state: Mapping[str, Any] | None = None,
+    latest_coverage_check: Mapping[str, Any] | None = None,
+    reasoning_started_at: float | None = None,
     deadline_at: float | None = None,
 ) -> tuple[Any, str, Dict[str, Any], float]:
     started = time.perf_counter()
@@ -96,6 +139,9 @@ def _request_reasoner(
         "used_reasoning_rounds": max(0, int(round_number) - 1),
         "reasoning_messages": messages,
         "reasoner_empty_response_streak": max(0, int(reasoner_empty_response_streak)),
+        "macro_state": dict(macro_state or {}),
+        "latest_coverage_check": dict(latest_coverage_check or {}),
+        "reasoning_started_at": reasoning_started_at or 0.0,
     }
     set_guard = getattr(agent.client, "set_runtime_guard", None)
     clear_guard = getattr(agent.client, "clear_runtime_guard", None)
@@ -288,7 +334,11 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "message_count": len(request_messages),
         "roles": [str(item.get("role") or "") for item in request_messages],
         "context_tokens": _estimate_message_tokens(request_messages),
-        "compute_tool_available": round_number > 1,
+        "compute_tool_available": bool(
+            getattr(agent.config, "enable_compute_tool", True)
+            and round_number > 1
+            and int(agent.config.max_compute_agent_calls_per_turn) > 0
+        ),
     }
     emit_runtime_event(f"{event_name}_started", started_content)
     trace: list[Dict[str, Any]] = [
@@ -305,6 +355,13 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         reasoner_empty_response_streak=int(
             solve_state.get("reasoner_empty_response_streak", 0) or 0
         ),
+        macro_state=solve_state.get("macro_state")
+        if isinstance(solve_state.get("macro_state"), Mapping)
+        else {},
+        latest_coverage_check=solve_state.get("latest_coverage_check")
+        if isinstance(solve_state.get("latest_coverage_check"), Mapping)
+        else {},
+        reasoning_started_at=float(solve_state.get("reasoning_started_at") or 0.0),
         deadline_at=deadline_at,
     )
     try:
@@ -602,11 +659,19 @@ def reasoning_coverage_check_node(agent: Any, state: Dict[str, Any]) -> NodeResu
         "reason": str(result.get("reason") or "覆盖检查未能给出可用结论。").strip(),
         "round": int(solve_state.get("used_reasoning_rounds", 0) or 0),
     }
-    next_decision = "format_answer" if status in {"sufficient", "unavailable"} else "reason"
+    unavailable_streak = (
+        int(solve_state.get("coverage_unavailable_streak", 0) or 0) + 1
+        if status == "unavailable"
+        else 0
+    )
+    # An unavailable checker is not evidence that the answer is complete.
+    # Continue under the outer deadline instead of silently failing open.
+    next_decision = "format_answer" if status == "sufficient" else "macro_control"
     updated = merge_solve_state(
         solve_state,
         latest_coverage_check=record,
         coverage_status=status,
+        coverage_unavailable_streak=unavailable_streak,
         next_decision=next_decision,
         answer_entry_reason="coverage_sufficient" if status == "sufficient" else "",
         action_started_at=started_at,
@@ -630,6 +695,202 @@ def reasoning_coverage_check_node(agent: Any, state: Dict[str, Any]) -> NodeResu
     }
 
 
+def macro_control_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
+    """Update the compact decision state without changing the core dialogue."""
+
+    started_at = time.monotonic()
+    solve_state = _solve_state(state)
+    problem = str(state.get("problem") or solve_state.get("problem") or "").strip()
+    round_number = int(solve_state.get("used_reasoning_rounds", 0) or 0)
+    deadline_at = reasoning_deadline_at(solve_state)
+    total_budget = max(
+        0.0,
+        deadline_at - float(solve_state.get("reasoning_started_at") or started_at),
+    ) if deadline_at else 0.0
+    elapsed = max(
+        0.0,
+        started_at - float(solve_state.get("reasoning_started_at") or started_at),
+    )
+    remaining = max(0.0, deadline_at - started_at) if deadline_at else 0.0
+    budget = {
+        "round": round_number,
+        "elapsed_fraction": round(elapsed / total_budget, 3) if total_budget else 0.0,
+        "remaining_seconds": round(remaining, 1),
+    }
+    recent_evidence = _recent_evidence(solve_state)
+    started_content = {
+        **budget,
+        "previous_checkpoint_count": int(solve_state.get("macro_checkpoint_count", 0) or 0),
+        "recent_evidence_chars": len(recent_evidence),
+    }
+    emit_runtime_event("macro_control_started", started_content)
+    trace = [_runtime_trace_event("macro_control", "macro_control_started", started_content)]
+
+    previous = solve_state.get("macro_state")
+    previous = previous if isinstance(previous, Mapping) else {}
+    result: dict[str, Any] | None = None
+    error = ""
+    timeout = max(0.1, float(getattr(agent.config, "macro_controller_timeout_seconds", 60.0)))
+    if deadline_at:
+        timeout = min(timeout, max(0.1, deadline_at - time.monotonic()))
+
+    def request() -> dict[str, Any]:
+        set_guard = getattr(agent.client, "set_runtime_guard", None)
+        clear_guard = getattr(agent.client, "clear_runtime_guard", None)
+        if callable(set_guard):
+            set_guard(None, deadline_at)
+        try:
+            return MacroControllerAgent(agent.client, agent.config).update(
+                problem=problem,
+                initial_modeling=str(solve_state.get("problem_modeling") or ""),
+                previous_state=previous,
+                recent_evidence=recent_evidence,
+                coverage_feedback=solve_state.get("latest_coverage_check")
+                if isinstance(solve_state.get("latest_coverage_check"), Mapping)
+                else {},
+                budget=budget,
+            )
+        finally:
+            if callable(clear_guard):
+                clear_guard()
+
+    executor = ThreadPoolExecutor(max_workers=1)
+    future = _submit_with_runtime_context(executor, request)
+    try:
+        result = future.result(timeout=timeout)
+    except FutureTimeoutError:
+        future.cancel()
+        error = "macro_controller_timeout"
+    except Exception as exc:  # noqa: BLE001
+        error = f"{type(exc).__name__}: {exc}"
+    finally:
+        executor.shutdown(wait=False, cancel_futures=True)
+
+    if result is None:
+        failures = int(solve_state.get("macro_controller_failures", 0) or 0) + 1
+        updated = merge_solve_state(
+            solve_state,
+            macro_controller_failures=failures,
+            current_phase="macro_control_failed",
+            next_decision="reason",
+            action_started_at=started_at,
+            action_finished_at=time.monotonic(),
+        )
+        content = {**budget, "error": error or "macro_controller_unavailable", "next": "reason"}
+        emit_runtime_event("macro_control_failed", content)
+        trace.append(_runtime_trace_event("macro_control", "macro_control_failed", content))
+        return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
+
+    if str(result.get("sufficiency") or "").lower() == "ready" and not _has_explicit_answer(
+        recent_evidence
+    ):
+        result["sufficiency"] = "not_ready"
+        result["candidate_answer"] = "NONE"
+        audit = str(result.get("premise_audit") or "").strip()
+        result["premise_audit"] = (
+            f"{audit}；控制器不得把未显式提交的候选结论升级为 ready。".strip("；")
+        )
+    if _contains_unresolved_claim(recent_evidence) and _prematurely_conclusive(
+        str(result.get("chosen_next_step") or "")
+    ):
+        result["chosen_next_step"] = (
+            "先核对 open_claims 中决定答案的最高风险命题；在给出定义依据、严格推导或合法反例前，"
+            "不得使用其真假继续推出答案。"
+        )
+        result["done_when"] = "最高风险待证命题被明确证明、证伪或从最终答案依赖中移除。"
+        result["progress"] = "limited"
+    merged = merge_macro_state(previous, result)
+    trigger_type = effective_trigger(merged.get("trigger_type"))
+    trigger_evidence = str(merged.get("trigger_evidence") or "NONE").strip()
+    previous_trigger = effective_trigger(previous.get("trigger_type"))
+    previous_evidence = str(previous.get("trigger_evidence") or "NONE").strip()
+    if trigger_type != "NONE" and trigger_evidence.upper() == "NONE":
+        trigger_type = "NONE"
+    if (
+        trigger_type != "NONE"
+        and trigger_type == previous_trigger
+        and trigger_evidence == previous_evidence
+    ):
+        trigger_type = "NONE"
+    merged["trigger_type"] = trigger_type
+    merged["skill_nudge"] = nudge_for_trigger(trigger_type)
+    merged["skill_injection_round"] = (round_number + 1) if trigger_type != "NONE" else 0
+    if _needs_counterexample_gate(problem, recent_evidence, merged):
+        merged["proof_gate"] = "check_counterexample"
+        merged["falsification_test"] = (
+            "保持原题的对象、方向、边界和量词，在最小合法规模中寻找一条违反该全局命题的状态或路径"
+        )
+        merged["chosen_next_step"] = (
+            "先执行最小合法实例的反例测试；测试完成前不投入该全局命题的长篇证明"
+        )
+        merged["done_when"] = "已找到合法反例，或完成小规模核验并明确保留一般命题为待证。"
+        merged["progress"] = "limited"
+    falsification_test = str(merged.get("falsification_test") or "").strip()
+    if (
+        str(merged.get("proof_gate") or "") == "check_counterexample"
+        and falsification_test
+        and falsification_test.upper() != "NONE"
+    ):
+        merged["chosen_next_step"] = f"先核对高风险命题：{falsification_test}"
+        merged["done_when"] = "给出符合原题的反例，或确认小实例无反例并将一般命题保持为待证。"
+    history = [
+        dict(item)
+        for item in list(solve_state.get("macro_history", []) or [])
+        if isinstance(item, Mapping)
+    ]
+    history.append({"round": round_number, **merged})
+    history_limit = max(1, int(getattr(agent.config, "macro_history_limit", 8)))
+    history = history[-history_limit:]
+    prior_representation = str(previous.get("representation") or "").strip().upper()
+    representation = str(merged.get("representation") or "").strip()
+    first_representation_round = int(solve_state.get("first_representation_round", 0) or 0)
+    if not first_representation_round and representation and representation.upper() != "NONE":
+        first_representation_round = round_number
+    first_sufficiency_round = int(solve_state.get("first_sufficiency_round", 0) or 0)
+    if not first_sufficiency_round and str(merged.get("sufficiency") or "") == "ready":
+        first_sufficiency_round = round_number
+    updated = merge_solve_state(
+        solve_state,
+        macro_state=merged,
+        macro_history=history,
+        macro_checkpoint_count=int(solve_state.get("macro_checkpoint_count", 0) or 0) + 1,
+        dynamic_skill_injections=(
+            int(solve_state.get("dynamic_skill_injections", 0) or 0)
+            + (1 if trigger_type != "NONE" else 0)
+        ),
+        dynamic_skill_none_count=(
+            int(solve_state.get("dynamic_skill_none_count", 0) or 0)
+            + (1 if trigger_type == "NONE" else 0)
+        ),
+        dynamic_skill_last_trigger=trigger_type,
+        dynamic_skill_round=(round_number + 1) if trigger_type != "NONE" else 0,
+        first_representation_round=first_representation_round,
+        first_sufficiency_round=first_sufficiency_round,
+        current_phase="macro_control_updated",
+        next_decision="reason",
+        action_started_at=started_at,
+        action_finished_at=time.monotonic(),
+    )
+    content = {
+        **budget,
+        "representation_changed": bool(
+            representation and representation.upper() != prior_representation
+        ),
+        "representation": representation,
+        "bottleneck": str(merged.get("bottleneck") or ""),
+        "chosen_next_step": str(merged.get("chosen_next_step") or ""),
+        "progress": str(merged.get("progress") or ""),
+        "complexity": str(merged.get("complexity") or ""),
+        "sufficiency": str(merged.get("sufficiency") or ""),
+        "trigger_type": trigger_type,
+        "skill_injected": bool(trigger_type != "NONE"),
+        "next": "reason",
+    }
+    emit_runtime_event("macro_control_updated", content)
+    trace.append(_runtime_trace_event("macro_control", "macro_control_updated", content))
+    return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
+
+
 def after_reason(agent: Any, state: Dict[str, Any]) -> str:
     del agent
     solve_state = _solve_state(state)
@@ -638,10 +899,15 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
     if str(solve_state.get("next_decision") or "").lower() == "format_answer":
         return "format_answer"
     finish_reason = str(solve_state.get("finish_reason") or "").lower()
+    if finish_reason == "empty_response":
+        return "reason"
     if finish_reason in {"length", "token_limit"}:
         return "length_postprocess"
-    if int(solve_state.get("used_reasoning_rounds", 0) or 0) <= 1:
+    used_rounds = int(solve_state.get("used_reasoning_rounds", 0) or 0)
+    if used_rounds <= 0:
         return "reason"
+    if used_rounds == 1:
+        return "macro_control"
     if finish_reason == "stop":
         return "coverage_check"
     return "reason"
@@ -696,7 +962,7 @@ def after_length_postprocess(agent: Any, state: Dict[str, Any]) -> str:
     solve_state = _solve_state(state)
     if bool(solve_state.get("deadline_forced")) or answer_finalization_deadline_reached(solve_state):
         return "deadline_format_answer"
-    return "reason"
+    return "macro_control"
 
 
 def after_material_coverage(agent: Any, state: Dict[str, Any]) -> str:
@@ -705,7 +971,15 @@ def after_material_coverage(agent: Any, state: Dict[str, Any]) -> str:
     if bool(solve_state.get("deadline_forced")) or answer_finalization_deadline_reached(solve_state):
         return "deadline_format_answer"
     status = str(solve_state.get("coverage_status") or "insufficient").lower()
-    return "format_answer" if status in {"sufficient", "unavailable"} else "reason"
+    return "format_answer" if status == "sufficient" else "macro_control"
+
+
+def after_macro_control(agent: Any, state: Dict[str, Any]) -> str:
+    del agent
+    solve_state = _solve_state(state)
+    if bool(solve_state.get("deadline_forced")) or answer_finalization_deadline_reached(solve_state):
+        return "deadline_format_answer"
+    return "reason"
 
 
 def _solve_state(state: Dict[str, Any]) -> Dict[str, Any]:
@@ -713,11 +987,82 @@ def _solve_state(state: Dict[str, Any]) -> Dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def _has_explicit_answer(text: str) -> bool:
+    value = str(text or "").lower()
+    return "<answer" in value or "\\boxed" in value
+
+
+def _contains_unresolved_claim(text: str) -> bool:
+    value = str(text or "").lower()
+    markers = (
+        "尚未证明",
+        "尚未严格",
+        "仍属待证",
+        "待确认",
+        "需确认",
+        "需要确认",
+        "unproved",
+        "unverified",
+        "needs confirmation",
+    )
+    return any(marker in value for marker in markers)
+
+
+def _prematurely_conclusive(text: str) -> bool:
+    value = str(text or "").lower()
+    markers = (
+        "因此",
+        "从而判定",
+        "故判定",
+        "提交最终",
+        "结论为",
+        "therefore",
+        "hence",
+        "submit the final",
+    )
+    return any(marker in value for marker in markers)
+
+
+def _needs_counterexample_gate(
+    problem: str,
+    recent_evidence: str,
+    macro_state: Mapping[str, Any],
+) -> bool:
+    """Stop a high-risk structural claim before the model invests in proof."""
+
+    if str(macro_state.get("proof_gate") or "").lower() != "not_applicable":
+        return False
+    text = f"{problem}\n{recent_evidence}"
+    topology = re.search(
+        r"(?:\bmod\b|模\s*\d*|周期|环|cycle|graph|图|Hamilton|排列|permutation|有向|directed)",
+        text,
+        flags=re.IGNORECASE,
+    )
+    universal_claim = re.search(
+        r"(?:必须|一定|只能|不可能|永远|所有|必然|cannot|must|always|never|only)",
+        recent_evidence,
+        flags=re.IGNORECASE,
+    )
+    unresolved = re.search(
+        r"(?:尚未证明|未证明|待证|猜想|假设|待检验|uncertain|unproved|conjecture)",
+        recent_evidence,
+        flags=re.IGNORECASE,
+    )
+    already_attacked = re.search(
+        r"(?:反例|反驳|最小合法|counterexample|falsif|已找到.*违反)",
+        recent_evidence,
+        flags=re.IGNORECASE,
+    )
+    return bool(topology and universal_claim and unresolved and not already_attacked)
+
+
 __all__ = [
     "after_length_postprocess",
+    "after_macro_control",
     "after_material_coverage",
     "after_reason",
     "length_postprocess_node",
+    "macro_control_node",
     "reason_node",
     "reasoning_coverage_check_node",
 ]

@@ -9,9 +9,11 @@ from langgraph.graph import END, START, StateGraph
 
 from math_agent.agent_algorithms.agents.thinking.thinking_workflow import (
     after_length_postprocess,
+    after_macro_control,
     after_material_coverage,
     after_reason,
     length_postprocess_node,
+    macro_control_node,
     reason_node,
     reasoning_coverage_check_node,
 )
@@ -45,6 +47,10 @@ def build_workflow(agent: Any):
         "length_postprocess",
         _node(agent, "length_postprocess", length_postprocess_node),
     )
+    graph.add_node(
+        "macro_control",
+        _node(agent, "macro_control", macro_control_node),
+    )
     graph.add_node("format_answer", _node(agent, "format_answer", format_answer_node))
     graph.add_node(
         "deadline_format_answer",
@@ -60,6 +66,7 @@ def build_workflow(agent: Any):
             "reason": "reason",
             "coverage_check": "coverage_check",
             "length_postprocess": "length_postprocess",
+            "macro_control": "macro_control",
             "format_answer": "format_answer",
             "deadline_format_answer": "deadline_format_answer",
         },
@@ -68,7 +75,7 @@ def build_workflow(agent: Any):
         "length_postprocess",
         lambda state: after_length_postprocess(agent, state),
         {
-            "reason": "reason",
+            "macro_control": "macro_control",
             "deadline_format_answer": "deadline_format_answer",
             "format_answer": "format_answer",
         },
@@ -77,8 +84,16 @@ def build_workflow(agent: Any):
         "coverage_check",
         lambda state: after_material_coverage(agent, state),
         {
-            "reason": "reason",
+            "macro_control": "macro_control",
             "format_answer": "format_answer",
+            "deadline_format_answer": "deadline_format_answer",
+        },
+    )
+    graph.add_conditional_edges(
+        "macro_control",
+        lambda state: after_macro_control(agent, state),
+        {
+            "reason": "reason",
             "deadline_format_answer": "deadline_format_answer",
         },
     )

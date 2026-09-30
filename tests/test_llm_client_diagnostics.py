@@ -42,3 +42,11 @@ def test_response_summary_distinguishes_empty_content_from_other_message_fields(
 
 def test_context_quota_failures_have_a_distinct_category() -> None:
     assert classify_error(RuntimeError("Error code: -20080 input tokens quota exceeded")) == "context_limit"
+
+
+def test_provider_frequency_code_is_classified_for_retry() -> None:
+    error = RuntimeError(
+        "Error code: 400 - {'error': {'type': 'invalid_request_error', "
+        "'code': '-20048', 'message': 'request too frequent'}}"
+    )
+    assert classify_error(error) == "rate_limit"

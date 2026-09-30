@@ -13,7 +13,7 @@ class AgentConfig:
     local_max_concurrency: int = 4
     # Keep local batch traffic below the provider's transient connection and
     # rate-limit threshold. The official platform injects its own client.
-    intern_max_concurrency: int = 4
+    intern_max_concurrency: int = 2
     item_timeout_seconds: float = 20 * 60
     api_timeout_seconds: float = 300
     item_heartbeat_seconds: float = 30.0
@@ -25,7 +25,7 @@ class AgentConfig:
     intern_timeout_seconds: float = 300.0
     # One retry covers transient timeout/transport failures without multiplying
     # the request budget. Rate limits still use the shared cooldown controller.
-    intern_max_retries: int = 2
+    intern_max_retries: int = 3
     intern_rate_limit_breaker: int = 3
     intern_rate_limit_base_delay: float = 2.0
 
@@ -41,6 +41,8 @@ class AgentConfig:
     # model room to emit a native tool call before the visible budget is
     # exhausted; later turns use the normal reasoning mode.
     reasoner_tool_first_thinking_mode: bool = False
+    # Local runs use the compute tool unless explicitly disabled.
+    enable_compute_tool: bool = True
     # One new computation per Reasoner turn is enough.  A repeated request is
     # replayed from the obligation cache instead of consuming another run.
     max_compute_agent_calls_per_turn: int = 1
@@ -52,11 +54,10 @@ class AgentConfig:
     compute_repair_max_tokens: int = 3072
     compute_revision_max_tokens: int = 2048
     compute_agent_temperature: float = 0.1
-    compute_validator_max_tokens: int = 2048
-    compute_validator_temperature: float = 0.1
+    compute_verify_max_tokens: int = 768
     compute_max_model_revisions: int = 2
     compute_max_code_repairs: int = 4
-    compute_max_total_requests: int = 9
+    compute_max_total_requests: int = 11
     # Keep one compute task's staged conversation bounded.  The current
     # modeling result, latest code, and active execution feedback are enough
     # for a repair; replaying every earlier code version only inflates input
@@ -77,6 +78,15 @@ class AgentConfig:
     coverage_checker_max_tokens: int = 4096
     coverage_checker_temperature: float = 0.1
     coverage_checker_thinking_mode: bool = False
+
+    # Macro checkpoints are compact control records, not another proof turn.
+    # They run after first-pass modeling, truncated turns, and insufficient
+    # coverage checks so the next Reasoner request retains its global target.
+    macro_controller_max_tokens: int = 1280
+    macro_controller_temperature: float = 0.0
+    macro_controller_thinking_mode: bool = False
+    macro_controller_timeout_seconds: float = 60.0
+    macro_history_limit: int = 8
 
     answer_finalization_deadline_seconds: float = 18 * 60
 
