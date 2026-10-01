@@ -25,14 +25,17 @@ class AgentConfig:
     intern_timeout_seconds: float = 300.0
     # One retry covers transient timeout/transport failures without multiplying
     # the request budget. Rate limits still use the shared cooldown controller.
-    intern_max_retries: int = 3
+    # Timeouts have already consumed the request deadline and are not retried
+    # by default. Transport and rate-limit failures retain a bounded retry.
+    intern_max_retries: int = 2
+    intern_timeout_retries: int = 0
     intern_rate_limit_breaker: int = 3
     intern_rate_limit_base_delay: float = 2.0
 
     graph_recursion_limit: int = 512
     problem_timeout_seconds: float = 20 * 60
 
-    reasoner_temperature: float = 0.2
+    reasoner_temperature: float = 0.1
     reasoner_first_round_max_tokens: int = 2048
     reasoner_max_tokens: int = 4096
     reasoner_thinking_mode: bool = True
@@ -53,7 +56,9 @@ class AgentConfig:
     compute_coding_max_tokens: int = 4096
     compute_repair_max_tokens: int = 3072
     compute_revision_max_tokens: int = 2048
-    compute_agent_temperature: float = 0.1
+    # Deterministic finite computations benefit from stable generation across
+    # repeats; the CodeAgent still receives Sandbox feedback for correction.
+    compute_agent_temperature: float = 0.0
     compute_verify_max_tokens: int = 768
     compute_max_model_revisions: int = 2
     compute_max_code_repairs: int = 4
@@ -85,7 +90,9 @@ class AgentConfig:
     macro_controller_max_tokens: int = 1280
     macro_controller_temperature: float = 0.0
     macro_controller_thinking_mode: bool = False
-    macro_controller_timeout_seconds: float = 60.0
+    macro_controller_timeout_seconds: float = 8.0
+    macro_controller_max_attempts: int = 1
+    macro_controller_enabled: bool = True
     macro_history_limit: int = 8
 
     answer_finalization_deadline_seconds: float = 18 * 60

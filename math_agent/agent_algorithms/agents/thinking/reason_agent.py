@@ -987,6 +987,13 @@ class ReasonerAgent:
             max(0, int(getattr(self.config, "reasoner_empty_response_retries", 1))),
         )
         empty_response_retries = 0
+        # A repeated assistant turn gets one action-changing continuation for
+        # the lifetime of the task. Once that has been used, preserve the
+        # current text and stop issuing identical provider requests.
+        repeated_response_retry_limit = 0 if bool(
+            solve_state.get("reasoner_repeat_retry_used", False)
+        ) else 1
+        repeated_response_retries = 0
         retrying_empty_response = False
         empty_response_streak = max(
             0,
@@ -1192,9 +1199,9 @@ class ReasonerAgent:
             if not calls:
                 if (
                     cross_round_repeat
-                    and empty_response_retries < empty_response_retry_limit
+                    and repeated_response_retries < repeated_response_retry_limit
                 ):
-                    empty_response_retries += 1
+                    repeated_response_retries += 1
                     retrying_empty_response = True
                     emit_runtime_event(
                         "reasoner_repeated_response_retry",
@@ -1202,8 +1209,8 @@ class ReasonerAgent:
                             "stage": "reason",
                             "round": round_number,
                             "interaction": interaction + 1,
-                            "retry": empty_response_retries,
-                            "retry_limit": empty_response_retry_limit,
+                            "retry": repeated_response_retries,
+                            "retry_limit": repeated_response_retry_limit,
                             "content_chars": len(str(response.content or "")),
                         },
                     )
@@ -1482,6 +1489,10 @@ class ReasonerAgent:
                 empty_response_streak + 1
                 if not reasoner_output.strip()
                 else 0
+            ),
+            "repeated_response_retry_used": bool(repeated_response_retries),
+            "repeated_response_retry_suppressed": bool(
+                cross_round_repeat and not repeated_response_retries
             ),
         }
 

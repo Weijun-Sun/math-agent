@@ -92,6 +92,38 @@ def _latest_assistant(solve_state: Mapping[str, Any]) -> str:
     return ""
 
 
+def _macro_control_is_worth_calling(agent: Any, solve_state: Mapping[str, Any]) -> bool:
+    """Gate the optional controller before it consumes a provider request."""
+
+    config = getattr(agent, "config", None)
+    if not bool(getattr(config, "macro_controller_enabled", True)):
+        return False
+    if not module_enabled(solve_state, "macro_control", True):
+        return False
+    failures = int(solve_state.get("macro_controller_failures", 0) or 0)
+    checkpoints = int(solve_state.get("macro_checkpoint_count", 0) or 0)
+    max_attempts = max(
+        0, int(getattr(config, "macro_controller_max_attempts", 1))
+    )
+    if failures + checkpoints >= max_attempts:
+        return False
+    evidence = "\n".join(
+        (
+            str(solve_state.get("problem") or ""),
+            _latest_assistant(solve_state),
+            str(solve_state.get("problem_modeling") or ""),
+        )
+    ).lower()
+    # Process signals only. These markers select a checkpoint; they do not
+    # prescribe a theorem, algorithm, or answer.
+    risk_markers = (
+        "case", "enumerat", "branch", "all ", "every ", "always", "must",
+        "counterexample", "反例", "枚举", "分支", "所有", "任意", "一定",
+        "周期", "循环", "猜想", "conjecture", "prove", "证明",
+    )
+    return any(marker in evidence for marker in risk_markers)
+
+
 def _recent_evidence(solve_state: Mapping[str, Any], *, max_chars: int = 16000) -> str:
     """Return the newest assistant/tool evidence without replaying the full history."""
 
@@ -188,6 +220,12 @@ def _request_reasoner(
     )
     generation_report["reasoner_empty_response_streak"] = int(
         metadata.get("reasoner_empty_response_streak") or 0
+    )
+    generation_report["repeated_response_retry_used"] = bool(
+        metadata.get("repeated_response_retry_used")
+    )
+    generation_report["repeated_response_retry_suppressed"] = bool(
+        metadata.get("repeated_response_retry_suppressed")
     )
     generation_report["conversation_messages"] = list(
         metadata.get("conversation_messages") or metadata.get("reasoning_messages") or messages
@@ -298,6 +336,10 @@ def _store_reasoning_round(
         last_usable_as_history=bool(clean_output),
         reasoner_empty_response_streak=int(
             generation_report.get("reasoner_empty_response_streak") or 0
+        ),
+        reasoner_repeat_retry_used=bool(
+            solve_state.get("reasoner_repeat_retry_used")
+            or generation_report.get("repeated_response_retry_used")
         ),
         reasoning_elapsed_seconds=round(float(reason_elapsed_seconds), 3),
         finish_reason=finish_reason,
@@ -733,12 +775,15 @@ def macro_control_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     timeout = max(0.1, float(getattr(agent.config, "macro_controller_timeout_seconds", 60.0)))
     if deadline_at:
         timeout = min(timeout, max(0.1, deadline_at - time.monotonic()))
+    macro_deadline = time.monotonic() + timeout
+    if deadline_at:
+        macro_deadline = min(macro_deadline, float(deadline_at))
 
     def request() -> dict[str, Any]:
         set_guard = getattr(agent.client, "set_runtime_guard", None)
         clear_guard = getattr(agent.client, "clear_runtime_guard", None)
         if callable(set_guard):
-            set_guard(None, deadline_at)
+            set_guard(None, macro_deadline)
         try:
             return MacroControllerAgent(agent.client, agent.config).update(
                 problem=problem,
@@ -892,7 +937,6 @@ def macro_control_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
 
 def after_reason(agent: Any, state: Dict[str, Any]) -> str:
-    del agent
     solve_state = _solve_state(state)
     if bool(solve_state.get("deadline_forced")) or answer_finalization_deadline_reached(solve_state):
         return "deadline_format_answer"
@@ -907,7 +951,7 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
     if used_rounds <= 0:
         return "reason"
     if used_rounds == 1:
-        return "macro_control"
+        return "macro_control" if _macro_control_is_worth_calling(agent, solve_state) else "reason"
     if finish_reason == "stop":
         return "coverage_check"
     return "reason"
@@ -958,20 +1002,29 @@ def length_postprocess_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
 
 def after_length_postprocess(agent: Any, state: Dict[str, Any]) -> str:
-    del agent
     solve_state = _solve_state(state)
     if bool(solve_state.get("deadline_forced")) or answer_finalization_deadline_reached(solve_state):
         return "deadline_format_answer"
-    return "macro_control"
+    return "macro_control" if _macro_control_is_worth_calling(agent, solve_state) else "reason"
 
 
 def after_material_coverage(agent: Any, state: Dict[str, Any]) -> str:
-    del agent
     solve_state = _solve_state(state)
     if bool(solve_state.get("deadline_forced")) or answer_finalization_deadline_reached(solve_state):
         return "deadline_format_answer"
     status = str(solve_state.get("coverage_status") or "insufficient").lower()
-    return "format_answer" if status == "sufficient" else "macro_control"
+    if status == "sufficient":
+        return "format_answer"
+    # An unavailable/insufficient coverage result is itself a useful control
+    # signal. Allow the single bounded checkpoint for this path, even when the
+    # text has no recognizable risk marker; later rounds remain gated.
+    config = getattr(agent, "config", None)
+    attempts = int(solve_state.get("macro_controller_failures", 0) or 0)
+    attempts += int(solve_state.get("macro_checkpoint_count", 0) or 0)
+    max_attempts = max(0, int(getattr(config, "macro_controller_max_attempts", 1)))
+    if attempts < max_attempts:
+        return "macro_control"
+    return "macro_control" if _macro_control_is_worth_calling(agent, solve_state) else "reason"
 
 
 def after_macro_control(agent: Any, state: Dict[str, Any]) -> str:

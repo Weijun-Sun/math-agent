@@ -11,7 +11,8 @@ from math_agent.agent_algorithms.agents.thinking.compute_agent.check_result impo
     PASS, REPAIR_CODE, ValidationResult,
 )
 from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_solver import (
-    ComputeAgent, ComputeSolver, _declared_unresolved_output, _parse_self_verification,
+    ComputeAgent, ComputeSolver, _declared_unresolved_output, _output_contract_error,
+    _parse_self_verification,
     _requires_executable_smoke_test, _unresolved_modeling_ambiguity,
     extract_modeling_result, extract_python_code,
 )
@@ -69,8 +70,13 @@ def test_parsers_and_ambiguity() -> None:
     assert _unresolved_modeling_ambiguity("Modeling Ambiguity: No remaining ambiguity.") == ""
     assert "unresolved" in _unresolved_modeling_ambiguity("Modeling Ambiguity: unresolved endpoints")
     assert _declared_unresolved_output("answer = unresolved\n") == "unresolved"
+    assert _declared_unresolved_output("answer = no solution\n") == "no solution"
+    assert _declared_unresolved_output("result: none\n") == "none"
     assert _declared_unresolved_output("diagnostic\nresult: insufficient_input") == "insufficient_input"
     assert _declared_unresolved_output("answer = 5\n") == ""
+    assert _output_contract_error("answer = 5\n") == ""
+    assert _output_contract_error("debug\nanswer = 5\n")
+    assert _output_contract_error("result = 5\n")
 
 
 def test_explicit_unresolved_output_is_fail_closed() -> None:
@@ -84,6 +90,24 @@ def test_explicit_unresolved_output_is_fail_closed() -> None:
     assert result["result"] == ""
     assert result["rejection_reason"] == "compute_agent_declared_unresolved:unresolved"
     assert result["execution_ok"] is True
+
+
+def test_missing_answer_is_repaired_in_the_same_session() -> None:
+    client = FakeClient([
+        MODEL,
+        code("assert 1 + 1 == 2\nprint('debug only')"),
+        VERIFY,
+        code("assert 1 + 1 == 2\nprint('answer =', 2 + 3)"),
+        VERIFY,
+    ])
+    result = solve(client)
+    assert result["status"] == "validated"
+    assert result["result"] == "answer = 5"
+    assert result["code_repair_count"] == 1
+    assert client.labels == [
+        "compute_modeling", "compute_coding", "compute_verify",
+        "compute_code_repair", "compute_verify",
+    ]
 
 
 def test_truncated_model_recovered_and_verified() -> None:
@@ -203,7 +227,7 @@ def test_verify_protocol_retry_preserves_correct_code_and_sandbox_record() -> No
 
 def test_model_revision_is_same_session() -> None:
     wrong = "<modeling_result>Modeling Ambiguity: unresolved endpoints</modeling_result>"
-    client = FakeClient([wrong, MODEL, code("print(2 + 3)"), VERIFY])
+    client = FakeClient([wrong, MODEL, code("print('answer =', 2 + 3)"), VERIFY])
     result = solve(client)
     assert result["status"] == "validated" and result["model_revision_count"] == 1
     assert client.labels == ["compute_modeling", "compute_model_revision", "compute_coding", "compute_verify"]
@@ -369,7 +393,7 @@ def test_bare_assertion_failure_is_reported_as_assertion_error() -> None:
 
 
 def test_event_stream_contains_verify_stage() -> None:
-    client = FakeClient([MODEL, code("print(2 + 3)"), VERIFY])
+    client = FakeClient([MODEL, code("print('answer =', 2 + 3)"), VERIFY])
     observed: list[str] = []
     token = set_runtime_event_sink(lambda event_type, **content: observed.append(event_type))
     try:

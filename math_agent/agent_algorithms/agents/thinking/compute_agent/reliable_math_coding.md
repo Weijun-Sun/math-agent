@@ -8,6 +8,13 @@ This skill is injected only into the code-generation stage of ComputeAgent.
 - The latest modeling result is the mathematical contract for CODING and REPAIR_CODE.
 - After REVISE_MODEL, use the new modeling result and do not silently mix it with the old model.
 - Never print a guessed final answer. Every printed result must be computed.
+- For a determined task, print exactly one final line `answer = <value>`;
+  the value may be the requested integer, fraction, or witness. Do not print
+  alternative interpretations or labels such as `answer_plus`.
+- Treat concrete literals in the current program (such as a mapping, path,
+  list, or parameter value) as supplied task input. Do not call a task
+  underdetermined merely because those values are not repeated in prose or
+  loaded from an external source.
 - Prefer exact integer arithmetic. Use `fractions.Fraction` for rational values.
 - Keep the program deterministic, finite, and reproducible.
 - Use only allowed Python standard-library modules accepted by `CodeSandbox`.
@@ -33,13 +40,51 @@ This skill is injected only into the code-generation stage of ComputeAgent.
 - Preserve directed vs undirected transition semantics exactly.
 - Preserve whether repeated vertices, edges, digits, roots, factors, or choices are allowed.
 - Preserve inclusive and exclusive bounds exactly.
+- Preserve signed coefficients exactly as written: `(+1)` is positive one and
+  `(-1)` is negative one, not an ambiguity to branch over.
 - Preserve modular arithmetic and indexing conventions exactly.
 - If the spec describes terminal states, only count outputs that satisfy those terminal states.
 
 ## Validation Inside Code
 
+- Prefer exactly one high-value smoke check when the full target is clear, and
+  at most two when a second independent boundary is necessary. Do not create a
+  long checklist of manually guessed constants. Before emitting code, trace each assertion's inputs,
+  expected value, helper signature, and active parameters; remove any check that
+  is not independently justified.
+- A smoke check must exercise a supported input of the exact helper being
+  tested. Do not call a fixed-k helper with another k, compare a tiny case to a
+  recurrence that closes over full-target globals, or reuse full-instance
+  state in a reduced case. Parameterize the helper or build a separate tiny
+  reference with the tiny instance's own bounds.
+- For nontrivial smoke expectations, compute the expected value with a simple
+  independent reference in the same program instead of hand-writing a count.
+  Keep the reference small and bounded; it must not duplicate the primary
+  algorithm's transition logic.
+- If a smoke check has uncertain semantics, use an exact boundary or invariant
+  instead of a guessed numeric assertion. Do not add tests merely to appear
+  thorough.
 - When possible, implement a small independent check.
 - For dynamic programming, test at least one tiny instance by brute force.
+- For a step-by-step simulation, use the literal update rule and counting
+  convention first; cross-check a tiny case with a second literal simulation,
+  not a guessed closed-form constant.
+- For circle-elimination simulations where the current person counts as 1,
+  after removing at index `current`, the next removal index is
+  `(current + step - 1) % len(remaining)`. Assert this index rule on a tiny
+  hand-checkable circle before computing the requested size; do not substitute
+  a differently indexed Josephus recurrence.
+- For labels written as `0 through n-1`, the population size is `n` and the
+  final call must use `n`; do not pass the largest label as the population
+  size. Write an explicit boundary assertion that the initial list is
+  `list(range(n))` and includes label `n-1`.
+- Make size and target parameters explicit in reusable DP helpers. A tiny-case
+  check must run the recurrence with the tiny case's own bounds and target;
+  do not call a helper that closes over full-target globals and mistake that
+  mismatch for an algorithm failure.
+- When a sentinel stands for "no previous item", handle the first transition
+  separately if the ordinary transition skips the smallest legal item (for
+  example, `next >= last + 2` with `last = 0` and legal values starting at 1).
 - For formulas, test small values against direct enumeration.
 - For a nontrivial exact finite count whose requested instance is modest,
   cross-check the full target with a structurally independent implementation
@@ -74,6 +119,9 @@ This skill is injected only into the code-generation stage of ComputeAgent.
 - Estimate the full-target cost before coding. Do not enumerate all permutations or use `2^V`
   subset search on a large vertex set. For long, narrow graphs, prefer a correct state DP whose
   state depends on the width, not the total number of vertices.
+- For bounded subset counts with a no-consecutive constraint, use a bounded DP
+  or memoized state `(position, chosen, sum, previous_taken)` for the full
+  target. Restrict exhaustive enumeration to a tiny smoke case.
 
 ## Repair Discipline
 

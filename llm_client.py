@@ -222,6 +222,7 @@ class InternChatClient:
         model: str | None = None,
         timeout: float = 120.0,
         max_retries: int = 4,
+        timeout_retries: int | None = None,
         event_callback: Callable[[str, dict[str, Any]], None] | None = None,
     ) -> None:
         """根据本地配置创建 Intern SDK Client。"""
@@ -264,6 +265,14 @@ class InternChatClient:
             max_retries=0,
         )
         self.max_retries = resolved_max_retries
+        configured_timeout_retries = (
+            DEFAULT_CONFIG.intern_timeout_retries
+            if timeout_retries is None
+            else timeout_retries
+        )
+        self.timeout_retries = max(
+            0, min(self.max_retries, int(configured_timeout_retries))
+        )
         self.timeout = resolved_timeout
         self.last_request_summary: dict[str, Any] = {}
         self.request_history: list[dict[str, Any]] = []
@@ -509,7 +518,12 @@ class InternChatClient:
                         else category in {"rate_limit", "transport_error", "timeout"}
                     )
                     backoff = self.request_controller.record_failure(category, attempt)
-                    will_retry = bool(attempt < self.max_retries and retryable)
+                    retry_limit = (
+                        self.timeout_retries
+                        if category == "timeout"
+                        else self.max_retries
+                    )
+                    will_retry = bool(attempt < retry_limit and retryable)
                     self._emit_event(
                         "request_failed",
                         {

@@ -36,6 +36,7 @@ from math_agent.agent_algorithms.agents.thinking.compute_agent.check_result impo
     PASS,
     REPAIR_CODE,
     REVISE_MODEL,
+    ValidationResult,
 )
 from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_solver import (
     CODING_STAGE_TEMPLATE,
@@ -46,6 +47,8 @@ from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_solver im
     ComputeSolver,
     _repair_prompt,
     _revise_model_prompt,
+    _declared_unresolved_output,
+    _output_contract_error,
     load_reliable_math_coding,
 )
 from math_agent.agent_algorithms.agents.thinking.compute_agent.deterministic_check import (
@@ -584,18 +587,28 @@ def _agent(config: Any, client: Any) -> ComputeAgent:
     )
 
 
-def _start_session(case: AcceptanceCase, config: Any, client: Any) -> tuple[ComputeAgent, Any, int]:
+def _start_session(
+    case: AcceptanceCase,
+    config: Any,
+    client: Any,
+    *,
+    initial_code: str = "",
+) -> tuple[ComputeAgent, Any, int]:
     agent = _agent(config, client)
+    context = (
+        f"Current program to repair:\n{initial_code}"
+        if initial_code else ""
+    )
     session = agent.start_session(
         problem=case.problem,
         task=case.task,
-        context="",
+        context=context,
         constraints="Return only verified output; unresolved is valid when input is insufficient.",
         system_prompt=COMPUTE_AGENT_SYSTEM_PROMPT,
         modeling_prompt=MODELING_STAGE_TEMPLATE.format(
             problem=case.problem,
             task=case.task,
-            context="NONE",
+            context=context or "NONE",
             constraints="Return only verified output; unresolved is valid when input is insufficient.",
         ),
     )
@@ -614,11 +627,14 @@ def _inject_code(agent: ComputeAgent, session: Any, code: str) -> None:
 
 def _run_seeded_repair(case: AcceptanceCase, config: Any, client: Any) -> dict[str, Any]:
     started = time.monotonic()
-    agent, session, requests = _start_session(case, config, client)
+    agent, session, requests = _start_session(
+        case, config, client, initial_code=case.initial_code
+    )
     code = case.initial_code
     _inject_code(agent, session, code)
     attempts: list[dict[str, Any]] = []
     repairs = 0
+    protocol_retries = 0
     last_reason = ""
     sandbox = CodeSandbox(
         timeout_seconds=min(5.0, float(config.compute_timeout_seconds)),
@@ -637,8 +653,35 @@ def _run_seeded_repair(case: AcceptanceCase, config: Any, client: Any) -> dict[s
         )
         validation = hard
         if hard.status == PASS:
+            declared_unresolved = _declared_unresolved_output(
+                str(execution.get("stdout") or "")
+            )
+            if declared_unresolved:
+                return _base_result(
+                    status="unresolved",
+                    stdout=str(execution.get("stdout") or ""),
+                    code=code,
+                    attempts=attempts,
+                    requests=requests,
+                    repairs=repairs,
+                    modeling_result=session.modeling_result,
+                    elapsed_seconds=time.monotonic() - started,
+                    reason=f"compute_agent_declared_unresolved:{declared_unresolved}",
+                )
             validation = agent.verify(session, hard_check=hard, prompt=VERIFY_STAGE_PROMPT)
             requests += 1
+            if validation.reason == "verify_result_parse_failed":
+                validation = agent.verify(
+                    session,
+                    hard_check=hard,
+                    prompt=(
+                        "The previous VERIFY response was malformed. Keep the same "
+                        "code and Sandbox result and respond with exactly "
+                        "<verify_result><reason>evidence</reason>"
+                        "<status>PASS|REPAIR_CODE|REVISE_MODEL</status></verify_result>."
+                    ),
+                )
+                requests += 1
         attempts.append({
             "code_attempt": repairs,
             "modeling_result": session.modeling_result,
@@ -647,16 +690,45 @@ def _run_seeded_repair(case: AcceptanceCase, config: Any, client: Any) -> dict[s
             "validation": validation.to_dict(),
         })
         if validation.status == PASS:
-            return _base_result(
-                status="validated",
-                stdout=str(execution.get("stdout") or ""),
-                code=code,
-                attempts=attempts,
-                requests=requests,
-                repairs=repairs,
-                modeling_result=session.modeling_result,
-                elapsed_seconds=time.monotonic() - started,
+            declared_unresolved = _declared_unresolved_output(
+                str(execution.get("stdout") or "")
             )
+            if declared_unresolved:
+                return _base_result(
+                    status="unresolved",
+                    stdout=str(execution.get("stdout") or ""),
+                    code=code,
+                    attempts=attempts,
+                    requests=requests,
+                    repairs=repairs,
+                    modeling_result=session.modeling_result,
+                    elapsed_seconds=time.monotonic() - started,
+                    reason=f"compute_agent_declared_unresolved:{declared_unresolved}",
+                )
+            output_error = _output_contract_error(
+                str(execution.get("stdout") or "")
+            )
+            if output_error:
+                validation = ValidationResult(
+                    status=REPAIR_CODE,
+                    reason="final_output_contract_failed",
+                    validation_summary=output_error,
+                    repair_feedback=(
+                        f"{output_error}. Keep the repaired computation and emit "
+                        "exactly one answer = <integer> line."
+                    ),
+                )
+            else:
+                return _base_result(
+                    status="validated",
+                    stdout=str(execution.get("stdout") or ""),
+                    code=code,
+                    attempts=attempts,
+                    requests=requests,
+                    repairs=repairs,
+                    modeling_result=session.modeling_result,
+                    elapsed_seconds=time.monotonic() - started,
+                )
         last_reason = str(validation.reason or validation.validation_summary)
         if repairs >= max_repairs:
             return _base_result(
@@ -692,6 +764,18 @@ def _run_seeded_repair(case: AcceptanceCase, config: Any, client: Any) -> dict[s
         requests += 1
         next_code = str(repaired.get("code") or "").strip()
         if not repaired.get("parse_ok") or not next_code or next_code == code:
+            if protocol_retries < 1 and repairs < max_repairs:
+                # Provider output format failures are transient. Keep the
+                # same persistent workspace and spend one bounded retry with a
+                # precise protocol reminder instead of discarding the task.
+                protocol_retries += 1
+                last_reason = (
+                    f"{last_reason}\n"
+                    "The previous repair response was empty, unparsable, or "
+                    "unchanged. Return a complete changed <python_code> block "
+                    "that fixes the exact reported failure; do not add prose."
+                )
+                continue
             return _base_result(
                 status="unresolved", stdout="", code=code, attempts=attempts,
                 requests=requests, repairs=repairs,
@@ -892,7 +976,12 @@ def score_result(case: AcceptanceCase, result: dict[str, Any]) -> dict[str, Any]
         "actual": actual,
         "passed": exact,
         "intent_accurate": bool(output_contract and status_correct),
-        "first_run_applicable": case.mode != "repair",
+        # An intentionally unresolved case has no executable computation to
+        # assess. Keep it in intent/fail-closed metrics, but do not count the
+        # absence of code as a first-run code failure.
+        "first_run_applicable": (
+            case.mode != "repair" and not expected_unresolved
+        ),
         "first_run_executable": first_executable,
         "first_run_correct": bool(
             first_executable and not expected_unresolved and first_actual == case.oracle
@@ -1157,7 +1246,9 @@ def main() -> int:
                 "actual": None,
                 "passed": False,
                 "intent_accurate": False,
-                "first_run_applicable": case.mode != "repair",
+                "first_run_applicable": (
+                    case.mode != "repair" and case.expected_status != "unresolved"
+                ),
                 "first_run_executable": False,
                 "semantic_correct": False,
                 "exact_result_correct": False,

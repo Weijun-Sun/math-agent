@@ -73,6 +73,28 @@ MODELING、CODING、REPAIR_CODE、REVISE_MODEL、VERIFY 的阶段顺序工作。
 不能替代完整目标。复杂计数、枚举、DP、递推、有限状态和图搜索必须明确状态、转移、边界和计数口径。
 实现顺序固定为：representation lock -> smoke check -> 完整目标计算 -> 带标签的结果输出。
 smoke check 只能检查模型不变量，不能用预期答案硬编码通过。
+For exact finite counting, prefer a canonical reference computation (direct
+enumeration or a simple state DP) before introducing a clever bijection or
+closed form. A hand-written smoke constant is a hypothesis: if it fails,
+independently enumerate that tiny case and replace the assertion when it is
+wrong. Do not keep changing a correct full-target algorithm to satisfy a bad
+smoke assertion. After two assertion failures, audit the verification
+assumption or revise the mathematical model instead of applying cosmetic
+patches.
+For bounded subsets or sequences, audit the sentinel and first/last boundary:
+if the smallest legal value is 1, a predecessor sentinel of 0 must not be
+combined with a transition ``next >= last + 2`` unless the first transition
+is handled separately. Test inclusion of the smallest and largest legal values.
+For simulations, implement one literal step-by-step reference simulation with
+the problem's exact counting convention and cross-check any recurrence or
+formula against it on small instances; do not guess a Josephus-style constant.
+Concrete literals in the current program are supplied inputs to the repair task.
+Do not declare a task underdetermined when its mapping, path, list, or numeric
+parameters are already present in the current code. For a DP smoke test, pass
+the tiny instance's own bounds and target explicitly; do not test a partial
+state using helpers that close over full-target globals. If a sentinel denotes
+"no previous item", handle the first legal value separately when the general
+transition would skip it.
 """.strip()
 
 
@@ -115,13 +137,21 @@ CODING_STAGE_TEMPLATE = r"""
 输出前检查 Python 语法、缩进、括号和引号闭合；应在 token 限额内先闭合标签。
 只输出一个 <python_code>...</python_code>，不要输出解释或 Markdown 代码围栏。
 
-For enumeration, DP, recurrence, or graph search, include at least one executable
-top-level assert on a small independently checkable boundary/transition case.
-The assertion must run before printing the full-target result; do not assert
-the expected full answer, and do not substitute the small case for the target.
-Prefer one or two obvious boundary/transition assertions over a long list of
-hand-guessed counts. If the expected count is not trivial, derive it via a
-separate tiny exhaustive check instead of asserting an unverified guess.
+For enumeration, DP, recurrence, or graph search, include one (at most two)
+executable top-level smoke assertions on a small independently checkable
+boundary/transition case. The assertion must run before printing the
+full-target result; do not assert the expected full answer, and do not
+substitute the small case for the target. Prefer a tiny local reference
+computation over hand-written constants. Do not add a long list of examples:
+every extra assertion is another unverified failure point.
+Before emitting code, trace every assertion's inputs, expected value, helper
+signature, and active parameters. A smoke test must use a supported input of
+the exact helper being tested; never call a fixed-k helper with another k or
+test a tiny instance through a recurrence that closes over full-target globals.
+Parameterize the helper or build a separate tiny reference with the tiny
+instance's own bounds. For uncertain expected values, use an exact invariant
+or compute the value with a small independent reference. Do not add assertions
+merely to appear thorough.
 For unordered objects, compare sets or counts, never incidental enumeration
 order. Check small-case expectations by hand before asserting them. Avoid
 collecting all witnesses when only a count or one witness was requested.
@@ -136,6 +166,22 @@ agreement before printing. The two checks must not call the same helper or
 reuse the same transition implementation. If an independent full-target check
 is infeasible, make the final target parameters explicit and test the exact
 boundary and transition semantics most likely to change the count.
+Never run an exponential full-target reference enumeration merely to obtain a
+cross-check. Before choosing direct enumeration, estimate the candidate count;
+if it is large, use a bounded DP or memoized recurrence for the target and keep
+the independent exhaustive check restricted to a genuinely small instance.
+The small check must execute quickly and must not be allowed to dominate the
+full computation.
+Treat concrete literals already present in the current program (for example a
+mapping, path, list, or parameter value) as supplied task input. Do not mark a
+task unresolved merely because that input is not repeated in prose or comes
+from an external file.
+For a determined task, stdout must contain exactly one final line in the form
+`answer = <integer>`. Do not print competing labels such as `answer_plus` and
+`answer_minus`.
+Preserve signed integer coefficients exactly as written in the contract:
+`(+1)` is positive one and `(-1)` is negative one. Do not branch over alternate
+sign interpretations or print multiple candidate answers.
 <coding_skill>
 {coding_skill}
 </coding_skill>
@@ -172,6 +218,14 @@ If the feedback requires a smoke assertion, add a real executable assertion
 on a small independently checkable case before the full run. If the prior
 code is otherwise correct, keep it and only add that assertion; re-sending
 unchanged code does not resolve the feedback. Keep previously passing checks.
+If a hand-written smoke assertion has an incorrect or uncertain expected
+constant, remove or replace that assertion with an independent tiny
+enumeration. Never change the full algorithm merely to satisfy a failed
+smoke constant, and never keep guessing a sequence of expected constants.
+For simulation conventions, derive the tiny case from the exact stated
+remove/count rule rather than importing a different convention.
+For a bounded-state sentinel, check the first legal state explicitly and keep
+the full boundary in the recurrence; do not silently drop the minimum value.
 An AssertionError is evidence about the check, not automatic evidence that the
 algorithm is wrong. Before changing a recurrence, graph, or representation,
 audit the assertion's actual inputs, expected value, and state invariant. If
@@ -289,6 +343,12 @@ def _unresolved_modeling_ambiguity(modeling_result: str) -> str:
         "remaining ambiguity",
         "cannot determine",
         "can't determine",
+        "no solution",
+        "no such integer",
+        "not determined",
+        "not specified",
+        "inconsistent",
+        "impossible",
         "unclear",
         "ambiguous",
         "未解决",
@@ -336,11 +396,40 @@ def _declared_unresolved_output(stdout: str) -> str:
             continue
         match = re.fullmatch(
             r"(?:answer|result|count|total)\s*[:=]\s*"
-            r"(unresolved|unknown|undetermined|not[ _-]?computable|insufficient[ _-]?input)",
+            r"(unresolved|unknown|undetermined|none|null|no[ _-]?solution|"
+            r"no[ _-]?such[ _-]?(?:integer|value)|not[ _-]?(?:computable|"
+            r"determined|specified)|insufficient[ _-]?input|inconsistent|impossible)",
             line,
             flags=re.IGNORECASE,
         )
-        return match.group(1).lower() if match else ""
+        if match:
+            return match.group(1).lower()
+    # A model may preserve the modeling-stage ambiguity verbatim instead of
+    # printing the agreed answer marker. A successful process exit is not
+    # evidence that a computation was done.
+    if re.search(
+        r"(?is)model(?:ing)?\s+ambiguity\s*:\s*(?:unresolved|unknown|cannot|insufficient)\b",
+        str(stdout or ""),
+    ):
+        return "modeling_ambiguity"
+    return ""
+
+
+def _output_contract_error(stdout: str) -> str:
+    """Return a deterministic error when a completed program has no answer.
+
+    A successful process and a passing self-review are not enough to release a
+    result. The external contract must contain exactly one machine-readable
+    answer line. The value may be an integer or a requested witness such as a
+    path; otherwise the persistent session must repair the program or
+    explicitly report that the task is unresolved.
+    """
+
+    lines = [line.strip() for line in str(stdout or "").splitlines() if line.strip()]
+    if len(lines) != 1:
+        return "stdout must contain exactly one non-empty line: answer = <value>"
+    if not re.fullmatch(r"answer\s*=\s*\S.*", lines[0], flags=re.IGNORECASE):
+        return "stdout must contain exactly one line in the form answer = <value>"
     return ""
 
 
@@ -612,7 +701,12 @@ function, midpoint rectangles are an upper bound, so do not use the opposite ine
 as a reason to reject the program. Trust a direct standard-library computation when its
 requested precision is comfortably within floating-point accuracy; request a repair only
 from concrete execution evidence or a valid mathematical inconsistency. PASS only if the
-evidence supports the actual requested result. Do not invent execution or a proof. Respond only with
+evidence supports the actual requested result. Before PASS, independently restate the
+full target parameters from the original problem and compare them with the program's
+final call and boundary construction. For labels written as 0 through n-1, the
+population/cardinality is n, not n-1; a result for a smaller instance is a semantic
+failure even when its smoke checks and an independent recurrence agree. Do not invent
+execution or a proof. Respond only with
 <verify_result><reason>specific evidence</reason><status>PASS|REPAIR_CODE|REVISE_MODEL</status></verify_result>."""
 
 
@@ -908,6 +1002,8 @@ class ComputeSolver:
         code_repairs = 0
         seen_validation_failures: set[str] = set()
         assertion_failures: list[str] = []
+        assertion_audit_escalated = False
+        no_change_repairs = 0
 
         try:
             time_budget = (
@@ -1536,40 +1632,58 @@ class ComputeSolver:
                         execution=execution,
                         stage="VERIFY",
                     )
-                record_event(
-                    "compute_completed",
-                    message_count=len(session.messages),
-                    result=str(validation.result or stdout).strip()[:20000],
-                    elapsed_seconds=elapsed(),
-                )
-                return {
-                    "status": "validated",
-                    "round": round_number,
-                    "task": task,
-                    "done_when": done_when,
-                    "result": str(validation.result or stdout).strip(),
-                    "modeling_result": session.modeling_result,
-                    "validation_summary": validation.validation_summary,
-                    "validation": validation_data,
-                    "remaining_obligations": list(
-                        validation.remaining_obligations or []
-                    ),
-                    "stdout": stdout[:20000],
-                    "stderr": str(execution_data.get("stderr") or "")[:4000],
-                    "returncode": execution_data.get("returncode"),
-                    "timed_out": bool(execution_data.get("timed_out")),
-                    "execution_ok": True,
-                    "rejection_reason": "",
-                    "code": code,
-                    "attempts": attempts,
-                    "events": events,
-                    "model_revision_count": model_revisions,
-                    "code_repair_count": code_repairs,
-                    "compute_request_count": provider_request_count,
-                    "compute_request_budget": max_total_requests,
-                    "conversation_message_count": len(session.messages),
-                    "elapsed_seconds": elapsed(),
-                }
+                output_error = _output_contract_error(stdout)
+                if output_error:
+                    validation = ValidationResult(
+                        status=REPAIR_CODE,
+                        reason="final_output_contract_failed",
+                        validation_summary=output_error,
+                        repair_feedback=(
+                            f"{output_error}. Keep the verified computation and "
+                            "repair only the final output contract. Print no debug "
+                            "or competing result lines. If the input is genuinely "
+                            "insufficient, print exactly 'answer = unresolved'."
+                        ),
+                    )
+                    record_event(
+                        "compute_output_contract_failed",
+                        reason=output_error,
+                    )
+                else:
+                    record_event(
+                        "compute_completed",
+                        message_count=len(session.messages),
+                        result=str(validation.result or stdout).strip()[:20000],
+                        elapsed_seconds=elapsed(),
+                    )
+                    return {
+                        "status": "validated",
+                        "round": round_number,
+                        "task": task,
+                        "done_when": done_when,
+                        "result": str(validation.result or stdout).strip(),
+                        "modeling_result": session.modeling_result,
+                        "validation_summary": validation.validation_summary,
+                        "validation": validation_data,
+                        "remaining_obligations": list(
+                            validation.remaining_obligations or []
+                        ),
+                        "stdout": stdout[:20000],
+                        "stderr": str(execution_data.get("stderr") or "")[:4000],
+                        "returncode": execution_data.get("returncode"),
+                        "timed_out": bool(execution_data.get("timed_out")),
+                        "execution_ok": True,
+                        "rejection_reason": "",
+                        "code": code,
+                        "attempts": attempts,
+                        "events": events,
+                        "model_revision_count": model_revisions,
+                        "code_repair_count": code_repairs,
+                        "compute_request_count": provider_request_count,
+                        "compute_request_budget": max_total_requests,
+                        "conversation_message_count": len(session.messages),
+                        "elapsed_seconds": elapsed(),
+                    }
 
             if validation.status == REPAIR_CODE:
                 failure_signature = _validation_failure_signature(
@@ -1581,6 +1695,29 @@ class ComputeSolver:
                     assertion_failures.append(failure_signature)
                 else:
                     assertion_failures.clear()
+                # Three independent assertion failures are evidence that the
+                # verifier hypothesis, not merely the implementation, needs
+                # review. Stay in the same CodeAgent session but move up to
+                # model audit before spending another cosmetic repair turn.
+                if (
+                    len(assertion_failures) >= 3
+                    and not assertion_audit_escalated
+                    and model_revisions < max_model_revisions
+                ):
+                    assertion_audit_escalated = True
+                    validation = ValidationResult(
+                        status=REVISE_MODEL,
+                        reason="repeated_smoke_assertion_failure_requires_model_audit",
+                        model_feedback=(
+                            "Several independently edited smoke assertions failed. "
+                            "Audit the original mathematical contract and the test "
+                            "expectations before changing the full algorithm. Derive "
+                            "the tiny cases independently; replace any unsupported "
+                            "hand-written constant, preserve the valid target model, "
+                            "and return a corrected modeling_result."
+                        ),
+                        remaining_obligations=["smoke_expectation_audit"],
+                    )
                 failure_key = "|".join(
                     (
                         REPAIR_CODE,
@@ -1730,14 +1867,26 @@ class ComputeSolver:
                     )
                 pending_code = str(repaired.get("code") or "").strip()
                 if pending_code == code:
-                    return unresolved(
-                        "code_repair_no_change",
-                        modeling_result=session.modeling_result,
-                        validation=validation,
-                        code=code,
-                        execution=execution,
-                        stage="REPAIR_CODE",
+                    no_change_repairs += 1
+                    record_event(
+                        "compute_code_repair_no_change",
+                        code_attempt=code_repairs,
+                        no_change_count=no_change_repairs,
+                        failure_signature=failure_signature,
                     )
+                    if no_change_repairs >= 2:
+                        return unresolved(
+                            "code_repair_no_change",
+                            modeling_result=session.modeling_result,
+                            validation=validation,
+                            code=code,
+                            execution=execution,
+                            stage="REPAIR_CODE",
+                        )
+                    # Keep the same program in the persistent session for one
+                    # focused re-run. The next identical failure activates the
+                    # repeated-feedback escalation instead of a blind rewrite.
+                    pending_code = code
                 continue
 
             if validation.status == REVISE_MODEL:
