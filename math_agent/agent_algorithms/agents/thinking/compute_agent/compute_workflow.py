@@ -14,42 +14,43 @@ COMPUTE_AGENT_TOOL = {
     "function": {
         "name": "compute_agent",
         "description": """
-Use this tool for one concrete finite computational obligation that is still
-unresolved and materially advances the current solution. The first action for a
-nontrivial exact enumeration, count, optimum, first occurrence, finite graph or
-path search, finite-state game/DP, bounded counterexample search, long recurrence,
-digit-constraint search, or fixed-rule encoding should be this tool call when the
-full target is executable. This also applies during exploration: computation is
-evidence, not a general proof.
+Use this tool for one concrete finite computation that materially advances the
+current solution: exact enumeration/counting, optimization, finite graph/path
+search, DP, recurrence, digit search, or bounded counterexample search. Give the
+complete executable target, not a guessed answer, arbitrary smaller substitute,
+proof request, plan, or reasoning transcript. The CodeAgent directly writes and
+runs Python in one persistent Thinking context; it patches only if execution
+fails, then returns the executed stdout. Fill all four fields with non-empty
+strings and write NONE when context or extra constraints do not apply.
 
-Do not call it for definitions, concept distinctions, theorem-condition checks,
-general invariant/geometry/functional-equation proofs, a few already-proved
-candidates, short arithmetic, or a toy check after the full proof is complete.
-Do not replace an unbounded problem with an arbitrary finite search. Preserve the
-original target scale, ranges, boundaries, direction/order, repetition rules and
-exactness requirements. Use the native function-call protocol and fill all four
-string fields. The tool must never receive a guessed answer or a task that only
-says "solve the whole problem".
+Do not use it for definitions, short arithmetic, or unbounded claims. Preserve
+the original target scale, ranges, boundaries, direction/order, repetition rules
+and exactness requirements. Keep `task` as a concise executable imperative.
 """.strip(),
         "parameters": {
             "type": "object",
-            "description": "Describe one concrete finite computation, not the whole proof. Supply all four strings; use an empty string only when context or extra constraints genuinely do not apply.",
+            "description": "Describe one concrete finite computation, not the whole solution. All four strings must be non-empty; write NONE when no extra context or constraints apply.",
             "properties": {
                 "problem": {
                     "type": "string",
+                    "minLength": 1,
                     "description": "Original problem or exact relevant fragment. Preserve definitions, variables, domains, quantifiers, open/closed boundaries, direction/order, repetition rules, modulus, and full target scale. Never replace the instance with a guessed smaller one.",
                 },
                 "task": {
                     "type": "string",
+                    "minLength": 1,
                     "description": "The single finite obligation to execute. State exactly what to enumerate, count, optimize, search, recurse, or evaluate, including the complete size/range, desired output, and unresolved reasoning step. A small case is supplementary and cannot replace the original target.",
+                    "maxLength": 6000,
                 },
                 "context": {
                     "type": "string",
-                    "description": "Local background needed to interpret the task: definitions, derived formulas, candidate claims, and the uncertainty being checked. Mark unproved claims as hypotheses; never turn a conjecture into a fact.",
+                    "minLength": 1,
+                    "description": "Local background needed to interpret the task: definitions, derived formulas, candidate claims, and the uncertainty being checked. Mark unproved claims as hypotheses; write NONE only when no local background is needed.",
                 },
                 "constraints": {
                     "type": "string",
-                    "description": "Extra bounds and execution requirements: exact/approximate arithmetic, ranges, endpoints, ordered/unordered counting, directed/undirected relations, repetition, time/output limits, and independent checks. Do not hide a smaller substitute for the full task here.",
+                    "minLength": 1,
+                    "description": "Extra execution requirements: exact/approximate arithmetic, ranges, endpoints, ordered/unordered counting, directed/undirected relations, repetition, and time/output limits. Write NONE only when there are no extra constraints.",
                 },
             },
             "required": ["problem", "task", "context", "constraints"],
@@ -119,10 +120,39 @@ def _normalize_workflow_result(
 
     reason = str(value.get("rejection_reason") or "").strip()
     internal_status = str(value.get("status") or "").strip().lower()
-    status = "success" if internal_status == "validated" else "error"
+    status = (
+        "success"
+        if internal_status in {"executed", "validated"}
+        else "error"
+    )
     stdout = str(value.get("stdout") or "")[:max_output_chars]
     stderr = str(value.get("stderr") or "")[:max_output_chars]
     result = str(value.get("result") or "").strip()[:max_output_chars]
+    if status == "success":
+        validation = value.get("validation")
+        validation_status = (
+            str(validation.get("status", "")).upper()
+            if isinstance(validation, Mapping)
+            else ""
+        )
+        contradictory = (
+            bool(reason) or bool(value.get("timed_out"))
+            or value.get("returncode") not in (None, 0)
+            or (
+                internal_status == "executed"
+                and value.get("execution_ok") is not True
+            )
+            or value.get("execution_ok") is False
+            or bool(value.get("remaining_obligations"))
+            or (
+                internal_status == "validated"
+                and validation_status not in ("", "PASS")
+            )
+            or result.upper() in {"UNRESOLVED", "COMPUTE_ERROR", "FAILED"}
+        )
+        if contradictory:
+            status = "error"
+            reason = reason or "compute_workflow_contradictory_success"
     if status == "error" and not reason:
         reason = "compute_workflow_unresolved"
     if status == "success" and not result and not stdout.strip():
@@ -133,7 +163,7 @@ def _normalize_workflow_result(
             reason,
             stderr=stderr,
             execution_time=_as_elapsed(value.get("elapsed_seconds"), fallback_elapsed),
-            result=result,
+            result="",
             stdout=stdout,
             returncode=value.get("returncode"),
             validation_summary=str(value.get("validation_summary") or reason),
@@ -175,10 +205,11 @@ class ComputeWorkflow:
         round_number: int = 0,
         remaining_seconds: float | None = None,
     ) -> dict[str, Any]:
-        # Import lazily so package initialization stays cycle-free.
-        from .compute_solver import ComputeSolver
+        # One production path: direct coding, sandbox execution, and repair in
+        # the same Thinking context. There is no modeling or verifier stage.
+        from .persistent_solver import PersistentComputeSolver
 
-        return ComputeSolver(client=self.client, config=self.config).solve(
+        return PersistentComputeSolver(client=self.client, config=self.config).solve(
             problem=problem,
             task=task,
             done_when=done_when,
@@ -219,8 +250,25 @@ class ComputeAgentTool:
             return payload
 
     def _execute_task(self, request: dict[str, Any]) -> dict[str, Any]:
-        problem = str(request.get("problem") or "").strip()
-        task = str(request.get("task") or "").strip()
+        fields = {
+            name: str(request.get(name) or "").strip()
+            for name in ("problem", "task", "context", "constraints")
+        }
+        problem = fields["problem"]
+        task = fields["task"]
+        missing = [name for name, value in fields.items() if not value]
+        if missing:
+            payload = _error_payload(
+                "missing_tool_parameters",
+                stderr=(
+                    f"missing or empty fields: {', '.join(missing)}; "
+                    "no code was executed"
+                ),
+                remaining_obligations=[f"provide non-empty {name}" for name in missing],
+            )
+            payload["missing_parameters"] = missing
+            emit_runtime_event("compute_tool_failed", {"stage": "compute", **payload})
+            return payload
         emit_runtime_event(
             "compute_tool_started",
             {
@@ -228,16 +276,32 @@ class ComputeAgentTool:
                 "mode": "task",
                 "problem": problem,
                 "task": task,
-                "context": str(request.get("context") or ""),
-                "constraints": str(request.get("constraints") or ""),
+                "context": fields["context"],
+                "constraints": fields["constraints"],
             },
         )
-        if not problem or not task:
-            payload = _error_payload("problem_and_task_are_required")
-            emit_runtime_event("compute_tool_failed", {"stage": "compute", **payload})
-            return payload
         if self.client is None or self.config is None:
             payload = _error_payload("compute_client_not_configured")
+            emit_runtime_event("compute_tool_failed", {"stage": "compute", **payload})
+            return payload
+        try:
+            task_limit = max(
+                256, int(getattr(self.config, "compute_task_max_chars", 6000))
+            )
+        except (TypeError, ValueError):
+            task_limit = 6000
+        transcript_like = (
+            task.lower().startswith(("we need solve", "let's solve", "let us solve"))
+            and task.count("\n") >= 8
+        )
+        if len(task) > task_limit or transcript_like:
+            payload = _error_payload(
+                "compute_task_not_atomic",
+                stderr=(
+                    f"task_chars={len(task)} limit={task_limit}; provide one concise "
+                    "finite executable obligation through the native tool call"
+                ),
+            )
             emit_runtime_event("compute_tool_failed", {"stage": "compute", **payload})
             return payload
         started = time.monotonic()
@@ -250,8 +314,8 @@ class ComputeAgentTool:
             result = ComputeWorkflow(client=self.client, config=self.config).run(
                 problem=problem,
                 task=task,
-                done_when=str(request.get("constraints") or "").strip(),
-                known_context=str(request.get("context") or "").strip(),
+                done_when=fields["constraints"],
+                known_context=fields["context"],
                 round_number=0,
                 remaining_seconds=remaining_seconds,
             )

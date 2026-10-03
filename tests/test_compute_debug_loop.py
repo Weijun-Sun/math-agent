@@ -207,6 +207,13 @@ def test_modeling_audit_catches_difference_direction_before_coding() -> None:
     assert _modeling_semantic_audit(problem, right) == ""
 
 
+def test_modeling_audit_accepts_latex_equivalent_forward_transition() -> None:
+    problem = r"For adjacent pairs, x_i-x_{i+1}\in\{-1,19\}, with 0<=x_i<=19."
+    model = r"x_{i+1}\equiv x_i+1\pmod{20}; the wrap transition is 19\to0."
+
+    assert _modeling_semantic_audit(problem, model) == ""
+
+
 def test_modeling_audit_requires_direction_evidence_for_difference_edges() -> None:
     problem = "The directed condition is x_i-x_{i+1} in {-1,19}."
     assert "has not been audited" in _modeling_semantic_audit(problem, "A directed graph.")

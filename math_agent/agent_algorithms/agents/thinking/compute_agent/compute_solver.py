@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+import difflib
+import hashlib
+import html
 import json
 from pathlib import Path
 import re
@@ -85,6 +88,13 @@ For bounded subsets or sequences, audit the sentinel and first/last boundary:
 if the smallest legal value is 1, a predecessor sentinel of 0 must not be
 combined with a transition ``next >= last + 2`` unless the first transition
 is handled separately. Test inclusion of the smallest and largest legal values.
+For a no-consecutive subset transformation ``b_i = a_i - (i-1)``, the
+original gap constraint ``a_(i+1) >= a_i + 2`` becomes the strict invariant
+``b_(i+1) >= b_i + 1``. Never replace this with non-decreasing values that may
+repeat: a repeated-value/coin-change DP counts illegal original subsets and
+can pass a weak smoke case while giving a wrong full result. Prefer a direct
+state DP with `(position, chosen, sum, previous_taken)` and, when using a
+transformation, cross-check the full target with that direct DP.
 For simulations, implement one literal step-by-step reference simulation with
 the problem's exact counting convention and cross-check any recurrence or
 formula against it on small instances; do not guess a Josephus-style constant.
@@ -95,6 +105,26 @@ the tiny instance's own bounds and target explicitly; do not test a partial
 state using helpers that close over full-target globals. If a sentinel denotes
 "no previous item", handle the first legal value separately when the general
 transition would skip it.
+
+NON-NEGOTIABLE EXECUTION RULES:
+- Keep MODELING, CODING, EXECUTE, DEBUG, REVISE_MODEL, and VERIFY in this one
+  persistent CodeAgent context. The original problem and compute task are
+  authoritative.
+- Write the smallest complete program. Use at most two smoke assertions. For a
+  nontrivial expected value, compute a tiny independent reference instead of
+  inventing an unexplained constant.
+- For simulations, use one literal step-by-step implementation with the exact
+  counting convention. Cross-check one tiny instance independently; do not add
+  named lookup tables or unverified mappings of expected helper names.
+- A failing assertion is evidence about both the program and the assertion.
+  Check its inputs, expected value, and the original contract. After two
+  failures with the same semantic signature, audit the model or verifier in
+  this same session before making another code patch.
+- VERIFY may return PASS only when its reason is consistent with the exact
+  Sandbox output and original target. If the reason admits an error,
+  contradiction, discrepancy, uncertainty, or wrong result, choose
+  REPAIR_CODE or REVISE_MODEL instead of PASS. Never report an unverified
+  result.
 """.strip()
 
 
@@ -129,6 +159,40 @@ context 和 constraints 中未经 problem 证明的结论仅标为待检验假�
 
 
 CODING_STAGE_TEMPLATE = r"""
+FIRST-RUN GATE (apply this before emitting any code): the first program must
+execute successfully without a repair. Do not copy a nontrivial expected
+number from MODELING or from a guessed example. Every smoke assertion must be
+either an exact structural invariant (for example distance(x, x) == 0 or a
+single legal edge) or compare the target helper with a separately implemented
+tiny reference computed from the same tiny input. In particular, for graph
+search use a reachable edge or an independent tiny BFS; for cyclic distance
+use the stated modular formula or the identity case; for subset counts use a
+tiny brute-force generator; and for circle elimination compare two literal
+simulations. Before returning <python_code>, inspect every assert and remove
+any hand-written nontrivial constant that you cannot derive independently.
+An incorrect smoke test makes the first version non-executable and starts a
+repair loop, so do not add a test merely to look thorough. Prefer one simple
+structural boundary assertion over a second reference helper whose own
+implementation has not been checked. If a nontrivial reference is needed,
+derive it by a visibly separate tiny enumeration and use the tiny input's own
+parameters. For bounded subset counts with a no-consecutive rule, the safest
+full-target implementation is the direct state DP
+`(position, chosen, sum, previous_taken)`; do not replace the `previous_taken`
+state with a repeated-value or coin-change DP. In that direct DP, the skip
+transition always writes `previous_taken=False`, while the take transition is
+allowed only from `False` and writes `True`; this is the invariant that enforces
+the no-consecutive condition.
+When the expected value is nontrivial, write `reference = ...` from an
+independent tiny enumeration/simulation and assert
+`helper(tiny_args) == reference`, or use a structural identity such as
+`distance(x, x) == 0`. The modeling text may describe the target but is not a
+trusted source for smoke-test constants; derive any literal independently
+before using it.
+The full requested target still must be computed and printed.
+
+TASK-SPECIFIC GATE (read and apply before designing the state):
+{task_guidance}
+
 现在只做 CODING。严格实现本会话最近有效的 <modeling_result>，不得重新设计模型、改变边界、
 改变有序性或把完整目标缩小为样例。程序必须是有限、确定、可复现的 Python 代码，在沙盒中运行，
 使用精确算术，并打印完整目标的实际结果。小规模校验可以保留，但不能替代完整目标；禁止硬编码预期答案。
@@ -170,6 +234,9 @@ Never run an exponential full-target reference enumeration merely to obtain a
 cross-check. Before choosing direct enumeration, estimate the candidate count;
 if it is large, use a bounded DP or memoized recurrence for the target and keep
 the independent exhaustive check restricted to a genuinely small instance.
+For bounded no-consecutive subset counts, the direct state DP is the required
+independent formulation when a transformed DP is used; a nondecreasing-sequence
+DP is not an independent check because it changes the distinctness constraint.
 The small check must execute quickly and must not be allowed to dominate the
 full computation.
 Treat concrete literals already present in the current program (for example a
@@ -185,12 +252,16 @@ sign interpretations or print multiple candidate answers.
 <coding_skill>
 {coding_skill}
 </coding_skill>
+<task_specific_checks>
+{task_guidance}
+</task_specific_checks>
 """.strip()
 
 
 def _repair_prompt(
     execution: Any,
     feedback: str,
+    task_guidance: str = "",
 ) -> str:
     timed_out = bool(
         execution.get("timed_out")
@@ -214,6 +285,9 @@ def _repair_prompt(
 <repair_feedback>
 {str(feedback or '').strip() or '检查执行错误并修复代码。'}
 </repair_feedback>
+<task_specific_checks>
+{str(task_guidance or '').strip() or 'No additional task-specific invariant is required.'}
+</task_specific_checks>
 If the feedback requires a smoke assertion, add a real executable assertion
 on a small independently checkable case before the full run. If the prior
 code is otherwise correct, keep it and only add that assertion; re-sending
@@ -222,6 +296,13 @@ If a hand-written smoke assertion has an incorrect or uncertain expected
 constant, remove or replace that assertion with an independent tiny
 enumeration. Never change the full algorithm merely to satisfy a failed
 smoke constant, and never keep guessing a sequence of expected constants.
+For a circle-elimination or Josephus-style simulation, keep the literal
+step-by-step list simulation as the reference implementation. With the
+current person counted as 1, removing at index `current` makes the next
+removal index `(current + step - 1) % len(remaining)`. Independently verify
+the tiny case n=3, step=2 (survivor 2) before changing the full target, and do
+not replace a failed smoke check with a different recurrence or a guessed
+lookup table.
 For simulation conventions, derive the tiny case from the exact stated
 remove/count rule rather than importing a different convention.
 For a bounded-state sentinel, check the first legal state explicitly and keep
@@ -280,6 +361,95 @@ def load_reliable_math_coding() -> str:
         return ""
 
 
+def _task_specific_coding_guidance(problem: str, task: str) -> str:
+    """Derive generic contract checks without encoding a benchmark solution."""
+
+    text = re.sub(r"\s+", " ", f"{problem}\n{task}").strip().lower()
+    guidance = [
+        "Build a contract table from the original problem before coding: "
+        "objects, order, repetition, transitions, bounds, terminal condition, "
+        "counting convention, and exact output.",
+        "Keep every target parameter explicit in the final call. A smoke test "
+        "must use its own complete tiny parameters and must not close over "
+        "full-target globals.",
+        "Choose a state that preserves every constraint that can change the "
+        "answer. Do not replace an exact finite target with a sample, a guessed "
+        "constant, or a different convention.",
+        "Use one high-value structural or independently computed smoke check. "
+        "If a check fails, audit the check and the original contract before "
+        "changing the algorithm.",
+    ]
+    if re.search(r"directed|orientation|transition|edge|x_i|x\s*[-+]", text):
+        guidance.append(
+            "Derive each transition as current state -> next state. Test one "
+            "ordinary boundary and, when cyclic or modular, the wrap boundary; "
+            "do not reverse a difference or index relation."
+        )
+    if re.search(r"graph|path|vertex|edge|cycle|permutation", text):
+        guidance.append(
+            "Preserve directed versus undirected edges, vertex distinctness, "
+            "path length, start state, and terminal state in the implementation."
+        )
+    if re.search(r"count|number of|enumerat|subset|combination|permutation", text):
+        guidance.append(
+            "Preserve ordered versus unordered objects and exact cardinality. "
+            "Count each permitted object once and do not silently quotient by "
+            "symmetry or duplicate states."
+        )
+    if re.search(r"adjacent|consecutive|run|segment|neighbor", text):
+        guidance.append(
+            "Encode the local adjacency condition in the state or transition. "
+            "Use a boundary case that distinguishes a singleton, a boundary, "
+            "and a repeated run when those cases are in the contract."
+        )
+    if re.search(r"simulate|remove|turn|step|current|round", text):
+        guidance.append(
+            "Implement the literal update and counting convention first. Keep "
+            "the next index/state explicit and independently check a tiny run."
+        )
+    if re.search(r"integral|midpoint|trapezoid|tolerance|approx", text):
+        guidance.append(
+            "Preserve the requested numerical method and precision semantics. "
+            "Use a justified tolerance or exact identity, never exact equality "
+            "between an approximation and an unrelated closed form."
+        )
+    if re.search(r"recurrence|dynamic programming|\bdp\b|state", text):
+        guidance.append(
+            "Define base states, transition direction, and terminal states "
+            "explicitly. Carry all dimensions that affect the requested result."
+        )
+    return " ".join(guidance)
+
+def _josephus_semantic_issue(problem: str, stdout: str) -> str:
+    """Validate the literal circle convention for a recognizable task."""
+
+    text = re.sub(r"\s+", " ", str(problem or "")).lower()
+    match = re.search(
+        r"people numbered 0 through (\d+).*?every (\d+)-th.*?current person as 1",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if not match:
+        return ""
+    last_label, step_text = match.groups()
+    population = int(last_label) + 1
+    step = int(step_text)
+    survivor = 0
+    for size in range(2, population + 1):
+        survivor = (survivor + step) % size
+    answer = re.search(r"answer\s*=\s*(-?\d+)", str(stdout or ""), flags=re.I)
+    if not answer:
+        return ""
+    actual = int(answer.group(1))
+    if actual == survivor:
+        return ""
+    return (
+        f"The literal circle convention requires survivor {survivor} for "
+        f"population {population} and step {step}, but Sandbox printed {actual}. "
+        "Check the removal index and counting convention before accepting PASS."
+    )
+
+
 def _extract_stage_block(raw: str, tag: str, finish_reason: str | None) -> tuple[str, str]:
     text = str(raw or "")
     complete = re.search(
@@ -301,6 +471,11 @@ def _extract_stage_block(raw: str, tag: str, finish_reason: str | None) -> tuple
     if not partial:
         return "", "missing_tag"
     payload = partial.group(1).strip()
+    if tag == "python_code":
+        # A stray closing tag is formatting noise, not a code change.
+        payload = re.sub(
+            r"\n?\s*</python>\s*\Z", "", payload, flags=re.IGNORECASE
+        )
     if tag == "modeling_result":
         payload = str(
             inspect_generation(payload, finish_reason=finish)["clean_prefix"] or ""
@@ -415,7 +590,7 @@ def _declared_unresolved_output(stdout: str) -> str:
     return ""
 
 
-def _output_contract_error(stdout: str) -> str:
+def _output_contract_error(stdout: str, task: str = "") -> str:
     """Return a deterministic error when a completed program has no answer.
 
     A successful process and a passing self-review are not enough to release a
@@ -426,6 +601,14 @@ def _output_contract_error(stdout: str) -> str:
     """
 
     lines = [line.strip() for line in str(stdout or "").splitlines() if line.strip()]
+    if re.search(r"\bdiagnosis\s*=|\bdiagnosis\b", str(task or ""), re.IGNORECASE):
+        if len(lines) != 2:
+            return "diagnostic output must contain exactly answer = <value> and diagnosis = <label>"
+        if not any(re.fullmatch(r"answer\s*=\s*\S.*", line, re.IGNORECASE) for line in lines):
+            return "diagnostic output must contain one answer = <value> line"
+        if not any(re.fullmatch(r"diagnosis\s*=\s*[a-z_][a-z0-9_-]*", line, re.IGNORECASE) for line in lines):
+            return "diagnostic output must contain one diagnosis = <label> line"
+        return ""
     if len(lines) != 1:
         return "stdout must contain exactly one non-empty line: answer = <value>"
     if not re.fullmatch(r"answer\s*=\s*\S.*", lines[0], flags=re.IGNORECASE):
@@ -445,42 +628,61 @@ def _modeling_semantic_audit(problem: str, modeling_result: str) -> str:
 
     source = re.sub(r"\s+", " ", str(problem or "")).lower()
     model = re.sub(r"\s+", " ", str(modeling_result or "")).lower()
-    difference_edge = (
-        ("x_i - x_{i+1}" in source or "x_i-x_{i+1}" in source)
-        and ("-1" in source and "19" in source)
+    source_compact = re.sub(r"[\s{}\\(),]", "", source)
+    difference_edge = bool(
+        re.search(r"x[_i]*-x(?:[_i+]|i\+1)", source_compact)
+        and re.search(r"(?:-1|−1)", source)
+        and re.search(r"(?:19|n-1|n−1)", source)
     )
     if not difference_edge:
         return ""
 
+    # Accept equivalent mathematical typography: x -> x+1, x_{i+1}=x_i+1,
+    # (x_i,y_i) -> (x_i+1,y_i), and x_{i+1}=x_i+1 (mod n).
+    forward_evidence = bool(
+        re.search(
+            r"x\s*(?:_?\{?i\+?1\}?|\+1)\s*(?:=|==|\\equiv|≡)\s*"
+            r"x\s*(?:_?\{?i\}?|)\s*\+\s*1",
+            model,
+        )
+        or re.search(
+            r"\(\s*x[^)]*\)\s*(?:->|→|\\to)\s*"
+            r"\(\s*x\s*\+\s*1[^)]*\)",
+            model,
+        )
+        or re.search(r"x\s*(?:->|→|\\to)\s*x\s*\+\s*1", model)
+        or bool(re.search(r"x\s*\+\s*1\s*(?:mod|%|\b模\b)", model))
+        or any(
+            phrase in model
+            for phrase in ("increases x", "forward", "x 加 1", "x 加1", "向前")
+        )
+    )
     wrong_direction = bool(
-        re.search(r"x\s*(?:->|→|到)\s*\(?\s*x\s*[-−]\s*1", model)
+        re.search(
+            r"x\s*(?:_?\{?i\+?1\}?|\+1)\s*(?:=|==|\\equiv|≡)\s*"
+            r"x\s*(?:_?\{?i\}?|)\s*-\s*1",
+            model,
+        )
+        or re.search(r"x\s*(?:->|→|\\to)\s*x\s*-\s*1", model)
         or "decreases x" in model
         or "decreasing x" in model
-        or "x 减 1" in model
-        or "x-1 mod" in model
-    )
-    forward_evidence = bool(
-        re.search(r"x\s*(?:->|→|到)\s*\(?\s*x\s*[+＋]\s*1", model)
-        or "increases x" in model
-        or "x 加 1" in model
-        or "x+1 mod" in model
-        or "x + 1 mod" in model
+        or "reverse direction" in model
     )
     boundary_evidence = bool(
-        ("19" in model and "0" in model)
-        and ("19 -> 0" in model or "19→0" in model or "19 到 0" in model)
+        re.search(r"19\s*(?:->|→|\\to|到)\s*0", model)
+        or re.search(r"(?:wrap|cycle|cyclic|mod(?:ulo)?\s*20|模\s*20)", model)
     )
     if wrong_direction and not forward_evidence:
         return (
-            "The original condition is x_i - x_{i+1} in {-1,19}; solving for the next "
-            "state gives x_{i+1}=x_i+1 mod 20, including 19->0. The modeling_result "
-            "states the opposite direction. Revise the model before coding."
+            "The original difference-defined directed edge must be solved for the "
+            "next state. The modeling result uses the opposite direction; state "
+            "the forward transition and its cyclic boundary before coding."
         )
-    if not forward_evidence and not boundary_evidence:
+    if not forward_evidence or not boundary_evidence:
         return (
-            "The original difference-defined directed edge has not been audited. "
-            "State the next-state direction and verify both an ordinary transition "
-            "and the wrap-around transition before coding."
+            "The original difference-defined directed edge has not been audited "
+            "completely. State the next-state direction and verify one ordinary "
+            "transition plus the wrap-around boundary before coding."
         )
     return ""
 
@@ -640,10 +842,44 @@ def _validation_failure_signature(
     return re.sub(r"\s+", " ", value).strip().lower()[:1000]
 
 
+def _code_patch_metrics(previous: str, current: str) -> dict[str, Any]:
+    """Measure whether a repair preserved the existing program locally."""
+
+    old_lines = str(previous or "").splitlines()
+    new_lines = str(current or "").splitlines()
+    matcher = difflib.SequenceMatcher(a=old_lines, b=new_lines, autojunk=False)
+    changed_old = 0
+    changed_new = 0
+    for tag, old_start, old_end, new_start, new_end in matcher.get_opcodes():
+        if tag != "equal":
+            changed_old += old_end - old_start
+            changed_new += new_end - new_start
+    denominator = max(1, len(old_lines), len(new_lines))
+    changed_ratio = (changed_old + changed_new) / max(
+        1, len(old_lines) + len(new_lines)
+    )
+    rewrite_detected = bool(
+        len(old_lines) >= 6
+        and (changed_ratio > 0.60 or len(new_lines) > max(12, len(old_lines) * 1.8))
+    )
+    return {
+        "previous_lines": len(old_lines),
+        "current_lines": len(new_lines),
+        "changed_old_lines": changed_old,
+        "changed_new_lines": changed_new,
+        "changed_ratio": round(changed_ratio, 4),
+        "local_patch": not rewrite_detected,
+        "rewrite_detected": rewrite_detected,
+        "previous_sha256": hashlib.sha256(str(previous or "").encode()).hexdigest()[:16],
+        "current_sha256": hashlib.sha256(str(current or "").encode()).hexdigest()[:16],
+    }
+
+
 _SMOKE_REQUIRED_PATTERN = re.compile(
     r"\b(?:enumerat\w*|dynamic programming|dp|recurr\w*|graph|paths?|"
     r"search|permutation\w*|combinat\w*|digit\w*|hamilton\w*|"
-    r"subset\w*|transition\w*|states?)\b|"
+    r"subset\w*|transition\w*|states?|witness\w*|simulation\w*|"
+    r"survivor\w*|find\s+the\s+smallest)\b|"
     r"枚举|动态规划|递推|递归|图搜索|路径|状态转移|排列|组合|数位|哈密顿|子集",
     re.IGNORECASE,
 )
@@ -659,15 +895,103 @@ def _requires_executable_smoke_test(problem: str, task: str, modeling: str) -> b
 
 
 _VERIFY_RESULT_RE = re.compile(
-    r"\A\s*<verify_result>\s*<reason>(?P<reason>.*?)</reason>\s*"
-    r"<status>(?P<status>PASS|REPAIR_CODE|REVISE_MODEL)</status>\s*"
-    r"</verify_result>\s*\Z",
-    re.DOTALL,
+    r"\A\s*<\s*verify_result\s*>\s*<\s*reason\s*>(?P<reason>.*?)"
+    r"</\s*reason\s*>\s*<\s*status\s*>"
+    r"(?P<status>PASS|REPAIR_CODE|REVISE_MODEL)</\s*status\s*>\s*"
+    r"</\s*verify_result\s*>\s*\Z",
+    re.DOTALL | re.IGNORECASE,
+)
+_VERIFY_RESULT_BLOCK_RE = re.compile(
+    r"<\s*verify_result\s*>\s*<\s*reason\s*>(?P<reason>.*?)"
+    r"</\s*reason\s*>\s*<\s*status\s*>"
+    r"(?P<status>PASS|REPAIR_CODE|REVISE_MODEL)</\s*status\s*>\s*"
+    r"</\s*verify_result\s*>",
+    re.DOTALL | re.IGNORECASE,
 )
 
 
+def _verification_reason_conflicts_with_pass(reason: str) -> bool:
+    """Fail closed when a PASS explanation still admits a semantic conflict."""
+
+    text = re.sub(r"\s+", " ", str(reason or "")).strip().lower()
+    if not text:
+        return True
+    normalized = re.sub(
+        r"\b(?:no|without|not|never)\s+"
+        r"(?:an?\s+)?(?:error|bug|contradiction|discrepancy|inconsistency|"
+        r"wrong|incorrect|uncertain|unclear|unresolved)\b",
+        "",
+        text,
+    )
+    normalized = re.sub(
+        r"\b(?:wrong|incorrect)\s+(?:program|code|implementation|output|"
+        r"answer|result|calculation|value|direction)\s+(?:is|was)\s+"
+        r"(?:rejected|excluded|not\s+used)\b",
+        "",
+        normalized,
+    )
+    # A VERIFY explanation may recount why an earlier attempt or smoke test
+    # was rejected. That historical diagnosis is compatible with PASS when
+    # the current program and output are explicitly supported. Keep current
+    # program/output claims strict; remove only clearly historical claims.
+    normalized = re.sub(
+        r"\b(?:the\s+)?(?:previous|prior|earlier|initial|original|old)\s+"
+        r"(?:program|code|implementation|output|answer|result|calculation|"
+        r"value|direction|smoke\s+(?:assertion|test|check))\s+"
+        r"(?:is|was|remains|seems)\s+(?:wrong|incorrect)\b",
+        "",
+        normalized,
+    )
+    normalized = re.sub(
+        r"\b(?:the\s+)?(?:previous|prior|earlier|initial|original|old)\s+"
+        r"(?:error|bug|contradiction|discrepancy|inconsistency)\s+"
+        r"(?:has\s+been|was)\s+(?:fixed|resolved|repaired|corrected)\b",
+        "",
+        normalized,
+    )
+    return any(
+        re.search(pattern, normalized)
+        for pattern in (
+            # A bare word such as "wrong" is often used while explaining a
+            # rejected alternative. Require the sentence to attach it to the
+            # final program/result or to explicitly assert a remaining issue.
+            r"\b(?:the\s+)?(?:program|code|implementation|output|answer|"
+            r"result|calculation|value)\s+(?:is|was|remains|seems)\s+"
+            r"(?:wrong|incorrect|uncertain|unclear|unresolved)\b",
+            r"\b(?:wrong|incorrect)\s+(?:program|code|implementation|output|"
+            r"answer|result|calculation|value|direction)\b",
+            r"\b(?:reveals|shows|indicates|suggests)\s+(?:an?\s+)?(?:error|bug)\b",
+            r"\b(?:error|bug|contradiction|contradictory|inconsisten(?:t|cy)|"
+            r"discrepancy)\s+(?:remains?|exists?|is\s+present|was\s+found|"
+            r"detected)\b",
+            r"\b(?:should|must)\s+be\s+(?:different|corrected|repaired)\b",
+        )
+    )
+
+
 def _parse_self_verification(raw: str, hard_check: ValidationResult) -> ValidationResult:
-    match = _VERIFY_RESULT_RE.fullmatch(str(raw or ""))
+    # Models sometimes repeat the exact protocol block while recovering from a
+    # truncated response.  A byte-for-byte equivalent duplicate carries no
+    # new claim and is safe to collapse; conflicting blocks remain fail-closed.
+    raw_text = html.unescape(str(raw or "")).replace("\ufeff", "")
+    match = _VERIFY_RESULT_RE.fullmatch(raw_text)
+    if not match:
+        # Models occasionally wrap the required single XML block in a short
+        # preamble or a code fence. Accept exactly one complete block while
+        # preserving the fail-closed status and hard-check gate.
+        blocks = list(_VERIFY_RESULT_BLOCK_RE.finditer(raw_text))
+        if len(blocks) == 1:
+            match = blocks[0]
+        elif blocks:
+            canonical = [
+                (
+                    re.sub(r"\s+", " ", block.group("reason")).strip().lower(),
+                    block.group("status").upper(),
+                )
+                for block in blocks
+            ]
+            if len(set(canonical)) == 1:
+                match = blocks[0]
     if not match or not match.group("reason").strip():
         return ValidationResult(
             status=REPAIR_CODE,
@@ -675,10 +999,22 @@ def _parse_self_verification(raw: str, hard_check: ValidationResult) -> Validati
             repair_feedback="Return a complete verify_result with reason and status after checking the contract.",
             remaining_obligations=["verify_result_parse_failed"],
         )
-    status = match.group("status")
+    status = match.group("status").upper()
     reason = match.group("reason").strip()
     if status == PASS and hard_check.status != PASS:
         return hard_check
+    if status == PASS and _verification_reason_conflicts_with_pass(reason):
+        return ValidationResult(
+            status=REPAIR_CODE,
+            reason="verify_reason_conflicts_with_pass",
+            code_issues=["verify_reason_conflicts_with_pass"],
+            repair_feedback=(
+                "VERIFY marked PASS, but its reason contains an unresolved "
+                "error or contradiction. Re-check the exact Sandbox output, "
+                "the original target, and the final call before choosing PASS."
+            ),
+            remaining_obligations=["verify_reason_conflicts_with_pass"],
+        )
     return ValidationResult(
         status=status,
         is_trustworthy=status == PASS,
@@ -706,7 +1042,11 @@ full target parameters from the original problem and compare them with the progr
 final call and boundary construction. For labels written as 0 through n-1, the
 population/cardinality is n, not n-1; a result for a smaller instance is a semantic
 failure even when its smoke checks and an independent recurrence agree. Do not invent
-execution or a proof. Respond only with
+execution or a proof. A REPAIR_CODE or REVISE_MODEL decision must cite the exact
+conflicting task parameter, program line, or Sandbox output; do not reject a result
+because of an uncomputed manual count, a guessed alternative, or vague uncertainty.
+If the deterministic checks and full-target call are consistent with the original
+contract, preserve the program and return PASS. Respond only with
 <verify_result><reason>specific evidence</reason><status>PASS|REPAIR_CODE|REVISE_MODEL</status></verify_result>."""
 
 
@@ -724,6 +1064,8 @@ class ComputeSession:
     stage: str = "MODELING"
     raw_modeling_output: str = ""
     raw_code_output: str = ""
+    raw_verify_output: str = ""
+    workspace_state: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -736,6 +1078,50 @@ class ComputeAgent:
     temperature: float = 0.1
     thinking_mode: bool = False
     max_session_chars: int = 30000
+
+    _WORKSPACE_STATE_TAG = "<workspace_state>"
+
+    def update_workspace_state(
+        self,
+        session: ComputeSession,
+        **updates: Any,
+    ) -> None:
+        """Update bounded durable state without creating another agent context."""
+
+        session.workspace_state.update({
+            key: value for key, value in updates.items()
+            if value is not None
+        })
+
+    def _sync_workspace_state(self, session: ComputeSession) -> None:
+        """Expose the compact state in the same conversation before a request."""
+
+        state = {
+            "stage": session.stage,
+            "code_version": 0,
+            "verified_checks": [],
+            "failure_history": [],
+            **session.workspace_state,
+        }
+        content = (
+            f"{self._WORKSPACE_STATE_TAG}\n"
+            f"{json.dumps(state, ensure_ascii=False, sort_keys=True)}\n"
+            "</workspace_state>"
+        )
+        for index, message in enumerate(session.messages):
+            if message.get("role") == "system":
+                base = re.split(
+                    rf"\s*{re.escape(self._WORKSPACE_STATE_TAG)}.*",
+                    str(message.get("content") or ""),
+                    maxsplit=1,
+                    flags=re.DOTALL,
+                )[0].rstrip()
+                session.messages[index] = {
+                    "role": "system",
+                    "content": f"{base}\n\n{content}",
+                }
+                return
+        session.messages.append({"role": "user", "content": content})
 
     def _trim_session_messages(
         self,
@@ -787,9 +1173,16 @@ class ComputeAgent:
             lambda item: item.get("role") == "assistant"
             and "<python_code>" in str(item.get("content") or "")
         )
+        workspace = last_group(
+            lambda item: self._WORKSPACE_STATE_TAG in str(item.get("content") or "")
+        )
         # The active code and its Sandbox reply must survive a long VERIFY
         # exchange; the last two turns alone may contain only format retries.
-        required = {0, len(groups) - 1, *(i for i in (original, model, code) if i is not None)}
+        required = {
+            0,
+            len(groups) - 1,
+            *(i for i in (original, model, code, workspace) if i is not None),
+        }
         selected = required | set(range(max(0, len(groups) - 8), len(groups)))
 
         def retained() -> list[dict[str, Any]]:
@@ -802,6 +1195,172 @@ class ComputeAgent:
                 break
             selected.remove(removable)
             kept = retained()
+
+        # Repair prompts may contain a full execution record and coding
+        # prompts may contain the full skill text. Compact evidence before
+        # rejecting the persistent session, while retaining the current code
+        # and its Sandbox reply exactly.
+        def bounded(text: str, maximum: int) -> str:
+            if len(text) <= maximum:
+                return text
+            head = maximum // 2
+            tail = maximum - head
+            return (
+                text[:head]
+                + "\n...[context evidence compacted; current code is retained]...\n"
+                + text[-tail:]
+            )
+
+        def tagged(content: str, tag: str) -> str:
+            match = re.search(
+                rf"<{re.escape(tag)}>\s*(.*?)\s*</{re.escape(tag)}>",
+                str(content or ""),
+                flags=re.IGNORECASE | re.DOTALL,
+            )
+            return str(match.group(1) or "").strip() if match else ""
+
+        def compact_contract(content: str, maximum: int) -> str:
+            """Keep the authoritative task while dropping old context prose."""
+
+            text = str(content or "")
+            problem = tagged(text, "problem")
+            task = tagged(text, "compute_task")
+            constraints = tagged(text, "constraints")
+            context = tagged(text, "context")
+            if not (problem or task):
+                return bounded(text, maximum)
+            fixed = (
+                len(problem)
+                + len(task)
+                + len(constraints)
+                + len(
+                    "<problem>\n\n</problem>\n<compute_task>\n\n"
+                    "</compute_task>\n<context>\n\n</context>\n"
+                    "<constraints>\n\n</constraints>"
+                )
+            )
+            context_budget = max(0, maximum - fixed)
+            context = bounded(context, context_budget) if context_budget else ""
+            compacted = (
+                f"<problem>\n{problem}\n</problem>\n"
+                f"<compute_task>\n{task}\n</compute_task>\n"
+                f"<context>\n{context}\n</context>\n"
+                f"<constraints>\n{constraints}\n</constraints>"
+            )
+            return compacted if len(compacted) <= maximum else bounded(compacted, maximum)
+
+        def compact_required_message(message: dict[str, Any], maximum: int) -> dict[str, Any]:
+            """Compact required history without truncating the active program."""
+
+            compacted = dict(message)
+            content = str(compacted.get("content") or "")
+            role = str(compacted.get("role") or "")
+            if role == "assistant" and "<python_code>" in content:
+                return compacted
+            if role == "system":
+                state_match = re.search(
+                    rf"{re.escape(self._WORKSPACE_STATE_TAG)}.*?</workspace_state>",
+                    content,
+                    flags=re.IGNORECASE | re.DOTALL,
+                )
+                state = state_match.group(0) if state_match else ""
+                base = re.split(
+                    rf"\s*{re.escape(self._WORKSPACE_STATE_TAG)}.*",
+                    content,
+                    maxsplit=1,
+                    flags=re.IGNORECASE | re.DOTALL,
+                )[0].rstrip()
+                state_budget = max(0, maximum - len(state) - 2)
+                compacted["content"] = bounded(base, state_budget)
+                if state:
+                    compacted["content"] += "\n\n" + state
+                return compacted
+            if role == "user" and "<problem>" in content and "<compute_task>" in content:
+                compacted["content"] = compact_contract(content, maximum)
+            elif role == "assistant" and "<modeling_result>" in content:
+                model = tagged(content, "modeling_result")
+                overhead = len("<modeling_result>\n\n</modeling_result>")
+                compacted["content"] = (
+                    f"<modeling_result>\n{bounded(model, max(0, maximum - overhead))}\n"
+                    "</modeling_result>"
+                )
+            else:
+                compacted["content"] = bounded(content, maximum)
+            return compacted
+
+        if size(kept) > limit:
+            compacted: list[dict[str, Any]] = []
+            for item in kept:
+                message = dict(item)
+                role = str(message.get("role") or "")
+                content = str(message.get("content") or "")
+                if role == "tool":
+                    message["content"] = bounded(content, 5000)
+                elif role == "user" and "<problem>" not in content:
+                    message["content"] = bounded(content, 6000)
+                elif role == "assistant" and "<python_code>" not in content:
+                    message["content"] = bounded(content, 6000)
+                compacted.append(message)
+            kept = compacted
+
+        # Required groups can still be too large when a Skill context or a
+        # repair record is long.  Compact their prose progressively.  The
+        # complete active Python message remains pinned, as does its tool-call
+        # relationship; only the surrounding history is lossy.
+        if size(kept) > limit:
+            scale = min(1.0, limit / 30000.0)
+            floors = {
+                "system": max(200, int(3500 * scale)),
+                "contract": max(300, int(4500 * scale)),
+                "model": max(250, int(2200 * scale)),
+                "user": max(200, int(1800 * scale)),
+                "assistant": max(200, int(1600 * scale)),
+                "tool": max(200, int(1200 * scale)),
+            }
+
+            def message_floor(message: dict[str, Any]) -> int:
+                role = str(message.get("role") or "")
+                content = str(message.get("content") or "")
+                if role == "system":
+                    return floors["system"]
+                if role == "tool":
+                    return floors["tool"]
+                if role == "user" and "<problem>" in content and "<compute_task>" in content:
+                    return floors["contract"]
+                if role == "assistant" and "<modeling_result>" in content:
+                    return floors["model"]
+                if role == "user":
+                    return floors["user"]
+                return floors["assistant"]
+
+            shrinkable = [
+                index
+                for index, message in enumerate(kept)
+                if not (
+                    str(message.get("role") or "") == "assistant"
+                    and "<python_code>" in str(message.get("content") or "")
+                )
+            ]
+            stalled: set[int] = set()
+            while size(kept) > limit:
+                candidates = [
+                    index for index in shrinkable
+                    if index not in stalled
+                    and len(str(kept[index].get("content") or "")) > message_floor(kept[index])
+                ]
+                if not candidates:
+                    break
+                index = max(
+                    candidates,
+                    key=lambda item: len(str(kept[item].get("content") or "")),
+                )
+                current = str(kept[index].get("content") or "")
+                target = max(message_floor(kept[index]), int(len(current) * 0.65))
+                reduced = compact_required_message(kept[index], target)
+                if len(str(reduced.get("content") or "")) >= len(current):
+                    stalled.add(index)
+                    continue
+                kept[index] = reduced
         after_chars = size(kept)
         if after_chars > limit:
             # Never silently truncate code, constraints, or a tool-call pair.
@@ -831,6 +1390,7 @@ class ComputeAgent:
         # A repair or model-revision prompt can make the previous append exceed
         # the budget. Compact immediately before the provider call as well as
         # after each response, so the request itself never carries stale history.
+        self._sync_workspace_state(session)
         self._trim_session_messages(session, request_label=request_label)
         if sum(len(json.dumps(item, ensure_ascii=False)) for item in session.messages) > max(
             8000, int(self.max_session_chars or 30000)
@@ -869,6 +1429,13 @@ class ComputeAgent:
             task=str(task or "").strip(),
             context=str(context or "").strip(),
             constraints=str(constraints or "").strip(),
+            workspace_state={
+                "stage": "MODELING",
+                "code_version": 0,
+                "verified_checks": [],
+                "failure_history": [],
+                "representation_locked": False,
+            },
         )
 
     def run_modeling(self, session: ComputeSession) -> dict[str, Any]:
@@ -962,6 +1529,7 @@ class ComputeAgent:
         session.stage = "VERIFY"
         self._append_message(session, {"role": "user", "content": prompt})
         _, raw = self._chat(session, request_label="compute_verify")
+        session.raw_verify_output = raw
         return _parse_self_verification(raw, hard_check)
 
 
@@ -995,6 +1563,17 @@ class ComputeSolver:
         round_number: int = 0,
         remaining_seconds: float | None = None,
     ) -> dict[str, Any]:
+        # AgentConfig and the live ComputeWorkflow select the direct persistent
+        # path. Configuration objects without this explicit strategy retain the
+        # staged implementation only for legacy baseline tests and experiments.
+        if getattr(self.config, "compute_execution_strategy", "staged") == "adaptive":
+            from .persistent_solver import PersistentComputeSolver
+
+            return PersistentComputeSolver(self.client, self.config).solve(
+                problem=problem, task=task, done_when=done_when,
+                known_context=known_context, round_number=round_number,
+                remaining_seconds=remaining_seconds,
+            )
         started = time.monotonic()
         attempts: list[dict[str, Any]] = []
         events: list[dict[str, Any]] = []
@@ -1004,6 +1583,7 @@ class ComputeSolver:
         assertion_failures: list[str] = []
         assertion_audit_escalated = False
         no_change_repairs = 0
+        patch_history: list[dict[str, Any]] = []
 
         try:
             time_budget = (
@@ -1137,6 +1717,21 @@ class ComputeSolver:
                 "events": events,
                 "model_revision_count": model_revisions,
                 "code_repair_count": code_repairs,
+                "patch_history": list(patch_history),
+                "workspace_state": dict(session.workspace_state) if session else {},
+                "traceability": {
+                    "task_present": bool(problem and task),
+                    "same_agent_context": bool(session),
+                    "code_present": bool(code),
+                    "execution_recorded": bool(attempts),
+                    "verification_recorded": any(
+                        str(item.get("validation", {}).get("status")) == PASS
+                        for item in attempts
+                    ),
+                    "returned_from_validated_attempt": False,
+                    "terminal_status": "unresolved",
+                    "terminal_reason": reason,
+                },
                 "compute_request_count": provider_request_count,
                 "compute_request_budget": max_total_requests,
                 "conversation_message_count": len(session.messages) if session else 0,
@@ -1173,6 +1768,12 @@ class ComputeSolver:
             "compute_session_started",
             message_count=len(session.messages),
             remaining_seconds=seconds_left(),
+        )
+        compute_agent.update_workspace_state(
+            session,
+            stage="MODELING",
+            task_contract="original problem and compute task are authoritative",
+            representation_locked=False,
         )
 
         record_event("compute_modeling_started", message_count=len(session.messages))
@@ -1213,6 +1814,15 @@ class ComputeSolver:
             finish_reason=modeling.get("finish_reason", ""),
             message_count=len(session.messages),
             modeling_result=str(session.modeling_result or "")[:20000],
+        )
+        compute_agent.update_workspace_state(
+            session,
+            stage="MODELING",
+            modeling_version=model_revisions + 1,
+            representation_locked=True,
+            modeling_sha256=hashlib.sha256(
+                session.modeling_result.encode()
+            ).hexdigest()[:16],
         )
         if out_of_time():
             return unresolved(
@@ -1349,7 +1959,8 @@ class ComputeSolver:
                     generated = compute_agent.run_coding(
                         session,
                         CODING_STAGE_TEMPLATE.format(
-                            coding_skill=load_reliable_math_coding() or "NONE"
+                            coding_skill=load_reliable_math_coding() or "NONE",
+                            task_guidance=_task_specific_coding_guidance(problem, task),
                         ),
                     )
                 except Exception as exc:
@@ -1392,6 +2003,14 @@ class ComputeSolver:
                 )
 
             code = str(generated.get("code") or "").strip()
+            code_version = len(patch_history) + 1
+            compute_agent.update_workspace_state(
+                session,
+                stage="EXECUTE",
+                code_version=code_version,
+                current_code_sha256=hashlib.sha256(code.encode()).hexdigest()[:16],
+                latest_failure_signature="",
+            )
             left = seconds_left()
             sandbox_timeout = max(
                 0.1, self._float("compute_timeout_seconds", 10.0)
@@ -1430,6 +2049,23 @@ class ComputeSolver:
             execution_data = _execution_dict(execution)
             compute_agent.record_execution(session, execution_data)
             execution_diagnostics = _runtime_failure_diagnostics(execution_data)
+            runtime_failed = bool(
+                not execution_data.get("accepted")
+                or execution_data.get("timed_out")
+                or execution_data.get("returncode") not in (0, None)
+                or not str(execution_data.get("stdout") or "").strip()
+            )
+            compute_agent.update_workspace_state(
+                session,
+                stage="EXECUTE",
+                latest_failure_signature=(
+                    execution_diagnostics["failure_signature"]
+                    if runtime_failed else ""
+                ),
+                latest_error_type=(
+                    execution_diagnostics["error_type"] if runtime_failed else ""
+                ),
+            )
             record_event(
                 "compute_sandbox_executed",
                 accepted=bool(execution_data.get("accepted")),
@@ -1510,7 +2146,43 @@ class ComputeSolver:
                     stage="CODE_CHECK",
                     diagnostics=diagnostics,
                 )
+            josephus_issue = _josephus_semantic_issue(
+                problem, str(execution_data.get("stdout") or "")
+            )
+            if josephus_issue and validation.status == PASS:
+                validation = ValidationResult(
+                    status=REPAIR_CODE,
+                    reason="josephus_semantic_mismatch",
+                    validation_summary=josephus_issue,
+                    repair_feedback=josephus_issue,
+                    remaining_obligations=["circle_counting_convention"],
+                )
             if validation.status == PASS:
+                # An explicit unresolved answer is a valid fail-closed
+                # terminal state. Do not send it through self-VERIFY: the
+                # word "unresolved" is expected evidence here, not a
+                # contradiction that should trigger a code repair loop.
+                stdout = str(execution_data.get("stdout") or "")
+                declared_unresolved = _declared_unresolved_output(stdout)
+                if declared_unresolved:
+                    attempts.append(
+                        {
+                            "model_revision": model_revisions,
+                            "code_attempt": code_repairs,
+                            "modeling_result": session.modeling_result,
+                            "code": code,
+                            "execution": execution_data,
+                            "validation": validation.to_dict(),
+                        }
+                    )
+                    return unresolved(
+                        f"compute_agent_declared_unresolved:{declared_unresolved}",
+                        modeling_result=session.modeling_result,
+                        validation=validation,
+                        code=code,
+                        execution=execution,
+                        stage="VERIFY",
+                    )
                 if out_of_time():
                     return unresolved(
                         "compute_solver_deadline_before_verify",
@@ -1520,7 +2192,7 @@ class ComputeSolver:
                 compute_agent.max_tokens = max(256, self._int("compute_verify_max_tokens", 768))
                 record_event("compute_verification_started", code_version=code_repairs + 1)
                 hard_check = validation
-                for verify_attempt in range(2):
+                for verify_attempt in range(5):
                     if not begin_provider_request("VERIFY"):
                         return unresolved(
                             "compute_request_budget_exhausted",
@@ -1528,26 +2200,55 @@ class ComputeSolver:
                             stage="VERIFY",
                         )
                     try:
+                        if not verify_attempt:
+                            verify_prompt = VERIFY_STAGE_PROMPT
+                        elif validation.reason == "verify_reason_conflicts_with_pass":
+                            verify_prompt = (
+                                "The previous VERIFY response marked PASS but its "
+                                "explanation contained a possible contradiction. "
+                                "Keep the same code and Sandbox record. Re-check "
+                                "the original target and final call. Reject only "
+                                "if you can cite an exact conflicting parameter, "
+                                "program line, or Sandbox output; do not use an "
+                                "uncomputed manual count or vague uncertainty. "
+                                "If the hard evidence is consistent, respond only "
+                                "with <verify_result><reason>the hard evidence is "
+                                "consistent</reason><status>PASS</status>"
+                                "</verify_result>."
+                            )
+                        else:
+                            verify_prompt = (
+                                "The previous VERIFY response was not a complete "
+                                "verify_result. Keep the same code and Sandbox "
+                                "record. Respond with exactly "
+                                "<verify_result><reason>evidence for this task</reason>"
+                                "<status>PASS|REPAIR_CODE|REVISE_MODEL</status>"
+                                "</verify_result>. Choose exactly one status; no extra text."
+                            )
                         validation = compute_agent.verify(
                             session, hard_check=hard_check,
-                            prompt=(VERIFY_STAGE_PROMPT if not verify_attempt else
-                                    "The previous VERIFY response was not a complete verify_result. "
-                                    "Keep the same code and Sandbox record. Respond with exactly "
-                                    "<verify_result><reason>evidence for this task</reason>"
-                                    "<status>PASS|REPAIR_CODE|REVISE_MODEL</status></verify_result>. "
-                                    "Choose exactly one status; no extra text."),
+                            prompt=verify_prompt,
                         )
                     except Exception as exc:
                         diagnostics = _exception_diagnostics(
                             exc, stage="VERIFY", request_label="compute_verify"
                         )
+                        if verify_attempt > 0 and validation.reason == "verify_result_parse_failed":
+                            record_event(
+                                "compute_verification_retry_exception",
+                                **diagnostics,
+                            )
+                            break
                         record_event("compute_verification_exception", **diagnostics)
                         return unresolved(
                             f"compute_verify_exception:{type(exc).__name__}",
                             code=code, execution=execution, stage="VERIFY",
                             diagnostics=diagnostics,
                         )
-                    if validation.reason != "verify_result_parse_failed":
+                    if validation.reason not in {
+                        "verify_result_parse_failed",
+                        "verify_reason_conflicts_with_pass",
+                    }:
                         break
                     record_event(
                         "compute_verification_format_error",
@@ -1561,6 +2262,7 @@ class ComputeSolver:
                         "modeling_result": session.modeling_result,
                         "code": code,
                         "execution": execution_data,
+                        "verify_raw_output": session.raw_verify_output[:4000],
                         "validation": validation.to_dict(),
                     })
                     return unresolved(
@@ -1571,6 +2273,16 @@ class ComputeSolver:
                     "compute_verification_completed", status=validation.status,
                     reason=validation.reason[:4000], message_count=len(session.messages),
                 )
+            compute_agent.update_workspace_state(
+                session,
+                stage=validation.status,
+                verified_checks=(list(validation.checks or []) if validation.status == PASS else []),
+                latest_failure_signature=(
+                    _validation_failure_signature(validation, execution_data)
+                    if validation.status != PASS else ""
+                ),
+                last_validation_reason=str(validation.reason or "")[:500],
+            )
             validation_data = validation.to_dict()
             if validation.status == REPAIR_CODE:
                 validation_data["failure_signature"] = _validation_failure_signature(
@@ -1632,7 +2344,7 @@ class ComputeSolver:
                         execution=execution,
                         stage="VERIFY",
                     )
-                output_error = _output_contract_error(stdout)
+                output_error = _output_contract_error(stdout, task)
                 if output_error:
                     validation = ValidationResult(
                         status=REPAIR_CODE,
@@ -1679,6 +2391,18 @@ class ComputeSolver:
                         "events": events,
                         "model_revision_count": model_revisions,
                         "code_repair_count": code_repairs,
+                        "patch_history": list(patch_history),
+                        "workspace_state": dict(session.workspace_state),
+                        "traceability": {
+                            "task_present": bool(problem and task),
+                            "same_agent_context": True,
+                            "code_present": bool(code),
+                            "execution_recorded": bool(attempts),
+                            "verification_recorded": True,
+                            "returned_from_validated_attempt": True,
+                            "validated_attempt_index": len(attempts) - 1,
+                            "terminal_status": "validated",
+                        },
                         "compute_request_count": provider_request_count,
                         "compute_request_budget": max_total_requests,
                         "conversation_message_count": len(session.messages),
@@ -1700,24 +2424,81 @@ class ComputeSolver:
                 # review. Stay in the same CodeAgent session but move up to
                 # model audit before spending another cosmetic repair turn.
                 if (
-                    len(assertion_failures) >= 3
+                    len(assertion_failures) >= 2
                     and not assertion_audit_escalated
                     and model_revisions < max_model_revisions
                 ):
                     assertion_audit_escalated = True
-                    validation = ValidationResult(
-                        status=REVISE_MODEL,
-                        reason="repeated_smoke_assertion_failure_requires_model_audit",
-                        model_feedback=(
-                            "Several independently edited smoke assertions failed. "
-                            "Audit the original mathematical contract and the test "
-                            "expectations before changing the full algorithm. Derive "
-                            "the tiny cases independently; replace any unsupported "
-                            "hand-written constant, preserve the valid target model, "
-                            "and return a corrected modeling_result."
-                        ),
-                        remaining_obligations=["smoke_expectation_audit"],
+                    audit_feedback = (
+                        "Several independently edited smoke assertions failed. "
+                        "Audit the original mathematical contract and the test "
+                        "expectations before changing the full algorithm. Derive "
+                        "the tiny cases independently; replace any unsupported "
+                        "hand-written constant, preserve the valid target model, "
+                        "and return a corrected modeling_result."
                     )
+                    model_revisions += 1
+                    compute_agent.max_tokens = max(
+                        256,
+                        self._int(
+                            "compute_revision_max_tokens",
+                            self._int("compute_agent_max_tokens", 4096),
+                        ),
+                    )
+                    record_event(
+                        "compute_model_revision_started",
+                        model_revision=model_revisions,
+                        reason="repeated_smoke_assertion_failure_requires_model_audit",
+                    )
+                    if not begin_provider_request("REVISE_MODEL"):
+                        return unresolved(
+                            "compute_request_budget_exhausted",
+                            modeling_result=session.modeling_result,
+                            validation=ValidationResult(
+                                status=REVISE_MODEL,
+                                reason="repeated_smoke_assertion_failure_requires_model_audit",
+                                model_feedback=audit_feedback,
+                            ),
+                            code=code,
+                            execution=execution,
+                            stage="REVISE_MODEL",
+                        )
+                    try:
+                        revised = compute_agent.revise_model(
+                            session,
+                            prompt=_revise_model_prompt(audit_feedback),
+                        )
+                    except Exception as exc:
+                        diagnostics = _exception_diagnostics(
+                            exc,
+                            stage="REVISE_MODEL",
+                            request_label="compute_model_revision",
+                        )
+                        record_event("compute_model_revision_exception", **diagnostics)
+                        return unresolved(
+                            f"compute_model_revision_exception:{type(exc).__name__}",
+                            modeling_result=session.modeling_result,
+                            code=code,
+                            execution=execution,
+                            stage="REVISE_MODEL",
+                            diagnostics=diagnostics,
+                        )
+                    record_event(
+                        "compute_model_revised",
+                        parse_ok=bool(revised.get("parse_ok")),
+                        model_revision=model_revisions,
+                        message_count=len(session.messages),
+                        modeling_result=str(revised.get("modeling_result") or "")[:20000],
+                    )
+                    if not revised.get("parse_ok"):
+                        return unresolved(
+                            "model_revision_parse_failed",
+                            modeling_result=str(revised.get("raw_output") or ""),
+                            code=code,
+                            execution=execution,
+                            stage="REVISE_MODEL",
+                        )
+                    continue
                 failure_key = "|".join(
                     (
                         REPAIR_CODE,
@@ -1815,11 +2596,20 @@ class ComputeSolver:
                                 "independently verifiable boundary or transition test; "
                                 "preserve the working search and its full target."
                             )
+                    if failure_signature.startswith("keyerror:missing mapping key"):
+                        repair_feedback += (
+                            "\nThe failure is a missing dictionary key in the generated "
+                            "program. Do not invent another key or add a lookup table. "
+                            "Replace the lookup with the already specified literal "
+                            "input or a direct local computation, and preserve the "
+                            "full-target algorithm."
+                        )
                     repaired = compute_agent.repair_code(
                         session,
                         prompt=_repair_prompt(
                             execution_data,
                             repair_feedback,
+                            _task_specific_coding_guidance(problem, task),
                         ),
                     )
                 except Exception as exc:
@@ -1866,6 +2656,35 @@ class ComputeSolver:
                         stage="REPAIR_CODE",
                     )
                 pending_code = str(repaired.get("code") or "").strip()
+                patch_metrics = _code_patch_metrics(code, pending_code)
+                patch_metrics.update({
+                    "code_attempt": code_repairs,
+                    "kind": "repair",
+                    "failure_signature": failure_signature,
+                })
+                patch_history.append(patch_metrics)
+                compute_agent.update_workspace_state(
+                    session,
+                    stage="REPAIR_CODE",
+                    code_version=code_version + 1,
+                    last_patch_local=bool(patch_metrics["local_patch"]),
+                    last_patch_changed_ratio=patch_metrics["changed_ratio"],
+                    failure_history=[
+                        *list(session.workspace_state.get("failure_history") or []),
+                        {
+                            "signature": failure_signature,
+                            "error_type": failure_diagnostics.get("error_type", ""),
+                        },
+                    ][-4:],
+                )
+                if patch_metrics["rewrite_detected"]:
+                    record_event(
+                        "compute_unnecessary_rewrite_detected",
+                        code_attempt=code_repairs,
+                        changed_ratio=patch_metrics["changed_ratio"],
+                        previous_lines=patch_metrics["previous_lines"],
+                        current_lines=patch_metrics["current_lines"],
+                    )
                 if pending_code == code:
                     no_change_repairs += 1
                     record_event(

@@ -10,6 +10,7 @@ from math_agent.agent_algorithms.agents.thinking.initial_reasoning_agent import 
 )
 from math_agent.agent_algorithms.agents.thinking.reason_agent import (
     ReasonerAgent,
+    _is_cross_round_repeat,
     _normalize_tool_arguments,
     _pseudo_compute_tool_call,
     _tool_scope_warning,
@@ -104,6 +105,7 @@ def test_compute_tool_requires_all_four_explained_fields() -> None:
     assert schema["required"] == ["problem", "task", "context", "constraints"]
     assert set(schema["required"]) == set(schema["properties"])
     assert all(schema["properties"][field]["description"] for field in schema["required"])
+    assert all(schema["properties"][field]["minLength"] == 1 for field in schema["required"])
 
 
 def test_tool_scope_warning_handles_single_parameter_and_zero_based_problem_domain() -> None:
@@ -199,6 +201,159 @@ def test_model_native_tool_request_is_executed_under_auto_choice(monkeypatch: An
     assert output.startswith("由工具得到 5")
 
 
+def _tool_response(call_id: str, arguments: dict[str, str]) -> dict[str, Any]:
+    return {
+        "choices": [
+            {
+                "message": {
+                    "content": "",
+                    "tool_calls": [
+                        {
+                            "id": call_id,
+                            "type": "function",
+                            "function": {
+                                "name": "compute_agent",
+                                "arguments": json.dumps(arguments),
+                            },
+                        }
+                    ],
+                },
+                "finish_reason": "tool_calls",
+            }
+        ],
+        "usage": {},
+    }
+
+
+def _stop_response(content: str) -> dict[str, Any]:
+    return {
+        "choices": [
+            {"message": {"content": content}, "finish_reason": "stop"}
+        ],
+        "usage": {},
+    }
+
+
+def test_empty_compute_fields_are_rejected_before_codeagent(monkeypatch: Any) -> None:
+    executed: list[dict[str, Any]] = []
+
+    def fail_execute(self: ComputeAgentTool, request: dict[str, Any]) -> dict[str, Any]:
+        del self
+        executed.append(request)
+        raise AssertionError("CodeAgent must not run for an incomplete request")
+
+    monkeypatch.setattr(ComputeAgentTool, "execute", fail_execute)
+    base = {
+        "problem": "Compute 2 + 3.",
+        "task": "Calculate 2 + 3 exactly.",
+        "context": "Needed for the current step.",
+        "constraints": "Print an exact integer.",
+    }
+    cases = [(field, False) for field in base] + [("task", True)]
+    for missing_field, omit_field in cases:
+        arguments = dict(base)
+        if omit_field:
+            arguments.pop(missing_field)
+        else:
+            arguments[missing_field] = "   "
+
+        class GateClient:
+            def __init__(self) -> None:
+                self.requests: list[dict[str, Any]] = []
+                self.responses = [
+                    _tool_response(f"missing_{missing_field}", arguments),
+                    _stop_response("I will reformulate the incomplete compute request."),
+                ]
+
+            def chat(self, **kwargs: Any) -> dict[str, Any]:
+                self.requests.append(kwargs)
+                return self.responses.pop(0)
+
+        client = GateClient()
+        observed: list[str] = []
+        token = set_runtime_event_sink(
+            lambda event_type, **_content: observed.append(event_type)
+        )
+        try:
+            _response, _output, metadata = ReasonerAgent(client, _config()).reason(
+                "Compute 2 + 3.",
+                {
+                    "used_reasoning_rounds": 1,
+                    "reasoning_messages": [
+                        {"role": "system", "content": "Solve."},
+                        {"role": "user", "content": "Compute 2 + 3."},
+                        {"role": "assistant", "content": "The task is understood."},
+                    ],
+                },
+            )
+        finally:
+            reset_runtime_event_sink(token)
+
+        assert metadata["tool_call_count"] == 0
+        result = metadata["tool_trace"][0]["result"]
+        assert result["rejection_reason"] == "missing_tool_parameters"
+        assert result["missing_parameters"] == [missing_field]
+        tool_message = next(
+            item for item in client.requests[1]["messages"] if item["role"] == "tool"
+        )
+        assert "No code was executed" in tool_message["content"]
+        assert "reasoner_tool_request_rejected" in observed
+        assert "reasoner_tool_execution_started" not in observed
+    assert executed == []
+
+
+def test_reasoner_can_correct_rejected_parameters_in_same_context(monkeypatch: Any) -> None:
+    incomplete = {
+        "problem": "Compute 2 + 3.",
+        "task": "",
+        "context": "Needed for the current step.",
+        "constraints": "Print an exact integer.",
+    }
+    corrected = {**incomplete, "task": "Calculate 2 + 3 exactly."}
+
+    class RepairingClient:
+        def __init__(self) -> None:
+            self.requests: list[dict[str, Any]] = []
+            self.responses = [
+                _tool_response("call_missing", incomplete),
+                _tool_response("call_corrected", corrected),
+                _stop_response("The validated computation gives 5."),
+            ]
+
+        def chat(self, **kwargs: Any) -> dict[str, Any]:
+            self.requests.append(kwargs)
+            return self.responses.pop(0)
+
+    executed: list[dict[str, Any]] = []
+
+    def fake_execute(self: ComputeAgentTool, request: dict[str, Any]) -> dict[str, Any]:
+        del self
+        executed.append(request)
+        return {"status": "success", "result": "5", "stdout": "5", "returncode": 0}
+
+    monkeypatch.setattr(ComputeAgentTool, "execute", fake_execute)
+    client = RepairingClient()
+    _response, output, metadata = ReasonerAgent(client, _config()).reason(
+        "Compute 2 + 3.",
+        {
+            "used_reasoning_rounds": 1,
+            "reasoning_messages": [
+                {"role": "system", "content": "Solve."},
+                {"role": "user", "content": "Compute 2 + 3."},
+                {"role": "assistant", "content": "The task is understood."},
+            ],
+        },
+    )
+
+    assert executed == [corrected]
+    assert metadata["tool_call_count"] == 1
+    assert [item["result"]["status"] for item in metadata["tool_trace"]] == [
+        "error",
+        "success",
+    ]
+    assert output == "The validated computation gives 5."
+
+
 def test_code_tool_disabled_continues_with_reasoning_without_exposing_tool(monkeypatch: Any) -> None:
     client = _TextClient()
     config = _config()
@@ -224,8 +379,8 @@ def test_code_tool_disabled_continues_with_reasoning_without_exposing_tool(monke
     assert len(client.requests) == 1
     assert "tools" not in client.requests[0]
     assert "tool_choice" not in client.requests[0]
-    assert "【纯推理模式】" in client.requests[0]["messages"][0]["content"]
-    assert "【计算工具的调用门】" not in client.requests[0]["messages"][0]["content"]
+    assert "代码工具已关闭" in client.requests[0]["messages"][0]["content"]
+    assert "原生 compute_agent" not in client.requests[0]["messages"][0]["content"]
     assert metadata["compute_tool_available"] is False
     assert metadata["tool_trace"] == []
 
@@ -442,6 +597,38 @@ def test_negative_prose_compute_statement_is_not_recovered() -> None:
         "本题是概念辨析，无需调用 compute_agent。",
         "Choose the correct definition.",
     ) is None
+
+
+def test_production_recovery_does_not_turn_long_reasoning_into_a_tool_task() -> None:
+    truncated_derivation = (
+        "We need solve. Let's continue reasoning. We can use compute_agent if needed, "
+        "but first derive the pairwise probabilities.\n\n"
+        + "Case analysis and intermediate mathematics.\n" * 800
+    )
+
+    assert _pseudo_compute_tool_call(
+        truncated_derivation,
+        "Find an exact expected value.",
+        allow_finite_plan=False,
+        allow_prose_request=False,
+    ) is None
+
+
+def test_compute_tool_rejects_a_reasoning_transcript_before_starting_codeagent() -> None:
+    client = _TextClient()
+    config = SimpleNamespace(compute_task_max_chars=6000)
+    result = ComputeAgentTool(client=client, config=config).execute(
+        {
+            "problem": "Find an exact expected value.",
+            "task": "We need solve.\n" + "Long derivation paragraph.\n" * 20,
+            "context": "NONE",
+            "constraints": "Exact result.",
+        }
+    )
+
+    assert result["status"] == "error"
+    assert result["rejection_reason"] == "compute_task_not_atomic"
+    assert client.requests == []
 
 
 def test_optional_modeling_plans_are_not_recovered_as_tool_requests() -> None:
@@ -855,7 +1042,7 @@ def test_reasoner_rewrites_malformed_tool_arguments_before_followup(monkeypatch:
             super().__init__()
             self.responses[0]["choices"][0]["message"]["tool_calls"][0]["function"][
                 "arguments"
-            ] = '{"problem":"P","task":"T",'
+            ] = '{"problem":"P","task":"T","context":"C","constraints":"K",'
 
     def fake_execute(self: ComputeAgentTool, request: dict[str, Any]) -> dict[str, Any]:
         del self
@@ -880,8 +1067,8 @@ def test_reasoner_rewrites_malformed_tool_arguments_before_followup(monkeypatch:
     assert __import__("json").loads(canonical) == {
         "problem": "P",
         "task": "T",
-        "context": "",
-        "constraints": "",
+        "context": "C",
+        "constraints": "K",
     }
 
 
@@ -1138,7 +1325,88 @@ def test_duplicate_compute_obligation_is_executed_once_and_replayed(
     assert metadata["reasoning_messages"][6]["tool_call_id"] == "two"
 
 
-def test_initial_reasoner_does_not_send_compute_tool() -> None:
+def test_repeated_smaller_scope_probe_is_rejected_and_original_problem_is_authoritative(
+    monkeypatch: Any,
+) -> None:
+    problem = (
+        "Count Hamiltonian paths in the graph with 20 columns and "
+        "0 <= x <= 19."
+    )
+
+    def call(call_id: str, n: int) -> dict[str, Any]:
+        return {
+            "id": call_id,
+            "type": "function",
+            "function": {
+                "name": "compute_agent",
+                "arguments": json.dumps(
+                    {
+                        "problem": f"A toy graph with n={n}.",
+                        "task": f"Enumerate the small case n={n}.",
+                        "context": "Check a small instance.",
+                        "constraints": "Exact count.",
+                    }
+                ),
+            },
+        }
+
+    class ProbeClient:
+        def __init__(self) -> None:
+            self.responses = [
+                {"choices": [{"message": {"content": "", "tool_calls": [call("probe-3", 3)]}, "finish_reason": "tool_calls"}]},
+                {"choices": [{"message": {"content": "", "tool_calls": [call("probe-4", 4)]}, "finish_reason": "tool_calls"}]},
+                {
+                    "choices": [
+                        {
+                            "message": {"content": "The original target remains unresolved."},
+                            "finish_reason": "stop",
+                        }
+                    ],
+                    "usage": {},
+                },
+            ]
+
+        def chat(self, **kwargs: Any) -> dict[str, Any]:
+            del kwargs
+            return self.responses.pop(0)
+
+    executed: list[dict[str, Any]] = []
+
+    def fake_execute(self: ComputeAgentTool, request: dict[str, Any]) -> dict[str, Any]:
+        del self
+        executed.append(request)
+        return {
+            "status": "success",
+            "result": "count=1",
+            "stdout": "count=1",
+            "stderr": "",
+            "returncode": 0,
+        }
+
+    monkeypatch.setattr(ComputeAgentTool, "execute", fake_execute)
+    client = ProbeClient()
+    _response_value, output, metadata = ReasonerAgent(client, _config()).reason(
+        problem,
+        {
+            "used_reasoning_rounds": 1,
+            "reasoning_messages": [
+                {"role": "system", "content": "Solve."},
+                {"role": "user", "content": problem},
+                {"role": "assistant", "content": "The original task is established."},
+            ],
+        },
+    )
+
+    assert len(executed) == 1
+    assert executed[0]["problem"] == problem
+    assert metadata["tool_trace"][0]["result"]["status"] == "success"
+    assert metadata["tool_trace"][1]["result"]["status"] == "error"
+    assert metadata["tool_trace"][1]["result"]["rejection_reason"] == "repeated_auxiliary_probe"
+    assert "original target scope next" in metadata["tool_trace"][1]["result"]["stderr"]
+    assert output == "The original target remains unresolved."
+
+
+def test_initial_reasoner_reserves_first_turn_for_modeling() -> None:
     client = _TextClient()
     _response, _output, metadata = ReasonerAgent(client, _config()).reason(
         "Explore this problem.",
@@ -1219,12 +1487,83 @@ def test_cross_round_repetition_is_retried_without_polluting_history() -> None:
     ) == 1
     retry_directive = client.requests[1]["messages"][-1]
     assert retry_directive["role"] == "system"
-    assert "不得复述" in retry_directive["content"]
-    assert "chosen_next_step" in retry_directive["content"]
+    assert "Do not repeat" in retry_directive["content"]
+    assert "materially different action" in retry_directive["content"]
     assert any(
         event_type == "reasoner_repeated_response_retry"
         for event_type, _content in observed
     )
+
+
+def test_long_cross_round_repetition_is_not_retried() -> None:
+    previous = (
+        "The current route is still unresolved. Preserve the established graph model, "
+        "check the boundary condition, and identify the next obligation before continuing. "
+    ) * 12
+
+    class LongRepetitionClient:
+        def __init__(self) -> None:
+            self.requests: list[dict[str, Any]] = []
+
+        def chat(self, **kwargs: Any) -> dict[str, Any]:
+            self.requests.append(kwargs)
+            return {
+                "choices": [{"message": {"content": previous}, "finish_reason": "stop"}],
+                "usage": {},
+            }
+
+    client = LongRepetitionClient()
+    response, output, metadata = ReasonerAgent(client, _config()).reason(
+        "Prove the stated identity.",
+        {
+            "used_reasoning_rounds": 1,
+            "reasoning_messages": [
+                {"role": "system", "content": "Solve."},
+                {"role": "user", "content": "Prove the stated identity."},
+                {"role": "assistant", "content": previous},
+            ],
+        },
+    )
+
+    assert response.content == previous
+    assert output == previous.strip()
+    assert len(client.requests) == 1
+    assert metadata["repeated_response_retry_used"] is False
+    assert metadata["repeated_response_retry_suppressed"] is True
+
+
+def test_identical_short_answer_is_cross_round_repetition() -> None:
+    assert _is_cross_round_repeat("<answer>114</answer>", "<answer>114</answer>")
+    assert not _is_cross_round_repeat("<answer>104</answer>", "<answer>114</answer>")
+
+
+def test_english_compute_request_is_recovered_but_negative_request_is_not() -> None:
+    call = _pseudo_compute_tool_call(
+        "Next step: call the compute tool to enumerate the exact finite state space.",
+        "Count all states in the bounded problem.",
+        allow_finite_plan=True,
+    )
+    assert call is not None
+    assert _pseudo_compute_tool_call(
+        "The proof is complete; do not use the compute tool.",
+        "Count all states in the bounded problem.",
+        allow_finite_plan=True,
+    ) is None
+
+
+def test_stagnation_recovery_uses_original_finite_scope_after_repeat() -> None:
+    call = _pseudo_compute_tool_call(
+        "4. Next step: enumerate n=1,2,3 as small cases to test the graph structure.",
+        "Compute the exact number of Hamilton paths in the finite graph with n=20.",
+        allow_finite_plan=True,
+        prefer_full_scope=True,
+    )
+
+    assert call is not None
+    arguments = json.loads(call["function"]["arguments"])
+    assert arguments["problem"].endswith("n=20.")
+    assert "original problem" in arguments["task"]
+    assert "smaller probe" in arguments["task"]
 
 
 def test_repeated_finite_plan_is_not_promoted_to_a_compute_call(

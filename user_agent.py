@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import time
 from typing import Any
 from uuid import uuid4
@@ -9,6 +10,7 @@ from uuid import uuid4
 from math_agent.agent_algorithms.config import AgentConfig, load_agent_config
 from math_agent.agent_algorithms.state import InternGraphState, initial_solve_state, render_trace
 from math_agent.agent_algorithms.workflow import build_workflow
+from math_agent.agent_ability.skill_system_v1.router import route_problem
 
 
 CORE_MODULE_SWITCHES = {
@@ -58,11 +60,55 @@ def _build_initial_state(problem: str, metadata: dict[str, Any], config: AgentCo
 
     public_metadata = _sanitize_metadata(metadata)
     session_id = str(public_metadata.get("session_id") or _new_id("session"))
+    skills_enabled = bool(config.skill_routing_enabled)
     runtime = {
-        "module_switches": dict(CORE_MODULE_SWITCHES),
+        "module_switches": {
+            **CORE_MODULE_SWITCHES,
+            "optional_skills": skills_enabled,
+            "dynamic_skills": skills_enabled,
+            "compute_agent": bool(config.enable_compute_tool),
+            "macro_control": bool(config.macro_controller_enabled),
+            "coverage_check": True,
+        },
     }
     solve_state = initial_solve_state(runtime, session_id=session_id)
     solve_state["problem"] = str(problem or "")
+    try:
+        skill_route = route_problem(
+            str(problem or ""),
+            public_metadata,
+            enabled=bool(config.skill_routing_enabled),
+        )
+    except Exception as exc:  # noqa: BLE001
+        skill_route = {
+            "version": "2.0",
+            "enabled": skills_enabled,
+            "decision": "NONE",
+            "primary_skill": "NONE",
+            "selected_skill_ids": [],
+            "candidate_skill_ids": [],
+            "subject_id": "NONE",
+            "subject_name": "NONE",
+            "matched_subject": "NONE",
+            "subject_confidence": 0.0,
+            "subject_candidates": [],
+            "question_type": "NONE",
+            "confidence": 0.0,
+            "source_coverage": "NONE",
+            "enhancements": {
+                "domain": [],
+                "knowledge": [],
+                "methods": [],
+                "problem_type": [],
+                "process": [],
+            },
+            "process_profile": "NONE",
+            "evidence": [],
+            "reason": f"router_error:{type(exc).__name__}",
+            "context": "",
+        }
+    solve_state["skill_route"] = {key: value for key, value in skill_route.items() if key != "context"}
+    solve_state["skill_context"] = str(skill_route.get("context") or "")
     solve_state["problem_timeout_seconds"] = float(config.problem_timeout_seconds)
     reasoning_started_at = time.monotonic()
     reasoning_deadline_seconds = float(
@@ -114,7 +160,14 @@ def _build_initial_state(problem: str, metadata: dict[str, Any], config: AgentCo
                     "idx": public_metadata.get("idx"),
                     "problem": str(problem or ""),
                 },
-            }
+            },
+            {
+                "event_id": "event_00002",
+                "node": "skill_router",
+                "stage": "input",
+                "event_type": "skill_route_decided",
+                "content": solve_state["skill_route"],
+            },
         ],
     }
 
@@ -152,6 +205,21 @@ def _thinking_summary(state: dict[str, Any]) -> dict[str, Any]:
     solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
     if not isinstance(solve_state, dict):
         solve_state = {}
+    messages = [
+        item for item in list(solve_state.get("reasoning_messages", []) or [])
+        if isinstance(item, dict)
+    ]
+    message_refs = [
+        {
+            "id": f"msg_{index:04d}",
+            "role": str(item.get("role") or ""),
+            "content_sha1": hashlib.sha1(
+                str(item.get("content") or "").encode("utf-8", "ignore")
+            ).hexdigest()[:12],
+            "chars": len(str(item.get("content") or "")),
+        }
+        for index, item in enumerate(messages)
+    ]
     return {
         "rounds": int(solve_state.get("used_reasoning_rounds", 0) or 0),
         "problem_modeling": str(solve_state.get("problem_modeling") or ""),
@@ -178,7 +246,35 @@ def _thinking_summary(state: dict[str, Any]) -> dict[str, Any]:
                 solve_state.get("first_sufficiency_round", 0) or 0
             ),
         },
-        "reasoning_messages": list(solve_state.get("reasoning_messages", []) or []),
+        "compute_integrity": {
+            "attempt_count": int(solve_state.get("compute_attempt_count", 0) or 0),
+            "failure_count": int(solve_state.get("compute_failure_count", 0) or 0),
+            "validated_count": int(solve_state.get("compute_validated_count", 0) or 0),
+            "call_requested_count": int(solve_state.get("compute_call_requested_count", 0) or 0),
+            "call_success_count": int(solve_state.get("compute_call_success_count", 0) or 0),
+            "call_error_count": int(solve_state.get("compute_call_error_count", 0) or 0),
+            "call_reused_count": int(solve_state.get("compute_call_reused_count", 0) or 0),
+            "call_duplicate_count": int(solve_state.get("compute_call_duplicate_count", 0) or 0),
+            "call_protocol_error_count": int(
+                solve_state.get("compute_call_protocol_error_count", 0) or 0
+            ),
+            "call_stability": float(solve_state.get("compute_call_stability", 1.0) or 0.0),
+            "last_status": str(solve_state.get("compute_last_status") or ""),
+            "last_error": str(solve_state.get("compute_last_error") or ""),
+        },
+        "answer_finalization": {
+            "mode": str(solve_state.get("answer_mode") or ""),
+            "confidence": str(solve_state.get("answer_confidence") or ""),
+            "best_effort_reason": str(solve_state.get("best_effort_reason") or ""),
+            "final_submission_ready": bool(solve_state.get("final_submission_ready")),
+        },
+        # Keep the continuous Reasoner/Tool transcript inspectable in the
+        # result artifact. References remain useful for compact diagnostics,
+        # but cannot replace the evidence needed to audit a solve.
+        "reasoning_messages": [dict(item) for item in messages],
+        "reasoning_message_refs": message_refs,
+        "reasoning_message_count": len(message_refs),
+        "skill_route": dict(solve_state.get("skill_route", {}) or {}),
     }
 
 

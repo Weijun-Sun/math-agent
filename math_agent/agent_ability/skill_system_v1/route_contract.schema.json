@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "skill-route-contract-v2.1.json",
+  "title": "Optional Skill Router Contract v2",
+  "description": "Stable public shape returned by route_problem. A route is subject-first; selected enhancements are optional.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "version",
+    "enabled",
+    "decision",
+    "primary_skill",
+    "skill_type",
+    "selected_skill_ids",
+    "candidate_skill_ids",
+    "subject_id",
+    "subject_name",
+    "matched_subject",
+    "subject_confidence",
+    "subject_candidates",
+    "question_type",
+    "question_type_category",
+    "confidence",
+    "source_coverage",
+    "enhancements",
+    "process_profile",
+    "evidence",
+    "reason",
+    "context"
+  ],
+  "properties": {
+    "version": {"const": "2.1"},
+    "enabled": {"type": "boolean"},
+    "decision": {"enum": ["INJECT", "NONE"]},
+    "primary_skill": {"type": "string"},
+    "skill_type": {"enum": ["KNOWLEDGE", "METHOD", "NONE"]},
+    "selected_skill_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 3, "uniqueItems": true},
+    "candidate_skill_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 3, "uniqueItems": true},
+    "subject_id": {"type": "string"},
+    "subject_name": {"type": "string"},
+    "matched_subject": {"type": "string"},
+    "subject_confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "subject_candidates": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "score", "evidence", "source_coverage", "injectable"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "score": {"type": "number", "minimum": 0, "maximum": 1},
+          "evidence": {"type": "array", "items": {"type": "string"}},
+          "source_coverage": {"type": "string"},
+          "injectable": {"type": "boolean"}
+        }
+      }
+    },
+    "question_type": {"type": "string"},
+    "question_type_category": {"enum": ["choice", "judgement", "fill_blank", "complex_determined"]},
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "source_coverage": {"type": "string"},
+    "enhancements": {
+      "type": "object",
+      "required": ["domain", "knowledge", "methods", "problem_type", "process"],
+      "properties": {
+        "domain": {"type": "array", "items": {"type": "string"}},
+        "knowledge": {"type": "array", "items": {"type": "string"}},
+        "methods": {"type": "array", "items": {"type": "string"}},
+        "problem_type": {"type": "array", "items": {"type": "string"}},
+        "process": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "process_profile": {"type": "string"},
+    "evidence": {"type": "array", "items": {"type": "string"}},
+    "reason": {"type": "string"},
+    "context": {"type": "string"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"decision": {"const": "NONE"}}},
+      "then": {
+        "properties": {
+          "primary_skill": {"const": "NONE"},
+          "skill_type": {"const": "NONE"},
+          "selected_skill_ids": {"maxItems": 0},
+          "context": {"const": ""}
+        }
+      }
+    },
+    {
+      "if": {"properties": {"decision": {"const": "INJECT"}}},
+      "then": {
+        "properties": {
+          "subject_id": {"not": {"const": "NONE"}},
+          "selected_skill_ids": {"minItems": 1},
+          "context": {"minLength": 1}
+        }
+      }
+    }
+  ]
+}

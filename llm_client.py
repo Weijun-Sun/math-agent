@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import math
 import random
 import threading
 import time
@@ -133,10 +134,18 @@ class RequestController:
                 self._base_delay = max(0.0, float(base_delay))
 
     @contextmanager
-    def slot(self):
-        """占用一个全局模型请求并发槽位。"""
+    def slot(self, max_wait: float | None = None):
+        """占用一个全局模型请求并发槽位，支持按任务截止时间放弃等待。"""
 
-        self._semaphore.acquire()
+        acquired = self._semaphore.acquire(
+            timeout=max(0.0, float(max_wait)) if max_wait is not None else None
+        )
+        if not acquired:
+            raise ClassifiedRequestError(
+                "timeout",
+                "No request slot became available before the task deadline.",
+                retryable=False,
+            )
         try:
             yield
         finally:
@@ -295,6 +304,40 @@ class InternChatClient:
 
         self._runtime_guard.cancel_event = None
         self._runtime_guard.deadline = None
+        self._runtime_guard.request_timeout_seconds = None
+
+    def runtime_scope(self, *, deadline: float, request_timeout_seconds: float | None = None):
+        """Capture the caller's guard, including for a bounded worker request."""
+
+        parent_deadline = getattr(self._runtime_guard, "deadline", None)
+        cancel_event = getattr(self._runtime_guard, "cancel_event", None)
+        parent_timeout = getattr(self._runtime_guard, "request_timeout_seconds", None)
+        effective = min(float(deadline), float(parent_deadline)) if parent_deadline is not None else float(deadline)
+        effective_timeout = (min(request_timeout_seconds, parent_timeout)
+            if request_timeout_seconds is not None and parent_timeout is not None
+            else parent_timeout if request_timeout_seconds is None else request_timeout_seconds)
+        @contextmanager
+        def scope():
+            previous_deadline = getattr(self._runtime_guard, "deadline", None)
+            previous_cancel = getattr(self._runtime_guard, "cancel_event", None)
+            previous_timeout = getattr(self._runtime_guard, "request_timeout_seconds", None)
+            self.set_runtime_guard(cancel_event=cancel_event, deadline=effective)
+            self._runtime_guard.request_timeout_seconds = effective_timeout
+            try:
+                yield
+            finally:
+                self.set_runtime_guard(cancel_event=previous_cancel, deadline=previous_deadline)
+                self._runtime_guard.request_timeout_seconds = previous_timeout
+
+        return scope()
+
+    def request_scope(self, *, deadline: float, timeout_seconds: float):
+        """Bound queueing by the task deadline and provider calls by their own cap."""
+
+        timeout_seconds = float(timeout_seconds)
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+            raise ValueError("Request timeout must be finite and positive")
+        return self.runtime_scope(deadline=deadline, request_timeout_seconds=timeout_seconds)
 
     def _remaining_runtime(self) -> float | None:
         """检查取消状态并返回题目剩余运行秒数。"""
@@ -375,7 +418,8 @@ class InternChatClient:
                     **self.request_controller.snapshot(),
                 },
             )
-            with self.request_controller.slot():
+            slot_budget = self._remaining_runtime()
+            with self.request_controller.slot(max_wait=slot_budget):
                 slot_acquired_at = time.monotonic()
                 self._emit_event(
                     "request_slot_acquired",
@@ -452,6 +496,9 @@ class InternChatClient:
                     )
                     raise
                 attempt_started_at = time.monotonic()
+                request_timeout = min(self.timeout,
+                    getattr(self._runtime_guard, "request_timeout_seconds", None) or self.timeout,
+                    remaining if remaining is not None else self.timeout)
                 # Persist each physical provider attempt.  A single logical
                 # request can span several SDK calls after timeout/transport
                 # failures; without this event the event log looks idle while
@@ -469,12 +516,7 @@ class InternChatClient:
                         "remaining_runtime_seconds": (
                             round(remaining, 3) if remaining is not None else None
                         ),
-                        "timeout_seconds": round(
-                            min(self.timeout, remaining)
-                            if remaining is not None
-                            else self.timeout,
-                            3,
-                        ),
+                        "timeout_seconds": round(request_timeout, 3),
                         **self.request_controller.snapshot(),
                     },
                 )
@@ -483,11 +525,7 @@ class InternChatClient:
                     with_options = getattr(request_client, "with_options", None)
                     if callable(with_options):
                         request_client = with_options(
-                            timeout=(
-                                min(self.timeout, remaining)
-                                if remaining is not None
-                            else self.timeout
-                            ),
+                            timeout=request_timeout,
                             max_retries=0,
                         )
                     response = request_client.chat.completions.create(

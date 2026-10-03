@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import nullcontext
 import time
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -52,6 +53,7 @@ def _config() -> SimpleNamespace:
         reasoner_first_round_max_tokens=2048,
         reasoner_max_tokens=4096,
         reasoner_thinking_mode=False,
+        reasoner_request_timeout_seconds=300.0,
         max_compute_agent_calls_per_turn=1,
     )
 
@@ -60,6 +62,64 @@ def test_initial_conversation_has_one_user_and_no_tool() -> None:
     messages = build_initial_reasoning_messages("求整数 n 的值。")
     assert [item["role"] for item in messages] == ["system", "user"]
     assert "求整数 n 的值" in messages[1]["content"]
+    assert "只输出" not in messages[1]["content"]
+    assert "不要调用工具" not in messages[1]["content"]
+
+
+def test_coverage_runs_only_after_a_noninitial_stop() -> None:
+    agent = SimpleNamespace(
+        config=SimpleNamespace(
+            macro_controller_enabled=True,
+            macro_controller_max_attempts=1,
+        )
+    )
+    first_stop = initial_solve_state({})
+    first_stop.update(
+        {
+            "problem": "Count all finite branches.",
+            "problem_modeling": "Model all branches.",
+            "used_reasoning_rounds": 1,
+            "finish_reason": "stop",
+        }
+    )
+    assert after_reason(agent, {"solve_state": first_stop}) == "reason"
+
+    later_length = {**first_stop, "used_reasoning_rounds": 2, "finish_reason": "length"}
+    assert after_reason(agent, {"solve_state": later_length}) == "length_postprocess"
+
+    later_stop = {**first_stop, "used_reasoning_rounds": 2, "finish_reason": "stop"}
+    assert after_reason(agent, {"solve_state": later_stop}) == "coverage_check"
+
+
+def test_reasoner_request_uses_configured_300_second_timeout() -> None:
+    class ScopedClient(_Client):
+        def __init__(self) -> None:
+            super().__init__([_response("1. 题意\n2. 模型\n3. 可靠停点\n4. 下一步")])
+            self.scope_args = {}
+
+        def runtime_scope(self, **kwargs):
+            self.scope_args = dict(kwargs)
+            return nullcontext()
+
+    client = ScopedClient()
+    config = _config()
+    config.reasoner_request_timeout_seconds = 300.0
+    state = initial_solve_state({})
+    state.update(
+        {
+            "problem": "P",
+            "reasoning_started_at": time.monotonic(),
+            "reasoning_deadline_at": time.monotonic() + 600.0,
+            "reasoning_messages": build_initial_reasoning_messages("P"),
+        }
+    )
+
+    reason_node(
+        SimpleNamespace(client=client, config=config),
+        {"problem": "P", "solve_state": state},
+    )
+
+    assert client.scope_args["request_timeout_seconds"] == 300.0
 
 
 def test_initial_assistant_response_is_preserved_in_next_reasoner_request() -> None:
@@ -494,7 +554,7 @@ def test_coverage_result_is_control_only_and_not_sent_to_reasoner() -> None:
     assert checked_state["reasoning_messages"] == original_messages
     assert checked_state["latest_coverage_check"]["missing"] == "尚未完成最终计数"
     assert checked_state["coverage_status"] == "insufficient"
-    assert after_material_coverage(agent, {"solve_state": checked_state}) == "macro_control"
+    assert after_material_coverage(agent, {"solve_state": checked_state}) == "reason"
 
     reason_node(agent, {"problem": "P", "solve_state": checked_state})
     assert client.requests[0]["messages"][0]["content"].startswith(REASONER_SYSTEM_PROMPT)

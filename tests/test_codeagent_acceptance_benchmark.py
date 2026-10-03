@@ -1,6 +1,7 @@
 from collections import Counter
 
 from experiment.codeagent_acceptance_benchmark import (
+    AcceptanceCase,
     CASES,
     THRESHOLDS,
     _build_cases,
@@ -9,6 +10,54 @@ from experiment.codeagent_acceptance_benchmark import (
     score_result,
     summarize,
 )
+
+
+def test_persistence_intermediate_outputs_are_not_repair_regressions() -> None:
+    case = AcceptanceCase(
+        "persistence_test", "persistence", "", 10, mode="persistence", split="dev"
+    )
+    result = {
+        "status": "validated",
+        "stdout": "answer = 10\n",
+        "execution_ok": True,
+        "code": "print('answer = 10')\nassert True",
+        "attempts": [
+            {"execution": {"accepted": True, "returncode": 0, "stdout": "answer = 10\n"}},
+            {"execution": {"accepted": True, "returncode": 0, "stdout": "answer = 0\n"}},
+            {"execution": {"accepted": True, "returncode": 0, "stdout": "answer = 10\n"}},
+        ],
+        "code_repair_count": 2,
+        "patch_history": [
+            {"kind": "evolution", "local_patch": True},
+            {"kind": "evolution", "local_patch": True},
+        ],
+    }
+    row = score_result(case, result)
+    assert row["regressions"] == 0
+
+
+def test_repair_regression_remains_visible() -> None:
+    case = AcceptanceCase(
+        "repair_test", "repair", "", 10, mode="repair", split="dev"
+    )
+    result = {
+        "status": "validated",
+        "stdout": "answer = 10\n",
+        "execution_ok": True,
+        "code": "print('answer = 10')\nassert True",
+        "attempts": [
+            {"execution": {"accepted": True, "returncode": 0, "stdout": "answer = 10\n"}},
+            {"execution": {"accepted": True, "returncode": 1, "stdout": "answer = 0\n"}},
+            {"execution": {"accepted": True, "returncode": 0, "stdout": "answer = 10\n"}},
+        ],
+        "code_repair_count": 2,
+        "patch_history": [
+            {"kind": "repair", "local_patch": True},
+            {"kind": "repair", "local_patch": True},
+        ],
+    }
+    row = score_result(case, result)
+    assert row["regressions"] == 1
 
 
 def _passing_row(category: str = "normal") -> dict[str, object]:

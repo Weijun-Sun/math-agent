@@ -1,6 +1,7 @@
 import argparse
 import asyncio
 import json
+import re
 import time
 import sys
 import threading
@@ -17,15 +18,14 @@ from math_agent.agent_algorithms.state import (
     set_runtime_event_sink,
 )
 
-PROJECT_ROOT = Path(__file__).resolve().parent
-
-# Local batch-test defaults. The official platform uses user_agent.py, not this
-# local runner, so absolute paths are kept here for fast experiment switching.
-LOCAL_INPUT_FILE = Path(r"E:\挑战杯实验\problems_new.jsonl")
-LOCAL_OUTPUT_DIR: Path | None = Path(
-    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\output\eval_112-10.1"
+# Editable absolute paths for local batch tests. Command-line arguments still
+# take precedence.
+LOCAL_INPUT_FILE = Path(
+    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\data\AIME2025_6题测试集.jsonl"
 )
-LOCAL_OUTPUT_ROOT = PROJECT_ROOT / "output"
+LOCAL_OUTPUT_DIR = Path(
+    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\output\10.3"
+)
 
 
 # 本地测试默认使用本机绝对路径；命令行参数仍可临时覆盖。
@@ -43,6 +43,7 @@ _RESULT_EVENTS_BY_STAGE = {
         "initial_reason_started", "initial_reason_finished", "initial_reason_failed",
         "reason_started", "reason_finished", "reason_failed",
         "reasoner_tool_call_requested",
+        "reasoner_tool_request_rejected",
         "reasoner_tool_execution_started", "reasoner_tool_execution_completed",
         "reasoner_tool_execution_failed",
         "reasoner_tool_result_attached",
@@ -58,12 +59,19 @@ _RESULT_EVENTS_BY_STAGE = {
         "deadline_reached_while_waiting", "deadline_reached_before_reason",
         "deadline_reached_before_coverage",
     ),
+}
+# Low-level transport diagnostics remain in ``*.events.jsonl`` but are not
+# repeated in the human-facing result trace. The complete mathematical
+# conversation is available once in ``reasoning_messages``.
+_DIAGNOSTIC_EVENTS_BY_STAGE = {
     "request": (
         "request_started", "request_slot_wait_started", "request_slot_acquired",
         "request_attempt_started", "request_attempt_skipped",
         "request_finished", "request_failed",
         "request_cooldown_started", "request_cooldown_wait",
     ),
+}
+_RESULT_EVENTS_BY_STAGE.update({
     "coverage_check": (
         "coverage_check_started", "coverage_check_completed", "coverage_check_failed",
     ),
@@ -87,13 +95,19 @@ _RESULT_EVENTS_BY_STAGE = {
     ),
     "format_answer": ("answer_formatted", "answer_formatter_failed"),
     "finalize": ("answer_finalized", "final_submission_blocked"),
-}
+})
 _RESULT_EVENT_STAGES = {
     event_type: stage
     for stage, event_types in _RESULT_EVENTS_BY_STAGE.items()
     for event_type in event_types
 }
 _RESULT_TRACE_EVENTS = frozenset(_RESULT_EVENT_STAGES)
+_PERSISTED_DIAGNOSTIC_EVENTS = frozenset(
+    event_type
+    for event_types in _DIAGNOSTIC_EVENTS_BY_STAGE.values()
+    for event_type in event_types
+)
+_PERSISTED_RUNTIME_EVENTS = _RESULT_TRACE_EVENTS | _PERSISTED_DIAGNOSTIC_EVENTS
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -299,7 +313,9 @@ def build_output_record(item: Dict, agent_result: Dict) -> Dict:
     """把 Agent 返回值整理为本地输出记录。"""
 
     agent_answer = str(agent_result.get("final_response") or "").strip()
-    final_response = agent_answer or "UNKNOWN"
+    final_response = agent_answer or _best_effort_answer_from_trace(
+        list(agent_result.get("trace") or [])
+    ) or "UNDETERMINED"
     record = {
         "idx": item.get("idx"),
         "final_response": final_response,
@@ -313,12 +329,49 @@ def build_output_record(item: Dict, agent_result: Dict) -> Dict:
         "coverage_check",
         "macro_state",
         "macro_metrics",
+        "compute_integrity",
+        "answer_finalization",
+        "skill_route",
         "reasoning_messages",
+        "reasoning_message_refs",
+        "reasoning_message_count",
         "trace",
     ):
         if key in agent_result:
             record[key] = agent_result[key]
     return record
+
+
+def _best_effort_answer_from_trace(trace: list[Dict[str, Any]]) -> str:
+    """Recover an explicit candidate from persisted progress after a watchdog event."""
+
+    texts: list[str] = []
+    for event in reversed(list(trace or [])):
+        if not isinstance(event, dict):
+            continue
+        content = event.get("content")
+        if isinstance(content, dict):
+            for key in ("final_response", "answer", "output", "llm_response", "content"):
+                value = content.get(key)
+                if isinstance(value, str) and value.strip():
+                    texts.append(value.strip())
+        elif isinstance(content, str) and content.strip():
+            texts.append(content.strip())
+    for text in texts:
+        matches = list(re.finditer(
+            r"<answer\b[^>]*>(.*?)</answer\s*>|\\boxed\s*\{([^{}]*)\}|"
+            r"(?:final\s+answer|answer|答案|最终答案)\s*(?:is|为|=|:|：)\s*([^\n]+)",
+            text,
+            flags=re.IGNORECASE | re.DOTALL,
+        ))
+        if not matches:
+            continue
+        match = matches[-1]
+        candidate = next((group for group in match.groups() if group), "").strip()
+        candidate = candidate.strip("` ").strip("。.;；")
+        if candidate and candidate.upper() not in {"UNKNOWN", "NONE", "UNDETERMINED"}:
+            return candidate
+    return ""
 
 def add_local_run_diagnostics(
     record: Dict,
@@ -359,7 +412,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--only_idx",
-        type=int,
+        type=str,
         action="append",
         default=None,
         help="Run only the selected input idx values; repeat the option for multiple items.",
@@ -404,22 +457,14 @@ def resolve_input_path(args: argparse.Namespace) -> Path:
     return path
 
 
-def default_output_dir_for(input_path: Path) -> Path:
-    """Derive the default output directory from the selected input file name."""
-
-    return LOCAL_OUTPUT_ROOT / input_path.stem
-
-
 def resolve_output_dir(args: argparse.Namespace, input_path: Path) -> Path:
-    """Resolve the output directory from --output-dir, positional output, or input file."""
+    """Resolve the output directory from CLI arguments or the local default."""
 
     if args.output_dir is not None:
         return args.output_dir.expanduser()
     if args.output_path is not None:
         return args.output_path.expanduser()
-    if LOCAL_OUTPUT_DIR is not None:
-        return LOCAL_OUTPUT_DIR.expanduser()
-    return default_output_dir_for(input_path)
+    return LOCAL_OUTPUT_DIR.expanduser()
 
 
 ##让智能体解一道题，并把解题结果整理成标准输出格式。
@@ -441,7 +486,7 @@ def solve_item(
     def sink(event_type: str, **content: object) -> None:
         """只把核心工作流事件写入当前题目的实时日志。"""
 
-        if event_type not in _RESULT_TRACE_EVENTS:
+        if event_type not in _PERSISTED_RUNTIME_EVENTS:
             return
         write_event(output_dir, item, event_type, **content)
 
@@ -561,7 +606,7 @@ async def process_item(
             except asyncio.TimeoutError:
                 progress_trace = load_progress_trace(output_dir, item)
                 record = {
-                    "final_response": "UNKNOWN",
+                    "final_response": _best_effort_answer_from_trace(progress_trace) or "UNDETERMINED",
                     "idx": item.get("idx"),
                     "status": "deferred",
                     "trace": progress_trace or render_trace([
@@ -579,7 +624,7 @@ async def process_item(
             except Exception as exc:  # noqa: BLE001 - keep the batch moving.
                 progress_trace = load_progress_trace(output_dir, item)
                 record = {
-                    "final_response": "UNKNOWN",
+                    "final_response": _best_effort_answer_from_trace(progress_trace) or "UNDETERMINED",
                     "idx": item.get("idx"),
                     "status": "deferred",
                     "trace": progress_trace or render_trace([
@@ -633,8 +678,9 @@ async def process_item(
                 flush=True,
             )
         except Exception as exc:  # noqa: BLE001 - keep one output file per input item.
+            progress_trace = load_progress_trace(output_dir, item)
             record = {
-                "final_response": "UNKNOWN",
+                "final_response": _best_effort_answer_from_trace(progress_trace) or "UNDETERMINED",
                 "idx": item.get("idx"),
                 "status": "error",
                 "trace": render_trace([
@@ -686,14 +732,22 @@ async def run(args: argparse.Namespace) -> None:##只负责执行
 
     items = load_input_items(input_path)
     if args.only_idx is not None:
-        selected = set(args.only_idx)
-        items = [item for item in items if item.get("idx") in selected]
+        selected = {str(value) for value in args.only_idx}
+        items = [item for item in items if str(item.get("idx")) in selected]
 
     item_timeout_seconds = float(runtime_config.item_timeout_seconds)
     api_timeout_seconds = float(runtime_config.api_timeout_seconds)
     agent_config = runtime_config
+    max_concurrency = max(
+        1,
+        int(args.max_concurrency or agent_config.local_max_concurrency),
+    )
+    request_concurrency = max(
+        1,
+        min(max_concurrency, int(agent_config.intern_max_concurrency)),
+    )
     configure_request_controller(
-        max_concurrency=agent_config.intern_max_concurrency,
+        max_concurrency=request_concurrency,
         breaker_threshold=agent_config.intern_rate_limit_breaker,
         base_delay=agent_config.intern_rate_limit_base_delay,
     )
@@ -706,10 +760,6 @@ async def run(args: argparse.Namespace) -> None:##只负责执行
         event_callback=_client_event_callback,
     )
     agent = ReasoningAgent(client=client, config=agent_config)
-    max_concurrency = max(
-        1,
-        int(args.max_concurrency or agent_config.local_max_concurrency),
-    )
     semaphore = asyncio.Semaphore(max_concurrency)
 
     print(
@@ -717,7 +767,8 @@ async def run(args: argparse.Namespace) -> None:##只负责执行
         flush=True,
     )
     print(
-        f"[runner] loaded={len(items)} max_concurrency={max_concurrency}",
+        f"[runner] loaded={len(items)} max_concurrency={max_concurrency} "
+        f"request_concurrency={request_concurrency}",
         flush=True,
     )
     tasks = [

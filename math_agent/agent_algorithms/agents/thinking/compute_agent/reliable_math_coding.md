@@ -18,6 +18,9 @@ This skill is injected only into the code-generation stage of ComputeAgent.
 - Prefer exact integer arithmetic. Use `fractions.Fraction` for rational values.
 - Keep the program deterministic, finite, and reproducible.
 - Use only allowed Python standard-library modules accepted by `CodeSandbox`.
+- Do not import `sys`, `os`, `pathlib`, or `subprocess` for a computation task;
+  the Sandbox executes the submitted module directly, so no entry-point wrapper
+  or process-control code is needed.
 - Do not use files, network, environment variables, subprocesses, random numbers, or interactive input.
 - Do not use `eval`, `exec`, `input`, `open`, `__import__`, reflection, or dynamic imports.
 - For ordinary numerical functions such as `sin`, `cos`, `exp`, `log`, `sqrt`,
@@ -52,6 +55,10 @@ This skill is injected only into the code-generation stage of ComputeAgent.
   long checklist of manually guessed constants. Before emitting code, trace each assertion's inputs,
   expected value, helper signature, and active parameters; remove any check that
   is not independently justified.
+- Never copy a nontrivial smoke constant from the modeling text. For a
+  nontrivial expected value, compute it independently from the same tiny input
+  with a separate reference and compare the two computations; structural
+  identities such as `distance(x, x) == 0` remain valid direct assertions.
 - A smoke check must exercise a supported input of the exact helper being
   tested. Do not call a fixed-k helper with another k, compare a tiny case to a
   recurrence that closes over full-target globals, or reuse full-instance
@@ -69,11 +76,19 @@ This skill is injected only into the code-generation stage of ComputeAgent.
 - For a step-by-step simulation, use the literal update rule and counting
   convention first; cross-check a tiny case with a second literal simulation,
   not a guessed closed-form constant.
+- For graph searches, derive a smoke expectation from an edge or a tiny
+  independent BFS on the exact smoke graph. Do not assert reachability or a
+  distance for an unrelated pair merely because the pair is small.
+- For subset, combination, and other unordered counts, compute the smoke
+  expectation with a separate tiny brute-force generator over the smoke
+  instance. Never hand-write a nontrivial constant unless it is an exact
+  boundary invariant.
 - For circle-elimination simulations where the current person counts as 1,
   after removing at index `current`, the next removal index is
   `(current + step - 1) % len(remaining)`. Assert this index rule on a tiny
-  hand-checkable circle before computing the requested size; do not substitute
-  a differently indexed Josephus recurrence.
+  hand-checkable circle before computing the requested size; the expected
+  survivor must come from that tiny literal simulation, not a guessed
+  constant. Do not substitute a differently indexed Josephus recurrence.
 - For labels written as `0 through n-1`, the population size is `n` and the
   final call must use `n`; do not pass the largest label as the population
   size. Write an explicit boundary assertion that the initial list is
@@ -122,8 +137,70 @@ This skill is injected only into the code-generation stage of ComputeAgent.
 - For bounded subset counts with a no-consecutive constraint, use a bounded DP
   or memoized state `(position, chosen, sum, previous_taken)` for the full
   target. Restrict exhaustive enumeration to a tiny smoke case.
+- For the first implementation of a no-consecutive task, prefer exactly that
+  direct four-dimensional state and the original problem parameters. Do not
+  introduce a transformed model or a second full implementation before the
+  direct version has executed and passed its cardinality smoke test.
+- The requested cardinality is a hard invariant, not an output-side comment:
+  every transition and terminal state must carry and check `chosen == k`. An
+  independent brute-force smoke must enumerate only `k`-element combinations;
+  a reference that merely rejects adjacent or repeated values is insufficient
+  and can validate a solver that silently counts every cardinality.
+- The direct no-consecutive transition must preserve this invariant: skipping
+  the current value moves to `previous_taken=False`; taking it is allowed only
+  when `previous_taken=False` and moves to `previous_taken=True`. Keep both
+  transitions in the state update and do not collapse them into a coin-change
+  loop over denominations. Use the tiny instance's own `n`, `k`, and `target`
+  in its smoke call.
+- For the specific transformation `b_i = a_i - (i-1)`, preserve the
+  transformed order invariant exactly: if the original `a_i` are strictly
+  increasing with a gap of at least 2, then the transformed `b_i` are still
+  strictly increasing. They are not merely non-decreasing, so a coin-change
+  or repeated-value DP silently overcounts. Prefer the direct state DP above;
+  if a transformed DP is used, encode distinctness explicitly and cross-check
+  the full target against the direct state DP before printing.
+- After that transformation, do not reuse a no-consecutive helper on the
+  transformed parameters. The gap constraint has been removed; the transformed
+  problem is an ordinary distinct-subset problem with the shifted sum and bound.
+  The simplest reliable implementation is the direct original-parameter DP.
+- For the transformation `b_i = a_i - (i-1)`, do not apply the original
+  no-consecutive test to the transformed `b` sequence. The transformation
+  removes the mandatory gaps: the transformed object is an ordinary strictly
+  increasing subset, and its sum changes by `k*(k-1)//2`. A valid independent
+  check is either (a) the original no-consecutive DP on the original
+  parameters, or (b) an ordinary distinct-subset DP on the transformed
+  parameters. Never combine transformed parameters with the original
+  adjacency state, because that counts a different problem.
+- For a direct DP with state `(position, chosen, sum, previous_taken)`, use
+  the state dimension consistently in both transitions: skip writes
+  `False`; take reads `False` and writes `True`. Do not replace a state update
+  with a scalar assignment, and do not add a second full-target check whose
+  semantics differ from the requested object.
 
 ## Repair Discipline
+
+## Persistent Workspace Contract
+
+- Treat the current program as a versioned object in one CodeAgent session.
+  Every repair must preserve the locked representation, the original contract,
+  and checks that already passed unless the execution evidence identifies one
+  of them as the root cause.
+- In an evolution round, "return the complete current code" means return the
+  current program plus the requested addition, not a fresh reimplementation.
+  Keep existing functions and tests textually when practical; add or edit only
+  the smallest region needed for the new requirement.
+- Before a repair, classify the failure and state the root cause, broken
+  invariant, and smallest intended patch. Do not regenerate a whole program
+  to address a local traceback.
+- Keep the repair local: preserve unrelated functions, verified helpers, and
+  tested boundaries. A broad rewrite is allowed only after the current model
+  or representation has been explicitly invalidated.
+- After a repair, rerun the previous checks before accepting a new result. A
+  zero exit code is never sufficient evidence of semantic correctness.
+- If the task cannot be verified from the original contract and executable
+  evidence, return `answer = unresolved` or the agreed unresolved status. Never
+  return a guessed value, a partial-target value, or a value justified only by
+  a successful process exit.
 
 - Treat repair feedback as evidence to diagnose, not proof that the implementation
   is wrong. Keep the current code and already passing checks across revisions;

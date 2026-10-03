@@ -13,7 +13,8 @@ from math_agent.agent_algorithms.agents.thinking.compute_agent.check_result impo
 from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_solver import (
     ComputeAgent, ComputeSolver, _declared_unresolved_output, _output_contract_error,
     _parse_self_verification,
-    _requires_executable_smoke_test, _unresolved_modeling_ambiguity,
+    _josephus_semantic_issue, _requires_executable_smoke_test,
+    _unresolved_modeling_ambiguity,
     extract_modeling_result, extract_python_code,
 )
 from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_workflow import (
@@ -77,19 +78,23 @@ def test_parsers_and_ambiguity() -> None:
     assert _output_contract_error("answer = 5\n") == ""
     assert _output_contract_error("debug\nanswer = 5\n")
     assert _output_contract_error("result = 5\n")
+    assert _output_contract_error(
+        "answer = 5\ndiagnosis = verifier_invalid\n",
+        "Return answer and diagnosis = label.",
+    ) == ""
 
 
 def test_explicit_unresolved_output_is_fail_closed() -> None:
     client = FakeClient([
         MODEL,
         code("assert 1 + 1 == 2\nprint('answer = unresolved')"),
-        VERIFY,
     ])
     result = solve(client)
     assert result["status"] == "unresolved"
     assert result["result"] == ""
     assert result["rejection_reason"] == "compute_agent_declared_unresolved:unresolved"
     assert result["execution_ok"] is True
+    assert client.labels == ["compute_modeling", "compute_coding"]
 
 
 def test_missing_answer_is_repaired_in_the_same_session() -> None:
@@ -169,6 +174,39 @@ def test_compaction_keeps_current_program_and_its_sandbox_reply() -> None:
     assert messages[-1]["content"].startswith("incomplete verify reply")
 
 
+def test_compaction_bounds_required_skill_context_without_losing_contract() -> None:
+    agent = ComputeAgent(client=object(), model="fake", max_session_chars=8000)
+    session = agent.start_session(
+        problem="authoritative problem " + "P" * 2200,
+        task="return the exact target",
+        context="optional Skill context " + "S" * 12000,
+        system_prompt="system instructions " + "I" * 5000,
+        modeling_prompt=(
+            "<problem>authoritative problem " + "P" * 2200 + "</problem>"
+            "<compute_task>return the exact target</compute_task>"
+            "<context>optional Skill context " + "S" * 12000 + "</context>"
+        ),
+    )
+    session.messages.extend([
+        {"role": "assistant", "content": "<modeling_result>" + "M" * 5000 + "</modeling_result>"},
+        {"role": "user", "content": "repair evidence " + "E" * 4000},
+        {"role": "assistant", "content": "<python_code>print('answer = 5')</python_code>",
+         "tool_calls": [{"id": "run_current", "type": "function",
+                         "function": {"name": "sandbox_execute", "arguments": "{}"}}]},
+        {"role": "tool", "tool_call_id": "run_current", "content": "answer = 5"},
+        {"role": "user", "content": "VERIFY " + "V" * 3000},
+    ])
+
+    agent._trim_session_messages(session, request_label="compute_verify")
+    messages = session.messages
+    assert sum(len(json.dumps(item, ensure_ascii=False)) for item in messages) <= 8000
+    contract = next(item for item in messages if item["role"] == "user" and "<problem>" in item["content"])
+    assert "authoritative problem" in contract["content"]
+    assert "<compute_task>" in contract["content"]
+    code = next(item for item in messages if "<python_code>" in item["content"])
+    assert "print('answer = 5')" in code["content"]
+
+
 def test_second_compute_task_starts_a_fresh_context() -> None:
     client = FakeClient([
         MODEL, code("print('answer =', 2 + 3)"), VERIFY,
@@ -209,9 +247,65 @@ def test_untrusted_verify_is_never_accepted() -> None:
     hard = ValidationResult(status=REPAIR_CODE, reason="sandbox_timeout")
     assert _parse_self_verification(VERIFY, hard).status == REPAIR_CODE
     assert _parse_self_verification("PASS", ValidationResult(status=PASS, is_trustworthy=True)).status == REPAIR_CODE
+    contradictory = (
+        "<verify_result><reason>The output is 22, but the discrepancy reveals "
+        "an error and the correct value should be 5.</reason><status>PASS</status>"
+        "</verify_result>"
+    )
+    checked = _parse_self_verification(
+        contradictory,
+        ValidationResult(status=PASS, is_trustworthy=True, result="answer = 22"),
+    )
+    assert checked.status == REPAIR_CODE
+    assert checked.reason == "verify_reason_conflicts_with_pass"
     result = solve(FakeClient([MODEL, code("print(5)"), "PASS", "PASS"]), compute_max_code_repairs=0)
     assert result["status"] == "unresolved" and result["rejection_reason"] == "compute_verify_parse_failed"
     assert result["code_repair_count"] == 0
+
+
+def test_verify_reason_can_describe_rejected_alternatives_without_false_repair() -> None:
+    explanatory = (
+        "The wrong direction is rejected; no contradiction remains and the "
+        "program result agrees with the requested target."
+    )
+    checked = _parse_self_verification(
+        f"<verify_result><reason>{explanatory}</reason><status>PASS</status>"
+        "</verify_result>",
+        ValidationResult(status=PASS, is_trustworthy=True, result="answer = 2"),
+    )
+    assert checked.status == PASS
+
+
+def test_verify_reason_can_recount_historical_bad_attempt() -> None:
+    reason = (
+        "The current program and output are correct; the original code was "
+        "incorrect and has been repaired, and the final answer matches the target."
+    )
+    checked = _parse_self_verification(
+        f"<verify_result><reason>{reason}</reason><status>PASS</status>"
+        "</verify_result>",
+        ValidationResult(status=PASS, is_trustworthy=True, result="answer = 496"),
+    )
+    assert checked.status == PASS
+
+
+def test_verify_parser_accepts_one_complete_tagged_block() -> None:
+    checked = _parse_self_verification(
+        "Here is the result:\n"
+        "<verify_result><reason>Sandbox output matches.</reason>"
+        "<status>PASS</status></verify_result>\nDone.",
+        ValidationResult(status=PASS, is_trustworthy=True, result="answer = 5"),
+    )
+    assert checked.status == PASS
+
+
+def test_verify_parser_normalizes_tag_and_status_case() -> None:
+    checked = _parse_self_verification(
+        "<Verify_Result><Reason>Sandbox output matches.</Reason>"
+        "<Status>pass</Status></Verify_Result>",
+        ValidationResult(status=PASS, is_trustworthy=True, result="answer = 5"),
+    )
+    assert checked.status == PASS
 
 
 def test_verify_protocol_retry_preserves_correct_code_and_sandbox_record() -> None:
@@ -259,6 +353,15 @@ def test_verify_exception_is_structured_error() -> None:
 ])
 def test_smoke_gate_is_structural(problem: str, task: str, expected: bool) -> None:
     assert _requires_executable_smoke_test(problem, task, "Generic finite state model") is expected
+
+
+def test_josephus_semantic_guard_rejects_wrong_survivor() -> None:
+    problem = (
+        "People numbered 0 through 30 stand in a circle. Repeatedly remove every "
+        "5-th remaining person, counting the current person as 1. Return the final survivor's number."
+    )
+    assert _josephus_semantic_issue(problem, "answer = 2")
+    assert _josephus_semantic_issue(problem, "answer = 7") == ""
 
 
 def test_unexecuted_smoke_assertion_does_not_pass_hard_check() -> None:
@@ -422,13 +525,14 @@ def test_structured_tool_adapter(monkeypatch: Any) -> None:
 
     monkeypatch.setattr(ComputeWorkflow, "run", fake_run)
     tool = ComputeAgentTool(client=object(), config=config())
-    assert tool.execute({"problem": "P", "task": "T", "constraints": "Exact integer output"})["status"] == "success"
-    assert tool.execute({"code": "print(42)"})["rejection_reason"] == "problem_and_task_are_required"
+    assert tool.execute({"problem": "P", "task": "T", "context": "NONE", "constraints": "Exact integer output"})["status"] == "success"
+    assert tool.execute({"code": "print(42)"})["rejection_reason"] == "missing_tool_parameters"
 
 
 def test_adapter_rejects_invalid_or_empty_workflow_result(monkeypatch: Any) -> None:
     monkeypatch.setattr(ComputeWorkflow, "run", lambda self, **kwargs: None)
     tool = ComputeAgentTool(client=object(), config=config())
-    assert tool.execute({"problem": "P", "task": "T"})["status"] == "error"
+    request = {"problem": "P", "task": "T", "context": "NONE", "constraints": "NONE"}
+    assert tool.execute(request)["status"] == "error"
     monkeypatch.setattr(ComputeWorkflow, "run", lambda self, **kwargs: {"status": "validated", "result": "", "stdout": ""})
-    assert tool.execute({"problem": "P", "task": "T"})["rejection_reason"] == "compute_workflow_success_without_result"
+    assert tool.execute(request)["rejection_reason"] == "compute_workflow_success_without_result"

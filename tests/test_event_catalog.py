@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from main import (
+    _PERSISTED_RUNTIME_EVENTS,
     _RESULT_EVENT_STAGES,
     _RESULT_TRACE_EVENTS,
     load_progress_trace,
@@ -9,6 +10,7 @@ from main import (
 from math_agent.agent_algorithms.state import (
     normalize_node_result,
     reset_runtime_event_sink,
+    render_trace,
     set_runtime_event_sink,
 )
 
@@ -24,6 +26,7 @@ def test_result_event_catalog_contains_current_pipeline_events() -> None:
         "reason_started",
         "reason_finished",
         "reasoner_tool_call_requested",
+        "reasoner_tool_request_rejected",
         "reasoner_tool_execution_started",
         "reasoner_tool_execution_completed",
         "reasoner_tool_result_attached",
@@ -44,6 +47,8 @@ def test_result_event_catalog_contains_current_pipeline_events() -> None:
         "final_submission_blocked",
     }
     assert expected <= _RESULT_TRACE_EVENTS
+    assert "request_started" not in _RESULT_TRACE_EVENTS
+    assert "request_started" in _PERSISTED_RUNTIME_EVENTS
 
 
 def test_result_event_catalog_excludes_removed_pipeline_events() -> None:
@@ -76,6 +81,30 @@ def test_trace_keeps_current_reason_event_and_filters_removed_event(tmp_path) ->
 
     assert [entry["event_type"] for entry in trace] == ["reason_finished"]
     assert trace[0]["step"] == "推理者"
+
+
+def test_transport_diagnostics_are_persisted_but_not_repeated_in_result_trace(tmp_path) -> None:
+    item = {"idx": 8}
+    write_event(tmp_path, item, "request_started", request_number=1)
+    write_event(tmp_path, item, "reason_started", round=1)
+
+    persisted = (tmp_path / "8.events.jsonl").read_text(encoding="utf-8")
+    trace = load_progress_trace(tmp_path, item)
+
+    assert "request_started" in persisted
+    assert [entry["event_type"] for entry in trace] == ["reason_started"]
+
+
+def test_readable_trace_references_reasoning_messages_instead_of_copying_output() -> None:
+    trace = render_trace([{
+        "stage": "reason",
+        "event_type": "reason_finished",
+        "content": {"round": 2, "output": "a long mathematical response"},
+    }])
+
+    assert "output" not in trace[0]["content"]
+    assert trace[0]["content"]["assistant_message_ref"] == "reasoning_round_0002"
+    assert trace[0]["content"]["output_chars"] == 28
 
 
 def test_formal_trace_keeps_live_event_without_emitting_it_twice() -> None:

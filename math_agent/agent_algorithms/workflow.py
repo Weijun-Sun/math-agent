@@ -75,6 +75,7 @@ def build_workflow(agent: Any):
         "length_postprocess",
         lambda state: after_length_postprocess(agent, state),
         {
+            "reason": "reason",
             "macro_control": "macro_control",
             "deadline_format_answer": "deadline_format_answer",
             "format_answer": "format_answer",
@@ -84,6 +85,7 @@ def build_workflow(agent: Any):
         "coverage_check",
         lambda state: after_material_coverage(agent, state),
         {
+            "reason": "reason",
             "macro_control": "macro_control",
             "format_answer": "format_answer",
             "deadline_format_answer": "deadline_format_answer",
@@ -140,6 +142,7 @@ def _node(agent: Any, node_name: str, callback: Any):
                 current_phase=f"deadline_reached_before_{node_name}",
                 next_decision="deadline_format_answer",
                 answer_entry_reason=f"deadline_reached_before_{node_name}",
+                force_answer_output=True,
                 stale_after_deadline=True,
                 stale_after_deadline_action=node_name,
                 stale_after_deadline_observed_at=started_at,
@@ -180,6 +183,7 @@ def _node(agent: Any, node_name: str, callback: Any):
                 current_phase=f"deadline_reached_after_{node_name}",
                 next_decision="deadline_format_answer",
                 answer_entry_reason=f"deadline_reached_after_{node_name}",
+                force_answer_output=True,
                 stale_after_deadline=True,
                 stale_after_deadline_action=node_name,
                 stale_after_deadline_observed_at=finished_at,
@@ -216,6 +220,7 @@ def _node(agent: Any, node_name: str, callback: Any):
                 stale_after_deadline=True,
                 stale_after_deadline_action=node_name,
                 stale_after_deadline_observed_at=finished_at,
+                force_answer_output=True,
             )
             result["event_log"] = events
 

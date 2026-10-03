@@ -49,6 +49,18 @@ _PROSE_COMPUTE_NEGATIVE_RE = re.compile(
     r"(?:代码工具|计算工具|编程工具|compute_agent)",
     re.IGNORECASE,
 )
+_ENGLISH_COMPUTE_POSITIVE_RE = re.compile(
+    r"(?:call|invoke|run|use)\s+(?:the\s+)?compute_agent\b"
+    r"|(?:call|invoke|run|use)\s+(?:the\s+)?(?:compute|calculation|code)\s+tool\b"
+    r"|hand\s+(?:the\s+)?(?:calculation|computation|task)\s+to\s+(?:the\s+)?(?:compute_agent|compute|code)\s+tool\b",
+    re.IGNORECASE,
+)
+_ENGLISH_COMPUTE_NEGATIVE_RE = re.compile(
+    r"(?:do\s+not|don't|without|no\s+need\s+to)\s+(?:call|invoke|run|use)\s+"
+    r"(?:(?:the\s+)?(?:compute|calculation|code)\s+tool|compute_agent)\b",
+    re.IGNORECASE,
+)
+
 _FINITE_PLAN_RE = re.compile(
     r"(?:非平凡|明确|完整|精确)?\s*(?:有限\s*)?(?:DP|动态规划|穷举|枚举|有限搜索|状态转移|批量递推|图搜索|精确计数|递推计算)"
     r"|(?:需|需要|应|必须|应当)\s*(?:构造|运行|执行|计算)\s*(?:DP|动态规划|程序|代码|递推|搜索|枚举|计数)",
@@ -234,6 +246,14 @@ def _finite_plan_section(text: str) -> str:
             flags=re.IGNORECASE,
         )
     )
+    matches.extend(
+        re.finditer(
+            r"(?:^|\n)\s*(?:4\s*[.)]\s*)?"
+            r"(?:next\s+step|follow[- ]?up(?:\s+plan)?|next\s+action|next\s+task)",
+            value,
+            flags=re.IGNORECASE,
+        )
+    )
     if matches:
         return value[matches[-1].end() :]
     return value
@@ -246,6 +266,8 @@ def _pseudo_compute_tool_call(
     fallback_problem: str,
     *,
     allow_finite_plan: bool = False,
+    prefer_full_scope: bool = False,
+    allow_prose_request: bool = True,
 ) -> dict[str, Any] | None:
     """Recover a tag-shaped compute request emitted as ordinary model text.
 
@@ -258,11 +280,13 @@ def _pseudo_compute_tool_call(
     value = str(text or "")
     plan = _finite_plan_section(value)
     structured_request = bool(_PSEUDO_COMPUTE_CALL_RE.search(value))
-    prose_request = (
+    prose_request = bool(allow_prose_request) and (
         bool(_PROSE_COMPUTE_POSITIVE_RE.search(value))
         or bool(_GENERIC_TOOL_REQUEST_RE.search(value))
+        or bool(_ENGLISH_COMPUTE_POSITIVE_RE.search(value))
     ) and not bool(
         _PROSE_COMPUTE_NEGATIVE_RE.search(value)
+        or _ENGLISH_COMPUTE_NEGATIVE_RE.search(value)
     )
     # Fixed-rule parsing/encoding is a deterministic computation even when a
     # model incorrectly describes it as something to do by hand.  This is a
@@ -341,7 +365,7 @@ def _pseudo_compute_tool_call(
         )
     )
     if not structured_request and not prose_request and not (
-        allow_finite_plan and explicit_finite_plan
+        allow_prose_request and allow_finite_plan and explicit_finite_plan
     ):
         return None
     if (
@@ -411,12 +435,26 @@ def _pseudo_compute_tool_call(
     if not recovered.get("task"):
         recovered = _loose_tool_arguments(value)
     if not recovered.get("task"):
-        if not prose_request and not (allow_finite_plan and explicit_finite_plan):
+        if not prose_request and not (
+            allow_prose_request and allow_finite_plan and explicit_finite_plan
+        ):
             return None
         recovered = {
             "problem": fallback_problem,
-            "task": plan or value,
-            "context": "The Reasoner explicitly identified a finite computational obligation in its own response.",
+            "task": (
+                "Compute the exact finite quantity requested by the original problem. "
+                "A smaller probe may be useful for diagnostics, but it is not the final "
+                "target; preserve the original scope and all constraints."
+                if prefer_full_scope and full_finite_objective
+                else plan or value
+            ),
+            "context": (
+                "The previous reasoning repeated without reducing the unresolved finite "
+                "computational obligation. Recover the original target scope rather than "
+                "repeating a smaller exploratory probe."
+                if prefer_full_scope and full_finite_objective
+                else "The Reasoner explicitly identified a finite computational obligation in its own response."
+            ),
             "constraints": "Preserve every range, boundary, and counting convention stated in the request.",
         }
     normalized, _parse_ok, canonical = _normalize_tool_arguments(
@@ -541,14 +579,15 @@ def _normalize_tool_arguments(
     *,
     fallback_problem: str = "",
 ) -> tuple[dict[str, str], bool, str]:
-    """Repair common tool-call argument variants before the next API request.
+    """Parse common argument variants without inventing missing content.
 
     The provider requires ``function.arguments`` to be strict JSON. The model may
     still return a dict, fenced JSON, a Python-literal dict, XML-like fields, or
-    a truncated/partly malformed payload. We preserve all recoverable fields and
-    always return a valid four-field JSON object for the tool-message round trip.
+    a truncated/partly malformed payload. We preserve recoverable fields and
+    return valid JSON, but the execution gate decides whether all fields exist.
     """
 
+    del fallback_problem
     original = raw if isinstance(raw, str) else ""
     text = original.strip()
     parsed: Any = raw if isinstance(raw, dict) else None
@@ -603,11 +642,17 @@ def _normalize_tool_arguments(
                     break
         normalized[field] = _text_argument(value)
 
-    if not normalized["problem"]:
-        normalized["problem"] = str(fallback_problem or "").strip()
-    if not normalized["task"] and text:
-        normalized["task"] = text
     return normalized, parse_ok, json.dumps(normalized, ensure_ascii=False)
+
+
+def _missing_tool_parameters(arguments: Mapping[str, Any]) -> list[str]:
+    """Return required compute fields that are absent or whitespace-only."""
+
+    return [
+        field
+        for field in _TOOL_ARGUMENT_FIELDS
+        if not str(arguments.get(field) or "").strip()
+    ]
 
 
 def _compute_obligation_fingerprint(
@@ -670,8 +715,15 @@ def _compute_result_cache(
             if result_message is None:
                 continue
             content = str(result_message.get("content") or "").strip()
-            is_error = content.startswith("COMPUTE_ERROR:")
+            normalized_content = content.strip().upper()
+            is_error = (
+                content.startswith("COMPUTE_ERROR:")
+                or normalized_content in {"UNRESOLVED", "UNKNOWN", "NONE", ""}
+            )
             fingerprint = _compute_obligation_fingerprint(problem, arguments)
+            scope_warning = _tool_scope_warning(
+                {**arguments, "problem": problem}
+            )
             cache[fingerprint] = {
                 "status": "error" if is_error else "success",
                 "result": content,
@@ -686,6 +738,7 @@ def _compute_result_cache(
                 "remaining_obligations": [content] if is_error else [],
                 "reused": True,
                 "obligation_fingerprint": fingerprint,
+                "scope_class": "auxiliary_probe" if scope_warning else "full_or_unknown",
             }
     return cache
 
@@ -707,11 +760,13 @@ def _normalize_compute_tool_result(value: Any) -> dict[str, Any]:
             "remaining_obligations": [reason],
         }
 
-    status = str(value.get("status") or "").strip().lower()
-    status = "success" if status in {"success", "validated"} else "error"
+    raw_status = str(value.get("status") or "").strip().lower()
+    status = (
+        "success"
+        if raw_status in {"success", "executed", "validated"}
+        else "error"
+    )
     reason = str(value.get("rejection_reason") or "").strip()
-    if status == "error" and not reason:
-        reason = "compute_tool_failed_without_reason"
     try:
         execution_time = max(0.0, float(value.get("execution_time") or 0.0))
     except (TypeError, ValueError):
@@ -724,6 +779,38 @@ def _normalize_compute_tool_result(value: Any) -> dict[str, Any]:
     else:
         obligations = [reason] if reason else []
     result_text = str(value.get("result") or "").strip()
+    stdout_text = str(value.get("stdout") or "").strip()
+    validation = value.get("validation")
+    validation_status = (
+        str(validation.get("status") or "").strip().lower()
+        if isinstance(validation, Mapping)
+        else ""
+    )
+    contradictions: list[str] = []
+    if value.get("returncode") not in (None, 0):
+        contradictions.append("nonzero_returncode")
+    if value.get("execution_ok") is False:
+        contradictions.append("execution_not_ok")
+    if bool(value.get("timed_out")):
+        contradictions.append("execution_timed_out")
+    if obligations:
+        contradictions.append("remaining_obligations")
+    if reason:
+        contradictions.append("rejection_reason_present")
+    if (
+        raw_status != "executed"
+        and validation_status
+        and validation_status not in {"pass", "passed", "ok", "success", "validated"}
+    ):
+        contradictions.append("validation_not_passed")
+    result_marker = (result_text or stdout_text).strip().upper()
+    if result_marker in {"UNRESOLVED", "UNKNOWN", "NONE"} or result_marker.startswith("COMPUTE_ERROR:"):
+        contradictions.append("unsupported_result")
+    if status == "success" and contradictions:
+        status = "error"
+        reason = "contradictory_compute_success:" + ",".join(dict.fromkeys(contradictions))
+    if status == "error" and not reason:
+        reason = "compute_tool_failed_without_reason"
     if status == "success" and not result_text and not str(
         value.get("stdout") or ""
     ).strip():
@@ -782,7 +869,9 @@ def _tool_context_content(
         or result.get("result")
         or "compute_tool_failed"
     ).strip()
-    return reason if reason.startswith("COMPUTE_ERROR:") else f"COMPUTE_ERROR: {reason}"
+    content = reason if reason.startswith("COMPUTE_ERROR:") else f"COMPUTE_ERROR: {reason}"
+    stderr = str(result.get("stderr") or "").strip()
+    return f"{content}\n{stderr}".strip() if stderr else content
 
 
 def _explicit_scope_values(
@@ -943,12 +1032,20 @@ class ReasonerAgent:
             and (not messages or _is_initial_conversation(messages))
         )
         if not messages:
-            messages = build_initial_reasoning_messages(problem)
+            messages = build_initial_reasoning_messages(
+                problem,
+                str(solve_state.get("skill_context") or ""),
+            )
         elif not is_initial_request:
             messages = _activate_reasoner_system_prompt(
                 messages,
                 macro_state=solve_state.get("macro_state"),
                 coverage_feedback=solve_state.get("latest_coverage_check"),
+                stagnation_recovery=bool(
+                    solve_state.get("reasoner_repeat_retry_used")
+                    or solve_state.get("stagnation_recovery_requested")
+                    or int(solve_state.get("reasoning_repeat_count", 0) or 0) > 0
+                ),
                 used_rounds=int(solve_state.get("used_reasoning_rounds", 0) or 0),
                 reasoning_started_at=solve_state.get("reasoning_started_at"),
                 deadline_at=deadline_at,
@@ -977,7 +1074,11 @@ class ReasonerAgent:
                 int(self.config.max_compute_agent_calls_per_turn),
             ),
         )
-        tools_enabled = code_tool_enabled and not is_initial_request and configured_tool_calls > 0
+        # The first turn is reserved for modeling. Native compute routing starts
+        # from the next Reasoner turn and remains an in-context model decision.
+        tools_enabled = (
+            code_tool_enabled and not is_initial_request and configured_tool_calls > 0
+        )
         max_tool_calls = configured_tool_calls if tools_enabled else 0
         # The Reasoner makes the routing decision in the same request that
         # advances the proof. The host only exposes the native tool with
@@ -1055,15 +1156,10 @@ class ReasonerAgent:
                 "messages": request_messages,
                 "temperature": float(self.config.reasoner_temperature),
                 "max_tokens": max_tokens,
-                # The first turn is a compact reading/modeling record. Enabling
-                # hidden deliberation here makes Intern spend the whole budget
-                # restating the instructions and often truncate before the
-                # actual model. Full reasoning mode resumes from round two.
-                "thinking_mode": (
-                    False
-                    if is_initial_request
-                    else bool(self.config.reasoner_thinking_mode)
-                ),
+                # Intern-S2 is materially more reliable in Thinking mode when
+                # the requested action is explicit. The prompts constrain the
+                # first turn to one mathematical action instead of a plan.
+                "thinking_mode": bool(self.config.reasoner_thinking_mode),
                 "request_label": (
                     f"reasoner_round_{round_number}_interaction_{interaction + 1}"
                 ),
@@ -1101,11 +1197,7 @@ class ReasonerAgent:
                     },
                 )
                 raise
-            # The first request is deliberately sent without ``tools``. If a
-            # provider nevertheless echoes a tool call, do not execute it in
-            # the modeling turn; the tool becomes available only from the
-            # next Reasoner round.
-            calls = [] if not tools_enabled else list(response.tool_calls or [])
+            calls = list(response.tool_calls or []) if tools_enabled else []
             response_text = str(response.content or "")
             cross_round_repeat = bool(
                 not calls
@@ -1118,6 +1210,9 @@ class ReasonerAgent:
             # That old-message scan is only for a dropped call before the first
             # computation; otherwise it creates repeated tool messages and
             # makes the main conversation look as if the tool ran several times.
+            allow_prose_recovery = bool(
+                getattr(self.config, "reasoner_allow_prose_tool_recovery", False)
+            )
             if (
                 not calls
                 and tools_enabled
@@ -1128,17 +1223,26 @@ class ReasonerAgent:
                     recovery_text,
                     problem,
                     allow_finite_plan=False,
+                    allow_prose_request=allow_prose_recovery,
                 )
                 # A near-verbatim replay is not a new routing decision.  It
                 # may still contain an explicit text-shaped function call,
                 # which the narrow recovery above preserves, but ordinary
                 # plan prose must be retried as repetition before any broader
                 # finite-plan compatibility recovery is attempted.
-                if recovered_call is None and not cross_round_repeat:
+                if allow_prose_recovery and recovered_call is None and (
+                    not cross_round_repeat
+                    or bool(_ENGLISH_COMPUTE_POSITIVE_RE.search(recovery_text))
+                    or bool(solve_state.get("reasoner_repeat_retry_used"))
+                ):
                     recovered_call = _pseudo_compute_tool_call(
                         recovery_text,
                         problem,
                         allow_finite_plan=True,
+                        allow_prose_request=True,
+                        prefer_full_scope=bool(
+                            solve_state.get("reasoner_repeat_retry_used")
+                        ),
                     )
                 # If the provider returns an empty stop after the modeling
                 # turn, recover only an explicit finite obligation already
@@ -1155,6 +1259,7 @@ class ReasonerAgent:
                             previous_text,
                             problem,
                             allow_finite_plan=False,
+                            allow_prose_request=allow_prose_recovery,
                         )
                         if recovered_call is not None:
                             recovery_text = previous_text
@@ -1197,8 +1302,11 @@ class ReasonerAgent:
                     continue
                 break
             if not calls:
+                repeated_content_chars = len(str(response.content or ""))
+                repeated_retry_allowed = repeated_content_chars <= 1200
                 if (
                     cross_round_repeat
+                    and repeated_retry_allowed
                     and repeated_response_retries < repeated_response_retry_limit
                 ):
                     repeated_response_retries += 1
@@ -1272,6 +1380,32 @@ class ReasonerAgent:
                 raw_arguments = raw_arguments_by_id.get(call_id, "")
                 arguments = normalized_arguments_by_id.get(call_id, {})
                 arguments_parse_ok = parse_status_by_id.get(call_id, False)
+                missing_parameters = (
+                    _missing_tool_parameters(arguments)
+                    if name == "compute_agent"
+                    else []
+                )
+                requested_problem = str(arguments.get("problem") or "").strip()
+                problem_replaced = bool(
+                    requested_problem
+                    and re.sub(r"\s+", " ", requested_problem).casefold()
+                    != re.sub(r"\s+", " ", str(problem or "").strip()).casefold()
+                )
+                if problem_replaced and not missing_parameters:
+                    # The model may summarize or mutate the problem inside a
+                    # tool call. The host keeps the original contract as the
+                    # authoritative input while retaining a diagnostic flag.
+                    arguments = {**arguments, "problem": problem}
+                scope_warning = (
+                    _tool_scope_warning({**arguments, "problem": problem})
+                    if not missing_parameters
+                    else ""
+                )
+                scope_class = (
+                    "rejected"
+                    if missing_parameters
+                    else ("auxiliary_probe" if scope_warning else "full_or_unknown")
+                )
                 obligation_fingerprint = _compute_obligation_fingerprint(
                     problem,
                     arguments,
@@ -1291,90 +1425,146 @@ class ReasonerAgent:
                         ),
                         "arguments_recovered": not arguments_parse_ok,
                         "obligation_fingerprint": obligation_fingerprint,
+                        "scope_class": scope_class,
+                        "scope_warning": scope_warning,
+                        "problem_replaced": problem_replaced,
+                        "missing_parameters": missing_parameters,
                     },
                 )
-                tool_started = time.perf_counter()
-                emit_runtime_event(
-                    "reasoner_tool_execution_started",
-                    {
-                        "stage": "compute",
-                        "round": round_number,
-                        "interaction": interaction + 1,
-                        "call_id": call_id,
-                        "tool_name": name,
-                        "arguments": arguments,
-                    },
-                )
-                try:
-                    if name != "compute_agent":
-                        result = _compute_tool_error(f"unknown_tool:{name}")
-                    elif tool_call_count >= max_tool_calls and (
-                        obligation_fingerprint not in compute_cache
-                    ):
-                        result = _compute_tool_error("per_turn_tool_call_limit_reached")
-                    elif obligation_fingerprint in compute_cache:
-                        result = dict(compute_cache[obligation_fingerprint])
-                        result["reused"] = True
-                        emit_runtime_event(
-                            "reasoner_tool_result_reused",
-                            {
-                                "stage": "reason",
-                                "round": round_number,
-                                "interaction": interaction + 1,
-                                "call_id": call_id,
-                                "tool_name": name,
-                                "obligation_fingerprint": obligation_fingerprint,
-                                "prior_result_status": result.get("status"),
-                            },
-                        )
-                    else:
-                        tool_call_count += 1
-                        result = _normalize_compute_tool_result(
-                            ComputeAgentTool(
-                                client=self.client,
-                                config=self.config,
-                                deadline_at=deadline_at,
-                            ).execute(arguments)
-                        )
-                        result["obligation_fingerprint"] = obligation_fingerprint
-                        compute_cache[obligation_fingerprint] = dict(result)
-                except Exception as exc:
+                if missing_parameters:
+                    result = _compute_tool_error(
+                        "missing_tool_parameters",
+                        stderr=(
+                            "Missing or empty required fields: "
+                            f"{', '.join(missing_parameters)}. No code was executed. "
+                            "Return a new compute_agent request with non-empty problem, "
+                            "task, context, and constraints; use NONE only when context "
+                            "or constraints do not apply."
+                        ),
+                    )
+                    result["missing_parameters"] = missing_parameters
+                    result["scope_class"] = "rejected"
                     emit_runtime_event(
-                        "reasoner_tool_execution_failed",
+                        "reasoner_tool_request_rejected",
+                        {
+                            "stage": "reason",
+                            "round": round_number,
+                            "interaction": interaction + 1,
+                            "call_id": call_id,
+                            "tool_name": name,
+                            "rejection_reason": "missing_tool_parameters",
+                            "missing_parameters": missing_parameters,
+                            "code_executed": False,
+                        },
+                    )
+                else:
+                    tool_started = time.perf_counter()
+                    emit_runtime_event(
+                        "reasoner_tool_execution_started",
                         {
                             "stage": "compute",
                             "round": round_number,
                             "interaction": interaction + 1,
                             "call_id": call_id,
                             "tool_name": name,
-                            "error_type": type(exc).__name__,
-                            "error": str(exc),
-                            "elapsed_seconds": round(
-                                time.perf_counter() - tool_started,
-                                3,
-                            ),
+                            "arguments": arguments,
                         },
                     )
-                    result = _compute_tool_error(
-                        f"compute_tool_execution_exception:{type(exc).__name__}",
-                        stderr=str(exc),
+                    try:
+                        if name != "compute_agent":
+                            result = _compute_tool_error(f"unknown_tool:{name}")
+                        elif scope_class == "auxiliary_probe" and any(
+                            isinstance(cached, Mapping)
+                            and cached.get("scope_class") == "auxiliary_probe"
+                            for cached in compute_cache.values()
+                        ):
+                            result = _compute_tool_error(
+                                "repeated_auxiliary_probe",
+                                stderr=(
+                                    f"{scope_warning}\n"
+                                    "A smaller-scope computation was already used in this task. "
+                                    "Compute the original target scope next, or state the unresolved "
+                                    "verification obligation without another smaller probe."
+                                ).strip(),
+                            )
+                            result["scope_class"] = scope_class
+                        elif tool_call_count >= max_tool_calls and (
+                            obligation_fingerprint not in compute_cache
+                        ):
+                            result = _compute_tool_error(
+                                "per_turn_tool_call_limit_reached"
+                            )
+                        elif obligation_fingerprint in compute_cache:
+                            result = dict(compute_cache[obligation_fingerprint])
+                            result["reused"] = True
+                            emit_runtime_event(
+                                "reasoner_tool_result_reused",
+                                {
+                                    "stage": "reason",
+                                    "round": round_number,
+                                    "interaction": interaction + 1,
+                                    "call_id": call_id,
+                                    "tool_name": name,
+                                    "obligation_fingerprint": obligation_fingerprint,
+                                    "prior_result_status": result.get("status"),
+                                },
+                            )
+                        else:
+                            tool_call_count += 1
+                            result = _normalize_compute_tool_result(
+                                ComputeAgentTool(
+                                    client=self.client,
+                                    config=self.config,
+                                    deadline_at=deadline_at,
+                                ).execute(arguments)
+                            )
+                            result["obligation_fingerprint"] = obligation_fingerprint
+                            result["scope_class"] = scope_class
+                            compute_cache[obligation_fingerprint] = dict(result)
+                        result.setdefault("scope_class", scope_class)
+                    except Exception as exc:
+                        emit_runtime_event(
+                            "reasoner_tool_execution_failed",
+                            {
+                                "stage": "compute",
+                                "round": round_number,
+                                "interaction": interaction + 1,
+                                "call_id": call_id,
+                                "tool_name": name,
+                                "error_type": type(exc).__name__,
+                                "error": str(exc),
+                                "elapsed_seconds": round(
+                                    time.perf_counter() - tool_started,
+                                    3,
+                                ),
+                            },
+                        )
+                        result = _compute_tool_error(
+                            f"compute_tool_execution_exception:{type(exc).__name__}",
+                            stderr=str(exc),
+                        )
+                    emit_runtime_event(
+                        "reasoner_tool_execution_completed",
+                        {
+                            "stage": "compute",
+                            "round": round_number,
+                            "interaction": interaction + 1,
+                            "call_id": call_id,
+                            "tool_name": name,
+                            "obligation_fingerprint": obligation_fingerprint,
+                            "scope_class": scope_class,
+                            "scope_warning": scope_warning,
+                            "reused": bool(result.get("reused")),
+                            "status": str(result.get("status") or ""),
+                            "rejection_reason": str(
+                                result.get("rejection_reason") or ""
+                            ),
+                            "elapsed_seconds": round(
+                                time.perf_counter() - tool_started, 3
+                            ),
+                            "result": result,
+                        },
                     )
-                emit_runtime_event(
-                    "reasoner_tool_execution_completed",
-                    {
-                        "stage": "compute",
-                        "round": round_number,
-                        "interaction": interaction + 1,
-                        "call_id": call_id,
-                    "tool_name": name,
-                    "obligation_fingerprint": obligation_fingerprint,
-                    "reused": bool(result.get("reused")),
-                    "status": str(result.get("status") or ""),
-                        "rejection_reason": str(result.get("rejection_reason") or ""),
-                        "elapsed_seconds": round(time.perf_counter() - tool_started, 3),
-                        "result": result,
-                    },
-                )
                 feedback = _tool_context_content(
                     result, arguments=arguments, original_problem=problem
                 )
@@ -1493,6 +1683,7 @@ class ReasonerAgent:
             "repeated_response_retry_used": bool(repeated_response_retries),
             "repeated_response_retry_suppressed": bool(
                 cross_round_repeat and not repeated_response_retries
+                and len(str(response.content or "")) > 1200
             ),
         }
 
@@ -1550,6 +1741,7 @@ def _activate_reasoner_system_prompt(
     messages: list[Dict[str, Any]],
     *,
     macro_state: Any = None,
+    stagnation_recovery: bool = False,
     coverage_feedback: Any = None,
     used_rounds: int = 0,
     reasoning_started_at: Any = None,
@@ -1560,6 +1752,7 @@ def _activate_reasoner_system_prompt(
 
     prompt = (REASONER_SYSTEM_PROMPT if code_tool_enabled else REASONER_ONLY_SYSTEM_PROMPT) + "\n\n" + _controller_state_prompt(
         macro_state=macro_state,
+        stagnation_recovery=stagnation_recovery,
         coverage_feedback=coverage_feedback,
         used_rounds=used_rounds,
         reasoning_started_at=reasoning_started_at,
@@ -1585,19 +1778,24 @@ def _request_messages_with_continuation_nudge(
     if not request or request[-1].get("role") != "assistant":
         return request
     directive = (
-        "这是继续生成指令，不是新的数学证据。紧接已有推理继续执行控制层选定的高价值步骤；"
-        "先纠正任何未证前提，再解决当前瓶颈。若已足够回答原题，立即输出 <answer>...</answer>；"
+        "This is a continuation control instruction, not mathematical evidence. "
+        "Use macro_state as compact memory and address its core_bottleneck with the "
+        "most valuable strategy already present in the conversation. "
+        "Correct unsupported premises before using them. If the answer is now supported, "
+        "give a compact derivation and end with <answer>...</answer>. "
         + (
-            "若需要有限计算，使用已提供的原生 compute_agent，不要只描述将来会调用。"
-            if code_tool_enabled else "代码工具已关闭，请继续数学推理。"
+            "For a valuable finite computation, issue the native compute_agent call now."
+            if code_tool_enabled
+            else "The code tool is disabled; continue with mathematical reasoning."
         )
     )
     if retrying:
         directive += (
-            " 上一次续写为空或重复了已有内容；本次不得复述题意、建模或旧结论，必须实际执行"
-            " chosen_next_step，返回新的数学推进"
-            + ("、原生工具请求" if code_tool_enabled else "")
-            + "或最终答案。"
+            " The previous reply was empty or repeated existing content. Do not repeat the "
+            "problem, old plan, or the same bare answer. Produce new supporting evidence, "
+            "execute a materially different action"
+            + (", issue a native tool request" if code_tool_enabled else "")
+            + ", or revise the candidate answer."
         )
     request.append({"role": "system", "content": directive})
     return request
@@ -1611,10 +1809,12 @@ def _is_cross_round_repeat(current: str, previous: str) -> bool:
 
     left = compact(current)
     right = compact(previous)
-    if min(len(left), len(right)) < 240:
+    if not left or not right:
         return False
     if left == right:
         return True
+    if min(len(left), len(right)) < 240:
+        return False
     length_ratio = min(len(left), len(right)) / max(len(left), len(right))
     if length_ratio < 0.80:
         return False
@@ -1623,7 +1823,8 @@ def _is_cross_round_repeat(current: str, previous: str) -> bool:
 
 def _controller_state_prompt(
     *,
-    macro_state: Any,
+    macro_state: Any = None,
+    stagnation_recovery: bool = False,
     coverage_feedback: Any,
     used_rounds: int,
     reasoning_started_at: Any,
@@ -1645,34 +1846,42 @@ def _controller_state_prompt(
         phase_rule = "优先锁定主表示和决定答案的瓶颈，不展开低收益旁支。"
     elif fraction < 0.70:
         phase = "route_execution"
-        phase_rule = "围绕已选主路线完成关键义务；除非被反例推翻，不重新开题。"
+        phase_rule = "围绕已选主路线解决关键答案依赖；除非有新证据，不重新开题。"
     elif fraction < 0.85:
-        phase = "proof_closure"
-        phase_rule = "停止一般化，补齐穷尽性、边界和高风险前提，尽快形成可提交答案。"
+        phase = "answer_check"
+        phase_rule = "停止低收益扩展，核对答案范围、边界和仍可能改变答案的依赖。"
     else:
         phase = "submission"
         phase_rule = "只处理阻止提交的最后缺口；已有充分答案时立即提交。"
 
+    phase_rule = {
+        "route_discovery": "Choose a useful representation and identify the answer-changing bottleneck.",
+        "route_execution": "Resolve the main answer dependency; do not restart without new evidence.",
+        "answer_check": "Stop low-value expansion and check scope, boundaries, and remaining dependencies.",
+        "submission": "Close only the cheapest decisive gap, then submit the best supported answer.",
+    }[phase]
     coverage = coverage_feedback if isinstance(coverage_feedback, Mapping) else {}
     coverage_status = str(coverage.get("coverage_status") or "NONE")
     coverage_missing = str(coverage.get("missing") or "NONE")
     coverage_reason = str(coverage.get("reason") or "NONE")
-    memory = render_macro_state(macro_state if isinstance(macro_state, Mapping) else {})
-    macro = macro_state if isinstance(macro_state, Mapping) else {}
-    skill_nudge = str(macro.get("skill_nudge") or "").strip()
-    skill_round = int(macro.get("skill_injection_round") or 0)
-    upcoming_round = max(1, int(used_rounds) + 1)
-    if skill_round != upcoming_round:
-        skill_nudge = ""
-    dynamic_skill = (
-        "<dynamic_skill>\n"
-        f"<trigger>{escape(str(macro.get('trigger_type') or 'NONE'), quote=False)}</trigger>\n"
-        f"<nudge>{escape(skill_nudge or 'NONE', quote=False)}</nudge>\n"
-        "</dynamic_skill>"
+    memory = render_macro_state(
+        macro_state if isinstance(macro_state, Mapping) else {}
+    )
+    stagnation = (
+        "<stagnation_recovery>\n"
+        "The previous Reasoner turn repeated without reducing an unresolved answer dependency. "
+        "Produce one materially new step now. Use a computation only when it has not already "
+        "failed and can close the original target within the remaining budget; otherwise change "
+        "the representation or complete an independent derivation.\n"
+        "</stagnation_recovery>"
+        if stagnation_recovery
+        else ""
     )
     return (
         "【本轮控制层状态】\n"
-        "以下内容只用于导航，可以被新证据纠正；不得把控制记录本身当成证明。\n"
+        "以下内容只用于导航，可以被新证据纠正；不得把控制记录本身当成数学证据。\n"
+        "行动前在内部确认：Q1 当前可靠信息是什么；Q2 最大的答案不确定性是什么；"
+        "Q3 为什么下一动作最可能消除它。只执行一个最高价值动作。\n"
         "<controller_state>\n"
         f"<round>{max(1, int(used_rounds) + 1)}</round>\n"
         f"<time_phase>{phase}</time_phase>\n"
@@ -1680,7 +1889,7 @@ def _controller_state_prompt(
         f"<remaining_seconds>{remaining:.1f}</remaining_seconds>\n"
         f"<phase_rule>{phase_rule}</phase_rule>\n"
         f"{memory}\n"
-        f"{dynamic_skill}\n"
+        f"{stagnation}\n"
         "<coverage_feedback>\n"
         f"<status>{escape(coverage_status, quote=False)}</status>\n"
         f"<missing>{escape(coverage_missing, quote=False)}</missing>\n"

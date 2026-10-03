@@ -1,0 +1,25 @@
+{
+  "source": "E:/problems_new.jsonl",
+  "source_has_subject_field": false,
+  "selection_policy": "One auditable source row per supplied discipline when the corpus contains a plausible representative. A row may be a candidate for a discipline while its router status remains coverage_gap if no safe Skill exists. Missing labels are never inferred from the answer.",
+  "subjects": [
+    {"subject_id":"discrete_mathematics","subject":"Discrete mathematics","status":"covered","idx":0,"accepted_skill_ids":["method.discrete_structure","domain.discrete_mathematics","type.counting"],"note":"finite permutations of a constrained adjacency structure"},
+    {"subject_id":"numerical_analysis","subject":"Numerical analysis","status":"covered","idx":100,"accepted_skill_ids":["knowledge.numerical_analysis","domain.numerical_analysis","type.exact_calculation"],"note":"central-difference derivative approximation"},
+    {"subject_id":"measure_integral","subject":"Measure and integration","status":"covered","idx":88,"accepted_skill_ids":["knowledge.measure_integral","domain.measure_integral","type.quick_objective"],"note":"Lebesgue integrability conditions"},
+    {"subject_id":"differential_geometry","subject":"Differential geometry","status":"coverage_gap","idx":62,"accepted_skill_ids":[],"note":"geometry candidate, but no source item explicitly tests differential-geometric objects"},
+    {"subject_id":"probability","subject":"Probability","status":"covered","idx":89,"accepted_skill_ids":["method.probability_modeling","domain.probability","type.exact_calculation"],"note":"capacity and normal-approximation probability calculation"},
+    {"subject_id":"abstract_algebra","subject":"Abstract algebra","status":"covered","idx":87,"accepted_skill_ids":["knowledge.abstract_algebra","domain.abstract_algebra","type.quick_objective"],"note":"dihedral-group definitions and subgroup properties"},
+    {"subject_id":"random_processes","subject":"Random processes","status":"covered","idx":90,"accepted_skill_ids":["method.random_processes","domain.random_processes"],"note":"cover time of a random walk"},
+    {"subject_id":"complex_analysis","subject":"Complex analysis","status":"coverage_gap","idx":91,"accepted_skill_ids":[],"note":"Fourier-transform candidate, but no explicit complex-analysis source label or safe complex-analysis Skill"},
+    {"subject_id":"ordinary_differential_equations","subject":"Ordinary differential equations","status":"coverage_gap","idx":97,"accepted_skill_ids":[],"note":"PDE candidate, not an ODE representative"},
+    {"subject_id":"statistical_inference","subject":"Statistical inference","status":"covered","idx":105,"accepted_skill_ids":["knowledge.statistical_inference","domain.statistical_inference"],"note":"dispersion measure knowledge item"},
+    {"subject_id":"functional_analysis","subject":"Functional analysis","status":"coverage_gap","idx":97,"accepted_skill_ids":[],"note":"PDE operator candidate, no explicit functional-analysis object"},
+    {"subject_id":"linear_regression","subject":"Linear regression","status":"covered","idx":107,"accepted_skill_ids":["knowledge.linear_regression","domain.linear_regression","type.quick_objective"],"note":"choice of regression model"},
+    {"subject_id":"partial_differential_equations","subject":"Partial differential equations","status":"covered","idx":99,"accepted_skill_ids":["method.partial_differential_equations","domain.partial_differential_equations"],"note":"Poisson equation and discretization"},
+    {"subject_id":"advanced_courses","subject":"Advanced courses","status":"coverage_gap","idx":1,"accepted_skill_ids":[],"note":"advanced olympiad candidate, but this broad bucket is not a safe Skill domain"},
+    {"subject_id":"higher_algebra","subject":"Higher algebra","status":"covered","idx":98,"accepted_skill_ids":["knowledge.higher_algebra","domain.higher_algebra","type.quick_objective"],"note":"matrix condition-number definition"},
+    {"subject_id":"operations_research","subject":"Operations research","status":"covered","idx":96,"accepted_skill_ids":["knowledge.operations_research","domain.operations_research","type.quick_objective"],"note":"linear-programming duality"},
+    {"subject_id":"mathematical_analysis","subject":"Mathematical analysis","status":"covered","idx":94,"accepted_skill_ids":["knowledge.mathematical_analysis","domain.mathematical_analysis","type.quick_objective"],"note":"Cauchy convergence criterion"},
+    {"subject_id":"topology","subject":"Topology","status":"covered","idx":93,"accepted_skill_ids":["knowledge.topology","domain.topology","type.quick_objective"],"note":"compactness in the real line"}
+  ]
+}

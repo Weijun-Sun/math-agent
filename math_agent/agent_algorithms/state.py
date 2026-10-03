@@ -8,7 +8,6 @@ import operator
 import time
 from typing import Annotated, Any, Dict, Mapping, TypedDict
 
-
 class InternGraphState(TypedDict, total=False):
     """Thinking 工作流在 LangGraph 节点间传递的状态。"""
 
@@ -105,6 +104,7 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "problem": "",
         "module_switches": dict(metadata.get("module_switches", {}) or {}),
         "current_phase": "initialized",
+        "solving_stage": "route_discovery",
         "reasoning_messages": [],
         "problem_modeling": "",
         "used_reasoning_rounds": 0,
@@ -115,6 +115,14 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "last_generation_status": "not_started",
         "last_generation_degenerated": False,
         "last_usable_as_history": False,
+        # Cross-round repetition is a workflow signal, not a reason to reset
+        # the conversation. The next turn can use it to request one new
+        # action, then the loop is bounded if no evidence appears.
+        "last_reasoning_evidence_signature": "",
+        "reasoning_repeat_count": 0,
+        "reasoning_stagnation_count": 0,
+        "stagnation_recovery_requested": False,
+        "stagnation_recovery_exhausted": False,
         "reasoning_elapsed_seconds": 0.0,
         "reasoning_started_at": 0.0,
         "reasoning_deadline_seconds": DEFAULT_REASONING_DEADLINE_SECONDS,
@@ -123,22 +131,45 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "deadline_reached_at": 0.0,
         "deadline_forced": False,
         "answer_mode": "",
+        "answer_confidence": "",
+        "best_effort_reason": "",
+        "force_answer_output": False,
         "stale_after_deadline": False,
         "action_started_at": 0.0,
         "action_finished_at": 0.0,
         "latest_coverage_check": {},
         "coverage_status": "",
+        "coverage_check_count": 0,
+        "coverage_insufficient_streak": 0,
+        "coverage_answer_signature": "",
+        "coverage_missing_signature": "",
+        # A coverage result is tied to the mathematical evidence that was
+        # checked. These fields prevent duplicate provider requests when the
+        # conversation has not produced new evidence.
+        "coverage_input_signature": "",
+        "coverage_duplicate_skips": 0,
+        "coverage_reused_count": 0,
+        "coverage_last_checked_round": 0,
+        "coverage_repeated_gap_count": 0,
+        "coverage_retry_exhausted": False,
+        "coverage_resolution": "",
         "coverage_unavailable_streak": 0,
+        "compute_attempt_count": 0,
+        "compute_failure_count": 0,
+        "compute_validated_count": 0,
+        "compute_call_requested_count": 0,
+        "compute_call_success_count": 0,
+        "compute_call_error_count": 0,
+        "compute_call_reused_count": 0,
+        "compute_call_duplicate_count": 0,
+        "compute_call_protocol_error_count": 0,
+        "compute_call_stability": None,
+        "compute_last_status": "",
+        "compute_last_error": "",
+        "compute_unresolved_obligations": [],
         "macro_state": {},
-        "macro_history": [],
         "macro_checkpoint_count": 0,
         "macro_controller_failures": 0,
-        "dynamic_skill_injections": 0,
-        "dynamic_skill_none_count": 0,
-        "dynamic_skill_last_trigger": "NONE",
-        "dynamic_skill_round": 0,
-        "first_representation_round": 0,
-        "first_sufficiency_round": 0,
         "finalization_blockers": [],
         "answer_entry_reason": "",
         "next_decision": "reason",
@@ -194,11 +225,26 @@ def render_trace(event_log: Any) -> list[Dict[str, Any]]:
         if not isinstance(item, dict):
             continue
         stage = str(item.get("stage") or item.get("node") or "workflow")
+        event_type = str(item.get("event_type") or "event")
+        content = _json_safe(item.get("content", {}))
+        if isinstance(content, dict) and event_type in {
+            "initial_reason_finished", "reason_finished"
+        }:
+            output = str(content.pop("output", "") or "")
+            if output:
+                content["assistant_message_ref"] = (
+                    f"reasoning_round_{int(content.get('round', 0) or 0):04d}"
+                )
+                content["output_chars"] = len(output)
+        if isinstance(content, dict) and event_type == "initial_modeling_extracted":
+            modeling = str(content.pop("content", "") or "")
+            if modeling:
+                content["problem_modeling_ref"] = "problem_modeling"
         trace.append(
             {
                 "step": _STAGE_LABELS.get(stage, stage),
-                "event_type": str(item.get("event_type") or "event"),
-                "content": _json_safe(item.get("content", {})),
+                "event_type": event_type,
+                "content": content,
             }
         )
     return trace
@@ -274,7 +320,7 @@ def reasoning_deadline_at(solve_state: Mapping[str, Any]) -> float:
     if isinstance(explicit_deadline, (int, float)) and float(explicit_deadline) > 0:
         return float(explicit_deadline)
     started_at = solve_state.get("reasoning_started_at")
-    if not isinstance(started_at, (int, float)):
+    if not isinstance(started_at, (int, float)) or float(started_at) <= 0:
         return 0.0
     return float(started_at) + answer_finalization_deadline_seconds(solve_state)
 
@@ -303,6 +349,7 @@ def mark_deadline_reached(
         deadline_reached=True,
         deadline_forced=True,
         answer_mode="deadline_best_effort",
+        force_answer_output=True,
         stale_after_deadline=True,
         next_decision="deadline_format_answer",
         current_phase="deadline_reached",

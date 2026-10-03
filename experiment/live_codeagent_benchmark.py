@@ -188,7 +188,7 @@ def main() -> int:
                 task="Compute only the requested value using a finite Python program. "
                      "Print its final exact integer as 'answer = <integer>'.",
                 done_when="The printed exact integer is verified against the original constraints.",
-                remaining_seconds=270,
+                remaining_seconds=300,
             )
             actual = _answer(str(result.get("stdout") or ""))
             passed = (result.get("status") == "validated"

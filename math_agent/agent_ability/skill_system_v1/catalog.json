@@ -1,0 +1,325 @@
+{
+  "version": "2.0",
+  "routing": {
+    "top_level": "subject",
+    "subject_count": 18,
+    "selection_order": ["declared_metadata", "strong_domain_signal", "supporting_domain_signal"],
+    "abstain_on_ambiguous_subject": true,
+    "abstain_on_unsupported_subject": true
+  },
+  "abstention": {
+    "domain_min_score": 0.58,
+    "ambiguity_margin": 0.16,
+    "max_subject_candidates": 3,
+    "max_selected_skills": 3
+  },
+  "subjects": [
+    {
+      "id": "discrete_mathematics",
+      "name": "离散数学",
+      "profile": "method_allowed",
+      "source_coverage": "covered",
+      "injectable": true,
+      "aliases": ["discrete mathematics", "discrete math", "离散数学"],
+      "priority_cues": ["hamiltonian", "polyomino", "domino tiling", "graph coloring", "多格骨牌", "多米诺骨牌", "图染色", "铺砖", "ordered pairs", "regex:permutations? .{0,60}x_1"],
+      "signal_groups": [
+        {"weight": 0.65, "cues": ["graph", "edge", "polyomino", "domino", "tiling", "棋盘", "图论", "子集", "染色", "博弈", "游戏"]},
+        {"weight": 0.35, "cues": ["schedule", "finite state", "状态", "计数", "配对"]}
+      ],
+      "enhancements": {
+        "knowledge": [],
+        "methods": ["method.discrete_structure"],
+        "problem_types": ["type.counting", "type.structural_reasoning", "type.exact_calculation"]
+      },
+      "process_profile": "Preserve exact object identity and counting semantics; prefer a representation that controls families of cases."
+    },
+    {
+      "id": "numerical_analysis",
+      "name": "数值分析",
+      "profile": "method_allowed",
+      "source_coverage": "covered",
+      "injectable": true,
+      "aliases": ["numerical analysis", "数值分析"],
+      "signal_groups": [
+        {"weight": 0.72, "cues": ["finite difference", "central difference", "truncation error", "condition number", "numerical method", "numerical approximation", "discretization", "差分公式", "中心差分", "截断误差", "条件数", "数值方法", "数值近似", "离散化"]},
+        {"weight": 0.28, "cues": ["rounding error", "stability", "convergence order", "误差阶", "舍入误差", "稳定性"]}
+      ],
+      "enhancements": {
+        "knowledge": ["knowledge.numerical_analysis"],
+        "methods": [],
+        "problem_types": ["type.exact_calculation", "type.structural_reasoning"]
+      },
+      "process_profile": "Keep the continuous target, discrete approximation, error meaning, and reported precision separate."
+    },
+    {
+      "id": "measure_integral",
+      "name": "测度积分",
+      "profile": "knowledge_only",
+      "source_coverage": "covered",
+      "injectable": true,
+      "aliases": ["measure and integration", "measure theory", "测度积分", "勒贝格积分"],
+      "signal_groups": [
+        {"weight": 0.72, "cues": ["lebesgue", "riemann integrable", "measurable function", "almost everywhere", "a.e.", "measure zero", "勒贝格", "黎曼可积", "可测函数", "几乎处处", "零测集"]},
+        {"weight": 0.28, "cues": ["integrable on", "integrability", "可积性", "可积"]}
+      ],
+      "enhancements": {
+        "knowledge": ["knowledge.measure_integral"],
+        "methods": [],
+        "problem_types": ["type.quick_objective", "type.exact_calculation"]
+      },
+      "process_profile": "Check the integration notion and its hypotheses before applying a standard criterion."
+    },
+    {
+      "id": "differential_geometry",
+      "name": "微分几何",
+      "profile": "method_allowed",
+      "source_coverage": "coverage_gap",
+      "injectable": false,
+      "aliases": ["differential geometry", "微分几何"],
+      "signal_groups": [
+        {"weight": 1.0, "cues": ["manifold", "tangent bundle", "curvature tensor", "geodesic", "differential form", "流形", "切空间", "曲率张量", "测地线", "微分形式"]}
+      ],
+      "enhancements": {"knowledge": [], "methods": [], "problem_types": []},
+      "process_profile": "Keep the manifold, local coordinates, geometric object, and transformation law explicit."
+    },
+    {
+      "id": "probability",
+      "name": "概率论",
+      "profile": "method_allowed",
+      "source_coverage": "covered",
+      "injectable": true,
+      "aliases": ["probability theory", "probability", "概率论"],
+      "priority_cues": ["probability", "random variable", "expectation", "distribution", "independent events", "概率", "随机变量", "期望", "分布", "独立事件"],
+      "signal_groups": [
+        {"weight": 0.70, "cues": ["probability", "random variable", "expectation", "distribution", "independent events", "概率", "随机变量", "期望", "分布", "独立事件"]},
+        {"weight": 0.30, "cues": ["sample space", "conditional probability", "binomial", "occupancy", "样本空间", "条件概率", "二项分布", "到达概率"]}
+      ],
+      "enhancements": {
+        "knowledge": [],
+        "methods": ["method.probability_modeling"],
+        "problem_types": ["type.exact_calculation", "type.counting", "type.structural_reasoning"]
+      },
+      "process_profile": "State the random objects, event, dependence assumptions, and target quantity before calculating."
+    },
+    {
+      "id": "abstract_algebra",
+      "name": "抽象代数",
+      "profile": "method_allowed",
+      "source_coverage": "covered",
+      "injectable": true,
+      "aliases": ["abstract algebra", "group theory", "galois theory", "抽象代数", "群论", "伽罗瓦理论"],
+      "signal_groups": [
+        {"weight": 0.72, "cues": ["group homomorphism", "subgroup", "commutator subgroup", "galois extension", "splitting field", "abelian group", "群同态", "子群", "交换子群", "伽罗瓦扩张", "分裂域", "阿贝尔群"]},
+        {"weight": 0.28, "cues": ["group order", "element order", "normal subgroup", "field extension", "群的阶", "元素的阶", "正规子群", "域扩张"]}
+      ],
+      "enhancements": {
+        "knowledge": ["knowledge.abstract_algebra"],
+        "methods": [],
+        "problem_types": ["type.quick_objective", "type.structural_reasoning"]
+      },
+      "process_profile": "Fix the structure and operation first; distinguish similarly named invariants by their definitions."
+    },
+    {
+      "id": "random_processes",
+      "name": "随机过程",
+      "profile": "method_allowed",
+      "source_coverage": "covered",
+      "injectable": true,
+      "aliases": ["stochastic process", "random process", "随机过程"],
+      "priority_cues": ["random walk", "markov chain", "stochastic process", "hitting time", "cover time", "随机游走", "随机游动", "马尔可夫链", "随机过程", "覆盖时间", "首次遍历", "首访时间"],
+      "signal_groups": [
+        {"weight": 0.72, "cues": ["random walk", "markov chain", "stochastic process", "hitting time", "cover time", "transition probability", "随机游走", "随机游动", "马尔可夫链", "随机过程", "到达时间", "覆盖时间", "转移概率", "首次遍历"]},
+        {"weight": 0.28, "cues": ["state at time", "first visit", "stationary distribution", "首次访问", "时刻状态", "平稳分布", "遍历所有顶点"]}
+      ],
+      "enhancements": {
+        "knowledge": [],
+        "methods": ["method.random_processes"],
+        "problem_types": ["type.exact_calculation", "type.structural_reasoning"]
+      },
+      "process_profile": "Separate state, transition rule, initial condition, and stopping-time meaning before deriving a path-level quantity."
+    },
+    {
+      "id": "complex_analysis",
+      "name": "复分析",
+      "profile": "method_allowed",
+      "source_coverage": "coverage_gap",
+      "injectable": false,
+      "aliases": ["complex analysis", "复分析", "复变函数"],
+      "signal_groups": [
+        {"weight": 1.0, "cues": ["holomorphic", "analytic function of a complex variable", "residue theorem", "contour integral", "复变函数", "全纯函数", "留数定理", "围道积分"]}
+      ],
+      "enhancements": {"knowledge": [], "methods": [], "problem_types": []},
+      "process_profile": "Keep the complex domain, analyticity condition, contour orientation, and singularities explicit."
+    },
+    {
+      "id": "ordinary_differential_equations",
+      "name": "常微分方程",
+      "profile": "method_allowed",
+      "source_coverage": "coverage_gap",
+      "injectable": false,
+      "aliases": ["ordinary differential equation", "ordinary differential equations", "ode", "常微分方程"],
+      "signal_groups": [
+        {"weight": 1.0, "cues": ["initial value problem", "ordinary differential equation", "ode system", "初值问题", "常微分方程", "常微分方程组"]}
+      ],
+      "enhancements": {"knowledge": [], "methods": [], "problem_types": []},
+      "process_profile": "Separate the differential equation, initial or boundary data, solution class, and requested property."
+    },
+    {
+      "id": "statistical_inference",
+      "name": "统计推断",
+      "profile": "knowledge_only",
+      "source_coverage": "covered",
+      "injectable": true,
+      "aliases": ["statistical inference", "statistics", "统计推断", "统计学"],
+      "priority_cues": ["estimator", "confidence interval", "hypothesis test", "population parameter", "估计量", "置信区间", "假设检验", "总体参数"],
+      "signal_groups": [
+        {"weight": 0.68, "cues": ["normal distribution", "variance", "standard deviation", "heteroskedasticity", "time series", "statistical index", "正态分布", "方差", "标准差", "异方差", "时间序列", "统计指标", "统计学"]},
+        {"weight": 0.32, "cues": ["estimator", "confidence interval", "hypothesis test", "dispersion", "measure of spread", "估计量", "置信区间", "假设检验", "离散程度", "分散程度", "统计图"]}
+      ],
+      "enhancements": {
+        "knowledge": ["knowledge.statistical_inference"],
+        "methods": [],
+        "problem_types": ["type.quick_objective", "type.exact_calculation"]
+      },
+      "process_profile": "Separate population, data, parameter, estimator, and uncertainty statement; identify the requested statistical object."
+    },
+    {
+      "id": "functional_analysis",
+      "name": "泛函分析",
+      "profile": "method_allowed",
+      "source_coverage": "coverage_gap",
+      "injectable": false,
+      "aliases": ["functional analysis", "泛函分析"],
+      "signal_groups": [
+        {"weight": 1.0, "cues": ["banach space", "hilbert space", "bounded linear operator", "weak convergence", "dual space", "巴拿赫空间", "希尔伯特空间", "有界线性算子", "弱收敛", "对偶空间"]}
+      ],
+      "enhancements": {"knowledge": [], "methods": [], "problem_types": []},
+      "process_profile": "Keep the space, topology, norm, operator domain, and convergence mode explicit."
+    },
+    {
+      "id": "linear_regression",
+      "name": "线性回归",
+      "profile": "knowledge_only",
+      "source_coverage": "covered",
+      "injectable": true,
+      "aliases": ["linear regression", "regression analysis", "线性回归", "回归分析"],
+      "signal_groups": [
+        {"weight": 0.70, "cues": ["linear regression", "least squares", "ordinary least squares", "ols", "stepwise regression", "线性回归", "最小二乘", "逐步回归"]},
+        {"weight": 0.30, "cues": ["regression coefficient", "heteroskedasticity", "exogeneity", "回归系数", "异方差", "外生性"]}
+      ],
+      "enhancements": {
+        "knowledge": ["knowledge.linear_regression"],
+        "methods": [],
+        "problem_types": ["type.quick_objective", "type.exact_calculation"]
+      },
+      "process_profile": "Keep the model target, error assumptions, estimator, and inference claim separate."
+    },
+    {
+      "id": "partial_differential_equations",
+      "name": "偏微分方程",
+      "profile": "method_allowed",
+      "source_coverage": "covered",
+      "injectable": true,
+      "aliases": ["partial differential equation", "partial differential equations", "pde", "偏微分方程"],
+      "priority_cues": ["partial differential equation", "pde", "偏微分方程", "laplacian", "拉普拉斯算子"],
+      "signal_groups": [
+        {"weight": 0.74, "cues": ["partial differential equation", "laplacian", "boundary condition", "elliptic operator", "parabolic equation", "hyperbolic equation", "偏微分方程", "拉普拉斯算子", "边界条件", "椭圆算子", "抛物方程", "双曲方程"]},
+        {"weight": 0.26, "cues": ["domain omega", "c0 infinity", "weak solution", "区域 Ω", "区域\\Omega", "弱解"]}
+      ],
+      "enhancements": {
+        "knowledge": [],
+        "methods": ["method.partial_differential_equations"],
+        "problem_types": ["type.exact_calculation", "type.structural_reasoning"]
+      },
+      "process_profile": "Keep operator, domain, data, solution notion, and requested output distinct from any discretization."
+    },
+    {
+      "id": "advanced_courses",
+      "name": "非基础及进阶课程",
+      "profile": "method_allowed",
+      "source_coverage": "coverage_gap",
+      "injectable": false,
+      "aliases": ["advanced courses", "advanced mathematics", "非基础及进阶课程"],
+      "signal_groups": [],
+      "enhancements": {"knowledge": [], "methods": [], "problem_types": []},
+      "process_profile": "Do not inject a broad domain prior when the concrete mathematical subject is not identifiable."
+    },
+    {
+      "id": "higher_algebra",
+      "name": "高等代数",
+      "profile": "knowledge_only",
+      "source_coverage": "covered",
+      "injectable": true,
+      "aliases": ["higher algebra", "linear algebra", "高等代数", "线性代数"],
+      "signal_groups": [
+        {"weight": 1.0, "cues": ["matrix rank", "eigenvalue", "characteristic polynomial", "quadratic form", "condition number", "矩阵秩", "特征值", "特征多项式", "二次型", "条件数"]}
+      ],
+      "enhancements": {
+        "knowledge": ["knowledge.higher_algebra"],
+        "methods": [],
+        "problem_types": ["type.quick_objective", "type.exact_calculation"]
+      },
+      "process_profile": "Fix the vector space, field, basis, matrix representation, and norm convention before using a standard fact."
+    },
+    {
+      "id": "operations_research",
+      "name": "运筹学",
+      "profile": "knowledge_only",
+      "source_coverage": "covered",
+      "injectable": true,
+      "aliases": ["operations research", "linear programming", "运筹学", "线性规划"],
+      "signal_groups": [
+        {"weight": 0.72, "cues": ["linear programming", "primal problem", "dual problem", "simplex method", "linear program", "线性规划", "原问题", "对偶问题", "单纯形法"]},
+        {"weight": 0.28, "cues": ["feasible region", "objective function coefficients", "可行域", "目标函数系数"]}
+      ],
+      "enhancements": {
+        "knowledge": ["knowledge.operations_research"],
+        "methods": [],
+        "problem_types": ["type.quick_objective", "type.exact_calculation"]
+      },
+      "process_profile": "Separate variables, feasible constraints, objective direction, and transformed-model conventions."
+    },
+    {
+      "id": "mathematical_analysis",
+      "name": "数学分析",
+      "profile": "method_allowed",
+      "source_coverage": "covered",
+      "injectable": true,
+      "aliases": ["mathematical analysis", "real analysis", "数学分析", "实分析"],
+      "signal_groups": [
+        {"weight": 0.70, "cues": ["cauchy sequence", "compact subset", "uniform continuity", "uniform convergence", "complete metric space", "柯西列", "紧集", "一致连续", "一致收敛", "完备度量空间"]},
+        {"weight": 0.30, "cues": ["bounded and closed", "limit of a sequence", "continuity on an interval", "闭且有界", "数列极限", "区间上连续"]}
+      ],
+      "enhancements": {
+        "knowledge": ["knowledge.mathematical_analysis"],
+        "methods": [],
+        "problem_types": ["type.quick_objective", "type.exact_calculation", "type.structural_reasoning"]
+      },
+      "process_profile": "Track the ambient space and quantifiers; attach every compactness, convergence, and continuity claim to its hypotheses."
+    },
+    {
+      "id": "topology",
+      "name": "拓扑学",
+      "profile": "method_allowed",
+      "source_coverage": "covered",
+      "injectable": true,
+      "aliases": ["topology", "general topology", "拓扑学"],
+      "signal_groups": [
+        {"weight": 1.0, "cues": ["topological space", "open cover", "compact subset", "continuous map between spaces", "homeomorphism", "fundamental group", "拓扑空间", "开覆盖", "紧集", "同胚", "基本群"]}
+      ],
+      "enhancements": {
+        "knowledge": ["knowledge.topology"],
+        "methods": [],
+        "problem_types": ["type.quick_objective", "type.structural_reasoning"]
+      },
+      "process_profile": "Keep the underlying space and topology explicit; do not transfer Euclidean equivalences without their hypotheses."
+    }
+  ],
+  "problem_types": [
+    {"id": "objective", "skill": "type.quick_objective", "cues": ["which of the following", "select all", "choose the correct", "true or false", "判断：", "判断题", "下列", "正确的是"], "weight": 1.0, "guidance": "Identify the requested object, quantifiers, conditions, and answer format; perform only the minimum checks needed to reject incompatible options."},
+    {"id": "fill_blank", "skill": "type.quick_objective", "cues": ["fill in the blank", "填空", "（ ）", "( )", "\\quad"], "weight": 0.92, "guidance": "Fix the exact quantity and representation requested, check definitions and boundary conditions, then stop once the blank is determined."},
+    {"id": "counting", "skill": "type.counting", "cues": ["how many", "number of", "count the", "number of ways", "多少种", "多少个", "个数", "数量", "计算.*数量"], "weight": 0.86, "guidance": "Fix object identity, order, labels, multiplicity, and symmetry conventions before counting; prefer a representation that controls families of cases."},
+    {"id": "exact_calculation", "skill": "type.exact_calculation", "cues": ["compute", "calculate", "find the value", "evaluate", "求值", "计算", "求.*值"], "weight": 0.78, "guidance": "Keep the full target, domain, units, boundary conditions, and required precision visible; distinguish an exact result from a finite probe or approximation."},
+    {"id": "structural_reasoning", "skill": "type.structural_reasoning", "cues": ["find all", "classify", "determine whether", "largest constant", "maximum value", "minimum value", "all possible", "求所有", "找出所有", "判断是否", "求最大", "求最小", "最大常数"], "weight": 0.68, "guidance": "Track the remaining answer dependency and prefer a conclusion that eliminates whole families of possibilities over accumulating unrelated cases."}
+  ]
+}

@@ -14,7 +14,7 @@ TRIGGER_BENCHMARK = [
     {"id": "case_04", "expected": "STAGNATION", "trace": "derive another equivalent case distinction; the unresolved count is unchanged"},
     {"id": "case_05", "expected": "ROUTE_REOPEN", "trace": "the failed brute-force route is abandoned; reopen the same route without new evidence"},
     {"id": "case_06", "expected": "EVIDENCE_OVERCLAIM", "trace": "n=2 and n=3 match, so the theorem is proved for n=20"},
-    {"id": "case_07", "expected": "PREMATURE_CLOSURE", "trace": "the answer seems to be 0, but coverage and endpoint cases are still open; submit now"},
+    {"id": "case_07", "expected": "PREMATURE_ANSWER", "trace": "the answer seems to be 0, but coverage and endpoint cases are still open; submit now"},
     {"id": "case_08", "expected": "DEADLINE_DRIFT", "trace": "only 20 seconds remain; start a new broad classification"},
     {"id": "none_01", "expected": "NONE", "trace": "the current finite-state transition was checked and the next step directly closes the remaining obligation"},
     {"id": "none_02", "expected": "NONE", "trace": "run the already specified smoke test and compare its output with the definition"},
