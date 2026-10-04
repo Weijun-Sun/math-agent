@@ -10,6 +10,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from contextlib import nullcontext
 from contextvars import copy_context
+import hashlib
 import time
 from typing import Any, Dict, Mapping
 
@@ -102,7 +103,11 @@ def _macro_control_is_worth_calling(agent: Any, solve_state: Mapping[str, Any]) 
     )
     if failures >= max_attempts:
         return False
-    return bool(str(solve_state.get("last_clean_prefix") or "").strip())
+    prefix = " ".join(str(solve_state.get("last_clean_prefix") or "").split()).strip()
+    if not prefix:
+        return False
+    signature = hashlib.sha256(prefix.encode("utf-8")).hexdigest()[:24]
+    return signature != str(solve_state.get("macro_last_input_signature") or "")
 
 
 def _request_reasoner(
@@ -242,6 +247,100 @@ def _history_output(
     return clean_output
 
 
+def _merge_tool_trace(
+    solve_state: Mapping[str, Any],
+    new_trace: Any,
+) -> dict[str, Any]:
+    """Persist tool evidence and derive one cumulative integrity summary."""
+
+    previous = [
+        dict(item)
+        for item in list(solve_state.get("tool_trace", []) or [])
+        if isinstance(item, Mapping)
+    ]
+    additions = [
+        dict(item)
+        for item in list(new_trace or [])
+        if isinstance(item, Mapping)
+    ]
+    # A node can be committed once more while recovering an empty provider
+    # response.  Call IDs are stable within a conversation, so avoid creating
+    # duplicate accounting records while retaining every distinct request.
+    seen = {
+        str(item.get("call_id") or "")
+        for item in previous
+        if str(item.get("call_id") or "").strip()
+    }
+    combined = list(previous)
+    for item in additions:
+        call_id = str(item.get("call_id") or "").strip()
+        if call_id and call_id in seen:
+            continue
+        if call_id:
+            seen.add(call_id)
+        combined.append(item)
+
+    attempts = len(combined)
+    def result_mapping(item: Mapping[str, Any]) -> Mapping[str, Any]:
+        value = item.get("result")
+        return value if isinstance(value, Mapping) else {}
+
+    successes = sum(
+        1 for item in combined
+        if str(result_mapping(item).get("status") or "").lower() == "success"
+    )
+    failures = max(0, attempts - successes)
+    reused = sum(1 for item in combined if bool(item.get("reused")))
+    protocol_errors = sum(
+        1
+        for item in combined
+        if isinstance(item.get("result"), Mapping)
+        and (
+            bool(item["result"].get("missing_parameters"))
+            or str(item["result"].get("rejection_reason") or "")
+            in {
+                "missing_tool_parameters",
+                "original_problem_passthrough",
+            }
+        )
+    )
+    unresolved: list[str] = []
+    for item in reversed(combined):
+        result = item.get("result")
+        if not isinstance(result, Mapping) or str(result.get("status") or "").lower() == "success":
+            continue
+        values = result.get("remaining_obligations") or result.get("rejection_reason")
+        if not isinstance(values, (list, tuple, set)):
+            values = [values]
+        unresolved.extend(str(value).strip() for value in values if str(value).strip())
+        if unresolved:
+            break
+    return {
+        "tool_trace": combined,
+        "compute_attempt_count": attempts,
+        "compute_failure_count": failures,
+        "compute_validated_count": successes,
+        "compute_call_requested_count": attempts,
+        "compute_call_success_count": successes,
+        "compute_call_error_count": failures,
+        "compute_call_reused_count": reused,
+        "compute_call_duplicate_count": max(0, len(previous) + len(additions) - attempts),
+        "compute_call_protocol_error_count": protocol_errors,
+        "compute_call_stability": round(successes / attempts, 4) if attempts else None,
+        "compute_last_status": (
+            str(result_mapping(combined[-1]).get("status") or "")
+            if combined
+            else ""
+        ),
+        "compute_last_error": (
+            str(result_mapping(combined[-1]).get("rejection_reason") or "")
+            if combined
+            else ""
+        ),
+        "compute_unresolved_obligations": list(dict.fromkeys(unresolved)),
+    }
+
+
 def _store_reasoning_round(
     *,
     solve_state: Dict[str, Any],
@@ -313,6 +412,10 @@ def _store_reasoning_round(
         finish_reason=finish_reason,
         used_reasoning_rounds=int(solve_state.get("used_reasoning_rounds", 0) or 0) + 1,
         next_decision="reason",
+        **_merge_tool_trace(
+            solve_state,
+            generation_report.get("tool_trace") or [],
+        ),
     )
 
 
@@ -347,7 +450,10 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "compute_tool_available": bool(
             getattr(agent.config, "enable_compute_tool", True)
             and round_number > 1
-            and int(agent.config.max_compute_agent_calls_per_turn) > 0
+            and (
+                agent.config.max_compute_agent_calls_per_turn is None
+                or int(agent.config.max_compute_agent_calls_per_turn) > 0
+            )
         ),
     }
     emit_runtime_event(f"{event_name}_started", started_content)
@@ -380,11 +486,35 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             if reason_timeout is not None
             else future.result()
         )
-    except (FutureTimeoutError, ReasoningDeadlineReached):
+    except (FutureTimeoutError, ReasoningDeadlineReached) as exc:
+        deadline_exception = None
+        # FutureTimeoutError has no worker payload; ReasoningDeadlineReached
+        # deliberately carries the last committed native protocol messages.
+        if isinstance(exc, ReasoningDeadlineReached):
+            deadline_exception = exc
+        recovered_messages = getattr(deadline_exception, "reasoning_messages", None)
+        recovered_trace = getattr(deadline_exception, "tool_trace", None)
+        recovered_feedback = getattr(deadline_exception, "tool_feedback", None)
         updated = mark_deadline_reached(solve_state, finished_at=time.monotonic())
+        if isinstance(recovered_messages, list) and recovered_messages:
+            updated = merge_solve_state(
+                updated,
+                reasoning_messages=[dict(item) for item in recovered_messages],
+                reasoning_context_tokens=_estimate_message_tokens(recovered_messages),
+                last_usable_as_history=True,
+            )
+        if isinstance(recovered_trace, list):
+            updated = merge_solve_state(
+                updated,
+                **_merge_tool_trace(updated, recovered_trace),
+            )
         failure_content = {
             "round": round_number,
             "error": "reasoning_deadline_reached",
+            "message_count": len(recovered_messages or []),
+            "tool_trace_count": len(recovered_trace or []),
+            "tool_feedback_count": len(recovered_feedback or []),
+            "context_preserved": bool(recovered_messages or recovered_trace),
         }
         emit_runtime_event(
             f"{event_name}_failed",
@@ -392,12 +522,40 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         )
         executor.shutdown(wait=False, cancel_futures=True)
         trace.append(_runtime_trace_event("reason", f"{event_name}_failed", failure_content))
+        if recovered_messages or recovered_trace:
+            trace.append(
+                _runtime_trace_event(
+                    "reason",
+                    "reasoning_context_snapshot",
+                    {
+                        "round": round_number,
+                        "reason": "deadline_recovery",
+                        "messages": [dict(item) for item in (recovered_messages or [])],
+                        "tool_trace": [dict(item) for item in (recovered_trace or [])],
+                    },
+                )
+            )
         return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
     except Exception as exc:  # noqa: BLE001
+        recovered_messages = getattr(exc, "reasoning_messages", None)
+        recovered_trace = getattr(exc, "tool_trace", None)
+        updated = solve_state
+        if isinstance(recovered_messages, list) and recovered_messages:
+            updated = merge_solve_state(
+                updated,
+                reasoning_messages=[dict(item) for item in recovered_messages],
+                reasoning_context_tokens=_estimate_message_tokens(recovered_messages),
+                last_usable_as_history=True,
+            )
+        if isinstance(recovered_trace, list):
+            updated = merge_solve_state(updated, **_merge_tool_trace(updated, recovered_trace))
         failure_content = {
             "round": round_number,
             "error_type": type(exc).__name__,
             "error": str(exc),
+            "message_count": len(recovered_messages or []),
+            "tool_trace_count": len(recovered_trace or []),
+            "context_preserved": bool(recovered_messages or recovered_trace),
         }
         emit_runtime_event(
             f"{event_name}_failed",
@@ -405,13 +563,26 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         )
         executor.shutdown(wait=False, cancel_futures=True)
         updated = merge_solve_state(
-            solve_state,
+            updated,
             current_phase="reasoning_failed",
             next_decision="format_answer",
             answer_entry_reason="reasoning_failed",
             reasoning_error=f"{type(exc).__name__}: {exc}",
         )
         trace.append(_runtime_trace_event("reason", f"{event_name}_failed", failure_content))
+        if recovered_messages or recovered_trace:
+            trace.append(
+                _runtime_trace_event(
+                    "reason",
+                    "reasoning_context_snapshot",
+                    {
+                        "round": round_number,
+                        "reason": "request_exception_recovery",
+                        "messages": [dict(item) for item in (recovered_messages or [])],
+                        "tool_trace": [dict(item) for item in (recovered_trace or [])],
+                    },
+                )
+            )
         return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
     finally:
         executor.shutdown(wait=False, cancel_futures=True)
@@ -642,18 +813,59 @@ def reasoning_coverage_check_node(agent: Any, state: Dict[str, Any]) -> NodeResu
     trace: list[Dict[str, Any]] = [
         _runtime_trace_event("coverage_check", "coverage_check_started", started_content)
     ]
+    timeout = max(
+        0.1,
+        float(getattr(agent.config, "coverage_checker_timeout_seconds", 120.0)),
+    )
+    deadline_at = reasoning_deadline_at(solve_state)
+    if deadline_at:
+        timeout = min(timeout, max(0.1, deadline_at - time.monotonic()))
+    coverage_deadline = time.monotonic() + timeout
+
+    def request() -> Dict[str, Any]:
+        set_guard = getattr(agent.client, "set_runtime_guard", None)
+        clear_guard = getattr(agent.client, "clear_runtime_guard", None)
+        if callable(set_guard):
+            set_guard(None, coverage_deadline)
+        try:
+            return CoverageCheckerAgent(agent.client, agent.config).check(
+                problem,
+                latest_reasoning=latest,
+                reasoning_messages=[
+                    dict(item)
+                    for item in list(solve_state.get("reasoning_messages", []) or [])
+                    if isinstance(item, Mapping)
+                ],
+            )
+        finally:
+            if callable(clear_guard):
+                clear_guard()
+
+    executor = ThreadPoolExecutor(max_workers=1)
+    future = _submit_with_runtime_context(executor, request)
     try:
-        result = CoverageCheckerAgent(agent.client, agent.config).check(
-            problem,
-            latest_reasoning=latest,
-            reasoning_messages=[
-                dict(item)
-                for item in list(solve_state.get("reasoning_messages", []) or [])
-                if isinstance(item, Mapping)
-            ],
+        result = future.result(timeout=timeout)
+    except FutureTimeoutError:
+        future.cancel()
+        result = _unavailable_result("coverage_checker_timeout")
+        emit_runtime_event(
+            "coverage_check_failed",
+            {
+                "round": int(solve_state.get("used_reasoning_rounds", 0) or 0),
+                "error": "coverage_checker_timeout",
+            },
         )
     except Exception as exc:  # noqa: BLE001
         result = _unavailable_result(f"{type(exc).__name__}: {exc}")
+        emit_runtime_event(
+            "coverage_check_failed",
+            {
+                "round": int(solve_state.get("used_reasoning_rounds", 0) or 0),
+                "error": str(exc),
+            },
+        )
+    finally:
+        executor.shutdown(wait=False, cancel_futures=True)
     checker_available = str(result.get("status") or "") != "unavailable"
     status = str(
         result.get("coverage_status")
@@ -727,6 +939,9 @@ def macro_control_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "remaining_seconds": round(remaining, 1),
     }
     truncated_history = str(solve_state.get("last_clean_prefix") or "").strip()
+    macro_input_signature = hashlib.sha256(
+        " ".join(truncated_history.split()).encode("utf-8")
+    ).hexdigest()[:24]
     started_content = {
         **budget,
         "previous_checkpoint_count": int(solve_state.get("macro_checkpoint_count", 0) or 0),
@@ -777,6 +992,7 @@ def macro_control_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         updated = merge_solve_state(
             solve_state,
             macro_controller_failures=failures,
+            macro_last_input_signature=macro_input_signature,
             current_phase="macro_control_failed",
             next_decision="reason",
             action_started_at=started_at,
@@ -792,6 +1008,7 @@ def macro_control_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         solve_state,
         macro_state=merged,
         macro_checkpoint_count=int(solve_state.get("macro_checkpoint_count", 0) or 0) + 1,
+        macro_last_input_signature=macro_input_signature,
         current_phase="macro_control_updated",
         next_decision="reason",
         action_started_at=started_at,

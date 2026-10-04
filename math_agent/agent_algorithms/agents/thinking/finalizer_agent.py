@@ -311,7 +311,16 @@ def _final_answer_text(value: Any) -> str:
     if boxed:
         return boxed
     lines = [line.strip() for line in answer.splitlines() if line.strip()]
-    return lines[-1] if lines else answer
+    answer = lines[-1] if lines else answer
+    # Keep a scalar submission atomic when the formatter emits a terminal
+    # equality such as ``52+5+3=60``. Symbolic or multi-line expressions are
+    # left untouched.
+    if answer.count("=") == 1:
+        _, rhs = answer.split("=", 1)
+        rhs = rhs.strip().strip("。.;；")
+        if re.fullmatch(r"[-+]?\d+(?:\s*/\s*[-+]?\d+)?", rhs):
+            return re.sub(r"\s+", "", rhs)
+    return answer
 
 
 def _extract_last_boxed(text: str) -> str:

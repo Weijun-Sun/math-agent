@@ -7,7 +7,7 @@ import hashlib
 import re
 import time
 from collections.abc import Mapping
-from html import escape
+from itertools import count
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.agents.model_response import ModelResponse, normalize_model_response
@@ -21,7 +21,6 @@ from .initial_reasoning_agent import (
     build_initial_reasoning_messages,
 )
 from .compute_agent import COMPUTE_AGENT_TOOL, ComputeAgentTool
-from .macro_control import render_macro_state
 
 
 _TOOL_ARGUMENT_FIELDS = ("problem", "task", "context", "constraints")
@@ -258,7 +257,32 @@ def _finite_plan_section(text: str) -> str:
         return value[matches[-1].end() :]
     return value
 class ReasoningDeadlineReached(RuntimeError):
-    """Raised before starting another model/tool request after the cutoff."""
+    """Raised before a new request, while preserving the live conversation.
+
+    A deadline can arrive after the provider has already returned a native
+    ``tool_calls`` message.  Keeping the partial protocol state on the
+    exception lets the workflow commit that request and its diagnostic result
+    instead of turning a useful tool failure into an invisible exception.
+    """
+
+    def __init__(
+        self,
+        message: str = "reasoning deadline reached",
+        *,
+        reasoning_messages: list[dict[str, Any]] | None = None,
+        tool_trace: list[dict[str, Any]] | None = None,
+        tool_feedback: list[dict[str, Any]] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.reasoning_messages = [
+            dict(item) for item in (reasoning_messages or []) if isinstance(item, dict)
+        ]
+        self.tool_trace = [
+            dict(item) for item in (tool_trace or []) if isinstance(item, dict)
+        ]
+        self.tool_feedback = [
+            dict(item) for item in (tool_feedback or []) if isinstance(item, dict)
+        ]
 
 
 def _pseudo_compute_tool_call(
@@ -655,6 +679,26 @@ def _missing_tool_parameters(arguments: Mapping[str, Any]) -> list[str]:
     ]
 
 
+def _is_original_problem_passthrough(
+    original_problem: str,
+    compute_problem: str,
+) -> bool:
+    """Detect a long contest statement copied into the coding context."""
+
+    def normalize(value: str) -> str:
+        return re.sub(r"\s+", " ", str(value or "").strip()).casefold()
+
+    original = normalize(original_problem)
+    requested = normalize(compute_problem)
+    if len(original) < 160 or not requested:
+        return False
+    if requested == original:
+        return True
+    if original in requested and len(requested) <= len(original) + 240:
+        return True
+    return SequenceMatcher(None, original, requested).ratio() >= 0.96
+
+
 def _compute_obligation_fingerprint(
     problem: str,
     arguments: Mapping[str, Any],
@@ -851,8 +895,15 @@ def _tool_context_content(
     *,
     arguments: Mapping[str, Any] | None = None,
     original_problem: str = "",
+    raw_arguments: Any = None,
 ) -> str:
-    """Project the full diagnostic result to the minimal tool-message content."""
+    """Render a tool result as evidence that remains useful after failure.
+
+    Error messages are part of the Reasoner conversation, not merely transport
+    diagnostics.  Include the exact standalone request and the remaining
+    obligation so the next Reasoner turn can repair it without receiving the
+    full contest statement or guessing what CodeAgent was asked to do.
+    """
 
     status = str(result.get("status") or "error").strip().lower()
     if status == "success":
@@ -871,7 +922,33 @@ def _tool_context_content(
     ).strip()
     content = reason if reason.startswith("COMPUTE_ERROR:") else f"COMPUTE_ERROR: {reason}"
     stderr = str(result.get("stderr") or "").strip()
-    return f"{content}\n{stderr}".strip() if stderr else content
+    request = dict(arguments or {})
+    obligations = result.get("remaining_obligations") or [reason]
+    if not isinstance(obligations, (list, tuple, set)):
+        obligations = [obligations]
+    obligation_text = "; ".join(
+        str(item).strip() for item in obligations if str(item).strip()
+    ) or reason
+    # Keep the requested subproblem in the conversation.  ``original_problem``
+    # is intentionally used only for scope diagnostics and is never copied
+    # into a failed CodeAgent request.
+    request_block = "\n".join(
+        f"{field}: {str(request.get(field) or '[missing]').strip()}"
+        for field in _TOOL_ARGUMENT_FIELDS
+    )
+    parts = [
+        content,
+        "COMPUTE_REQUEST_PRESERVED:",
+        request_block,
+        f"REMAINING_OBLIGATIONS: {obligation_text}",
+    ]
+    if stderr:
+        parts.append(f"DIAGNOSTIC: {stderr}")
+    if raw_arguments not in (None, "") and not isinstance(raw_arguments, dict):
+        raw_text = str(raw_arguments).strip()
+        if raw_text:
+            parts.append(f"RAW_REQUEST: {raw_text[:4000]}")
+    return "\n".join(parts).strip()
 
 
 def _explicit_scope_values(
@@ -1022,9 +1099,13 @@ class ReasonerAgent:
         deadline_at: float | None = None,
     ) -> tuple[ModelResponse, str, Dict[str, Any]]:
         start = time.perf_counter()
+        configured_tool_calls = self.config.max_compute_agent_calls_per_turn
+        max_tool_calls = (
+            None if configured_tool_calls is None else max(0, int(configured_tool_calls))
+        )
         code_tool_enabled = bool(
             getattr(self.config, "enable_compute_tool", True)
-            and int(self.config.max_compute_agent_calls_per_turn) > 0
+            and (max_tool_calls is None or max_tool_calls > 0)
         )
         messages = _message_sequence(solve_state.get("reasoning_messages"))
         is_initial_request = (
@@ -1035,21 +1116,6 @@ class ReasonerAgent:
             messages = build_initial_reasoning_messages(
                 problem,
                 str(solve_state.get("skill_context") or ""),
-            )
-        elif not is_initial_request:
-            messages = _activate_reasoner_system_prompt(
-                messages,
-                macro_state=solve_state.get("macro_state"),
-                coverage_feedback=solve_state.get("latest_coverage_check"),
-                stagnation_recovery=bool(
-                    solve_state.get("reasoner_repeat_retry_used")
-                    or solve_state.get("stagnation_recovery_requested")
-                    or int(solve_state.get("reasoning_repeat_count", 0) or 0) > 0
-                ),
-                used_rounds=int(solve_state.get("used_reasoning_rounds", 0) or 0),
-                reasoning_started_at=solve_state.get("reasoning_started_at"),
-                deadline_at=deadline_at,
-                code_tool_enabled=code_tool_enabled,
             )
 
         max_tokens = _reasoner_max_tokens(
@@ -1067,19 +1133,11 @@ class ReasonerAgent:
         # again merely because the model rephrased its request.
         compute_cache = _compute_result_cache(tool_messages, problem)
         tool_call_count = 0
-        configured_tool_calls = min(
-            5,
-            max(
-                0,
-                int(self.config.max_compute_agent_calls_per_turn),
-            ),
-        )
         # The first turn is reserved for modeling. Native compute routing starts
         # from the next Reasoner turn and remains an in-context model decision.
-        tools_enabled = (
-            code_tool_enabled and not is_initial_request and configured_tool_calls > 0
-        )
-        max_tool_calls = configured_tool_calls if tools_enabled else 0
+        tools_enabled = code_tool_enabled and not is_initial_request
+        if not tools_enabled:
+            max_tool_calls = 0
         # The Reasoner makes the routing decision in the same request that
         # advances the proof. The host only exposes the native tool with
         # ``tool_choice=auto``; it does not create a separate routing turn.
@@ -1115,11 +1173,20 @@ class ReasonerAgent:
         # The host exposes the tool, but it never decides that a problem must
         # use it.  In particular, a keyword match in the original statement
         # must not turn an ordinary reasoning request into a forced call.
-        for interaction in range(
-            max_tool_calls + empty_response_retry_limit + 3
-        ):
+        interactions = (
+            count() if max_tool_calls is None
+            else range(max_tool_calls + empty_response_retry_limit + 3)
+        )
+        for interaction in interactions:
             if deadline_at and time.monotonic() >= float(deadline_at):
-                raise ReasoningDeadlineReached()
+                raise ReasoningDeadlineReached(
+                    reasoning_messages=tool_messages,
+                    tool_trace=tool_trace,
+                    tool_feedback=tool_feedback,
+                )
+            tools_available = tools_enabled and (
+                max_tool_calls is None or tool_call_count < max_tool_calls
+            )
             empty_retry_interaction = bool(retrying_empty_response)
             if retrying_empty_response:
                 request_kind = "empty_response_retry"
@@ -1135,23 +1202,18 @@ class ReasonerAgent:
                     "round": round_number,
                     "interaction": interaction + 1,
                     "request_kind": request_kind,
-                    "tools_enabled": bool(tools_enabled and tool_call_count < max_tool_calls),
-                    "tool_choice": "auto" if tools_enabled and tool_call_count < max_tool_calls else "none",
+                    "tools_enabled": tools_available,
+                    "tool_choice": "auto" if tools_available else "none",
                     "tool_calls_used": tool_call_count,
                     "tool_call_limit": max_tool_calls,
                     "message_count": len(tool_messages),
                     "request_context": "full_conversation",
                 },
             )
-            # Intern-S2 returns an empty stop when asked to continue a complete
-            # assistant turn without a new trailing instruction.  Use an
-            # ephemeral system nudge so the one-user conversation remains
-            # intact.  It is never persisted in ``tool_messages``.
-            request_messages = _request_messages_with_continuation_nudge(
-                tool_messages,
-                retrying=empty_retry_interaction,
-                code_tool_enabled=code_tool_enabled,
-            )
+            # The conversation is the protocol. Every request sends the exact
+            # accumulated sequence; control state travels separately in
+            # ``state`` and is never encoded as a temporary system message.
+            request_messages = [dict(message) for message in tool_messages]
             request_kwargs = {
                 "messages": request_messages,
                 "temperature": float(self.config.reasoner_temperature),
@@ -1160,22 +1222,14 @@ class ReasonerAgent:
                 # the requested action is explicit. The prompts constrain the
                 # first turn to one mathematical action instead of a plan.
                 "thinking_mode": bool(self.config.reasoner_thinking_mode),
+                # Solve state is transport state, not another system prompt.
+                "state": dict(solve_state.get("macro_state") or {}),
                 "request_label": (
                     f"reasoner_round_{round_number}_interaction_{interaction + 1}"
                 ),
             }
             if (
-                tools_enabled
-                and interaction == 0
-                and not empty_retry_interaction
-                and not is_initial_request
-            ):
-                request_kwargs["thinking_mode"] = bool(
-                    getattr(self.config, "reasoner_tool_first_thinking_mode", False)
-                )
-            if (
-                tools_enabled
-                and tool_call_count < max_tool_calls
+                tools_available
                 and not empty_retry_interaction
             ):
                 request_kwargs["tools"] = [COMPUTE_AGENT_TOOL]
@@ -1196,6 +1250,21 @@ class ReasonerAgent:
                         "error": str(exc),
                     },
                 )
+                # Preserve the conversation that led to the transport error.
+                # The next workflow node can then expose the failed request to
+                # the main context instead of reducing it to an exception line.
+                try:
+                    exc.reasoning_messages = [
+                        dict(item) for item in tool_messages if isinstance(item, dict)
+                    ]
+                    exc.tool_trace = [
+                        dict(item) for item in tool_trace if isinstance(item, dict)
+                    ]
+                    exc.tool_feedback = [
+                        dict(item) for item in tool_feedback if isinstance(item, dict)
+                    ]
+                except Exception:
+                    pass
                 raise
             calls = list(response.tool_calls or []) if tools_enabled else []
             response_text = str(response.content or "")
@@ -1205,18 +1274,15 @@ class ReasonerAgent:
                 and _is_cross_round_repeat(response_text, previous_assistant_text)
             )
             recovered_from_content = False
-            # Once the per-turn budget has been used, do not recover a second
-            # pseudo-call from the assistant message that already produced it.
-            # That old-message scan is only for a dropped call before the first
-            # computation; otherwise it creates repeated tool messages and
-            # makes the main conversation look as if the tool ran several times.
+            # Recover new text-shaped calls normally. Only scan old assistant
+            # messages before the first computation, so an empty follow-up
+            # cannot replay an old call indefinitely.
             allow_prose_recovery = bool(
                 getattr(self.config, "reasoner_allow_prose_tool_recovery", False)
             )
             if (
                 not calls
-                and tools_enabled
-                and tool_call_count < max_tool_calls
+                and tools_available
             ):
                 recovery_text = response_text
                 recovered_call = _pseudo_compute_tool_call(
@@ -1248,7 +1314,11 @@ class ReasonerAgent:
                 # turn, recover only an explicit finite obligation already
                 # stated by the model. This preserves the model's decision
                 # while preventing a dropped request from losing the task.
-                if recovered_call is None and not recovery_text.strip():
+                if (
+                    recovered_call is None
+                    and not recovery_text.strip()
+                    and tool_call_count == 0
+                ):
                     for previous in reversed(tool_messages):
                         if not isinstance(previous, dict) or previous.get("role") != "assistant":
                             continue
@@ -1372,8 +1442,6 @@ class ReasonerAgent:
                 }
             )
             for call in calls:
-                if deadline_at and time.monotonic() >= float(deadline_at):
-                    raise ReasoningDeadlineReached()
                 call_id = str(call.get("id") or f"tool_call_{tool_call_count + 1}")
                 function = call.get("function", {})
                 name = str(function.get("name") or "") if isinstance(function, dict) else ""
@@ -1386,24 +1454,23 @@ class ReasonerAgent:
                     else []
                 )
                 requested_problem = str(arguments.get("problem") or "").strip()
-                problem_replaced = bool(
+                standalone_problem = bool(
                     requested_problem
                     and re.sub(r"\s+", " ", requested_problem).casefold()
                     != re.sub(r"\s+", " ", str(problem or "").strip()).casefold()
                 )
-                if problem_replaced and not missing_parameters:
-                    # The model may summarize or mutate the problem inside a
-                    # tool call. The host keeps the original contract as the
-                    # authoritative input while retaining a diagnostic flag.
-                    arguments = {**arguments, "problem": problem}
+                original_problem_passthrough = (
+                    not missing_parameters
+                    and _is_original_problem_passthrough(problem, requested_problem)
+                )
                 scope_warning = (
                     _tool_scope_warning({**arguments, "problem": problem})
-                    if not missing_parameters
+                    if not missing_parameters and not original_problem_passthrough
                     else ""
                 )
                 scope_class = (
                     "rejected"
-                    if missing_parameters
+                    if missing_parameters or original_problem_passthrough
                     else ("auxiliary_probe" if scope_warning else "full_or_unknown")
                 )
                 obligation_fingerprint = _compute_obligation_fingerprint(
@@ -1427,7 +1494,8 @@ class ReasonerAgent:
                         "obligation_fingerprint": obligation_fingerprint,
                         "scope_class": scope_class,
                         "scope_warning": scope_warning,
-                        "problem_replaced": problem_replaced,
+                        "standalone_problem": standalone_problem,
+                        "original_problem_passthrough": original_problem_passthrough,
                         "missing_parameters": missing_parameters,
                     },
                 )
@@ -1457,6 +1525,54 @@ class ReasonerAgent:
                             "code_executed": False,
                         },
                     )
+                elif original_problem_passthrough:
+                    result = _compute_tool_error(
+                        "original_problem_passthrough",
+                        stderr=(
+                            "The full original problem was copied into the CodeAgent. "
+                            "No code was executed. Return a new compute_agent request "
+                            "that restates only one standalone finite computation, "
+                            "including the exact data, definitions, target, and output."
+                        ),
+                    )
+                    result["scope_class"] = "rejected"
+                    emit_runtime_event(
+                        "reasoner_tool_request_rejected",
+                        {
+                            "stage": "reason",
+                            "round": round_number,
+                            "interaction": interaction + 1,
+                            "call_id": call_id,
+                            "tool_name": name,
+                            "rejection_reason": "original_problem_passthrough",
+                            "missing_parameters": [],
+                            "code_executed": False,
+                        },
+                    )
+                elif deadline_at and time.monotonic() >= float(deadline_at):
+                    result = _compute_tool_error(
+                        "deadline_before_tool_execution",
+                        stderr=(
+                            "The Reasoner deadline was reached after this tool request "
+                            "was received. No CodeAgent code was executed. Reassess the "
+                            "preserved computation at the next available turn."
+                        ),
+                    )
+                    result["deadline_before_execution"] = True
+                    result["scope_class"] = scope_class
+                    emit_runtime_event(
+                        "reasoner_tool_request_rejected",
+                        {
+                            "stage": "reason",
+                            "round": round_number,
+                            "interaction": interaction + 1,
+                            "call_id": call_id,
+                            "tool_name": name,
+                            "rejection_reason": "deadline_before_tool_execution",
+                            "missing_parameters": [],
+                            "code_executed": False,
+                        },
+                    )
                 else:
                     tool_started = time.perf_counter()
                     emit_runtime_event(
@@ -1473,22 +1589,7 @@ class ReasonerAgent:
                     try:
                         if name != "compute_agent":
                             result = _compute_tool_error(f"unknown_tool:{name}")
-                        elif scope_class == "auxiliary_probe" and any(
-                            isinstance(cached, Mapping)
-                            and cached.get("scope_class") == "auxiliary_probe"
-                            for cached in compute_cache.values()
-                        ):
-                            result = _compute_tool_error(
-                                "repeated_auxiliary_probe",
-                                stderr=(
-                                    f"{scope_warning}\n"
-                                    "A smaller-scope computation was already used in this task. "
-                                    "Compute the original target scope next, or state the unresolved "
-                                    "verification obligation without another smaller probe."
-                                ).strip(),
-                            )
-                            result["scope_class"] = scope_class
-                        elif tool_call_count >= max_tool_calls and (
+                        elif max_tool_calls is not None and tool_call_count >= max_tool_calls and (
                             obligation_fingerprint not in compute_cache
                         ):
                             result = _compute_tool_error(
@@ -1566,7 +1667,10 @@ class ReasonerAgent:
                         },
                     )
                 feedback = _tool_context_content(
-                    result, arguments=arguments, original_problem=problem
+                    result,
+                    arguments=arguments,
+                    original_problem=problem,
+                    raw_arguments=raw_arguments,
                 )
                 tool_messages.append(
                     {
@@ -1613,21 +1717,14 @@ class ReasonerAgent:
                     "with a non-computational proof obligation."
                 )
                 break
-            if interaction >= max_tool_calls + 1:
+            if max_tool_calls is not None and interaction >= max_tool_calls + 1:
                 break
         provider_output = str(response.content or "")
         reasoner_output = provider_output.strip() or last_text_output
         # The core conversation has only the initial user message.  Older
         # recovery code may have appended a synthetic user instruction after
         # the tool limit; drop every later user message before persistence.
-        conversation_before_final = []
-        user_seen = False
-        for message in tool_messages:
-            if message.get("role") == "user":
-                if user_seen:
-                    continue
-                user_seen = True
-            conversation_before_final.append(dict(message))
+        conversation_before_final = _message_sequence(tool_messages)
         conversation_messages = [dict(message) for message in conversation_before_final]
         if reasoner_output.strip():
             conversation_messages.append(
@@ -1702,22 +1799,12 @@ def _message_sequence(value: Any) -> list[Dict[str, Any]]:
     if not isinstance(value, list):
         return []
     messages: list[Dict[str, Any]] = []
-    user_seen = False
     for item in value:
         if not isinstance(item, dict):
             continue
         role = str(item.get("role") or "").strip()
         content = str(item.get("content") or "")
         if role not in {"system", "user", "assistant", "tool"}:
-            continue
-        if role == "user":
-            if user_seen or any(
-                str(previous.get("role") or "") != "system"
-                for previous in messages
-            ):
-                continue
-            user_seen = True
-        if role != "tool" and not content and not item.get("tool_calls"):
             continue
         message: dict[str, Any] = {"role": role, "content": content}
         if role == "assistant" and isinstance(item.get("tool_calls"), list):
@@ -1748,57 +1835,21 @@ def _activate_reasoner_system_prompt(
     deadline_at: float | None = None,
     code_tool_enabled: bool = True,
 ) -> list[Dict[str, Any]]:
-    """Switch from the first-turn prompt without adding a user message."""
+    """Keep one persistent system message; state travels beside messages."""
 
-    prompt = (REASONER_SYSTEM_PROMPT if code_tool_enabled else REASONER_ONLY_SYSTEM_PROMPT) + "\n\n" + _controller_state_prompt(
-        macro_state=macro_state,
-        stagnation_recovery=stagnation_recovery,
-        coverage_feedback=coverage_feedback,
-        used_rounds=used_rounds,
-        reasoning_started_at=reasoning_started_at,
-        deadline_at=deadline_at,
+    del (
+        macro_state,
+        stagnation_recovery,
+        coverage_feedback,
+        used_rounds,
+        reasoning_started_at,
+        deadline_at,
+        code_tool_enabled,
     )
-    activated = [dict(message) for message in messages]
-    for message in activated:
-        if message.get("role") == "system":
-            message["content"] = prompt
-            return activated
-    return [{"role": "system", "content": prompt}, *activated]
-
-
-def _request_messages_with_continuation_nudge(
-    messages: list[Dict[str, Any]],
-    *,
-    retrying: bool = False,
-    code_tool_enabled: bool = True,
-) -> list[Dict[str, Any]]:
-    """Prompt continuation after assistant-stop without adding another user."""
-
-    request = [dict(message) for message in messages]
-    if not request or request[-1].get("role") != "assistant":
-        return request
-    directive = (
-        "This is a continuation control instruction, not mathematical evidence. "
-        "Use macro_state as compact memory and address its core_bottleneck with the "
-        "most valuable strategy already present in the conversation. "
-        "Correct unsupported premises before using them. If the answer is now supported, "
-        "give a compact derivation and end with <answer>...</answer>. "
-        + (
-            "For a valuable finite computation, issue the native compute_agent call now."
-            if code_tool_enabled
-            else "The code tool is disabled; continue with mathematical reasoning."
-        )
-    )
-    if retrying:
-        directive += (
-            " The previous reply was empty or repeated existing content. Do not repeat the "
-            "problem, old plan, or the same bare answer. Produce new supporting evidence, "
-            "execute a materially different action"
-            + (", issue a native tool request" if code_tool_enabled else "")
-            + ", or revise the candidate answer."
-        )
-    request.append({"role": "system", "content": directive})
-    return request
+    persistent = [dict(message) for message in messages]
+    if any(message.get("role") == "system" for message in persistent):
+        return persistent
+    return [{"role": "system", "content": REASONER_SYSTEM_PROMPT}, *persistent]
 
 
 def _is_cross_round_repeat(current: str, previous: str) -> bool:
@@ -1830,6 +1881,10 @@ def _controller_state_prompt(
     reasoning_started_at: Any,
     deadline_at: float | None,
 ) -> str:
+    # Kept only for callers importing the old private helper.  The live
+    # protocol sends macro state beside the persistent message sequence.
+    return ""
+
     now = time.monotonic()
     started = (
         float(reasoning_started_at)
@@ -1882,6 +1937,10 @@ def _controller_state_prompt(
         "以下内容只用于导航，可以被新证据纠正；不得把控制记录本身当成数学证据。\n"
         "行动前在内部确认：Q1 当前可靠信息是什么；Q2 最大的答案不确定性是什么；"
         "Q3 为什么下一动作最可能消除它。只执行一个最高价值动作。\n"
+        "<compute_route>若 core_bottleneck 或 candidate_strategies 已明确指出有限的枚举、"
+        "递归、DP、递推、图/状态搜索、批量计算、候选验证或反例探索，本轮直接发起一个"
+        "native compute_agent 请求；不要先在文字中完成同一计算。problem 与 task 必须完整，"
+        "task 为空时不要调用工具。</compute_route>\n"
         "<controller_state>\n"
         f"<round>{max(1, int(used_rounds) + 1)}</round>\n"
         f"<time_phase>{phase}</time_phase>\n"

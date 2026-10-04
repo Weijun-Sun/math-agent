@@ -27,7 +27,12 @@ ALLOWED_MODULES = {
     "heapq",
     "itertools",
     "math",
+    "networkx",
+    "numpy",
+    "pandas",
+    "scipy",
     "statistics",
+    "sympy",
 }
 
 FORBIDDEN_NAMES = {
@@ -182,6 +187,13 @@ class CodeSandbox:
                     if os.environ.get(key)
                 }
                 env["PYTHONIOENCODING"] = "utf-8"
+                # Bound native-library workers inside the task's resource budget.
+                for variable in (
+                    "OPENBLAS_NUM_THREADS",
+                    "OMP_NUM_THREADS",
+                    "MKL_NUM_THREADS",
+                ):
+                    env[variable] = "1"
                 popen_kwargs: dict[str, Any] = {
                     "cwd": directory,
                     "env": env,
@@ -205,7 +217,7 @@ class CodeSandbox:
                             resource.setrlimit(
                                 resource.RLIMIT_CPU, (cpu_limit, cpu_limit)
                             )
-                            memory_limit = 512 * 1024 * 1024
+                            memory_limit = 2 * 1024 * 1024 * 1024
                             resource.setrlimit(
                                 resource.RLIMIT_AS, (memory_limit, memory_limit)
                             )
@@ -214,7 +226,7 @@ class CodeSandbox:
                     except (ImportError, AttributeError):
                         pass
                 process = subprocess.Popen(
-                    [sys.executable, "-I", "-S", str(script)],
+                    [sys.executable, "-I", str(script)],
                     **popen_kwargs,
                 )
                 try:

@@ -21,6 +21,10 @@ INITIAL_REASONING_SYSTEM_PROMPT = r"""
 有限、可执行的计算任务及其范围和验证要求，留到下一轮由 Reasoner 发起工具调用。
 
 禁止复述系统指令、角色、token 规划或固定模板。控制长度，优先保留题意语义。
+This system message remains throughout the conversation. On the first assistant
+turn, build the model only. Once an assistant message exists, continue ordinary
+reasoning from the accumulated messages; when a finite computation is clearly
+needed, issue the native compute_agent request with complete fields.
 """.strip()
 
 
@@ -56,13 +60,17 @@ macro_control 节点从对话中维护唯一控制摘要。
 
 
 _COMPUTE_POLICY = r"""
-可以使用原生 compute_agent。只有目标明确、范围有限、程序可执行且结果
-会实质推进当前 bottleneck 时调用。工具请求必须覆盖所需任务的完整对象、范围、边界、
-顺序/重复语义、精确性和验证标准；探索性小样例必须明确为局部证据。
+可以使用原生 compute_agent。若当前最大未决点已经是明确、有限、可执行的子问题，
+本轮优先直接发起 native 工具请求，不要先在文字中完成同一计算。典型包括非平凡枚举/计数、
+递归、DP、长递推、有限图/状态搜索、批量精确计算、候选验证和确定性反例探索。
+纯定义辨析、一两步算术、无界任务擅自截断或对象尚未明确时不要调用。
+“找规律”“提出猜想”“自行选择算法”不是计算任务；你可以先提出具体候选，再让工具按明确
+范围、判定条件和输出验证候选或返回原始数据，数学解释仍由你完成。
 
-适合调用的工作包括非平凡精确枚举或计数、有限搜索或动态规划、长递推、批量算术、
-确定性反例搜索，以及需要运行代码排除人工疏漏的有限计算。不适合调用的工作包括纯
-定义辨析、无界任务的擅自截断、尚未明确数学对象的搜索，或一两步即可可靠完成的代入。
+如果 core_bottleneck 或 candidate_strategies 已明确指出上述有限计算，本轮必须优先发起
+compute_agent 请求，而不是继续展开该计算的数学推导。工具请求必须写出完整的 standalone `problem` 和 `task`；`task` 是必需的子问题，
+不可为空、不可只写“计算一下”。同时给出 context 和 constraints；字段缺失时主机
+不会执行代码，而是把缺失信息返回当前上下文，随后补全后重新发起请求。
 
 工具返回后先核对任务范围和原题语义。只有 status=success、执行正常、无 remaining
 obligations 且语义验证通过的完整范围结果，才能成为可靠计算证据。UNRESOLVED、超时、
@@ -73,7 +81,32 @@ obligations 且语义验证通过的完整范围结果，才能成为可靠计�
 """.strip()
 
 
-REASONER_SYSTEM_PROMPT = f"{_REASONING_CORE}\n\n{_COMPUTE_POLICY}".strip()
+_COMPUTE_REQUEST_SHAPE = """
+When calling compute_agent, send one standalone finite computation. Restate only
+the definitions, data, ranges, boundaries, and output needed by that program.
+Never paste the full original contest problem. Every tool field must be non-empty;
+use NONE only for context or constraints that genuinely do not apply. If a tool
+request is rejected for missing fields or original_problem_passthrough, issue a
+corrected native tool call in the same reasoning context.
+""".strip()
+
+
+_COMPUTE_CONTRACT_CLARIFICATION = """
+Compute-agent routing rule: call it only when the answer-changing bottleneck is
+already an exact, finite computation that cannot be completed cheaply in prose.
+Good calls enumerate a stated finite space, run a stated recurrence/DP/search, or
+perform exact large arithmetic. Do not call it merely to verify a derivation,
+confirm a candidate, inspect a pattern, test a conjecture, or run a Monte Carlo
+sanity check. Those are Reasoner decisions. The tool request must name one target,
+all data and bounds, and the exact output; CodeAgent must not receive the original
+problem or an incomplete instruction.
+""".strip()
+
+
+REASONER_SYSTEM_PROMPT = (
+    f"{_REASONING_CORE}\n\n{_COMPUTE_POLICY}\n\n{_COMPUTE_REQUEST_SHAPE}"
+    f"\n\n{_COMPUTE_CONTRACT_CLARIFICATION}"
+).strip()
 
 
 REASONER_ONLY_SYSTEM_PROMPT = (

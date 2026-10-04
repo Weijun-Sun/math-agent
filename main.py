@@ -24,7 +24,7 @@ LOCAL_INPUT_FILE = Path(
     r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\data\AIME2025_6题测试集.jsonl"
 )
 LOCAL_OUTPUT_DIR = Path(
-    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\output\10.3"
+    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\output\10.4-V11"
 )
 
 
@@ -47,6 +47,7 @@ _RESULT_EVENTS_BY_STAGE = {
         "reasoner_tool_execution_started", "reasoner_tool_execution_completed",
         "reasoner_tool_execution_failed",
         "reasoner_tool_result_attached",
+        "reasoning_context_snapshot",
         "reasoner_tool_result_reused",
         "reasoner_interaction_started", "reasoner_interaction_completed",
         "reasoner_interaction_failed",
@@ -335,6 +336,7 @@ def build_output_record(item: Dict, agent_result: Dict) -> Dict:
         "reasoning_messages",
         "reasoning_message_refs",
         "reasoning_message_count",
+        "tool_trace",
         "trace",
     ):
         if key in agent_result:

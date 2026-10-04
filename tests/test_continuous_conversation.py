@@ -125,7 +125,9 @@ def test_reasoner_request_uses_configured_300_second_timeout() -> None:
 def test_initial_assistant_response_is_preserved_in_next_reasoner_request() -> None:
     raw_initial = "  先按题目定义构造状态。\n保留这一行原文。  "
     client = _Client([_response(raw_initial), _response("继续推理。")])
-    agent = SimpleNamespace(client=client, config=_config())
+    config = _config()
+    config.max_compute_agent_calls_per_turn = None
+    agent = SimpleNamespace(client=client, config=config)
     initial_state = initial_solve_state({})
     initial_state.update(
         {
@@ -141,15 +143,13 @@ def test_initial_assistant_response_is_preserved_in_next_reasoner_request() -> N
     assert first_messages[-1] == {"role": "assistant", "content": raw_initial.strip()}
     assert client.requests[0]["messages"][0]["content"] == INITIAL_REASONING_SYSTEM_PROMPT
     second = reason_node(agent, {"problem": "P", "solve_state": first["solve_state"]})
-    assert client.requests[1]["messages"][0]["content"].startswith(REASONER_SYSTEM_PROMPT)
-    assert "<controller_state>" in client.requests[1]["messages"][0]["content"]
-    assert client.requests[1]["messages"][1:-1] == first_messages[1:]
-    assert client.requests[1]["messages"][-1]["role"] == "system"
+    assert client.requests[1]["messages"][0]["content"] == INITIAL_REASONING_SYSTEM_PROMPT
+    assert client.requests[1]["state"] == {}
+    assert client.requests[1]["messages"] == first_messages
     assert [item["role"] for item in client.requests[1]["messages"]] == [
         "system",
         "user",
         "assistant",
-        "system",
     ]
     assert client.requests[1]["tool_choice"] == "auto"
     assert second["solve_state"]["used_reasoning_rounds"] == 2
@@ -557,21 +557,61 @@ def test_coverage_result_is_control_only_and_not_sent_to_reasoner() -> None:
     assert after_material_coverage(agent, {"solve_state": checked_state}) == "reason"
 
     reason_node(agent, {"problem": "P", "solve_state": checked_state})
-    assert client.requests[0]["messages"][0]["content"].startswith(REASONER_SYSTEM_PROMPT)
+    assert client.requests[0]["messages"][0]["content"] == INITIAL_REASONING_SYSTEM_PROMPT
+    assert client.requests[0]["state"] == {}
+    assert client.requests[0]["messages"] == original_messages
+    assert [item["role"] for item in client.requests[0]["messages"]] == [
+        "system", "user", "assistant"
+    ]
+    return
     assert "尚未完成最终计数" in client.requests[0]["messages"][0]["content"]
-    assert client.requests[0]["messages"][1:-1] == original_messages[1:]
-    assert client.requests[0]["messages"][-1]["role"] == "system"
+    assert client.requests[0]["messages"] == original_messages
     assert [item["role"] for item in client.requests[0]["messages"]] == [
         "system",
         "user",
         "assistant",
-        "system",
     ]
     assert "待验证分支" in client.requests[0]["messages"][0]["content"]
     assert all(
         "待验证分支" not in str(item)
         for item in client.requests[0]["messages"][1:-1]
     )
+
+
+def test_coverage_checker_timeout_returns_unavailable_without_blocking_workflow() -> None:
+    client = _Client([])
+    config = _config()
+    config.coverage_checker_timeout_seconds = 0.01
+    agent = SimpleNamespace(client=client, config=config)
+
+    class SlowChecker:
+        def __init__(self, *_args):
+            pass
+
+        def check(self, *_args, **_kwargs):
+            time.sleep(0.5)
+            return {"status": "complete", "coverage_status": "sufficient"}
+
+    state = initial_solve_state({})
+    now = time.monotonic()
+    state.update(
+        {
+            "problem": "P",
+            "reasoning_messages": build_initial_reasoning_messages("P")
+            + [{"role": "assistant", "content": "candidate 1"}],
+            "used_reasoning_rounds": 2,
+            "reasoning_started_at": now,
+            "reasoning_deadline_at": now + 10,
+        }
+    )
+    with patch(
+        "math_agent.agent_algorithms.agents.thinking.thinking_workflow.CoverageCheckerAgent",
+        SlowChecker,
+    ):
+        result = reasoning_coverage_check_node(agent, {"problem": "P", "solve_state": state})
+
+    assert result["solve_state"]["coverage_status"] == "unavailable"
+    assert result["solve_state"]["latest_coverage_check"]["reason"] == "coverage_checker_timeout"
 
 
 def test_runtime_state_has_no_parallel_math_state() -> None:

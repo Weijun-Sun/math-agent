@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 import time
 from collections.abc import Mapping
 from typing import Any
@@ -14,43 +15,49 @@ COMPUTE_AGENT_TOOL = {
     "function": {
         "name": "compute_agent",
         "description": """
-Use this tool for one concrete finite computation that materially advances the
-current solution: exact enumeration/counting, optimization, finite graph/path
-search, DP, recurrence, digit search, or bounded counterexample search. Give the
-complete executable target, not a guessed answer, arbitrary smaller substitute,
-proof request, plan, or reasoning transcript. The CodeAgent directly writes and
-runs Python in one persistent Thinking context; it patches only if execution
-fails, then returns the executed stdout. Fill all four fields with non-empty
-strings and write NONE when context or extra constraints do not apply.
+Use this tool only for one already-defined, finite, deterministic computation
+whose result is needed by the current solution: exact arithmetic, exhaustive
+enumeration, recursion, dynamic programming, recurrence evaluation, or finite
+graph/state search. The Reasoner owns the mathematics and must provide the
+object, scope, and required output before calling. CodeAgent only writes and
+runs Python in one persistent Thinking context, then repairs code after failure.
 
-Do not use it for definitions, short arithmetic, or unbounded claims. Preserve
-the original target scale, ranges, boundaries, direction/order, repetition rules
-and exactness requirements. Keep `task` as a concise executable imperative.
+Do not call it to solve the original problem, discover a pattern, make a
+conjecture, prove a claim, choose a mathematical method, explain meaning, or
+run a second sanity check after an exact result already exists. Do not use Monte
+Carlo or random simulation as a substitute for an exact contest answer. A finite
+check is allowed only when that check itself is the explicit computational target.
+Never paste the full contest statement. All four fields must be non-empty and
+`task` must be directly executable. Preserve scope, ranges, boundaries, order,
+multiplicity, direction, precision, and output format. Use NONE only when
+context or constraints genuinely do not apply. For a finite search, state the
+candidate, finite range, predicate, and required output explicitly.
 """.strip(),
         "parameters": {
             "type": "object",
-            "description": "Describe one concrete finite computation, not the whole solution. All four strings must be non-empty; write NONE when no extra context or constraints apply.",
+            "description": "Describe exactly one standalone finite computation. No code is run when a field is missing, empty, copied from the full problem, or asks for reasoning rather than computation; the request is returned to the Reasoner for repair.",
             "properties": {
                 "problem": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Original problem or exact relevant fragment. Preserve definitions, variables, domains, quantifiers, open/closed boundaries, direction/order, repetition rules, modulus, and full target scale. Never replace the instance with a guessed smaller one.",
+                    "description": "A short standalone specification of the computational object and input data only. Include definitions, domains, boundaries, direction/order, repetition rules, modulus, and target scale. Do not include the full contest statement or a proof request.",
+                    "maxLength": 4000,
                 },
                 "task": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "The single finite obligation to execute. State exactly what to enumerate, count, optimize, search, recurse, or evaluate, including the complete size/range, desired output, and unresolved reasoning step. A small case is supplementary and cannot replace the original target.",
+                    "description": "The required coding task: state the exact object to enumerate, count, recurse, search, or evaluate; the full size/range; and the exact output. Do not say merely verify/check/solve, and do not replace the target with a small experiment.",
                     "maxLength": 6000,
                 },
                 "context": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Local background needed to interpret the task: definitions, derived formulas, candidate claims, and the uncertainty being checked. Mark unproved claims as hypotheses; write NONE only when no local background is needed.",
+                    "description": "Only local facts needed to interpret the computation and why its result is needed. Do not ask CodeAgent to judge a proof or conjecture. Mark unproved claims as hypotheses; use NONE only when no background is needed.",
                 },
                 "constraints": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Extra execution requirements: exact/approximate arithmetic, ranges, endpoints, ordered/unordered counting, directed/undirected relations, repetition, and time/output limits. Write NONE only when there are no extra constraints.",
+                    "description": "Execution contract: exact versus approximate arithmetic, ranges/endpoints, ordered versus unordered counting, repetition, directed versus undirected relations, precision, and output limits. For a contest answer, state exact arithmetic. Use NONE only when no extra constraint applies.",
                 },
             },
             "required": ["problem", "task", "context", "constraints"],
@@ -58,6 +65,61 @@ and exactness requirements. Keep `task` as a concise executable imperative.
         },
     },
 }
+
+
+_EMPTY_TASK_MARKERS = {
+    "none", "n/a", "na", "null", "unknown", "tbd", "待定", "无",
+}
+_NON_EXECUTABLE_TASK = re.compile(
+    r"(?:找|寻找|发现|看看|观察|归纳).{0,24}(?:规律|模式)|"
+    r"(?:提出|生成|猜测).{0,20}(?:猜想|公式)|"
+    r"(?:选择|决定).{0,20}(?:算法|方法|路线)|"
+    r"(?:证明|给出证明)(?:题目|结论|命题|原命题|该命题)?|"
+    r"(?:find|discover|look\s+for|infer).{0,32}(?:pattern|conjecture)|"
+    r"(?:propose|make|generate).{0,24}(?:conjecture|formula)|"
+    r"(?:choose|decide).{0,24}(?:algorithm|method|approach)|"
+    r"\bprove\s+(?:the|this|that)\b",
+    re.IGNORECASE | re.DOTALL,
+)
+_VALIDATION_ONLY_TASK = re.compile(
+    r"\A\s*(?:verify|validate|confirm|check|test|sanity[- ]check)\b",
+    re.IGNORECASE,
+)
+_STOCHASTIC_CHECK_TASK = re.compile(
+    r"\b(?:monte\s*[- ]?carlo|random\s+simulation|stochastic\s+estimate)\b",
+    re.IGNORECASE,
+)
+
+
+def _request_contract_issue(fields: Mapping[str, str]) -> str:
+    """Reject requests that are nonempty but still not compute contracts."""
+
+    problem = str(fields.get("problem") or "").strip()
+    task = str(fields.get("task") or "").strip()
+    if problem.casefold() in _EMPTY_TASK_MARKERS:
+        return "problem_is_placeholder"
+    if task.casefold() in _EMPTY_TASK_MARKERS:
+        return "task_is_placeholder"
+    if _NON_EXECUTABLE_TASK.search(task):
+        return "task_requests_reasoning_instead_of_computation"
+    if task.casefold() in {
+        "compute", "calculate", "check", "verify", "solve", "run code",
+        "计算", "算一下", "检查", "验证", "求解", "写代码",
+    }:
+        return "task_has_no_executable_target"
+    if _VALIDATION_ONLY_TASK.search(task) and not re.search(
+        r"\b(?:enumerate|count|calculate|compute|evaluate|return|print|list|find)\b",
+        task,
+        flags=re.IGNORECASE,
+    ):
+        return "task_is_validation_not_computation"
+    if _STOCHASTIC_CHECK_TASK.search(task) and re.search(
+        r"\b(?:verify|validate|confirm|check|sanity|candidate|derived|exact)\b",
+        f"{task}\n{fields.get('context', '')}\n{fields.get('constraints', '')}",
+        flags=re.IGNORECASE,
+    ):
+        return "stochastic_validation_not_exact_computation"
+    return ""
 
 
 def _error_payload(
@@ -207,7 +269,7 @@ class ComputeWorkflow:
     ) -> dict[str, Any]:
         # One production path: direct coding, sandbox execution, and repair in
         # the same Thinking context. There is no modeling or verifier stage.
-        from .persistent_solver import PersistentComputeSolver
+        from .compute_solver import PersistentComputeSolver
 
         return PersistentComputeSolver(client=self.client, config=self.config).solve(
             problem=problem,
@@ -269,17 +331,6 @@ class ComputeAgentTool:
             payload["missing_parameters"] = missing
             emit_runtime_event("compute_tool_failed", {"stage": "compute", **payload})
             return payload
-        emit_runtime_event(
-            "compute_tool_started",
-            {
-                "stage": "compute",
-                "mode": "task",
-                "problem": problem,
-                "task": task,
-                "context": fields["context"],
-                "constraints": fields["constraints"],
-            },
-        )
         if self.client is None or self.config is None:
             payload = _error_payload("compute_client_not_configured")
             emit_runtime_event("compute_tool_failed", {"stage": "compute", **payload})
@@ -291,19 +342,53 @@ class ComputeAgentTool:
         except (TypeError, ValueError):
             task_limit = 6000
         transcript_like = (
-            task.lower().startswith(("we need solve", "let's solve", "let us solve"))
-            and task.count("\n") >= 8
+            any(
+                value.lower().startswith(("we need solve", "let's solve", "let us solve"))
+                and value.count("\n") >= 8
+                for value in (problem, task)
+            )
         )
-        if len(task) > task_limit or transcript_like:
+        try:
+            problem_limit = max(
+                256, int(getattr(self.config, "compute_problem_max_chars", 4000))
+            )
+        except (TypeError, ValueError):
+            problem_limit = 4000
+        if len(problem) > problem_limit or len(task) > task_limit or transcript_like:
             payload = _error_payload(
                 "compute_task_not_atomic",
                 stderr=(
-                    f"task_chars={len(task)} limit={task_limit}; provide one concise "
-                    "finite executable obligation through the native tool call"
+                    f"problem_chars={len(problem)} problem_limit={problem_limit}; "
+                    f"task_chars={len(task)} task_limit={task_limit}; provide one "
+                    "concise standalone finite computation through a new tool call"
                 ),
             )
             emit_runtime_event("compute_tool_failed", {"stage": "compute", **payload})
             return payload
+        contract_issue = _request_contract_issue(fields)
+        if contract_issue:
+            payload = _error_payload(
+                "compute_task_not_executable",
+                stderr=(
+                    f"{contract_issue}; no code was executed. Return one complete "
+                    "finite computation with explicit data, scope, method when "
+                    "required, and output."
+                ),
+                remaining_obligations=[contract_issue],
+            )
+            emit_runtime_event("compute_tool_failed", {"stage": "compute", **payload})
+            return payload
+        emit_runtime_event(
+            "compute_tool_started",
+            {
+                "stage": "compute",
+                "mode": "task",
+                "problem": problem,
+                "task": task,
+                "context": fields["context"],
+                "constraints": fields["constraints"],
+            },
+        )
         started = time.monotonic()
         remaining_seconds = (
             max(0.0, float(self.deadline_at) - time.monotonic())

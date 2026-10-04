@@ -8,6 +8,7 @@ small working state; it never solves, verifies, or plans for the Reasoner.
 from __future__ import annotations
 
 from html import escape
+import re
 from typing import Any, Mapping
 from xml.etree import ElementTree
 
@@ -18,6 +19,9 @@ MACRO_CONTROLLER_SYSTEM_PROMPT = (
     "你只维护求解状态：将 <truncated_history> 中会影响后续求解的信息忠实合并到 "
     "<previous_macro_state>，输出更新后的完整 <macro_state>；禁止继续解题、计算、"
     "验证、补充或规划，明确的新纠错应替换旧结论，没有内容写 NONE，只输出 XML。"
+    "working_conclusions 只允许放原文明确标记为已确认、已验证或可靠成立的结论；"
+    "可能、猜想、候选、待计算、待验证、尚未完成或需要证明的内容必须放入 unfinished，"
+    "不能因为数字看起来合理而升级证据等级。"
 )
 
 _LIST_FIELDS = (
@@ -35,6 +39,14 @@ _ALL_FIELDS = (
     "candidate_strategies",
 )
 _MAX_ITEMS = 8
+_UNCONFIRMED_ITEM_RE = re.compile(
+    r"(?:可能|也许|或许|猜想|候选|假设|待(?:计算|验证|证明|确定|完成|解决)|"
+    r"尚未|未(?:证明|验证|确定|完成|解决)|需要(?:计算|验证|证明|确定)|"
+    r"不确定|有待|perhaps|maybe|possible|candidate|hypothesis|"
+    r"not\s+(?:yet|proved|verified|confirmed|resolved)|unresolved|"
+    r"need\s+to\s+(?:compute|verify|prove|determine)|conjecture)",
+    re.IGNORECASE,
+)
 
 
 class MacroControllerAgent:
@@ -126,7 +138,49 @@ def parse_macro_state(raw: str) -> dict[str, Any] | None:
     parsed["core_bottleneck"] = (
         _clean_text("".join(bottleneck.itertext())) if bottleneck is not None else ""
     ) or "NONE"
-    return parsed
+    return _sanitize_macro_state(parsed)
+
+
+def _sanitize_macro_state(value: Mapping[str, Any]) -> dict[str, Any]:
+    """Keep unresolved source claims out of the reliable conclusion bucket."""
+
+    working: list[str] = []
+    unfinished: list[str] = []
+    for item in value.get("working_conclusions", []) or []:
+        text = _clean_text(item)
+        if not text:
+            continue
+        if _UNCONFIRMED_ITEM_RE.search(text):
+            unfinished.append(text)
+        else:
+            working.append(text)
+    for item in value.get("unfinished", []) or []:
+        text = _clean_text(item)
+        if text:
+            unfinished.append(text)
+    return {
+        "working_conclusions": _dedupe_items(working)[:_MAX_ITEMS],
+        "failed_routes": _dedupe_items(
+            [_clean_text(item) for item in value.get("failed_routes", []) or []]
+        )[:_MAX_ITEMS],
+        "unfinished": _dedupe_items(unfinished)[:_MAX_ITEMS],
+        "core_bottleneck": _clean_text(value.get("core_bottleneck")) or "NONE",
+        "candidate_strategies": _dedupe_items(
+            [_clean_text(item) for item in value.get("candidate_strategies", []) or []]
+        )[:_MAX_ITEMS],
+    }
+
+
+def _dedupe_items(items: list[str]) -> list[str]:
+    result: list[str] = []
+    seen: set[str] = set()
+    for item in items:
+        text = _clean_text(item)
+        key = text.casefold()
+        if text and text.upper() != "NONE" and key not in seen:
+            result.append(text)
+            seen.add(key)
+    return result
 
 
 def merge_macro_state(
@@ -153,7 +207,7 @@ def merge_macro_state(
     for field in _SCALAR_FIELDS:
         source = new[field] if field in new else old.get(field, "NONE")
         merged[field] = _clean_text(source) or "NONE"
-    return merged
+    return _sanitize_macro_state(merged)
 
 
 def render_macro_state(state: Mapping[str, Any] | None) -> str:

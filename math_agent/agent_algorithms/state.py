@@ -106,6 +106,9 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "current_phase": "initialized",
         "solving_stage": "route_discovery",
         "reasoning_messages": [],
+        # Full native Reasoner -> Tool observations.  This is cumulative
+        # evidence, separate from the message sequence used for the next call.
+        "tool_trace": [],
         "problem_modeling": "",
         "used_reasoning_rounds": 0,
         "reasoning_context_tokens": 0,
@@ -170,6 +173,7 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "macro_state": {},
         "macro_checkpoint_count": 0,
         "macro_controller_failures": 0,
+        "macro_last_input_signature": "",
         "finalization_blockers": [],
         "answer_entry_reason": "",
         "next_decision": "reason",

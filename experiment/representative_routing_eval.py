@@ -132,10 +132,6 @@ def main() -> int:
             os.environ.get("ROUTING_EVAL_THINKING_MODE", "true").strip().lower()
             in {"1", "true", "yes", "on"}
         ),
-        reasoner_tool_first_thinking_mode=(
-            os.environ.get("ROUTING_EVAL_TOOL_FIRST_THINKING_MODE", "false").strip().lower()
-            in {"1", "true", "yes", "on"}
-        ),
     )
     configure_request_controller(
         max_concurrency=1,
@@ -294,7 +290,11 @@ def main() -> int:
         encoding="utf-8",
     )
     print(json.dumps(summary, ensure_ascii=False, indent=2), flush=True)
-    return 0 if summary["error_count"] == 0 else 1
+    return 0 if (
+        summary["error_count"] == 0
+        and summary["call_recall"] >= 0.85
+        and summary["decision_accuracy"] >= 0.80
+    ) else 1
 
 
 if __name__ == "__main__":

@@ -2,9 +2,8 @@
 
 `ComputeWorkflow` dispatches every task to one persistent message sequence.
 The live path is direct execution: Thinking writes code, the sandbox runs it,
-and only an actual execution failure can trigger a same-context patch. The old
-staged implementation is retained only as inert source compatibility and is not
-part of production routing.
+and only an actual execution failure can trigger a same-context patch. The retired
+staged implementation is not part of the repository or production routing.
 
 ## One Deadline
 
@@ -68,13 +67,9 @@ normalization rejects success flags conflicting with failure evidence.
 
 ## Measurement
 
-`experiment.codeagent_thinking_benchmark` runs the real production solver on ten
-primary tasks and ten additional robustness tasks. Task results and hidden
-oracle probes are measured separately; probes never enter the agent context.
-`experiment.codeagent_persistent_fault_stress` is a scripted-client concurrency
-test, not a model-accuracy measurement. `experiment.codeagent_thinking_acceptance`
-requires frozen before/after conditions, main success at least 85%, repeat and
-robustness success at least 80%, zero unsupported results and zero crashes.
+The current focused tests exercise the production solver with scripted failures,
+real sandbox execution, and the external tool adapter. Oracle probes stay outside
+the agent context.
 
 Ten tasks are a developmental gate, not evidence of universal reliability.
 The existing subprocess/AST sandbox is not a production security isolation

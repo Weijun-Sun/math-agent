@@ -12,7 +12,7 @@ from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_workflow 
     ComputeWorkflow,
     _normalize_workflow_result,
 )
-from math_agent.agent_algorithms.agents.thinking.compute_agent.persistent_solver import (
+from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_solver import (
     PersistentComputeSolver,
 )
 
@@ -93,6 +93,42 @@ def test_success_returns_after_one_thinking_request_and_one_run() -> None:
 
 
 @pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("from sympy import binomial\nprint(binomial(10, 3))", "120"),
+        ("import numpy as np\nprint(int(np.array([1, 2, 3]).sum()))", "6"),
+        ("from scipy.special import comb\nprint(int(comb(6, 2, exact=True)))", "15"),
+        ("import pandas as pd\nprint(int(pd.Series([1, 2, 3]).sum()))", "6"),
+        ("import networkx as nx\nprint(nx.shortest_path_length(nx.path_graph(5), 0, 4))", "4"),
+    ],
+)
+def test_thinking_codeagent_can_use_advertised_libraries(
+    source: str, expected: str,
+) -> None:
+    client = Client(action("python_code", source))
+    result = solve(client, compute_timeout_seconds=30)
+
+    assert result["status"] == "executed", result.get("rejection_reason")
+    assert result["result"].strip() == expected
+    assert len(client.calls) == 1
+    call = client.calls[0]
+    assert call["thinking_mode"] is True
+    assert call["max_tokens"] == 4096
+    system = call["messages"][0]["content"]
+    assert "Your first token must be <python_code>" in system
+    assert "Never output analysis" in system
+    assert "algorithm choices" in system
+    assert all(name in system.split("Allowed import roots:")[0] for name in (
+        "numpy", "sympy", "scipy", "pandas", "networkx",
+    ))
+    assert "sys, os, or dunder access" in system
+    assert "polars" not in system
+    assert set(json.loads(call["messages"][1]["content"])) == {
+        "compute_problem", "task", "context", "constraints",
+    }
+
+
+@pytest.mark.parametrize(
     ("broken", "fixed"),
     [
         ("print(1/0)", 'print("RESULT = 1")'),
@@ -108,7 +144,7 @@ def test_execution_failure_is_patched_in_the_same_context(
 ) -> None:
     client = Client(
         action("python_code", broken),
-        patch(broken, fixed),
+        action("python_code", fixed),
     )
     timeout = 0.2 if "while True" in broken else 1
     result = solve(client, compute_timeout_seconds=timeout)
@@ -117,6 +153,7 @@ def test_execution_failure_is_patched_in_the_same_context(
     assert len(result["attempts"]) == 2
     assert result["code_repair_count"] == 1
     assert result["traceability"]["same_agent_context"] is True
+    assert result["patch_history"][0]["kind"] == "complete_code_repair"
     first_messages = client.calls[0]["messages"]
     assert client.calls[1]["messages"][: len(first_messages)] == first_messages
     assert "sandbox_failure" in client.calls[1]["messages"][-1]["content"]
@@ -132,6 +169,32 @@ def test_protocol_failure_recovers_without_modeling_or_verifier_requests() -> No
         "compute_direct",
     ]
     assert all(call["thinking_mode"] for call in client.calls)
+
+
+def test_complete_code_is_executed_even_when_provider_reports_length() -> None:
+    class LengthClient(Client):
+        def chat(self, **kwargs: Any) -> Any:
+            self.calls.append(kwargs)
+            return {
+                "choices": [
+                    {
+                        "message": {
+                            "content": action(
+                                "python_code", 'print("RESULT = 13")'
+                            )
+                        },
+                        "finish_reason": "length",
+                    }
+                ],
+                "usage": {},
+            }
+
+    client = LengthClient()
+    result = solve(client)
+
+    assert result["status"] == "executed"
+    assert result["result"] == "RESULT = 13"
+    assert result["compute_request_count"] == 1
 
 
 def test_repeated_bad_protocol_fails_closed_without_result() -> None:

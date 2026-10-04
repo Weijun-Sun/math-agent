@@ -373,6 +373,7 @@ class InternChatClient:
         top_p: float | None = None,
         max_tokens: int | None = None,
         thinking_mode: bool | None = None,
+        state: dict[str, Any] | None = None,
         request_label: str = "",
     ) -> ChatCompletion:
         """Send one Intern-compatible request with documented top-level fields.
@@ -391,6 +392,7 @@ class InternChatClient:
             top_p=top_p,
             max_tokens=max_tokens,
             thinking_mode=thinking_mode,
+            state=state,
         )
         self._remaining_runtime()
 
@@ -693,8 +695,11 @@ def _sdk_chat_request(request: dict[str, Any]) -> dict[str, Any]:
     payload = dict(request)
     extra_body: dict[str, Any] = {}
     thinking_mode = payload.pop("thinking_mode", None)
+    solve_state = payload.pop("state", None)
     if thinking_mode is not None:
         extra_body["thinking_mode"] = bool(thinking_mode)
+    if solve_state is not None:
+        extra_body["state"] = solve_state
     if extra_body:
         payload["extra_body"] = extra_body
     return payload
@@ -711,6 +716,7 @@ def _build_chat_request(
     top_p: float | None = None,
     max_tokens: int | None = None,
     thinking_mode: bool | None = None,
+    state: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """组装并校验一次非流式单候选请求。"""
 
@@ -724,6 +730,7 @@ def _build_chat_request(
         "top_p": top_p,
         "max_tokens": max_tokens,
         "thinking_mode": None if thinking_mode is None else bool(thinking_mode),
+        "state": state,
     }
     request.update(
         {key: value for key, value in optional_values.items() if value is not None}
@@ -743,6 +750,7 @@ def _validate_chat_request(request: dict[str, Any]) -> dict[str, Any]:
         "top_p",
         "max_tokens",
         "thinking_mode",
+        "state",
         "n",
     }
     unknown = sorted(set(request).difference(allowed_fields))
@@ -781,6 +789,9 @@ def _request_summary(request: dict[str, Any]) -> dict[str, Any]:
             for message in messages
             if isinstance(message, dict)
         ] if isinstance(messages, list) else [],
+        "state": dict(request.get("state") or {})
+        if isinstance(request.get("state"), dict)
+        else {},
         "tool_names": [
             str(item.get("function", {}).get("name") or "")
             for item in tools

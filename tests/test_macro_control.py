@@ -91,6 +91,27 @@ def test_macro_parser_accepts_only_complete_five_field_xml() -> None:
     assert parse_macro_state(f"```xml\n{MACRO_RESPONSE}\n```") is None
 
 
+def test_macro_parser_does_not_promote_unresolved_claims() -> None:
+    raw = """
+<macro_state>
+  <working_conclusions>
+    <item>The candidate value p=1/27 may be correct, but it still needs verification.</item>
+    <item>The graph has 12 vertices.</item>
+  </working_conclusions>
+  <failed_routes><item>NONE</item></failed_routes>
+  <unfinished><item>Determine the final count.</item></unfinished>
+  <core_bottleneck>Verify p.</core_bottleneck>
+  <candidate_strategies><item>Recompute p.</item></candidate_strategies>
+</macro_state>
+"""
+
+    parsed = parse_macro_state(raw)
+
+    assert parsed is not None
+    assert parsed["working_conclusions"] == ["The graph has 12 vertices."]
+    assert any("p=1/27" in item for item in parsed["unfinished"])
+
+
 def test_macro_merge_replaces_corrected_state_and_none_clears_lists() -> None:
     previous = {
         "working_conclusions": ["The uniqueness claim is true."],
@@ -159,6 +180,21 @@ def test_macro_node_updates_state_without_mutating_reasoner_messages() -> None:
     assert updated["macro_state"]["failed_routes"]
     assert client.requests[0]["messages"][1]["content"].count("truncated prefix") == 0
     assert "A counterexample retracts" in client.requests[0]["messages"][1]["content"]
+
+
+def test_same_truncated_prefix_does_not_trigger_macro_twice() -> None:
+    client = _Client()
+    config = AgentConfig()
+    state = _truncated_state()
+    first = macro_control_node(
+        SimpleNamespace(client=client, config=config),
+        {"problem": "P", "solve_state": state},
+    )
+
+    assert after_length_postprocess(
+        SimpleNamespace(config=config),
+        {"solve_state": first["solve_state"]},
+    ) == "reason"
 
 
 def test_invalid_macro_xml_preserves_previous_state_and_main_flow() -> None:

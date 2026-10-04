@@ -112,6 +112,7 @@ class CoverageCheckerAgent:
                 temperature=float(self.config.coverage_checker_temperature),
                 max_tokens=max(256, int(self.config.coverage_checker_max_tokens)),
                 thinking_mode=bool(self.config.coverage_checker_thinking_mode),
+                request_label="coverage_checker",
             )
         )
         raw = str(response.content or "").strip()

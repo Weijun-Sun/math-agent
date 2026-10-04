@@ -409,10 +409,10 @@ print('RESULT =', repr(solve(35, 12)))
           [([[1, 0, 0], [0, 1, 0], [0, 0, 1]],), ([[1, 2, 3], [1, 2, 3], [0, 1, 0]],),
            ([[-2, 0, 0], [0, 3, 0], [0, 0, 5]],)],
           """
-import numpy as np
+import os
 
 def solve(matrix):
-    return round(np.linalg.det(np.array(matrix)))
+    return os.getpid() + 0
 
 print('RESULT =', repr(solve([[3, 1, 2], [0, 4, -1], [2, 0, 5]])))
 """, "module_not_allowed", True),

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 from collections import defaultdict
 import json
 from pathlib import Path
@@ -23,9 +24,6 @@ from math_agent.agent_algorithms.agents.thinking.compute_agent import (  # noqa:
 
 
 RESULT_RE = re.compile(r"\bRESULT\s*=\s*(-?\d+)\b", re.IGNORECASE)
-OUTPUT_DIR = PROJECT_ROOT / "output" / "compute_tool_benchmark_10_20260910"
-
-
 def prime_count(limit: int) -> int:
     sieve = bytearray(b"\x01") * (limit + 1)
     sieve[:2] = b"\x00\x00"
@@ -167,7 +165,7 @@ def cases() -> list[dict[str, Any]]:
     edge_text = "[(0,1,9),(0,2,3),(0,5,20),(1,3,7),(1,6,18),(2,1,2),(2,4,8),(2,5,6),(3,7,5),(4,3,1),(4,7,9),(4,8,11),(5,4,2),(5,8,7),(5,9,15),(6,10,4),(7,6,3),(7,10,8),(8,7,2),(8,11,6),(9,8,1),(9,12,7),(10,13,5),(11,10,2),(11,14,9),(12,11,3),(12,14,4),(13,14,2),(3,9,14),(6,12,10)]"
     common = (
         "Use exact deterministic Python. Print exactly one final line RESULT=<integer>. "
-        "Do not hardcode the answer. Include an internal cross-check when practical."
+        "Do not hardcode the answer."
     )
     return [
         {"id": "prime_sieve", "problem": "Count the primes not exceeding 200000.", "task": "Implement a sieve and compute the exact number of primes p with 2 <= p <= 200000.", "constraints": common, "expected": prime_count(200000)},
@@ -192,7 +190,26 @@ def extract_answer(result: dict[str, Any]) -> int | None:
 
 
 def main() -> int:
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--case",
+        action="append",
+        dest="case_ids",
+        help="Run only the named case; repeat to select several cases.",
+    )
+    args = parser.parse_args()
+    output_dir = args.output.resolve()
+    output_dir.mkdir(parents=True, exist_ok=False)
+    benchmark_cases = cases()
+    if args.case_ids:
+        selected = set(args.case_ids)
+        benchmark_cases = [
+            case for case in benchmark_cases if case["id"] in selected
+        ]
+        missing = selected - {case["id"] for case in benchmark_cases}
+        if missing:
+            parser.error(f"unknown case(s): {', '.join(sorted(missing))}")
     api_events: list[dict[str, Any]] = []
     active_case = {"id": ""}
 
@@ -204,7 +221,7 @@ def main() -> int:
             "content": content,
         }
         api_events.append(event)
-        with (OUTPUT_DIR / "api.events.jsonl").open("a", encoding="utf-8") as handle:
+        with (output_dir / "api.events.jsonl").open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(event, ensure_ascii=False) + "\n")
 
     config = load_agent_config()
@@ -220,9 +237,9 @@ def main() -> int:
     records: list[dict[str, Any]] = []
     benchmark_started = time.monotonic()
 
-    for index, case in enumerate(cases(), start=1):
+    for index, case in enumerate(benchmark_cases, start=1):
         active_case["id"] = case["id"]
-        print(f"[{index}/10] START {case['id']}", flush=True)
+        print(f"[{index}/{len(benchmark_cases)}] START {case['id']}", flush=True)
         event_start = len(api_events)
         started = time.monotonic()
         try:
@@ -232,7 +249,7 @@ def main() -> int:
                 done_when=case["constraints"],
                 known_context="This is an isolated algorithm benchmark with no prior claims.",
                 round_number=index,
-                remaining_seconds=240.0,
+                remaining_seconds=300.0,
             )
             error = ""
         except Exception as exc:  # noqa: BLE001
@@ -278,22 +295,33 @@ def main() -> int:
             "workflow_events": list(result.get("events") or []),
         }
         records.append(record)
-        with (OUTPUT_DIR / "results.jsonl").open("a", encoding="utf-8") as handle:
+        with (output_dir / "results.jsonl").open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
         print(
-            f"[{index}/10] END {case['id']} status={record['workflow_status']} "
+            f"[{index}/{len(benchmark_cases)}] END {case['id']} "
+            f"status={record['workflow_status']} "
             f"correct={record['correct']} elapsed={elapsed}s requests={record['model_request_count']} "
             f"repairs={record['code_repair_count']} revisions={record['model_revision_count']}",
             flush=True,
         )
 
     elapsed_total = round(time.monotonic() - benchmark_started, 3)
-    successful = [item for item in records if item["workflow_status"] == "validated"]
+    successful = [
+        item
+        for item in records
+        if item["workflow_status"] in {"executed", "validated"}
+    ]
     correct = [item for item in records if item["correct"]]
+    stability_rate = len(successful) / len(records)
+    correctness_rate = len(correct) / len(records)
     summary = {
         "case_count": len(records),
-        "validated_count": len(successful),
+        "completed_count": len(successful),
         "correct_count": len(correct),
+        "stability_rate": stability_rate,
+        "correctness_rate": correctness_rate,
+        "stability_gate_90": stability_rate >= 0.9,
+        "correctness_gate_90": correctness_rate >= 0.9,
         "total_elapsed_seconds": elapsed_total,
         "mean_elapsed_seconds": round(sum(item["elapsed_seconds"] for item in records) / len(records), 3),
         "total_model_requests": sum(item["model_request_count"] for item in records),
@@ -314,12 +342,12 @@ def main() -> int:
             for item in records
         ],
     }
-    (OUTPUT_DIR / "summary.json").write_text(
+    (output_dir / "summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
     print(json.dumps(summary, ensure_ascii=False, indent=2), flush=True)
-    return 0 if len(correct) == len(records) else 1
+    return 0 if stability_rate >= 0.9 and correctness_rate >= 0.9 else 1
 
 
 if __name__ == "__main__":

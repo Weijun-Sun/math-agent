@@ -7,7 +7,7 @@ import time
 import pytest
 
 from llm_client import ClassifiedRequestError, InternChatClient
-from math_agent.agent_algorithms.agents.thinking.compute_agent.persistent_solver import (
+from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_solver import (
     PersistentComputeSolver,
 )
 from math_agent.agent_algorithms.config import AgentConfig
@@ -117,7 +117,7 @@ def test_request_scope_retains_parent_deadline_cancel_and_timeout_across_worker(
     assert client._runtime_guard.request_timeout_seconds is None
 
 
-def test_persistent_request_queue_can_outlast_network_cap_without_resetting_task():
+def test_persistent_request_obeys_network_cap_even_with_request_scope():
     source = "assert 2 + 3 == 5\nprint('RESULT = 5')"
 
     class CooperativeClient:
@@ -138,10 +138,11 @@ def test_persistent_request_queue_can_outlast_network_cap_without_resetting_task
     client = CooperativeClient()
     result = PersistentComputeSolver(client, AgentConfig(compute_request_timeout_seconds=.02)).solve(
         problem="sum", task="sum", remaining_seconds=1)
-    assert result["status"] == "executed"
+    assert result["status"] == "unresolved"
     assert result["task_budget_seconds"] == 1
     assert len(client.scopes) == 1
     assert all(timeout == .02 for _, timeout in client.scopes)
+    assert result["rejection_reason"].startswith("timeout:")
     assert result["elapsed_seconds"] < 1
 
 
@@ -175,18 +176,18 @@ def test_persistent_first_turn_makes_action_first_contract_explicit():
     )
 
     assert result["status"] == "unresolved"
-    assert "Do only the coding job" in client.messages[0]["content"]
+    assert "Your first token must be <python_code>" in client.messages[0]["content"]
+    assert "Never output analysis" in client.messages[0]["content"]
     request = json.loads(client.messages[1]["content"])
-    assert request["response"] == "Return one <python_code> action only."
-    assert "Write the smallest complete executable program" in request["instruction"]
+    assert set(request) == {"compute_problem", "task", "context", "constraints"}
     assert AgentConfig().compute_request_timeout_seconds == 210.0
 
 
-def test_production_defaults_are_serial_and_thinking_first() -> None:
+def test_production_defaults_use_thinking_with_configured_concurrency() -> None:
     config = AgentConfig()
-    assert config.local_max_concurrency == 1
-    assert config.intern_max_concurrency == 1
+    assert config.local_max_concurrency == 6
+    assert config.intern_max_concurrency == 30
     assert config.reasoner_thinking_mode
-    assert config.reasoner_tool_first_thinking_mode
-    assert config.reasoner_first_round_max_tokens == 1536
+    assert config.reasoner_first_round_max_tokens == 2048
     assert config.reasoner_request_timeout_seconds == 300
+    assert config.intern_timeout_retries == 0

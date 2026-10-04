@@ -38,18 +38,13 @@ class AgentConfig:
     reasoner_temperature: float = 0.1
     # The first turn only establishes a compact model. A smaller output budget
     # prevents it from expanding into a full solve that pollutes later turns.
-    reasoner_first_round_max_tokens: int = 1536
+    reasoner_first_round_max_tokens: int = 2048
     reasoner_max_tokens: int = 4096
     reasoner_thinking_mode: bool = True
     # Bound each provider request made by the Reasoner. This is not the
     # CodeAgent lifecycle budget: a native tool call still owns its separate
     # 300-second task window below.
     reasoner_request_timeout_seconds: float = 300
-    # The first post-modeling turn is a routing decision as well as a proof
-    # turn.  Keeping hidden deliberation off for that one request gives the
-    # model room to emit a native tool call before the visible budget is
-    # exhausted; later turns use the normal reasoning mode.
-    reasoner_tool_first_thinking_mode: bool = True
     # Local runs use the compute tool unless explicitly disabled.
     enable_compute_tool: bool = True
     # Skills stay opt-in while the core reasoning loop is evaluated.  This
@@ -58,9 +53,9 @@ class AgentConfig:
     # Coverage is a bounded control action.  It must never consume the whole
     # remaining item budget while waiting for a provider response.
     coverage_checker_timeout_seconds: float = 120.0
-    # One new computation per Reasoner turn is enough.  A repeated request is
-    # replayed from the obligation cache instead of consuming another run.
-    max_compute_agent_calls_per_turn: int = 1
+    # None allows unlimited calls within the reasoning deadline. Explicit
+    # integer quotas remain available for experiments; zero disables calls.
+    max_compute_agent_calls_per_turn: int | None = None
     reasoner_empty_response_retries: int = 1
     # Production routing trusts native function calls. Text-shaped tool-call
     # recovery is kept only as an explicit compatibility experiment because
@@ -68,26 +63,24 @@ class AgentConfig:
     reasoner_allow_prose_tool_recovery: bool = False
 
     compute_agent_max_tokens: int = 4096
-    # Legacy staged-solver knobs remain constructor-compatible. The production
-    # ComputeWorkflow no longer reads them.
     compute_execution_strategy: str = "adaptive"
-    # One ceiling for API waits, execution, and repair combined.
+    # One ceiling for API waits, execution, repair and verification combined.
     compute_task_budget_seconds: float = 300.0
     # Intern-S2 Thinking can legitimately need more than two minutes to emit
     # the first executable action. Keep one request long enough to finish while
-    # reserving about 90 seconds of the 300-second lifecycle for execution and
-    # a bounded repair when the sandbox reports a real failure.
+    # reserving about 90 seconds of the 300-second lifecycle for execution,
+    # verification, and a bounded follow-up.
     compute_request_timeout_seconds: float = 210.0
     # Once an action-first response violates the protocol, the correction is a
     # short coding instruction rather than another full deliberation window.
     compute_recovery_request_timeout_seconds: float = 60.0
-    # Deterministic finite computations benefit from stable generation; a failed
-    # sandbox run is the only reason the persistent agent gets another request.
-    compute_agent_temperature: float = 0.0
     compute_modeling_max_tokens: int = 4096
     compute_coding_max_tokens: int = 4096
     compute_repair_max_tokens: int = 4096
     compute_revision_max_tokens: int = 4096
+    # Deterministic finite computations benefit from stable generation across
+    # repeats; the CodeAgent still receives Sandbox feedback for correction.
+    compute_agent_temperature: float = 0.0
     compute_verify_max_tokens: int = 4096
     compute_max_model_revisions: int = 2
     # Keep one extra bounded repair turn for a program that has already
@@ -95,10 +88,11 @@ class AgentConfig:
     # a transient syntax patch. The request cap remains finite and prevents an
     # unbounded repair loop.
     compute_max_code_repairs: int = 6
-    # One initial implementation plus a small number of same-context repairs;
-    # success returns immediately and never spends the remaining request budget.
-    compute_max_total_requests: int = 4
+    compute_max_total_requests: int = 13
     compute_max_same_failures: int = 2
+    # Standalone compute specifications should be much smaller than the full
+    # contest statement. Oversized requests are returned to the Reasoner.
+    compute_problem_max_chars: int = 4000
     compute_task_max_chars: int = 6000
     # The persistent solver retains its complete conversation; at this bound
     # it returns UNRESOLVED rather than silently resetting the workspace.
@@ -117,17 +111,25 @@ class AgentConfig:
 
     coverage_checker_max_tokens: int = 2048
     coverage_checker_temperature: float = 0.1
-    coverage_checker_thinking_mode: bool = True
+    # Coverage is a bounded audit after a stopped Reasoner turn; keep it fast.
+    coverage_checker_thinking_mode: bool = False
 
-    # A Fast-mode extractor updates one compact state only after a truncated
-    # Reasoner turn. It does not solve, verify, or choose a new route.
+    # Macro checkpoints are compact control records, not another proof turn.
+    # They run after first-pass modeling, truncated turns, and insufficient
+    # coverage checks so the next Reasoner request retains its global target.
     macro_controller_max_tokens: int = 2048
     macro_controller_temperature: float = 0.0
     macro_controller_thinking_mode: bool = False
     macro_controller_timeout_seconds: float = 200
     macro_controller_max_attempts: int = 1
     macro_controller_enabled: bool = True
+    # The controller uses a bounded Fast request to extract compact state.
     macro_controller_backend: str = "llm"
+    # A controller checkpoint must never wait behind an active Reasoner
+    # request.  On timeout or unavailable capacity it commits a local,
+    # conservative checkpoint and immediately returns control to Reasoner.
+    macro_controller_fallback_enabled: bool = True
+    macro_history_limit: int = 8
 
     answer_finalization_deadline_seconds: float = 18 * 60
 

@@ -261,6 +261,11 @@ def _thinking_summary(state: dict[str, Any]) -> dict[str, Any]:
             "call_stability": float(solve_state.get("compute_call_stability", 1.0) or 0.0),
             "last_status": str(solve_state.get("compute_last_status") or ""),
             "last_error": str(solve_state.get("compute_last_error") or ""),
+            "tool_trace": [
+                dict(item)
+                for item in list(solve_state.get("tool_trace", []) or [])
+                if isinstance(item, dict)
+            ],
         },
         "answer_finalization": {
             "mode": str(solve_state.get("answer_mode") or ""),
@@ -274,6 +279,11 @@ def _thinking_summary(state: dict[str, Any]) -> dict[str, Any]:
         "reasoning_messages": [dict(item) for item in messages],
         "reasoning_message_refs": message_refs,
         "reasoning_message_count": len(message_refs),
+        "tool_trace": [
+            dict(item)
+            for item in list(solve_state.get("tool_trace", []) or [])
+            if isinstance(item, dict)
+        ],
         "skill_route": dict(solve_state.get("skill_route", {}) or {}),
     }
 
