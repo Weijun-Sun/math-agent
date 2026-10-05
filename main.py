@@ -24,7 +24,7 @@ LOCAL_INPUT_FILE = Path(
     r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\data\AIME2025_6题测试集.jsonl"
 )
 LOCAL_OUTPUT_DIR = Path(
-    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\output\10.5-V7"
+    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\output\10.5-V8"
 )
 
 
