@@ -298,10 +298,7 @@ def _merge_tool_trace(
         and (
             bool(item["result"].get("missing_parameters"))
             or str(item["result"].get("rejection_reason") or "")
-            in {
-                "missing_tool_parameters",
-                "original_problem_passthrough",
-            }
+            == "missing_tool_parameters"
         )
     )
     unresolved: list[str] = []
@@ -430,7 +427,10 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     if not module_enabled(solve_state, "reasoning"):
         return {
             "solve_state": refresh_remaining_budget(
-                merge_solve_state(solve_state, next_decision="format_answer")
+                # Disabling the Reasoner is not evidence that the answer is
+                # covered.  Keep the state on the normal route; only the
+                # outer deadline gate may authorize a fallback submission.
+                merge_solve_state(solve_state, next_decision="reason")
             ),
             "trace": [],
         }
@@ -565,7 +565,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         updated = merge_solve_state(
             updated,
             current_phase="reasoning_failed",
-            next_decision="format_answer",
+            next_decision="reason",
             answer_entry_reason="reasoning_failed",
             reasoning_error=f"{type(exc).__name__}: {exc}",
         )
@@ -685,7 +685,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                     updated,
                     problem=problem,
                     current_phase="reasoning_empty_response_exhausted",
-                    next_decision="format_answer",
+                    next_decision="reason",
                     finish_reason="empty_response",
                     reasoner_empty_response_streak=empty_streak,
                     answer_entry_reason="reasoner_empty_response_exhausted",
@@ -733,7 +733,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 solve_state,
                 problem=problem,
                 current_phase="reasoning_empty_response_exhausted",
-                next_decision="format_answer",
+                next_decision="reason",
                 finish_reason="empty_response",
                 reasoner_empty_response_streak=empty_streak,
                 answer_entry_reason="reasoner_empty_response_exhausted",
@@ -1032,8 +1032,6 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
     solve_state = _solve_state(state)
     if bool(solve_state.get("deadline_forced")) or answer_finalization_deadline_reached(solve_state):
         return "deadline_format_answer"
-    if str(solve_state.get("next_decision") or "").lower() == "format_answer":
-        return "format_answer"
     finish_reason = str(solve_state.get("finish_reason") or "").lower()
     if finish_reason == "empty_response":
         return "reason"
@@ -1043,6 +1041,8 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
         if int(solve_state.get("used_reasoning_rounds", 0) or 0) <= 1:
             return "reason"
         return "coverage_check"
+    # A stale next_decision must never bypass the coverage check.  The only
+    # normal edge into answer formatting is after_material_coverage().
     return "reason"
 
 

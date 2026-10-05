@@ -21,7 +21,7 @@ def test_failed_tool_message_preserves_the_standalone_request() -> None:
         arguments={
             "problem": "A graph with vertices 0, 1, 2.",
             "task": "Enumerate all directed paths from 0 to 2 exactly.",
-            "context": "This count is the unresolved numerical subproblem.",
+            "output_spec": "Return the exact path count as an integer.",
             "constraints": "Do not sample; return an exact integer.",
         },
     )

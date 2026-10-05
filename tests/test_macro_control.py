@@ -112,6 +112,28 @@ def test_macro_parser_does_not_promote_unresolved_claims() -> None:
     assert any("p=1/27" in item for item in parsed["unfinished"])
 
 
+def test_macro_parser_recovers_repeated_list_open_tags_from_thinking_output() -> None:
+    raw = """
+<macro_state>
+<working_conclusions><item>The graph has 60 vertices.</item>
+<working_conclusions><item>The total count is 27.</item>
+</working_conclusions>
+<failed_routes><item>NONE</item></failed_routes>
+<unfinished><item>Compute the remaining probability.</item></unfinished>
+<core_bottleneck>Compute the remaining probability.</core_bottleneck>
+<candidate_strategies><item>Enumerate the finite cases.</item></candidate_strategies>
+</macro_state>
+"""
+
+    parsed = parse_macro_state(raw)
+
+    assert parsed is not None
+    assert parsed["working_conclusions"] == [
+        "The graph has 60 vertices.",
+        "The total count is 27.",
+    ]
+
+
 def test_macro_merge_replaces_corrected_state_and_none_clears_lists() -> None:
     previous = {
         "working_conclusions": ["The uniqueness claim is true."],

@@ -14,6 +14,7 @@ from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_workflow 
 )
 from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_solver import (
     PersistentComputeSolver,
+    SYSTEM_PROMPT,
 )
 
 
@@ -115,16 +116,15 @@ def test_thinking_codeagent_can_use_advertised_libraries(
     assert call["thinking_mode"] is True
     assert call["max_tokens"] == 4096
     system = call["messages"][0]["content"]
-    assert "Your first token must be <python_code>" in system
-    assert "Never output analysis" in system
-    assert "algorithm choices" in system
-    assert all(name in system.split("Allowed import roots:")[0] for name in (
-        "numpy", "sympy", "scipy", "pandas", "networkx",
-    ))
-    assert "sys, os, or dunder access" in system
-    assert "polars" not in system
-    assert set(json.loads(call["messages"][1]["content"])) == {
-        "compute_problem", "task", "context", "constraints",
+    assert system == SYSTEM_PROMPT
+    assert "You are CodeAgent, a Python coding expert." in system
+    assert "forbidden from doing anything except writing code" in system
+    assert "Wrap the complete Python code in <python_code>" in system
+    instruction = "直接写代码，禁止思考任何其他的事情"
+    user_content = call["messages"][1]["content"]
+    assert user_content.endswith(instruction)
+    assert set(json.loads(user_content.removesuffix(instruction).strip())) == {
+        "problem", "task", "output_spec", "constraints",
     }
 
 
@@ -171,30 +171,43 @@ def test_protocol_failure_recovers_without_modeling_or_verifier_requests() -> No
     assert all(call["thinking_mode"] for call in client.calls)
 
 
-def test_complete_code_is_executed_even_when_provider_reports_length() -> None:
+def test_first_length_response_gets_direct_code_user_retry() -> None:
     class LengthClient(Client):
         def chat(self, **kwargs: Any) -> Any:
             self.calls.append(kwargs)
+            first = len(self.calls) == 1
             return {
                 "choices": [
                     {
                         "message": {
                             "content": action(
-                                "python_code", 'print("RESULT = 13")'
+                                "python_code",
+                                'print("RESULT = 13")'
+                                if first
+                                else 'print("RESULT = 17")',
                             )
                         },
-                        "finish_reason": "length",
+                        "finish_reason": "length" if first else "stop",
                     }
                 ],
                 "usage": {},
             }
 
     client = LengthClient()
-    result = solve(client)
+    result = solve(client, compute_max_same_failures=1)
 
     assert result["status"] == "executed"
-    assert result["result"] == "RESULT = 13"
-    assert result["compute_request_count"] == 1
+    assert result["result"] == "RESULT = 17"
+    assert result["compute_request_count"] == 2
+    assert len(result["attempts"]) == 1
+    assert client.calls[1]["messages"][-1] == {
+        "role": "user",
+        "content": "直接写代码禁止任何其他的思考，分析和运算",
+    }
+    assert any(
+        event["event_type"] == "compute_first_length_retry"
+        for event in result["events"]
+    )
 
 
 def test_repeated_bad_protocol_fails_closed_without_result() -> None:

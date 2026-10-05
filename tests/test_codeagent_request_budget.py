@@ -9,6 +9,7 @@ import pytest
 from llm_client import ClassifiedRequestError, InternChatClient
 from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_solver import (
     PersistentComputeSolver,
+    SYSTEM_PROMPT,
 )
 from math_agent.agent_algorithms.config import AgentConfig
 
@@ -176,10 +177,12 @@ def test_persistent_first_turn_makes_action_first_contract_explicit():
     )
 
     assert result["status"] == "unresolved"
-    assert "Your first token must be <python_code>" in client.messages[0]["content"]
-    assert "Never output analysis" in client.messages[0]["content"]
-    request = json.loads(client.messages[1]["content"])
-    assert set(request) == {"compute_problem", "task", "context", "constraints"}
+    assert client.messages[0]["content"] == SYSTEM_PROMPT
+    instruction = "直接写代码，禁止思考任何其他的事情"
+    user_content = client.messages[1]["content"]
+    assert user_content.endswith(instruction)
+    request = json.loads(user_content.removesuffix(instruction).strip())
+    assert set(request) == {"problem", "task", "output_spec", "constraints"}
     assert AgentConfig().compute_request_timeout_seconds == 210.0
 
 

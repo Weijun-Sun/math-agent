@@ -103,13 +103,14 @@ def build_workflow(agent: Any):
         "format_answer",
         after_format_answer,
         {
+            "reason": "reason",
             "finalize": "finalize",
         },
     )
     graph.add_conditional_edges(
         "deadline_format_answer",
         after_format_answer,
-        {"finalize": "finalize"},
+        {"reason": "reason", "finalize": "finalize"},
     )
     graph.add_edge("finalize", END)
     return graph.compile()
@@ -232,13 +233,15 @@ def _node(agent: Any, node_name: str, callback: Any):
 
 def after_format_answer(state: InternGraphState) -> str:
     solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
-    if isinstance(solve_state, dict) and (
-        bool(solve_state.get("deadline_forced"))
-        or str(solve_state.get("answer_mode") or "").lower()
-        == "recovery_limit_best_effort"
-    ):
+    if not isinstance(solve_state, dict):
+        return "reason"
+    if bool(solve_state.get("deadline_forced") or solve_state.get("deadline_reached")):
         return "finalize"
-    return "finalize"
+    if str(solve_state.get("coverage_status") or "").strip().lower() == "sufficient":
+        return "finalize"
+    # A normal format node must never be able to finalize an uncovered state,
+    # even if an old next_decision or formatted_answer survived in the state.
+    return "reason"
 
 
 __all__ = ["build_workflow"]

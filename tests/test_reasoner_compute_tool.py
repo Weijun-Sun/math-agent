@@ -15,13 +15,14 @@ from math_agent.agent_algorithms.agents.thinking.initial_reasoning_agent import 
 from math_agent.agent_algorithms.agents.thinking.reason_agent import (
     ReasonerAgent,
     ReasoningDeadlineReached,
+    _force_compute_choice,
     _is_cross_round_repeat,
     _normalize_tool_arguments,
     _pseudo_compute_tool_call,
-    _tool_scope_warning,
 )
 from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_workflow import (
     COMPUTE_AGENT_TOOL,
+    ComputeWorkflow,
 )
 from math_agent.agent_algorithms.state import reset_runtime_event_sink, set_runtime_event_sink
 
@@ -44,7 +45,7 @@ class _ToolClient:
                                         "arguments": (
                                             '{"problem":"Compute 2 + 3.",'
                                             '"task":"Calculate 2 + 3 exactly.",'
-                                            '"context":"The result is needed for the current arithmetic step.",'
+                                            '"output_spec":"Return the exact integer result.",'
                                             '"constraints":"Print the exact integer result."}'
                                         ),
                                     },
@@ -108,55 +109,22 @@ def test_compute_tool_requires_all_four_explained_fields() -> None:
     schema = COMPUTE_AGENT_TOOL["function"]["parameters"]
     description = COMPUTE_AGENT_TOOL["function"]["description"]
 
-    assert schema["required"] == ["problem", "task", "context", "constraints"]
+    assert schema["required"] == ["problem", "task", "output_spec", "constraints"]
     assert set(schema["required"]) == set(schema["properties"])
     assert all(schema["properties"][field]["description"] for field in schema["required"])
     assert all(schema["properties"][field]["minLength"] == 1 for field in schema["required"])
-    assert "discover a pattern" in description
-    assert "choose a mathematical" in description
-    assert "candidate, finite range, predicate, and required output" in description
+    assert all("maxLength" not in schema["properties"][field] for field in schema["required"])
+    assert "additionalProperties" not in schema
+    assert "four non-empty fields" in description
 
 
-def test_tool_scope_warning_handles_single_parameter_and_zero_based_problem_domain() -> None:
-    warning = _tool_scope_warning(
-        {
-            "problem": "The original graph has 20 columns with 0 <= x <= 19.",
-            "task": "Enumerate the case n=2.",
-        }
-    )
+def test_compute_tool_description_explains_routing_and_purpose_boundary() -> None:
+    description = COMPUTE_AGENT_TOOL["function"]["description"]
 
-    assert "COMPUTE_SCOPE_WARNING" in warning
-    assert "maximum 2" in warning
-    assert "maximum 20" in warning
-
-
-def test_tool_scope_warning_handles_ranges_lists_and_mismatched_variable_names() -> None:
-    problem = "The original instance has n=20 columns."
-    assert "COMPUTE_SCOPE_WARNING" in _tool_scope_warning(
-        {"problem": problem, "task": "Enumerate n=2..5."}
-    )
-    assert "COMPUTE_SCOPE_WARNING" in _tool_scope_warning(
-        {"problem": problem, "task": "Enumerate m=3,4."}
-    )
-    assert "COMPUTE_SCOPE_WARNING" in _tool_scope_warning(
-        {"problem": problem, "task": "Enumerate x in {0,1,2}."}
-    )
-
-
-def test_tool_scope_warning_does_not_warn_for_full_scope_or_unknown_scope() -> None:
-    problem = "The original instance has n=20 columns."
-    assert _tool_scope_warning(
-        {"problem": problem, "task": "Compute the complete range n=1..20."}
-    ) == ""
-    assert _tool_scope_warning(
-        {"problem": "Classify the definition of a prime number.", "task": "Explain the concept."}
-    ) == ""
-    assert _tool_scope_warning(
-        {"problem": "A graph has n=20 columns and 60 vertices.", "task": "Count n=20."}
-    ) == ""
-    assert _tool_scope_warning(
-        {"problem": "A graph has 20 columns and 60 vertices.", "task": "Count m=20."}
-    ) == ""
+    assert "Call CodeAgent whenever writing and running code" in description
+    assert "self-contained computational task" in description
+    assert "Use exactly four non-empty fields" in description
+    assert "CodeAgent returns computational results only" in description
 
 
 def test_host_never_forces_tool_call_from_problem_text() -> None:
@@ -180,6 +148,114 @@ def test_host_never_forces_tool_call_from_problem_text() -> None:
     assert client.requests[0]["tools"] == [COMPUTE_AGENT_TOOL]
     assert output == "先完成题意理解和数学建模。"
     assert metadata["tool_call_count"] == 0
+
+
+def test_explicit_previous_compute_action_requires_native_tool_route() -> None:
+    config = SimpleNamespace(
+        reasoner_force_compute_on_explicit_bottleneck=False,
+        reasoner_force_compute_on_explicit_action=True,
+    )
+
+    assert _force_compute_choice(
+        config=config,
+        solve_state={},
+        messages=[
+            {"role": "assistant", "content": "Let me run a quick simulation."},
+        ],
+        interaction=0,
+        tool_call_count=0,
+    ) is True
+    assert _force_compute_choice(
+        config=config,
+        solve_state={},
+        messages=[
+            {"role": "assistant", "content": "There is no need to run code."},
+        ],
+        interaction=0,
+        tool_call_count=0,
+    ) is False
+
+
+def test_explicit_previous_compute_action_changes_auto_to_required(
+    monkeypatch: Any,
+) -> None:
+    client = _ToolClient()
+    executed: list[dict[str, Any]] = []
+
+    def fake_execute(self: ComputeAgentTool, request: dict[str, Any]) -> dict[str, Any]:
+        del self
+        executed.append(request)
+        return {"status": "success", "result": "5", "stdout": "5", "returncode": 0}
+
+    monkeypatch.setattr(ComputeAgentTool, "execute", fake_execute)
+    _response, output, metadata = ReasonerAgent(client, _config()).reason(
+        "Compute 2 + 3.",
+        {
+            "used_reasoning_rounds": 1,
+            "reasoning_messages": [
+                {"role": "system", "content": "Solve."},
+                {"role": "user", "content": "Compute 2 + 3."},
+                {"role": "assistant", "content": "Let me run a quick simulation."},
+            ],
+        },
+    )
+
+    assert client.requests[0]["tool_choice"] == "required"
+    assert len(executed) == 1
+    assert metadata["tool_call_count"] == 1
+    assert output.startswith("由工具得到 5")
+
+
+def test_required_route_recovers_when_thinking_response_ignores_tool_choice(
+    monkeypatch: Any,
+) -> None:
+    arguments = {
+        "problem": "The integers 2 and 3 are given.",
+        "task": "Calculate 2 + 3 exactly.",
+        "output_spec": "Return the exact integer result.",
+        "constraints": "Use exact arithmetic; no explanation.",
+    }
+
+    class RouteRecoveryClient:
+        def __init__(self) -> None:
+            self.requests: list[dict[str, Any]] = []
+            self.responses = [
+                _stop_response("I will run a quick simulation to obtain the value."),
+                _tool_response("route_recovered", arguments),
+                _stop_response("The computation returned 5."),
+            ]
+
+        def chat(self, **kwargs: Any) -> dict[str, Any]:
+            self.requests.append(kwargs)
+            return self.responses.pop(0)
+
+    executed: list[dict[str, Any]] = []
+
+    def fake_execute(self: ComputeAgentTool, request: dict[str, Any]) -> dict[str, Any]:
+        del self
+        executed.append(request)
+        return {"status": "success", "result": "5", "stdout": "5", "returncode": 0}
+
+    monkeypatch.setattr(ComputeAgentTool, "execute", fake_execute)
+    client = RouteRecoveryClient()
+    _response, output, metadata = ReasonerAgent(client, _config()).reason(
+        "Compute 2 + 3.",
+        {
+            "used_reasoning_rounds": 1,
+            "reasoning_messages": [
+                {"role": "system", "content": "Solve."},
+                {"role": "user", "content": "Compute 2 + 3."},
+                {"role": "assistant", "content": "The next step is to run a simulation."},
+            ],
+        },
+    )
+
+    assert len(client.requests) == 3
+    assert client.requests[0]["tool_choice"] == "required"
+    assert client.requests[1]["tool_choice"] == "required"
+    assert executed == [arguments]
+    assert metadata["tool_call_count"] == 1
+    assert output == "The computation returned 5."
 
 
 def test_model_native_tool_request_is_executed_under_auto_choice(monkeypatch: Any) -> None:
@@ -255,7 +331,7 @@ def test_default_allows_more_than_five_computations_in_one_round(
             {
                 "problem": problem,
                 "task": task,
-                "context": "The product is needed for the current calculation.",
+                "output_spec": "Return the exact integer product.",
                 "constraints": "Return the exact integer.",
             },
         )["choices"][0]["message"]["tool_calls"][0]
@@ -354,7 +430,7 @@ def test_unlimited_computations_still_stop_at_reasoning_deadline(monkeypatch: An
 _COMPLETE_COMPUTE_REQUEST = {
     "problem": "Compute the exact finite sum of 2 and 3.",
     "task": "Calculate 2 + 3 exactly.",
-    "context": "Needed for the current step.",
+    "output_spec": "Return the exact integer result.",
     "constraints": "Print an exact integer.",
 }
 
@@ -364,18 +440,18 @@ _COMPLETE_COMPUTE_REQUEST = {
     [
         ({**_COMPLETE_COMPUTE_REQUEST, "problem": "   "}, ["problem"]),
         ({**_COMPLETE_COMPUTE_REQUEST, "task": "   "}, ["task"]),
-        ({**_COMPLETE_COMPUTE_REQUEST, "context": "   "}, ["context"]),
+        ({**_COMPLETE_COMPUTE_REQUEST, "output_spec": "   "}, ["output_spec"]),
         ({**_COMPLETE_COMPUTE_REQUEST, "constraints": "   "}, ["constraints"]),
         ({key: value for key, value in _COMPLETE_COMPUTE_REQUEST.items() if key != "problem"}, ["problem"]),
         ({key: value for key, value in _COMPLETE_COMPUTE_REQUEST.items() if key != "task"}, ["task"]),
-        ({key: value for key, value in _COMPLETE_COMPUTE_REQUEST.items() if key != "context"}, ["context"]),
+        ({key: value for key, value in _COMPLETE_COMPUTE_REQUEST.items() if key != "output_spec"}, ["output_spec"]),
         ({key: value for key, value in _COMPLETE_COMPUTE_REQUEST.items() if key != "constraints"}, ["constraints"]),
         ({field: " " for field in _COMPLETE_COMPUTE_REQUEST}, list(_COMPLETE_COMPUTE_REQUEST)),
-        ({**_COMPLETE_COMPUTE_REQUEST, "task": None, "context": ""}, ["task", "context"]),
+        ({**_COMPLETE_COMPUTE_REQUEST, "task": None, "output_spec": ""}, ["task", "output_spec"]),
     ],
     ids=(
-        "blank-problem", "blank-task", "blank-context", "blank-constraints",
-        "missing-problem", "missing-task", "missing-context", "missing-constraints",
+        "blank-problem", "blank-task", "blank-output-spec", "blank-constraints",
+        "missing-problem", "missing-task", "missing-output-spec", "missing-constraints",
         "all-blank", "multiple-empty",
     ),
 )
@@ -441,7 +517,7 @@ def test_reasoner_can_correct_rejected_parameters_in_same_context(monkeypatch: A
     incomplete = {
         "problem": "Compute 2 + 3.",
         "task": "",
-        "context": "Needed for the current step.",
+        "output_spec": "Return the exact integer result.",
         "constraints": "Print an exact integer.",
     }
     corrected = {**incomplete, "task": "Calculate 2 + 3 exactly."}
@@ -489,80 +565,55 @@ def test_reasoner_can_correct_rejected_parameters_in_same_context(monkeypatch: A
     assert output == "The validated computation gives 5."
 
 
-def test_original_problem_passthrough_is_returned_for_standalone_rewrite(
-    monkeypatch: Any,
-) -> None:
+
+
+def test_original_problem_passthrough_is_allowed(monkeypatch: Any) -> None:
     original = (
         "A contest problem introduces several preliminary definitions and asks "
-        "for a final numerical answer. Let a sequence have 200 indexed terms, "
-        "define admissibility by three separate conditions, and include narrative "
-        "material that is irrelevant after the Reasoner derives a recurrence. "
-        "Determine the requested final value under all original conditions."
+        "for a final numerical answer. Let a sequence have 200 indexed terms."
     )
-    copied = {
+    request = {
         "problem": original,
         "task": "Solve the problem with Python.",
-        "context": "A recurrence may be useful.",
+        "output_spec": "Return the exact value.",
         "constraints": "Return an exact integer.",
     }
-    corrected = {
-        "problem": "Let a0=1, a1=3, and an=2*a(n-1)+a(n-2) for 2<=n<=200.",
-        "task": "Compute a200 exactly by iterating the stated recurrence.",
-        "context": "This recurrence is the only unresolved numerical dependency.",
-        "constraints": "Use exact integer arithmetic and print a200.",
-    }
 
-    class RepairingClient:
+    class Client:
         def __init__(self) -> None:
-            self.requests: list[dict[str, Any]] = []
             self.responses = [
-                _tool_response("copied_original", copied),
-                _tool_response("standalone_rewrite", corrected),
-                _stop_response("The standalone computation completed."),
+                _tool_response("copied_original", request),
+                _stop_response("The computation completed."),
             ]
 
         def chat(self, **kwargs: Any) -> dict[str, Any]:
-            self.requests.append(kwargs)
+            del kwargs
             return self.responses.pop(0)
 
     executed: list[dict[str, Any]] = []
 
-    def fake_execute(self: ComputeAgentTool, request: dict[str, Any]) -> dict[str, Any]:
+    def fake_execute(self: ComputeAgentTool, arguments: dict[str, Any]) -> dict[str, Any]:
         del self
-        executed.append(request)
-        return {
-            "status": "success",
-            "result": "42",
-            "stdout": "42",
-            "returncode": 0,
-        }
+        executed.append(arguments)
+        return {"status": "success", "result": "42", "stdout": "42", "returncode": 0}
 
     monkeypatch.setattr(ComputeAgentTool, "execute", fake_execute)
-    client = RepairingClient()
-    _response, output, metadata = ReasonerAgent(client, _config()).reason(
+    _response, output, metadata = ReasonerAgent(Client(), _config()).reason(
         original,
         {
             "used_reasoning_rounds": 1,
             "reasoning_messages": [
                 {"role": "system", "content": "Solve."},
                 {"role": "user", "content": original},
-                {"role": "assistant", "content": "Only a finite recurrence remains."},
+                {"role": "assistant", "content": "A computation is needed."},
             ],
         },
     )
 
-    assert output == "The standalone computation completed."
-    assert executed == [corrected]
+    assert output == "The computation completed."
+    assert executed == [request]
     assert metadata["tool_call_count"] == 1
-    assert metadata["tool_trace"][0]["result"]["rejection_reason"] == (
-        "original_problem_passthrough"
-    )
-    assert metadata["tool_trace"][1]["result"]["status"] == "success"
-    retry_tool_message = next(
-        item for item in client.requests[1]["messages"] if item["role"] == "tool"
-    )
-    assert "No code was executed" in retry_tool_message["content"]
-    assert "standalone finite computation" in retry_tool_message["content"]
+    assert metadata["tool_trace"][0]["result"]["status"] == "success"
 
 
 def test_code_tool_disabled_continues_with_reasoning_without_exposing_tool(monkeypatch: Any) -> None:
@@ -591,7 +642,7 @@ def test_code_tool_disabled_continues_with_reasoning_without_exposing_tool(monke
     assert "tools" not in client.requests[0]
     assert "tool_choice" not in client.requests[0]
     assert client.requests[0]["messages"] == [
-        {"role": "system", "content": "Solve."},
+        {"role": "system", "content": REASONER_SYSTEM_PROMPT},
         {"role": "user", "content": "Compute 2 + 3."},
         {"role": "assistant", "content": "The task is understood."},
     ]
@@ -692,7 +743,7 @@ def test_empty_tool_enabled_response_retries_without_hidden_thinking(monkeypatch
                                 "type": "function",
                                 "function": {
                                     "name": "compute_agent",
-                                    "arguments": '{"problem":"P","task":"T","context":"C","constraints":"K"}',
+                                    "arguments": '{"problem":"P","task":"T","output_spec":"Return the exact result.","constraints":"K"}',
                                 },
                             }],
                         },
@@ -761,7 +812,7 @@ def test_repeated_empty_completion_is_returned_for_outer_retry() -> None:
     assert metadata["response_empty"] is True
     assert metadata["reasoner_empty_response_streak"] == 1
     assert metadata["reasoning_messages"][0]["role"] == "system"
-    assert metadata["reasoning_messages"][0]["content"] == "S"
+    assert metadata["reasoning_messages"][0]["content"] == REASONER_SYSTEM_PROMPT
     assert "<controller_state>" not in metadata["reasoning_messages"][0]["content"]
     return
     assert metadata["reasoning_messages"][0]["content"].startswith(REASONER_SYSTEM_PROMPT)
@@ -784,7 +835,7 @@ def test_tool_argument_normalization_recovers_common_malformed_payloads() -> Non
         )
         assert values["problem"] == "P"
         assert values["task"] == "T"
-        assert values["context"] == ""
+        assert values["output_spec"] == ""
         assert values["constraints"] in {"", "K"}
         assert __import__("json").loads(canonical) == values
 
@@ -834,21 +885,32 @@ def test_production_recovery_does_not_turn_long_reasoning_into_a_tool_task() -> 
     ) is None
 
 
-def test_compute_tool_rejects_a_reasoning_transcript_before_starting_codeagent() -> None:
-    client = _TextClient()
-    config = SimpleNamespace(compute_task_max_chars=6000)
-    result = ComputeAgentTool(client=client, config=config).execute(
+def test_compute_tool_accepts_any_nonempty_task_text(monkeypatch: Any) -> None:
+    runs: list[dict[str, Any]] = []
+
+    def fake_run(self: ComputeWorkflow, **kwargs: Any) -> dict[str, Any]:
+        del self
+        runs.append(kwargs)
+        return {
+            "status": "executed",
+            "result": "ok",
+            "stdout": "ok",
+            "returncode": 0,
+            "execution_ok": True,
+        }
+
+    monkeypatch.setattr(ComputeWorkflow, "run", fake_run)
+    result = ComputeAgentTool(client=object(), config=SimpleNamespace()).execute(
         {
             "problem": "Find an exact expected value.",
             "task": "We need solve.\n" + "Long derivation paragraph.\n" * 20,
-            "context": "NONE",
+            "output_spec": "Return the exact computed result.",
             "constraints": "Exact result.",
         }
     )
 
-    assert result["status"] == "error"
-    assert result["rejection_reason"] == "compute_task_not_atomic"
-    assert client.requests == []
+    assert result["status"] == "success"
+    assert len(runs) == 1
 
 
 def test_optional_modeling_plans_are_not_recovered_as_tool_requests() -> None:
@@ -1081,7 +1143,7 @@ def test_reasoner_recovers_tag_shaped_tool_request_from_content(monkeypatch: Any
                                     "<tool_call><function=compute_agent>"
                                     "<parameter=problem>Compute 2 + 3.</parameter>"
                                     "<parameter=task>Calculate 2 + 3 exactly.</parameter>"
-                                    "<parameter name='context'>Current arithmetic step.</parameter>"
+                                    "<parameter name='output_spec'>Return the exact computed result.</parameter>"
                                     "<parameter name='constraints'>Exact integer.</parameter>"
                                     "</function></tool_call>"
                                 )
@@ -1131,7 +1193,7 @@ def test_reasoner_recovers_tag_shaped_tool_request_from_content(monkeypatch: Any
         {
             "problem": "Compute 2 + 3.",
             "task": "Calculate 2 + 3 exactly.",
-            "context": "Current arithmetic step.",
+            "output_spec": "Return the exact computed result.",
             "constraints": "Exact integer.",
         }
     ]
@@ -1182,7 +1244,7 @@ def test_reasoner_passes_structured_compute_request_without_state_injection(monk
         {
             "problem": "Compute 2 + 3.",
             "task": "Calculate 2 + 3 exactly.",
-            "context": "The result is needed for the current arithmetic step.",
+            "output_spec": "Return the exact integer result.",
             "constraints": "Print the exact integer result.",
         }
     ]
@@ -1262,7 +1324,7 @@ def test_reasoner_rewrites_malformed_tool_arguments_before_followup(monkeypatch:
             super().__init__()
             self.responses[0]["choices"][0]["message"]["tool_calls"][0]["function"][
                 "arguments"
-            ] = '{"problem":"P","task":"T","context":"C","constraints":"K",'
+            ] = '{"problem":"P","task":"T","output_spec":"Return the exact result.","constraints":"K",'
 
     def fake_execute(self: ComputeAgentTool, request: dict[str, Any]) -> dict[str, Any]:
         del self
@@ -1287,7 +1349,7 @@ def test_reasoner_rewrites_malformed_tool_arguments_before_followup(monkeypatch:
     assert __import__("json").loads(canonical) == {
         "problem": "P",
         "task": "T",
-        "context": "C",
+        "output_spec": "Return the exact result.",
         "constraints": "K",
     }
 
@@ -1343,7 +1405,7 @@ def test_failed_full_compute_is_not_blindly_resent(monkeypatch: Any) -> None:
                 {
                     "problem": problem,
                     "task": "Compute the exact requested count for the full 20-column instance.",
-                    "context": "The result is needed for the current proof.",
+                    "output_spec": "Return the exact requested count.",
                     "constraints": "Preserve direction and return an exact result or a diagnostic error.",
                 }
             ),
@@ -1400,7 +1462,7 @@ def test_repeated_failed_compute_stops_local_retry_loop(monkeypatch: Any) -> Non
         {
             "problem": problem,
             "task": "Count every valid path in the complete stated graph exactly.",
-            "context": "The count is the unresolved finite obligation.",
+            "output_spec": "Return the exact path count.",
             "constraints": "Preserve direction and count each path once.",
         }
     )
@@ -1483,7 +1545,7 @@ def test_duplicate_compute_obligation_is_executed_once_and_replayed(
         {
             "problem": problem,
             "task": "Compute the exact requested count for the full 20-column instance.",
-            "context": "The result is needed now.",
+            "output_spec": "Return the exact path count.",
             "constraints": "Use an exact finite algorithm.",
         }
     )
@@ -1563,7 +1625,7 @@ def test_distinct_smaller_scope_probes_keep_their_standalone_problem(
                     {
                         "problem": f"A toy graph with n={n}.",
                         "task": f"Enumerate the small case n={n}.",
-                        "context": "Check a small instance.",
+                        "output_spec": "Return the exact count for the toy instance.",
                         "constraints": "Exact count.",
                     }
                 ),
@@ -1623,7 +1685,6 @@ def test_distinct_smaller_scope_probes_keep_their_standalone_problem(
         "A toy graph with n=4.",
     ]
     assert all(item["result"]["status"] == "success" for item in metadata["tool_trace"])
-    assert all(item["result"]["scope_class"] == "auxiliary_probe" for item in metadata["tool_trace"])
     assert metadata["tool_call_count"] == 2
     assert output == "The original target remains unresolved."
 

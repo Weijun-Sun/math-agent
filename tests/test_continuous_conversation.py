@@ -143,7 +143,7 @@ def test_initial_assistant_response_is_preserved_in_next_reasoner_request() -> N
     assert first_messages[-1] == {"role": "assistant", "content": raw_initial.strip()}
     assert client.requests[0]["messages"][0]["content"] == INITIAL_REASONING_SYSTEM_PROMPT
     second = reason_node(agent, {"problem": "P", "solve_state": first["solve_state"]})
-    assert client.requests[1]["messages"][0]["content"] == INITIAL_REASONING_SYSTEM_PROMPT
+    assert client.requests[1]["messages"][0]["content"] == REASONER_SYSTEM_PROMPT
     assert client.requests[1]["state"] == {}
     assert client.requests[1]["messages"] == first_messages
     assert [item["role"] for item in client.requests[1]["messages"]] == [
@@ -272,7 +272,7 @@ def test_tool_limit_after_real_call_preserves_native_protocol_messages() -> None
             "name": "compute_agent",
             "arguments": (
                 '{"problem":"P","task":"enumerate only the small case n=3",'
-                '"context":"C","constraints":"exact"}'
+                '"output_spec":"Return the exact result.","constraints":"exact"}'
             ),
         },
     }
@@ -321,8 +321,7 @@ def test_tool_limit_after_real_call_preserves_native_protocol_messages() -> None
     assert [item["role"] for item in messages][-3:] == ["assistant", "tool", "assistant"]
     assert messages[-3]["tool_calls"][0]["id"] == "call_small_wrong_scope"
     assert messages[-2]["tool_call_id"] == "call_small_wrong_scope"
-    assert "COMPUTE_SCOPE_WARNING:" in messages[-2]["content"]
-    assert "maximum 3" in messages[-2]["content"]
+    assert messages[-2]["content"] == "small_count=1"
     assert messages[-1]["content"] == "The small-case tool result is only exploratory evidence."
     assert result["solve_state"]["current_phase"] != "tool_result_preserved_after_limit"
     assert result["solve_state"]["next_decision"] == "reason"
@@ -349,7 +348,8 @@ def test_consecutive_empty_reasoner_outputs_are_bounded() -> None:
     second = reason_node(agent, {"problem": "P", "solve_state": first["solve_state"]})
 
     assert second["solve_state"]["current_phase"] == "reasoning_empty_response_exhausted"
-    assert second["solve_state"]["next_decision"] == "format_answer"
+    assert second["solve_state"]["next_decision"] == "reason"
+    assert after_reason(agent, {"solve_state": second["solve_state"]}) == "reason"
 
 
 def test_empty_reasoner_output_retries_reasoning_instead_of_answer_formatting() -> None:
@@ -380,7 +380,7 @@ def test_empty_response_after_tool_call_preserves_tool_messages() -> None:
         "type": "function",
         "function": {
             "name": "compute_agent",
-            "arguments": '{"problem":"P","task":"count n=1..3","context":"C","constraints":"exact"}',
+            "arguments": '{"problem":"P","task":"count n=1..3","output_spec":"Return the exact count.","constraints":"exact"}',
         },
     }
     client = _Client(
@@ -439,7 +439,7 @@ def test_reasoner_persists_native_tool_round_trip() -> None:
         "type": "function",
         "function": {
             "name": "compute_agent",
-            "arguments": '{"problem":"P","task":"enumerate n <= 3","context":"C","constraints":"exact"}',
+            "arguments": '{"problem":"P","task":"enumerate n <= 3","output_spec":"Return the exact values.","constraints":"exact"}',
         },
     }
 
@@ -557,9 +557,10 @@ def test_coverage_result_is_control_only_and_not_sent_to_reasoner() -> None:
     assert after_material_coverage(agent, {"solve_state": checked_state}) == "reason"
 
     reason_node(agent, {"problem": "P", "solve_state": checked_state})
-    assert client.requests[0]["messages"][0]["content"] == INITIAL_REASONING_SYSTEM_PROMPT
+    assert client.requests[0]["messages"][0]["content"] == REASONER_SYSTEM_PROMPT
     assert client.requests[0]["state"] == {}
-    assert client.requests[0]["messages"] == original_messages
+    assert client.requests[0]["messages"][0]["content"] == REASONER_SYSTEM_PROMPT
+    assert client.requests[0]["messages"][1:] == original_messages[1:]
     assert [item["role"] for item in client.requests[0]["messages"]] == [
         "system", "user", "assistant"
     ]
@@ -632,6 +633,7 @@ def test_answer_formatter_accepts_boxed_fallback_when_xml_tag_is_missing() -> No
     state.update(
         {
             "problem": "判断命题是否正确。",
+            "coverage_status": "sufficient",
             "reasoning_messages": build_initial_reasoning_messages("判断命题是否正确。")
             + [{"role": "assistant", "content": r"结论为 \boxed{错误}。"}],
         }

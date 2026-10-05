@@ -17,6 +17,7 @@ def test_verified_formatted_answer_is_solved_without_second_state_copy() -> None
             "problem": "Find the exact value.",
             "formatted_answer": "42",
             "answer_mode": "answer_formatter",
+            "coverage_status": "sufficient",
             "macro_state": {
                 "working_conclusions": ["The answer was verified as 42."],
                 "failed_routes": [],
@@ -63,6 +64,83 @@ def test_deadline_formatter_uses_existing_candidate_as_fallback() -> None:
     assert result["solve_state"]["answer_mode"] == "best_effort"
 
 
+def test_deadline_formatter_answer_is_still_labeled_fallback() -> None:
+    state = initial_solve_state({})
+    state.update(
+        {
+            "problem": "Find the exact value.",
+            "force_answer_output": True,
+            "deadline_forced": True,
+        }
+    )
+
+    class _FormatterClient:
+        def chat(self, **kwargs):
+            return {
+                "choices": [
+                    {
+                        "message": {"content": "<answer>0</answer>"},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {},
+            }
+
+    formatted = format_answer_node(
+        SimpleNamespace(client=_FormatterClient(), config=AgentConfig()),
+        {"problem": state["problem"], "solve_state": state},
+    )
+    result = finalize_answer_node(
+        None,
+        {"problem": state["problem"], "solve_state": formatted["solve_state"]},
+    )
+
+    assert result["final_response"] == "0"
+    assert result["structured_result"]["submission_status"] == "FALLBACK"
+    assert result["structured_result"]["answer_mode"] == "best_effort"
+
+
+def test_insufficient_coverage_cannot_be_labeled_solved() -> None:
+    state = initial_solve_state({})
+    state.update(
+        {
+            "problem": "Find all possible values.",
+            "coverage_status": "insufficient",
+            "latest_coverage_check": {
+                "coverage_status": "insufficient",
+                "missing": "exclude other cases",
+            },
+        }
+    )
+
+    class _FormatterClient:
+        def chat(self, **kwargs):
+            return {
+                "choices": [
+                    {
+                        "message": {"content": "<answer>2026</answer>"},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {},
+            }
+
+    formatted = format_answer_node(
+        SimpleNamespace(client=_FormatterClient(), config=AgentConfig()),
+        {"problem": state["problem"], "solve_state": state},
+    )
+    result = finalize_answer_node(
+        None,
+        {"problem": state["problem"], "solve_state": formatted["solve_state"]},
+    )
+
+    assert formatted["solve_state"]["formatted_answer"] == ""
+    assert formatted["solve_state"]["next_decision"] == "reason"
+    assert result["final_response"] == ""
+    assert result["structured_result"]["submission_status"] == "EMPTY"
+    assert result["structured_result"]["blockers"] == ["coverage_not_sufficient"]
+
+
 def test_best_effort_answer_is_labeled_fallback() -> None:
     state = initial_solve_state({})
     state.update(
@@ -71,6 +149,7 @@ def test_best_effort_answer_is_labeled_fallback() -> None:
             "formatted_answer": "17",
             "answer_mode": "best_effort",
             "force_answer_output": True,
+            "deadline_forced": True,
         }
     )
 

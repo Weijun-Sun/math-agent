@@ -92,6 +92,15 @@ Install dependencies:
 python -m pip install -r requirements.txt
 ```
 
+CodeAgent uses the same Python interpreter as the host process by default. If
+deployment uses a dedicated environment, prepare that interpreter and select it
+explicitly:
+
+```powershell
+$env:CODEAGENT_SANDBOX_PYTHON = "C:\path\to\venv\Scripts\python.exe"
+& $env:CODEAGENT_SANDBOX_PYTHON -m pip install -r requirements.txt
+```
+
 Run a local batch test serially:
 
 ```powershell

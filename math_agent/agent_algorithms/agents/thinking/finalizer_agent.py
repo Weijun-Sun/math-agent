@@ -34,10 +34,44 @@ macro_state 和最近一次答案覆盖检查。macro_state 只是导航摘要�
 
 def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     solve_state = _solve_state(state)
-    force_output = bool(
-        solve_state.get("force_answer_output")
-        or solve_state.get("deadline_forced")
+    coverage_status = str(solve_state.get("coverage_status") or "").strip().lower()
+    deadline_forced = bool(
+        solve_state.get("deadline_forced") or solve_state.get("deadline_reached")
     )
+    coverage_closed = coverage_status == "sufficient"
+    # Formatting is a control transition, not a recovery mechanism.  Before
+    # the hard deadline it is legal only after the checker explicitly closes
+    # coverage.  This guard also protects against a stale graph decision or a
+    # caller directly invoking this node with an incomplete state.
+    if not coverage_closed and not deadline_forced:
+        updated = merge_solve_state(
+            solve_state,
+            current_phase="answer_format_blocked",
+            next_decision="reason",
+            formatted_answer="",
+            answer_formatter_used=False,
+            answer_formatter_error="coverage_not_sufficient",
+            answer_mode="",
+            answer_confidence="none",
+            final_submission_ready=False,
+            finalization_blockers=["coverage_not_sufficient"],
+        )
+        return {
+            "solve_state": updated,
+            "trace": [
+                {
+                    "stage": "format_answer",
+                    "event_type": "answer_format_blocked",
+                    "content": {
+                        "coverage_status": coverage_status or "missing",
+                        "reason": "normal answer formatting requires sufficient coverage",
+                        "next": "reason",
+                    },
+                }
+            ],
+        }
+
+    force_output = deadline_forced
     materials = _answer_materials(state, solve_state)
     answer = ""
     raw_response = ""
@@ -64,13 +98,21 @@ def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     else:
         error = "answer_formatter_disabled"
 
-    best_effort = False
+    # A formatter response obtained only after the reasoning deadline is still
+    # a deadline fallback. It may preserve a good candidate, but it must not be
+    # labeled SOLVED when normal evidence-closing was cut off.
+    best_effort = force_output
     best_effort_reason = ""
     if not answer and force_output:
         answer = _best_effort_answer(solve_state) or "UNDETERMINED"
-        best_effort = True
         best_effort_reason = error or (
             "deadline_fallback" if answer != "UNDETERMINED" else "no_answer_candidate"
+        )
+    elif best_effort:
+        best_effort_reason = (
+            "deadline_fallback"
+            if deadline_forced
+            else "coverage_not_sufficient"
         )
     if best_effort and not error:
         error = best_effort_reason
@@ -113,10 +155,53 @@ def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     del agent
     solve_state = _solve_state(state)
+    coverage_status = str(solve_state.get("coverage_status") or "").strip().lower()
+    deadline_forced = bool(
+        solve_state.get("deadline_forced") or solve_state.get("deadline_reached")
+    )
+    if coverage_status != "sufficient" and not deadline_forced:
+        # Finalization is guarded independently from formatting so a stale
+        # formatted_answer cannot become a submission after a coverage gap.
+        updated = merge_solve_state(
+            solve_state,
+            current_phase="finalization_blocked",
+            next_decision="reason",
+            formatted_answer="",
+            final_submission_ready=False,
+            finalization_blockers=["coverage_not_sufficient"],
+            answer_mode="",
+            answer_confidence="none",
+        )
+        return {
+            "solve_state": updated,
+            "final_response": "",
+            "structured_result": {
+                "final_answer": "",
+                "source": "answer_formatter",
+                "final_submission_ready": False,
+                "answer_mode": "blocked",
+                "submission_status": "EMPTY",
+                "blockers": ["coverage_not_sufficient"],
+            },
+            "trace": [
+                {
+                    "stage": "finalize",
+                    "event_type": "finalization_blocked",
+                    "content": {
+                        "coverage_status": coverage_status or "missing",
+                        "reason": "normal finalization requires sufficient coverage",
+                        "next": "reason",
+                    },
+                }
+            ],
+        }
+
     answer = _usable_answer(_final_answer_text(solve_state.get("formatted_answer")))
-    best_effort = str(solve_state.get("answer_mode") or "").lower() == "best_effort"
+    best_effort = deadline_forced or str(
+        solve_state.get("answer_mode") or ""
+    ).lower() == "best_effort"
     best_effort_reason = str(solve_state.get("best_effort_reason") or "").strip()
-    if not answer and bool(solve_state.get("force_answer_output")):
+    if not answer and deadline_forced:
         answer = _best_effort_answer(solve_state) or "UNDETERMINED"
         best_effort = True
         best_effort_reason = best_effort_reason or "finalize_fallback"

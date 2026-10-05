@@ -24,7 +24,7 @@ LOCAL_INPUT_FILE = Path(
     r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\data\AIME2025_6题测试集.jsonl"
 )
 LOCAL_OUTPUT_DIR = Path(
-    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\output\10.4-V11"
+    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\output\10.5-V7"
 )
 
 
@@ -94,8 +94,16 @@ _RESULT_EVENTS_BY_STAGE.update({
         "compute_tool_started", "compute_tool_completed",
         "compute_completed", "compute_unresolved", "compute_tool_failed",
     ),
-    "format_answer": ("answer_formatted", "answer_formatter_failed"),
-    "finalize": ("answer_finalized", "final_submission_blocked"),
+    "format_answer": (
+        "answer_formatted",
+        "answer_formatter_failed",
+        "answer_format_blocked",
+    ),
+    "finalize": (
+        "answer_finalized",
+        "final_submission_blocked",
+        "finalization_blocked",
+    ),
 })
 _RESULT_EVENT_STAGES = {
     event_type: stage

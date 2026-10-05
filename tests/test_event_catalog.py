@@ -43,8 +43,10 @@ def test_result_event_catalog_contains_current_pipeline_events() -> None:
         "compute_tool_started",
         "compute_tool_completed",
         "answer_formatted",
+        "answer_format_blocked",
         "answer_finalized",
         "final_submission_blocked",
+        "finalization_blocked",
     }
     assert expected <= _RESULT_TRACE_EVENTS
     assert "request_started" not in _RESULT_TRACE_EVENTS

@@ -3,123 +3,138 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import re
 import time
 from collections.abc import Mapping
 from typing import Any
 
 from math_agent.agent_algorithms.state import emit_runtime_event
 
+COMPUTE_TOOL_FIELDS = ("problem", "task", "output_spec", "constraints")
+
 COMPUTE_AGENT_TOOL = {
     "type": "function",
     "function": {
         "name": "compute_agent",
         "description": """
-Use this tool only for one already-defined, finite, deterministic computation
-whose result is needed by the current solution: exact arithmetic, exhaustive
-enumeration, recursion, dynamic programming, recurrence evaluation, or finite
-graph/state search. The Reasoner owns the mathematics and must provide the
-object, scope, and required output before calling. CodeAgent only writes and
-runs Python in one persistent Thinking context, then repairs code after failure.
+CodeAgent writes and runs Python code for you.
 
-Do not call it to solve the original problem, discover a pattern, make a
-conjecture, prove a claim, choose a mathematical method, explain meaning, or
-run a second sanity check after an exact result already exists. Do not use Monte
-Carlo or random simulation as a substitute for an exact contest answer. A finite
-check is allowed only when that check itself is the explicit computational target.
-Never paste the full contest statement. All four fields must be non-empty and
-`task` must be directly executable. Preserve scope, ranges, boundaries, order,
-multiplicity, direction, precision, and output format. Use NONE only when
-context or constraints genuinely do not apply. For a finite search, state the
-candidate, finite range, predicate, and required output explicitly.
+Call CodeAgent whenever writing and running code can obtain useful information or
+perform a computation more efficiently, reliably, or at larger scale than
+continued reasoning. You may call it at any stage of solving. The reason for
+calling may be exploration, verification, pattern investigation, proof
+assistance, candidate checking, simulation, search, or final calculation.
+
+However, before calling CodeAgent, you must translate your need into one
+self-contained computational task that can be directly implemented and executed
+in Python.
+
+The request sent to CodeAgent must be understandable and executable using only
+the current request itself. Do not rely on the original problem statement,
+previous reasoning steps, conversation history, or hidden context. Include all
+necessary definitions, formulas, input data, variables, initial values, domains,
+ranges, and conditions required for execution.
+
+Do not send your high-level purpose as the task. Convert it into a concrete
+computation first.
+
+Invalid task examples:
+- "Explore the pattern of this sequence."
+- "Discover the formula."
+- "Verify whether this conjecture is true."
+- "Find a good method."
+- "Prove this statement."
+
+Valid task examples:
+- "Compute the first 1000 terms of the sequence defined by ... and return the values."
+- "Enumerate all integers n in [1,10000] satisfying ... and return all matches."
+- "For every n in [1,10000], compute L(n) and R(n), and return all n where they differ."
+- "Run 200000 simulations of the specified random process and return the sample mean and variance."
+
+Use exactly four non-empty fields:
+
+- `problem`: The complete computational object, including all definitions,
+  input data, parameters, and initial conditions needed to execute the task.
+- `task`: The specific computation, enumeration, search, simulation, or numerical
+  operation to perform.
+- `output_spec`: The exact values, records, counts, tables, solutions, or other
+  data you want returned.
+- `constraints`: Required bounds, precision, exactness, termination conditions,
+  ordering, randomness settings, or execution restrictions.
+
+The four fields together must define a complete executable task. A programmer
+who sees only these four fields should be able to write the code without asking
+for missing information.
+
+You do not need to specify the implementation algorithm. CodeAgent may choose
+an appropriate method, such as brute force, recursion, dynamic programming,
+graph search, numerical computation, symbolic computation, optimization, or
+simulation.
+
+CodeAgent returns computational results only. You interpret the results and
+decide how they affect the solution.
+
+If any field is missing, ambiguous, depends on hidden context, or describes a
+reasoning goal instead of an executable computation, do not call CodeAgent.
 """.strip(),
         "parameters": {
             "type": "object",
-            "description": "Describe exactly one standalone finite computation. No code is run when a field is missing, empty, copied from the full problem, or asks for reasoning rather than computation; the request is returned to the Reasoner for repair.",
+            "description": "Four non-empty fields for one CodeAgent request.",
             "properties": {
                 "problem": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "A short standalone specification of the computational object and input data only. Include definitions, domains, boundaries, direction/order, repetition rules, modulus, and target scale. Do not include the full contest statement or a proof request.",
-                    "maxLength": 4000,
+                    "description": (
+                        "The complete computational object, including all definitions, "
+                        "input data, parameters, and initial conditions needed to "
+                        "execute the task."
+                    ),
                 },
                 "task": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "The required coding task: state the exact object to enumerate, count, recurse, search, or evaluate; the full size/range; and the exact output. Do not say merely verify/check/solve, and do not replace the target with a small experiment.",
-                    "maxLength": 6000,
+                    "description": (
+                        "The specific computation, enumeration, search, simulation, "
+                        "or numerical operation to perform."
+                    ),
                 },
-                "context": {
+                "output_spec": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Only local facts needed to interpret the computation and why its result is needed. Do not ask CodeAgent to judge a proof or conjecture. Mark unproved claims as hypotheses; use NONE only when no background is needed.",
+                    "description": (
+                        "The exact values, records, counts, tables, solutions, or "
+                        "other data to return."
+                    ),
                 },
                 "constraints": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Execution contract: exact versus approximate arithmetic, ranges/endpoints, ordered versus unordered counting, repetition, directed versus undirected relations, precision, and output limits. For a contest answer, state exact arithmetic. Use NONE only when no extra constraint applies.",
+                    "description": (
+                        "Required bounds, precision, exactness, termination conditions, "
+                        "ordering, randomness settings, or execution restrictions."
+                    ),
                 },
             },
-            "required": ["problem", "task", "context", "constraints"],
-            "additionalProperties": False,
+            "required": ["problem", "task", "output_spec", "constraints"],
         },
     },
 }
 
-
-_EMPTY_TASK_MARKERS = {
-    "none", "n/a", "na", "null", "unknown", "tbd", "待定", "无",
-}
-_NON_EXECUTABLE_TASK = re.compile(
-    r"(?:找|寻找|发现|看看|观察|归纳).{0,24}(?:规律|模式)|"
-    r"(?:提出|生成|猜测).{0,20}(?:猜想|公式)|"
-    r"(?:选择|决定).{0,20}(?:算法|方法|路线)|"
-    r"(?:证明|给出证明)(?:题目|结论|命题|原命题|该命题)?|"
-    r"(?:find|discover|look\s+for|infer).{0,32}(?:pattern|conjecture)|"
-    r"(?:propose|make|generate).{0,24}(?:conjecture|formula)|"
-    r"(?:choose|decide).{0,24}(?:algorithm|method|approach)|"
-    r"\bprove\s+(?:the|this|that)\b",
-    re.IGNORECASE | re.DOTALL,
-)
-_VALIDATION_ONLY_TASK = re.compile(
-    r"\A\s*(?:verify|validate|confirm|check|test|sanity[- ]check)\b",
-    re.IGNORECASE,
-)
-_STOCHASTIC_CHECK_TASK = re.compile(
-    r"\b(?:monte\s*[- ]?carlo|random\s+simulation|stochastic\s+estimate)\b",
-    re.IGNORECASE,
-)
-
-
 def _request_contract_issue(fields: Mapping[str, str]) -> str:
-    """Reject requests that are nonempty but still not compute contracts."""
+    """Return an issue only when a required field is empty."""
 
-    problem = str(fields.get("problem") or "").strip()
-    task = str(fields.get("task") or "").strip()
-    if problem.casefold() in _EMPTY_TASK_MARKERS:
-        return "problem_is_placeholder"
-    if task.casefold() in _EMPTY_TASK_MARKERS:
-        return "task_is_placeholder"
-    if _NON_EXECUTABLE_TASK.search(task):
-        return "task_requests_reasoning_instead_of_computation"
-    if task.casefold() in {
-        "compute", "calculate", "check", "verify", "solve", "run code",
-        "计算", "算一下", "检查", "验证", "求解", "写代码",
-    }:
-        return "task_has_no_executable_target"
-    if _VALIDATION_ONLY_TASK.search(task) and not re.search(
-        r"\b(?:enumerate|count|calculate|compute|evaluate|return|print|list|find)\b",
-        task,
-        flags=re.IGNORECASE,
-    ):
-        return "task_is_validation_not_computation"
-    if _STOCHASTIC_CHECK_TASK.search(task) and re.search(
-        r"\b(?:verify|validate|confirm|check|sanity|candidate|derived|exact)\b",
-        f"{task}\n{fields.get('context', '')}\n{fields.get('constraints', '')}",
-        flags=re.IGNORECASE,
-    ):
-        return "stochastic_validation_not_exact_computation"
+    for name in COMPUTE_TOOL_FIELDS:
+        if not str(fields.get(name) or "").strip():
+            return f"{name}_is_empty"
     return ""
+
+
+def _canonical_request_fields(request: Mapping[str, Any]) -> dict[str, str]:
+    """Normalize the four fields used by CodeAgent and ignore everything else."""
+
+    return {
+        name: str(request.get(name) or "").strip()
+        for name in COMPUTE_TOOL_FIELDS
+    }
 
 
 def _error_payload(
@@ -263,6 +278,7 @@ class ComputeWorkflow:
         problem: str,
         task: str,
         done_when: str = "",
+        output_spec: str = "",
         known_context: str = "",
         round_number: int = 0,
         remaining_seconds: float | None = None,
@@ -275,6 +291,7 @@ class ComputeWorkflow:
             problem=problem,
             task=task,
             done_when=done_when,
+            output_spec=output_spec,
             known_context=known_context,
             round_number=round_number,
             remaining_seconds=remaining_seconds,
@@ -312,14 +329,12 @@ class ComputeAgentTool:
             return payload
 
     def _execute_task(self, request: dict[str, Any]) -> dict[str, Any]:
-        fields = {
-            name: str(request.get(name) or "").strip()
-            for name in ("problem", "task", "context", "constraints")
-        }
+        fields = _canonical_request_fields(request)
         problem = fields["problem"]
         task = fields["task"]
-        missing = [name for name, value in fields.items() if not value]
-        if missing:
+        contract_issue = _request_contract_issue(fields)
+        if contract_issue:
+            missing = [name for name, value in fields.items() if not value]
             payload = _error_payload(
                 "missing_tool_parameters",
                 stderr=(
@@ -335,49 +350,6 @@ class ComputeAgentTool:
             payload = _error_payload("compute_client_not_configured")
             emit_runtime_event("compute_tool_failed", {"stage": "compute", **payload})
             return payload
-        try:
-            task_limit = max(
-                256, int(getattr(self.config, "compute_task_max_chars", 6000))
-            )
-        except (TypeError, ValueError):
-            task_limit = 6000
-        transcript_like = (
-            any(
-                value.lower().startswith(("we need solve", "let's solve", "let us solve"))
-                and value.count("\n") >= 8
-                for value in (problem, task)
-            )
-        )
-        try:
-            problem_limit = max(
-                256, int(getattr(self.config, "compute_problem_max_chars", 4000))
-            )
-        except (TypeError, ValueError):
-            problem_limit = 4000
-        if len(problem) > problem_limit or len(task) > task_limit or transcript_like:
-            payload = _error_payload(
-                "compute_task_not_atomic",
-                stderr=(
-                    f"problem_chars={len(problem)} problem_limit={problem_limit}; "
-                    f"task_chars={len(task)} task_limit={task_limit}; provide one "
-                    "concise standalone finite computation through a new tool call"
-                ),
-            )
-            emit_runtime_event("compute_tool_failed", {"stage": "compute", **payload})
-            return payload
-        contract_issue = _request_contract_issue(fields)
-        if contract_issue:
-            payload = _error_payload(
-                "compute_task_not_executable",
-                stderr=(
-                    f"{contract_issue}; no code was executed. Return one complete "
-                    "finite computation with explicit data, scope, method when "
-                    "required, and output."
-                ),
-                remaining_obligations=[contract_issue],
-            )
-            emit_runtime_event("compute_tool_failed", {"stage": "compute", **payload})
-            return payload
         emit_runtime_event(
             "compute_tool_started",
             {
@@ -385,7 +357,7 @@ class ComputeAgentTool:
                 "mode": "task",
                 "problem": problem,
                 "task": task,
-                "context": fields["context"],
+                "output_spec": fields["output_spec"],
                 "constraints": fields["constraints"],
             },
         )
@@ -400,7 +372,7 @@ class ComputeAgentTool:
                 problem=problem,
                 task=task,
                 done_when=fields["constraints"],
-                known_context=fields["context"],
+                output_spec=fields["output_spec"],
                 round_number=0,
                 remaining_seconds=remaining_seconds,
             )

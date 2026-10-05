@@ -61,6 +61,19 @@ class AgentConfig:
     # recovery is kept only as an explicit compatibility experiment because
     # broad prose recovery can turn a truncated derivation into a tool task.
     reasoner_allow_prose_tool_recovery: bool = False
+    # If macro state and the last Reasoner turn both identify a concrete finite
+    # computation, require the native tool on the next interaction. Ordinary
+    # turns remain ``auto``; this is only an action-changing stagnation escape.
+    reasoner_force_compute_on_explicit_bottleneck: bool = True
+    # If the previous Reasoner response explicitly commits to running a
+    # computation but emits no native call, require the tool on the next turn.
+    # This recovers provider text/tool routing drift without inventing a task
+    # from the original problem.
+    reasoner_force_compute_on_explicit_action: bool = True
+    # One short same-context recovery is enough to correct a provider response
+    # that ignored a required native tool route; further attempts would waste
+    # the Reasoner's budget without adding a new computation.
+    reasoner_tool_route_recovery_attempts: int = 1
 
     compute_agent_max_tokens: int = 4096
     compute_execution_strategy: str = "adaptive"
@@ -90,10 +103,6 @@ class AgentConfig:
     compute_max_code_repairs: int = 6
     compute_max_total_requests: int = 13
     compute_max_same_failures: int = 2
-    # Standalone compute specifications should be much smaller than the full
-    # contest statement. Oversized requests are returned to the Reasoner.
-    compute_problem_max_chars: int = 4000
-    compute_task_max_chars: int = 6000
     # The persistent solver retains its complete conversation; at this bound
     # it returns UNRESOLVED rather than silently resetting the workspace.
     compute_session_max_chars: int = 50000
@@ -101,6 +110,14 @@ class AgentConfig:
     # per-item deadline remains the outer bound.
     compute_timeout_seconds: float = 60.0
     compute_max_output_chars: int = 20000
+    # Empty means the interpreter running the host process.  Set
+    # CODEAGENT_SANDBOX_PYTHON when deployment uses a dedicated prepared venv.
+    compute_sandbox_python: str = ""
+    # The host validates the Reasoner tool payload before starting CodeAgent.
+    # Invalid payloads are returned to the same Reasoner conversation so it can
+    # repair the request without spending a coding/execution attempt.
+    compute_request_gate_enabled: bool = True
+    compute_request_repair_max_attempts: int = 3
 
     answer_formatter_max_tokens: int = 4096
     answer_formatter_temperature: float = 0.1
@@ -172,6 +189,9 @@ def load_agent_config() -> AgentConfig:
         config.skill_routing_enabled = raw_skill_toggle.strip().lower() in {
             "1", "true", "yes", "on", "enabled"
         }
+    sandbox_python = os.environ.get("CODEAGENT_SANDBOX_PYTHON")
+    if sandbox_python and sandbox_python.strip():
+        config.compute_sandbox_python = sandbox_python.strip()
     return config
 
 

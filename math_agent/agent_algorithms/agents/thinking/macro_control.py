@@ -107,6 +107,12 @@ def parse_macro_state(raw: str) -> dict[str, Any] | None:
     text = str(raw or "").strip()
     if not text:
         return None
+    # Intern Thinking occasionally repeats a list opening tag for every item
+    # and emits one closing tag at the end. Collapse only the known list tags;
+    # keep the complete-field and root checks below so arbitrary prose is not
+    # accepted as state.
+    for field in _LIST_FIELDS:
+        text = _collapse_repeated_xml_tag(text, field)
     try:
         root = ElementTree.fromstring(text)
     except ElementTree.ParseError:
@@ -139,6 +145,34 @@ def parse_macro_state(raw: str) -> dict[str, Any] | None:
         _clean_text("".join(bottleneck.itertext())) if bottleneck is not None else ""
     ) or "NONE"
     return _sanitize_macro_state(parsed)
+
+
+def _collapse_repeated_xml_tag(text: str, tag: str) -> str:
+    """Make repeated model-emitted list tags well-formed without broad repair."""
+
+    opening = re.compile(rf"<{re.escape(tag)}\s*>", re.IGNORECASE)
+    closing = re.compile(rf"</{re.escape(tag)}\s*>", re.IGNORECASE)
+    opening_count = 0
+
+    def keep_first(match: re.Match[str]) -> str:
+        nonlocal opening_count
+        opening_count += 1
+        return match.group(0) if opening_count == 1 else ""
+
+    collapsed = opening.sub(keep_first, text)
+    closing_matches = list(closing.finditer(collapsed))
+    if len(closing_matches) <= 1:
+        return collapsed
+    closing_count = 0
+
+    def keep_last(match: re.Match[str]) -> str:
+        nonlocal closing_count
+        value = match.group(0)
+        keep = closing_count == len(closing_matches) - 1
+        closing_count += 1
+        return value if keep else ""
+
+    return closing.sub(keep_last, collapsed)
 
 
 def _sanitize_macro_state(value: Mapping[str, Any]) -> dict[str, Any]:

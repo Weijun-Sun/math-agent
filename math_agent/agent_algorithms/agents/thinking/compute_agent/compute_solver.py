@@ -18,21 +18,21 @@ from typing import Any
 
 from ...model_response import normalize_model_response
 from ....state import emit_runtime_event
-from .sandbox import ALLOWED_MODULES, CodeSandbox
+from .sandbox import CodeSandbox
 
 
-SYSTEM_PROMPT = """You are CodeAgent, a deterministic Python executor.
-The Reasoner has already specified one complete computation. Write the code now;
-Never output analysis or algorithm choices; do not solve, prove, interpret, find
-patterns, choose a method in prose, or verify a mathematical claim. Your first token must be <python_code> and your
-response must contain only <python_code>complete executable Python</python_code>.
-Run it in the sandbox and print the requested result. If execution fails, patch the
-current code in this same conversation and run again. If required data are missing,
-output only <unresolved>missing specification</unresolved>. Preserve the exact
-scope and output contract. Allowed imports: {modules}. No files, network, input,
-eval/exec, dynamic imports, sys, os, or dunder access.""".format(
-    modules=", ".join(sorted(ALLOWED_MODULES))
-)
+SYSTEM_PROMPT = """You are CodeAgent, a Python coding expert.
+
+You receive one complete, self-contained computational task.
+Immediately write Python code to complete exactly that task.
+
+You are forbidden from doing anything except writing code for the given task.
+Do not analyze, explain, reason, prove, interpret, discuss, summarize, infer goals,
+change the task, or output any non-code text.
+
+Use only the information explicitly provided in the task.
+
+Wrap the complete Python code in <python_code> and </python_code>."""
 
 _ACTION = re.compile(
     r"\A<(python_code|patch|replace|unresolved)>([\s\S]*)</\1>\Z"
@@ -41,6 +41,8 @@ _LEADING_MUTATION = re.compile(
     r"\A<(python_code|patch|replace)>([\s\S]*?)</\1>"
 )
 _TRAILING_UNRESOLVED = re.compile(r"<unresolved>([\s\S]*?)</unresolved>\Z")
+
+FIRST_LENGTH_RETRY_PROMPT = "直接写代码禁止任何其他的思考，分析和运算"
 
 
 def _json_object(payload: str) -> dict[str, Any]:
@@ -334,6 +336,7 @@ class PersistentComputeSolver:
         problem: str,
         task: str,
         done_when: str = "",
+        output_spec: str = "",
         known_context: str = "",
         round_number: int = 0,
         remaining_seconds: float | None = None,
@@ -371,7 +374,7 @@ class PersistentComputeSolver:
         same_failures = 0
         failed_signatures: dict[str, int] = {}
 
-        prompt_context = known_context
+        prompt_context = output_spec or known_context
         try:
             parsed_context = json.loads(known_context) if known_context else None
             if isinstance(parsed_context, dict) and isinstance(
@@ -392,18 +395,22 @@ class PersistentComputeSolver:
             pass
         protect_supplied_contract = bool(code)
 
+        # The CodeAgent's independent context receives the same four-field
+        # contract as the public tool. ``known_context`` is an internal resume
+        # channel for a current source, never a fifth request field.
+        request_payload = {
+            "problem": problem,
+            "task": task,
+            "output_spec": prompt_context or "NONE",
+            "constraints": done_when or "NONE",
+        }
         self.messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {
                 "role": "user",
-                "content": json.dumps(
-                    {
-                        "compute_problem": problem,
-                        "task": task,
-                        "context": prompt_context or "NONE",
-                        "constraints": done_when,
-                    },
-                    ensure_ascii=False,
+                "content": (
+                    json.dumps(request_payload, ensure_ascii=False)
+                    + "直接写代码禁止其他任何的思考，只允许写代码禁止其他任何的思考，直接写代码，不要分析，不要解释"
                 ),
             },
         ]
@@ -473,6 +480,10 @@ class PersistentComputeSolver:
                 max_output_chars=int(
                     _number(self.config, "compute_max_output_chars", 20000)
                 ),
+                python_executable=str(
+                    getattr(self.config, "compute_sandbox_python", "") or ""
+                ).strip()
+                or None,
             )
             try:
                 result = sandbox.run(code).to_dict()
@@ -606,7 +617,7 @@ class PersistentComputeSolver:
                         "compute_request_timeout_seconds",
                         210,
                     )
-                    if active_failure.startswith(("protocol:", "patch:")):
+                    if active_failure.startswith(("protocol:", "patch:", "length:")):
                         request_timeout = min(
                             request_timeout,
                             _number(
@@ -644,6 +655,23 @@ class PersistentComputeSolver:
                     for key in usage:
                         usage[key] += response.usage.get(key, 0)
                     text = response.content or ""
+                    if requests == 1 and response.was_truncated:
+                        retain_reply(text, accepted=False)
+                        self.messages.append(
+                            {
+                                "role": "user",
+                                "content": FIRST_LENGTH_RETRY_PROMPT,
+                            }
+                        )
+                        active_failure = "length:first_code_response_truncated"
+                        last_error = active_failure
+                        same_failures = 0
+                        event(
+                            "compute_first_length_retry",
+                            response_chars=len(text),
+                            finish_reason=response.finish_reason,
+                        )
+                        continue
                     try:
                         kind, payload = parse_action(text)
                     except (TypeError, ValueError) as exc:

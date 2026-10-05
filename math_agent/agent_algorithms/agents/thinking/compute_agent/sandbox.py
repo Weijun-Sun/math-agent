@@ -107,9 +107,18 @@ class SandboxResult:
 
 
 class CodeSandbox:
-    def __init__(self, *, timeout_seconds: float = 10.0, max_output_chars: int = 20000) -> None:
+    def __init__(
+        self,
+        *,
+        timeout_seconds: float = 10.0,
+        max_output_chars: int = 20000,
+        python_executable: str | None = None,
+    ) -> None:
         self.timeout_seconds = max(0.1, float(timeout_seconds))
         self.max_output_chars = max(1000, int(max_output_chars))
+        # Use the interpreter that runs the host by default.  A deployment may
+        # explicitly point the sandbox at its prepared virtual environment.
+        self.python_executable = str(python_executable or sys.executable).strip()
 
     @staticmethod
     def validate(code: str) -> tuple[bool, str]:
@@ -225,8 +234,15 @@ class CodeSandbox:
                         popen_kwargs["preexec_fn"] = limit_child
                     except (ImportError, AttributeError):
                         pass
+                # Keep environment variables isolated, but do not use ``-I``:
+                # ``-I`` also disables the user site-packages directory.  A
+                # normal ``python -m pip install --user -r requirements.txt``
+                # then makes numpy/scipy visible to the host but invisible to
+                # the compute child.  The environment is already explicitly
+                # reduced above, so ``-E`` gives us dependency visibility
+                # without inheriting application environment variables.
                 process = subprocess.Popen(
-                    [sys.executable, "-I", str(script)],
+                    [self.python_executable, "-E", str(script)],
                     **popen_kwargs,
                 )
                 try:
