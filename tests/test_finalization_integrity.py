@@ -20,6 +20,7 @@ def test_verified_formatted_answer_is_solved_without_second_state_copy() -> None
             "coverage_status": "sufficient",
             "macro_state": {
                 "working_conclusions": ["The answer was verified as 42."],
+                "candidate_answer": "42",
                 "failed_routes": [],
                 "unfinished": [],
                 "core_bottleneck": "NONE",
@@ -61,6 +62,31 @@ def test_deadline_formatter_uses_existing_candidate_as_fallback() -> None:
     )
 
     assert result["solve_state"]["formatted_answer"] == "17"
+    assert result["solve_state"]["answer_mode"] == "best_effort"
+
+
+def test_deadline_formatter_uses_macro_candidate_when_messages_have_none() -> None:
+    state = initial_solve_state({})
+    state.update(
+        {
+            "problem": "Find the exact value.",
+            "force_answer_output": True,
+            "deadline_forced": True,
+            "reasoning_messages": [],
+            "macro_state": {"candidate_answer": r"\boxed{23}"},
+        }
+    )
+
+    class _FailingClient:
+        def chat(self, **kwargs):
+            raise TimeoutError("formatter timeout")
+
+    result = format_answer_node(
+        SimpleNamespace(client=_FailingClient(), config=AgentConfig()),
+        {"problem": state["problem"], "solve_state": state},
+    )
+
+    assert result["solve_state"]["formatted_answer"] == r"\boxed{23}"
     assert result["solve_state"]["answer_mode"] == "best_effort"
 
 

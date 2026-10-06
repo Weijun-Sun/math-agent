@@ -25,6 +25,7 @@ MACRO_RESPONSE = """
     <item>The graph has 60 vertices.</item>
     <item>The prior uniqueness claim was retracted by a counterexample.</item>
   </working_conclusions>
+  <candidate_answer>27</candidate_answer>
   <failed_routes>
     <item>Assuming one fixed column order failed because n=4 has a legal revisit.</item>
   </failed_routes>
@@ -75,17 +76,19 @@ def _truncated_state(*, previous: dict | None = None) -> dict:
     return state
 
 
-def test_macro_parser_accepts_only_complete_five_field_xml() -> None:
+def test_macro_parser_accepts_only_complete_six_field_xml() -> None:
     parsed = parse_macro_state(MACRO_RESPONSE)
 
     assert parsed is not None
     assert set(parsed) == {
         "working_conclusions",
+        "candidate_answer",
         "failed_routes",
         "unfinished",
         "core_bottleneck",
         "candidate_strategies",
     }
+    assert parsed["candidate_answer"] == "27"
     assert len(parsed["working_conclusions"]) == 2
     assert parse_macro_state("<macro_state><unfinished>NONE</unfinished></macro_state>") is None
     assert parse_macro_state(f"```xml\n{MACRO_RESPONSE}\n```") is None
@@ -98,6 +101,7 @@ def test_macro_parser_does_not_promote_unresolved_claims() -> None:
     <item>The candidate value p=1/27 may be correct, but it still needs verification.</item>
     <item>The graph has 12 vertices.</item>
   </working_conclusions>
+  <candidate_answer>1/27</candidate_answer>
   <failed_routes><item>NONE</item></failed_routes>
   <unfinished><item>Determine the final count.</item></unfinished>
   <core_bottleneck>Verify p.</core_bottleneck>
@@ -118,6 +122,7 @@ def test_macro_parser_recovers_repeated_list_open_tags_from_thinking_output() ->
 <working_conclusions><item>The graph has 60 vertices.</item>
 <working_conclusions><item>The total count is 27.</item>
 </working_conclusions>
+<candidate_answer>27</candidate_answer>
 <failed_routes><item>NONE</item></failed_routes>
 <unfinished><item>Compute the remaining probability.</item></unfinished>
 <core_bottleneck>Compute the remaining probability.</core_bottleneck>
@@ -137,6 +142,7 @@ def test_macro_parser_recovers_repeated_list_open_tags_from_thinking_output() ->
 def test_macro_merge_replaces_corrected_state_and_none_clears_lists() -> None:
     previous = {
         "working_conclusions": ["The uniqueness claim is true."],
+        "candidate_answer": "11",
         "failed_routes": [],
         "unfinished": ["Prove uniqueness."],
         "core_bottleneck": "Prove uniqueness.",
@@ -148,15 +154,22 @@ def test_macro_merge_replaces_corrected_state_and_none_clears_lists() -> None:
     merged = merge_macro_state(previous, corrected)
 
     assert "The uniqueness claim is true." not in merged["working_conclusions"]
+    assert merged["candidate_answer"] == "27"
     assert merged["failed_routes"] == corrected["failed_routes"]
     assert merge_macro_state(previous, {"unfinished": "NONE"})["unfinished"] == []
+    assert (
+        merge_macro_state(previous, {"candidate_answer": "NONE"})[
+            "candidate_answer"
+        ]
+        == "NONE"
+    )
 
 
-def test_rendered_macro_state_contains_only_the_five_fields() -> None:
+def test_rendered_macro_state_contains_only_the_six_fields() -> None:
     rendered = render_macro_state(parse_macro_state(MACRO_RESPONSE))
 
     assert parse_macro_state(rendered) is not None
-    assert "<candidate_answer>" not in rendered
+    assert "<candidate_answer>27</candidate_answer>" in rendered
     assert "<chosen_next_step>" not in rendered
     assert "<trigger_type>" not in rendered
 

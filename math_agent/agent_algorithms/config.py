@@ -12,7 +12,7 @@ from dataclasses import replace
 class AgentConfig:
     # Reliability is the production default. Parallelism may be raised by an
     # explicit runner argument; provider traffic remains bounded separately.
-    local_max_concurrency: int = 6
+    local_max_concurrency: int = 4
     intern_max_concurrency: int = 30
     item_timeout_seconds: float = 20 * 60
     api_timeout_seconds: float = 300
@@ -75,18 +75,14 @@ class AgentConfig:
     # the Reasoner's budget without adding a new computation.
     reasoner_tool_route_recovery_attempts: int = 1
 
-    compute_agent_max_tokens: int = 4096
+    compute_agent_max_tokens: int = 6144
     compute_execution_strategy: str = "adaptive"
     # One ceiling for API waits, execution, repair and verification combined.
     compute_task_budget_seconds: float = 300.0
-    # Intern-S2 Thinking can legitimately need more than two minutes to emit
-    # the first executable action. Keep one request long enough to finish while
-    # reserving about 90 seconds of the 300-second lifecycle for execution,
-    # verification, and a bounded follow-up.
-    compute_request_timeout_seconds: float = 210.0
-    # Once an action-first response violates the protocol, the correction is a
-    # short coding instruction rather than another full deliberation window.
-    compute_recovery_request_timeout_seconds: float = 60.0
+    # Provider waits use the same ceiling as the complete compute lifecycle.
+    # The lifecycle deadline still limits every request to its remaining time.
+    compute_request_timeout_seconds: float = 300.0
+    compute_recovery_request_timeout_seconds: float = 300.0
     compute_modeling_max_tokens: int = 4096
     compute_coding_max_tokens: int = 4096
     compute_repair_max_tokens: int = 4096

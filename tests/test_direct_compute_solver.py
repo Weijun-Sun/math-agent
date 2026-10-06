@@ -79,7 +79,7 @@ def solve(client: Client, **changes: Any) -> dict[str, Any]:
     )
 
 
-def test_success_returns_after_one_thinking_request_and_one_run() -> None:
+def test_success_uses_configured_tokens_and_returns_after_one_run() -> None:
     client = Client(action("python_code", 'print("RESULT = 5")'))
     result = solve(client, compute_agent_max_tokens=9000)
 
@@ -88,7 +88,7 @@ def test_success_returns_after_one_thinking_request_and_one_run() -> None:
     assert result["compute_request_count"] == len(client.calls) == 1
     assert len(result["attempts"]) == 1
     assert client.calls[0]["thinking_mode"] is True
-    assert client.calls[0]["max_tokens"] == 4096
+    assert client.calls[0]["max_tokens"] == 9000
     assert client.calls[0]["request_label"] == "compute_direct"
     assert result["verification_performed"] is False
 

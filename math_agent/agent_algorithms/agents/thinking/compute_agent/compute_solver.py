@@ -410,7 +410,7 @@ class PersistentComputeSolver:
                 "role": "user",
                 "content": (
                     json.dumps(request_payload, ensure_ascii=False)
-                    + "直接写完整可运行代码禁止其他任何的思考，只允许写代码禁止其他任何的思考，直接写代码，不要分析，不要解释，直接写代码，不要管这个问题有无问题，不要做任何其他的思考"
+                    + "对上面给的问题直接写代码，禁止做任何的数学分析，也不要考虑问题的正确与否，直接写代码"
                 ),
             },
         ]
@@ -615,7 +615,7 @@ class PersistentComputeSolver:
                     request_timeout = _number(
                         self.config,
                         "compute_request_timeout_seconds",
-                        210,
+                        300,
                     )
                     if active_failure.startswith(("protocol:", "patch:", "length:")):
                         request_timeout = min(
@@ -623,7 +623,7 @@ class PersistentComputeSolver:
                             _number(
                                 self.config,
                                 "compute_recovery_request_timeout_seconds",
-                                60,
+                                300,
                             ),
                         )
                     response = normalize_model_response(
@@ -636,18 +636,12 @@ class PersistentComputeSolver:
                             temperature=0.0,
                             top_p=1.0,
                             thinking_mode=True,
-                            max_tokens=min(
-                                4096,
-                                max(
-                                    256,
-                                    int(
-                                        _number(
-                                            self.config,
-                                            "compute_agent_max_tokens",
-                                            4096,
-                                        )
-                                    ),
-                                ),
+                            max_tokens=int(
+                                _number(
+                                    self.config,
+                                    "compute_agent_max_tokens",
+                                    4096,
+                                )
                             ),
                             request_label="compute_direct",
                         )

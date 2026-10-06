@@ -123,6 +123,9 @@ def test_compute_tool_description_explains_routing_and_purpose_boundary() -> Non
 
     assert "Call CodeAgent whenever writing and running code" in description
     assert "self-contained computational task" in description
+    assert "conceptual, definitional, semantic, or proof-level" in description
+    assert "Check whether this proof is logically valid" in description
+    assert "evaluate the defined predicates P(x) and Q(x)" in description
     assert "Use exactly four non-empty fields" in description
     assert "CodeAgent returns computational results only" in description
 

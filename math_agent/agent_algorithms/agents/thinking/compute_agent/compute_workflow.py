@@ -37,10 +37,17 @@ ranges, and conditions required for execution.
 Do not send your high-level purpose as the task. Convert it into a concrete
 computation first.
 
+Do not call CodeAgent for conceptual, definitional, semantic, or proof-level
+verification. Verification is suitable only after it has been converted into
+an explicit executable check over defined data, formulas, predicates, or a
+bounded domain.
+
 Invalid task examples:
 - "Explore the pattern of this sequence."
 - "Discover the formula."
 - "Verify whether this conjecture is true."
+- "Verify whether these two mathematical concepts are equivalent."
+- "Check whether this proof is logically valid."
 - "Find a good method."
 - "Prove this statement."
 
@@ -48,6 +55,7 @@ Valid task examples:
 - "Compute the first 1000 terms of the sequence defined by ... and return the values."
 - "Enumerate all integers n in [1,10000] satisfying ... and return all matches."
 - "For every n in [1,10000], compute L(n) and R(n), and return all n where they differ."
+- "For every x in the finite set S, evaluate the defined predicates P(x) and Q(x), and return all mismatches."
 - "Run 200000 simulations of the specified random process and return the sample mean and variance."
 
 Use exactly four non-empty fields:

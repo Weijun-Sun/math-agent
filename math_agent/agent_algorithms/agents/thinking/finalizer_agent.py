@@ -444,6 +444,11 @@ def _best_effort_answer(solve_state: Mapping[str, Any]) -> str:
             candidate = _explicit_candidate(str(item.get("content") or ""))
             if candidate:
                 return candidate
+    macro_state = solve_state.get("macro_state")
+    if isinstance(macro_state, Mapping):
+        candidate = str(macro_state.get("candidate_answer") or "").strip()
+        if candidate and candidate.upper() not in {"NONE", "UNKNOWN", "UNDETERMINED"}:
+            return _usable_answer(_final_answer_text(candidate))
     return ""
 
 

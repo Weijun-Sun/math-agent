@@ -183,7 +183,7 @@ def test_persistent_first_turn_makes_action_first_contract_explicit():
     assert user_content.endswith(instruction)
     request = json.loads(user_content.removesuffix(instruction).strip())
     assert set(request) == {"problem", "task", "output_spec", "constraints"}
-    assert AgentConfig().compute_request_timeout_seconds == 210.0
+    assert AgentConfig().compute_request_timeout_seconds == 300.0
 
 
 def test_production_defaults_use_thinking_with_configured_concurrency() -> None:
@@ -194,3 +194,6 @@ def test_production_defaults_use_thinking_with_configured_concurrency() -> None:
     assert config.reasoner_first_round_max_tokens == 2048
     assert config.reasoner_request_timeout_seconds == 300
     assert config.intern_timeout_retries == 0
+    assert config.compute_agent_max_tokens == 6144
+    assert config.compute_request_timeout_seconds == config.compute_task_budget_seconds
+    assert config.compute_recovery_request_timeout_seconds == config.compute_task_budget_seconds

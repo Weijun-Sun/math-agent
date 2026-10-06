@@ -22,6 +22,8 @@ MACRO_CONTROLLER_SYSTEM_PROMPT = (
     "working_conclusions 只允许放原文明确标记为已确认、已验证或可靠成立的结论；"
     "可能、猜想、候选、待计算、待验证、尚未完成或需要证明的内容必须放入 unfinished，"
     "不能因为数字看起来合理而升级证据等级。"
+    "candidate_answer 只保存 truncated_history 中最新明确提出的答案候选；"
+    "除非原文明示替换或撤回，否则保留已有候选；当前没有候选时写 NONE。"
 )
 
 _LIST_FIELDS = (
@@ -30,9 +32,10 @@ _LIST_FIELDS = (
     "unfinished",
     "candidate_strategies",
 )
-_SCALAR_FIELDS = ("core_bottleneck",)
+_SCALAR_FIELDS = ("core_bottleneck", "candidate_answer")
 _ALL_FIELDS = (
     "working_conclusions",
+    "candidate_answer",
     "failed_routes",
     "unfinished",
     "core_bottleneck",
@@ -102,7 +105,7 @@ class MacroControllerAgent:
 
 
 def parse_macro_state(raw: str) -> dict[str, Any] | None:
-    """Parse a complete five-field ``macro_state`` XML document."""
+    """Parse a complete six-field ``macro_state`` XML document."""
 
     text = str(raw or "").strip()
     if not text:
@@ -140,10 +143,11 @@ def parse_macro_state(raw: str) -> dict[str, Any] | None:
                 items.append(plain)
         parsed[field] = items[:_MAX_ITEMS]
 
-    bottleneck = root.find("core_bottleneck")
-    parsed["core_bottleneck"] = (
-        _clean_text("".join(bottleneck.itertext())) if bottleneck is not None else ""
-    ) or "NONE"
+    for field in _SCALAR_FIELDS:
+        element = root.find(field)
+        parsed[field] = (
+            _clean_text("".join(element.itertext())) if element is not None else ""
+        ) or "NONE"
     return _sanitize_macro_state(parsed)
 
 
@@ -199,6 +203,7 @@ def _sanitize_macro_state(value: Mapping[str, Any]) -> dict[str, Any]:
         )[:_MAX_ITEMS],
         "unfinished": _dedupe_items(unfinished)[:_MAX_ITEMS],
         "core_bottleneck": _clean_text(value.get("core_bottleneck")) or "NONE",
+        "candidate_answer": _clean_text(value.get("candidate_answer")) or "NONE",
         "candidate_strategies": _dedupe_items(
             [_clean_text(item) for item in value.get("candidate_strategies", []) or []]
         )[:_MAX_ITEMS],
@@ -250,6 +255,11 @@ def render_macro_state(state: Mapping[str, Any] | None) -> str:
     value = merge_macro_state({}, state)
     lines = ["<macro_state>"]
     lines.append(_render_list("working_conclusions", value["working_conclusions"]))
+    lines.append(
+        "<candidate_answer>"
+        f"{escape(value['candidate_answer'], quote=False)}"
+        "</candidate_answer>"
+    )
     lines.append(_render_list("failed_routes", value["failed_routes"]))
     lines.append(_render_list("unfinished", value["unfinished"]))
     lines.append(
