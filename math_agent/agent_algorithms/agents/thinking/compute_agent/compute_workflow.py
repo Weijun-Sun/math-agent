@@ -268,6 +268,9 @@ def _normalize_workflow_result(
                 value.get("remaining_obligations"), reason
             ),
         )
+        tool_message = str(value.get("tool_message") or "").strip()
+        if tool_message:
+            payload["tool_message"] = tool_message
         payload.update(_workflow_timing(value))
         return payload
     payload = {

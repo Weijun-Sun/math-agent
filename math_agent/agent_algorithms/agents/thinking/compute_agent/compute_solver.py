@@ -48,6 +48,10 @@ SECOND_ROUND_CODE_PROMPT = (
     "禁止任何其他的思考的内容。\n"
     "我都说了让你直接写代码，不要做其他任何的思考，你在干啥呢？？？我要的代码呢？？？"
 )
+SECOND_CODE_ROUND_LENGTH_MESSAGE = (
+    "你安排的任务可能复杂度较高或任务数量较多，生成代码超时。"
+    "请降低单次任务复杂度、减少任务数量，或拆分为较小任务后重新请求。"
+)
 
 
 def _json_object(payload: str) -> dict[str, Any]:
@@ -406,6 +410,8 @@ class PersistentComputeSolver:
         repair_requests_sent = 0
         repair_pending = False
         repair_exhausted = False
+        second_code_round_pending = False
+        reasoner_tool_message = ""
 
         prompt_context = output_spec or known_context
         try:
@@ -751,6 +757,8 @@ class PersistentComputeSolver:
                         max_tokens=max(1, request_max_tokens),
                         request_label="compute_direct",
                     )
+                    second_code_round_reply = second_code_round_pending
+                    second_code_round_pending = False
                     reasoning_text = _reasoning_content(raw_response)
                     response = normalize_model_response(raw_response)
                     for key in usage:
@@ -768,6 +776,7 @@ class PersistentComputeSolver:
                                 "content": SECOND_ROUND_CODE_PROMPT,
                             }
                         )
+                        second_code_round_pending = True
                         event(
                             "compute_second_code_round_requested",
                             response_chars=len(text),
@@ -775,6 +784,19 @@ class PersistentComputeSolver:
                             finish_reason=response.finish_reason,
                         )
                         continue
+                    if (
+                        second_code_round_reply
+                        and str(response.finish_reason or "").lower()
+                        in {"length", "token_limit"}
+                    ):
+                        last_error = "second_code_round_length"
+                        reasoner_tool_message = SECOND_CODE_ROUND_LENGTH_MESSAGE
+                        event(
+                            "compute_second_code_round_truncated",
+                            finish_reason=response.finish_reason,
+                            response_chars=len(text),
+                        )
+                        break
                     try:
                         kind, payload = parse_action(text)
                     except (TypeError, ValueError) as exc:
@@ -932,6 +954,7 @@ class PersistentComputeSolver:
             "timed_out": bool(last_execution.get("timed_out")),
             "execution_ok": completed,
             "rejection_reason": "" if completed else last_error,
+            "tool_message": reasoner_tool_message,
             "code": code,
             "attempts": attempts,
             "events": events,

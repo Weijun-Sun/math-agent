@@ -913,7 +913,7 @@ def _normalize_compute_tool_result(value: Any) -> dict[str, Any]:
         reason = "compute_tool_success_without_result"
     if status == "error" and not result_text:
         result_text = f"COMPUTE_ERROR: {reason}"
-    return {
+    normalized = {
         "status": status,
         "result": result_text,
         "stdout": str(value.get("stdout") or ""),
@@ -924,6 +924,10 @@ def _normalize_compute_tool_result(value: Any) -> dict[str, Any]:
         "validation_summary": str(value.get("validation_summary") or reason),
         "remaining_obligations": obligations,
     }
+    tool_message = str(value.get("tool_message") or "").strip()
+    if tool_message:
+        normalized["tool_message"] = tool_message
+    return normalized
 
 
 def _compute_tool_error(reason: str, *, stderr: str = "") -> dict[str, Any]:
@@ -958,6 +962,9 @@ def _tool_context_content(
     status = str(result.get("status") or "error").strip().lower()
     if status == "success":
         return str(result.get("result") or result.get("stdout") or "").strip()
+    tool_message = str(result.get("tool_message") or "").strip()
+    if tool_message:
+        return tool_message
     reason = str(
         result.get("rejection_reason")
         or result.get("validation_summary")

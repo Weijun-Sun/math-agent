@@ -19,6 +19,10 @@ from math_agent.agent_algorithms.agents.thinking.reason_agent import (
     _is_cross_round_repeat,
     _normalize_tool_arguments,
     _pseudo_compute_tool_call,
+    _tool_context_content,
+)
+from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_solver import (
+    SECOND_CODE_ROUND_LENGTH_MESSAGE,
 )
 from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_workflow import (
     COMPUTE_AGENT_TOOL,
@@ -128,6 +132,28 @@ def test_compute_tool_description_explains_routing_and_purpose_boundary() -> Non
     assert "evaluate the defined predicates P(x) and Q(x)" in description
     assert "Use exactly four non-empty fields" in description
     assert "CodeAgent returns computational results only" in description
+
+
+def test_second_code_round_length_returns_only_advisory_tool_content() -> None:
+    content = _tool_context_content(
+        {
+            "status": "error",
+            "rejection_reason": "second_code_round_length",
+            "tool_message": SECOND_CODE_ROUND_LENGTH_MESSAGE,
+        },
+        arguments={
+            "problem": "p",
+            "task": "t",
+            "output_spec": "o",
+            "constraints": "c",
+        },
+    )
+
+    assert content == SECOND_CODE_ROUND_LENGTH_MESSAGE
+    assert "复杂度较高" in content
+    assert "降低单次任务复杂度" in content
+    assert "减少任务数量" in content
+    assert "拆分为较小任务" in content
 
 
 def test_host_never_forces_tool_call_from_problem_text() -> None:
@@ -320,6 +346,55 @@ def _stop_response(content: str) -> dict[str, Any]:
         ],
         "usage": {},
     }
+
+
+def test_second_round_length_advisory_is_attached_as_reasoner_tool_message(
+    monkeypatch: Any,
+) -> None:
+    client = _ToolClient()
+    args = {
+        "problem": "A finite computation.",
+        "task": "Compute the requested value.",
+        "output_spec": "Return the value.",
+        "constraints": "Use exact arithmetic.",
+    }
+    client.responses = [
+        _tool_response("length-timeout", args),
+        _stop_response("I will simplify the computation and continue."),
+    ]
+
+    def failed_code_generation(
+        self: ComputeAgentTool, request: dict[str, Any]
+    ) -> dict[str, Any]:
+        del self, request
+        return {
+            "status": "error",
+            "result": "COMPUTE_ERROR: second_code_round_length",
+            "rejection_reason": "second_code_round_length",
+            "tool_message": SECOND_CODE_ROUND_LENGTH_MESSAGE,
+        }
+
+    monkeypatch.setattr(ComputeAgentTool, "execute", failed_code_generation)
+    problem = "Compute a finite value."
+    _response, _output, metadata = ReasonerAgent(client, _config()).reason(
+        problem,
+        {
+            "used_reasoning_rounds": 1,
+            "reasoning_messages": [
+                {"role": "system", "content": "Solve."},
+                {"role": "user", "content": problem},
+                {"role": "assistant", "content": "I need a computation."},
+            ],
+        },
+    )
+
+    tool_messages = [
+        message for message in metadata["reasoning_messages"]
+        if message["role"] == "tool"
+    ]
+    assert len(tool_messages) == 1
+    assert tool_messages[0]["tool_call_id"] == "length-timeout"
+    assert tool_messages[0]["content"] == SECOND_CODE_ROUND_LENGTH_MESSAGE
 
 
 @pytest.mark.parametrize("batch_size", [1, 7])

@@ -9,6 +9,7 @@ import pytest
 
 from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_solver import (
     PersistentComputeSolver,
+    SECOND_CODE_ROUND_LENGTH_MESSAGE,
 )
 
 
@@ -89,7 +90,7 @@ STABILITY_CASES = [
     ),
     pytest.param(
         [("<python_code>print(", "length"), code('print("RESULT = 19")')],
-        1.0, "", "executed", "RESULT = 19", id="truncation-recovery",
+        1.0, "", "unresolved", "", id="second-round-length-stops",
     ),
     pytest.param(
         [code('print("RESULT = 23")')], 1.0,
@@ -130,6 +131,8 @@ def test_codeagent_stability_gate(
     assert result["result"] == expected_result
     assert result["traceability"]["same_agent_context"] is True
     assert not (result["status"] == "unresolved" and result["result"])
+    if result["rejection_reason"] == "second_code_round_length":
+        assert result["tool_message"] == SECOND_CODE_ROUND_LENGTH_MESSAGE
     assert all(call["thinking_mode"] is True for call in client.calls)
     expected_tokens = (
         [4096] * len(client.calls)

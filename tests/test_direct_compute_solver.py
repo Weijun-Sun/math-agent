@@ -15,6 +15,7 @@ from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_workflow 
 from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_solver import (
     FIRST_ROUND_CODE_PROMPT,
     PersistentComputeSolver,
+    SECOND_CODE_ROUND_LENGTH_MESSAGE,
     SECOND_ROUND_CODE_PROMPT,
     SYSTEM_PROMPT,
 )
@@ -260,6 +261,37 @@ def test_first_length_response_gets_direct_code_user_retry() -> None:
     )
 
 
+def test_second_code_round_length_returns_direct_tool_feedback() -> None:
+    class LengthClient(Client):
+        def chat(self, **kwargs: Any) -> Any:
+            self.calls.append(kwargs)
+            is_second = len(self.calls) == 2
+            return {
+                "choices": [
+                    {
+                        "message": {
+                            "content": "analysis without code" if is_second else "short draft",
+                        },
+                        "finish_reason": "length" if is_second else "stop",
+                    }
+                ],
+                "usage": {},
+            }
+
+    client = LengthClient()
+    result = solve(client)
+
+    assert result["status"] == "unresolved"
+    assert result["rejection_reason"] == "second_code_round_length"
+    assert result["tool_message"] == SECOND_CODE_ROUND_LENGTH_MESSAGE
+    assert result["compute_request_count"] == len(client.calls) == 2
+    assert not result["attempts"]
+    assert any(
+        event["event_type"] == "compute_second_code_round_truncated"
+        for event in result["events"]
+    )
+
+
 def test_first_round_reasoning_is_retained_before_code_instruction() -> None:
     class ReasoningClient(Client):
         def chat(self, **kwargs: Any) -> Any:
@@ -367,6 +399,21 @@ def test_workflow_uses_direct_solver_and_public_success_protocol() -> None:
     assert public["status"] == "success"
     assert public["result"] == "RESULT = 42"
     assert len(client.calls) == 2
+
+
+def test_workflow_preserves_second_round_length_tool_feedback() -> None:
+    payload = _normalize_workflow_result(
+        {
+            "status": "unresolved",
+            "rejection_reason": "second_code_round_length",
+            "tool_message": SECOND_CODE_ROUND_LENGTH_MESSAGE,
+        },
+        max_output_chars=20000,
+        fallback_elapsed=0,
+    )
+
+    assert payload["status"] == "error"
+    assert payload["tool_message"] == SECOND_CODE_ROUND_LENGTH_MESSAGE
 
 
 def test_public_protocol_rejects_unbacked_executed_status() -> None:

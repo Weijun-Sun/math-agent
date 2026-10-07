@@ -21,10 +21,10 @@ from math_agent.agent_algorithms.state import (
 # Editable absolute paths for local batch tests. Command-line arguments still
 # take precedence.
 LOCAL_INPUT_FILE = Path(
-    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\data\AIME2025_题目测试集_with_answers.jsonl"
+    r"E:\挑战杯实验\problems_new.jsonl"
 )
 LOCAL_OUTPUT_DIR = Path(
-    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\output\10.6V5"
+    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\output\10.6V6"
 )
 
 
