@@ -13,7 +13,9 @@ from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_workflow 
     _normalize_workflow_result,
 )
 from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_solver import (
+    FIRST_ROUND_CODE_PROMPT,
     PersistentComputeSolver,
+    SECOND_ROUND_CODE_PROMPT,
     SYSTEM_PROMPT,
 )
 
@@ -32,7 +34,7 @@ def patch(old: str, new: str, reason: str = "repair execution failure") -> str:
 
 class Client:
     def __init__(self, *replies: Any) -> None:
-        self.replies = list(replies)
+        self.replies = ["initial implementation draft", *replies]
         self.calls: list[dict[str, Any]] = []
 
     def chat(self, **kwargs: Any) -> Any:
@@ -79,17 +81,17 @@ def solve(client: Client, **changes: Any) -> dict[str, Any]:
     )
 
 
-def test_success_uses_configured_tokens_and_returns_after_one_run() -> None:
+def test_success_uses_short_first_turn_then_configured_tokens() -> None:
     client = Client(action("python_code", 'print("RESULT = 5")'))
     result = solve(client, compute_agent_max_tokens=9000)
 
     assert result["status"] == "executed"
     assert result["result"] == "RESULT = 5"
-    assert result["compute_request_count"] == len(client.calls) == 1
+    assert result["compute_request_count"] == len(client.calls) == 2
     assert len(result["attempts"]) == 1
-    assert client.calls[0]["thinking_mode"] is True
-    assert client.calls[0]["max_tokens"] == 9000
-    assert client.calls[0]["request_label"] == "compute_direct"
+    assert all(call["thinking_mode"] is True for call in client.calls)
+    assert [call["max_tokens"] for call in client.calls] == [256, 9000]
+    assert all(call["request_label"] == "compute_direct" for call in client.calls)
     assert result["verification_performed"] is False
 
 
@@ -111,16 +113,16 @@ def test_thinking_codeagent_can_use_advertised_libraries(
 
     assert result["status"] == "executed", result.get("rejection_reason")
     assert result["result"].strip() == expected
-    assert len(client.calls) == 1
+    assert len(client.calls) == 2
     call = client.calls[0]
-    assert call["thinking_mode"] is True
-    assert call["max_tokens"] == 4096
+    assert all(item["thinking_mode"] is True for item in client.calls)
+    assert [item["max_tokens"] for item in client.calls] == [256, 4096]
     system = call["messages"][0]["content"]
     assert system == SYSTEM_PROMPT
     assert "You are CodeAgent, a Python coding expert." in system
     assert "forbidden from doing anything except writing code" in system
     assert "Wrap the complete Python code in <python_code>" in system
-    instruction = "直接写代码，禁止思考任何其他的事情"
+    instruction = FIRST_ROUND_CODE_PROMPT
     user_content = call["messages"][1]["content"]
     assert user_content.endswith(instruction)
     assert set(json.loads(user_content.removesuffix(instruction).strip())) == {
@@ -154,9 +156,58 @@ def test_execution_failure_is_patched_in_the_same_context(
     assert result["code_repair_count"] == 1
     assert result["traceability"]["same_agent_context"] is True
     assert result["patch_history"][0]["kind"] == "complete_code_repair"
-    first_messages = client.calls[0]["messages"]
-    assert client.calls[1]["messages"][: len(first_messages)] == first_messages
-    assert "sandbox_failure" in client.calls[1]["messages"][-1]["content"]
+    code_messages = client.calls[1]["messages"]
+    assert client.calls[2]["messages"][: len(code_messages)] == code_messages
+    repair_message = client.calls[2]["messages"][-1]["content"]
+    if "while True" in broken:
+        assert "代码运行超时" in repair_message
+    else:
+        assert "代码无法运行" in repair_message
+
+
+def test_execution_failure_sends_specific_repair_user_message() -> None:
+    client = Client(
+        action("python_code", "print(1 / 0)"),
+        action("python_code", 'print("RESULT = 31")'),
+    )
+
+    result = solve(client)
+
+    assert result["status"] == "executed"
+    assert result["result"] == "RESULT = 31"
+    repair_message = client.calls[2]["messages"][-1]["content"]
+    assert "代码无法运行" in repair_message
+    assert "division by zero" in repair_message
+
+
+def test_timeout_repair_message_mentions_thirty_second_complexity_limit() -> None:
+    client = Client(
+        action("python_code", "while True: pass"),
+        action("python_code", 'print("RESULT = 37")'),
+    )
+
+    result = solve(client, compute_timeout_seconds=0.05)
+
+    assert result["status"] == "executed"
+    assert result["result"] == "RESULT = 37"
+    repair_message = client.calls[2]["messages"][-1]["content"]
+    assert "代码运行超时" in repair_message
+    assert "复杂度可能过高" in repair_message
+
+
+def test_second_execution_failure_stops_after_one_repair() -> None:
+    broken = action("python_code", "print(1 / 0)")
+    client = Client(broken, broken, action("python_code", 'print("RESULT = 41")'))
+
+    result = solve(client)
+
+    assert result["status"] == "unresolved"
+    assert result["result"] == ""
+    assert result["code_repair_count"] == 1
+    assert result["repair_exhausted"] is True
+    assert "code_repair_exhausted" in result["rejection_reason"]
+    assert len(result["attempts"]) == 2
+    assert len(client.calls) == 3
 
 
 def test_protocol_failure_recovers_without_modeling_or_verifier_requests() -> None:
@@ -165,8 +216,7 @@ def test_protocol_failure_recovers_without_modeling_or_verifier_requests() -> No
 
     assert result["status"] == "executed"
     assert [call["request_label"] for call in client.calls] == [
-        "compute_direct",
-        "compute_direct",
+        "compute_direct", "compute_direct", "compute_direct",
     ]
     assert all(call["thinking_mode"] for call in client.calls)
 
@@ -202,12 +252,49 @@ def test_first_length_response_gets_direct_code_user_retry() -> None:
     assert len(result["attempts"]) == 1
     assert client.calls[1]["messages"][-1] == {
         "role": "user",
-        "content": "直接写代码禁止任何其他的思考，分析和运算",
+        "content": SECOND_ROUND_CODE_PROMPT,
     }
     assert any(
-        event["event_type"] == "compute_first_length_retry"
+        event["event_type"] == "compute_second_code_round_requested"
         for event in result["events"]
     )
+
+
+def test_first_round_reasoning_is_retained_before_code_instruction() -> None:
+    class ReasoningClient(Client):
+        def chat(self, **kwargs: Any) -> Any:
+            self.calls.append(kwargs)
+            first = len(self.calls) == 1
+            return {
+                "choices": [
+                    {
+                        "message": {
+                            "content": "" if first else action(
+                                "python_code", 'print("RESULT = 29")'
+                            ),
+                            "reasoning_content": (
+                                "truncated implementation draft" if first else ""
+                            ),
+                        },
+                        "finish_reason": "length" if first else "stop",
+                    }
+                ],
+                "usage": {},
+            }
+
+    client = ReasoningClient()
+    result = solve(client)
+
+    assert result["status"] == "executed"
+    assert result["result"] == "RESULT = 29"
+    assert [call["max_tokens"] for call in client.calls] == [256, 4096]
+    assert "stream" not in client.calls[0] and "stream" not in client.calls[1]
+    second_messages = client.calls[1]["messages"]
+    assert [message["role"] for message in second_messages] == [
+        "system", "user", "assistant", "user",
+    ]
+    assert second_messages[-2]["content"] == "truncated implementation draft"
+    assert second_messages[-1]["content"] == SECOND_ROUND_CODE_PROMPT
 
 
 def test_repeated_bad_protocol_fails_closed_without_result() -> None:
@@ -216,7 +303,7 @@ def test_repeated_bad_protocol_fails_closed_without_result() -> None:
 
     assert result["status"] == "unresolved"
     assert result["result"] == ""
-    assert result["compute_request_count"] == 2
+    assert result["compute_request_count"] == 3
     assert "same_failure_loop" in result["rejection_reason"]
 
 
@@ -279,7 +366,7 @@ def test_workflow_uses_direct_solver_and_public_success_protocol() -> None:
     assert raw["status"] == "executed"
     assert public["status"] == "success"
     assert public["result"] == "RESULT = 42"
-    assert len(client.calls) == 1
+    assert len(client.calls) == 2
 
 
 def test_public_protocol_rejects_unbacked_executed_status() -> None:

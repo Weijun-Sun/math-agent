@@ -174,9 +174,23 @@ def _node(agent: Any, node_name: str, callback: Any):
             finished_at=finished_at,
         )
         if action_late:
-            # A normal node may finish after the cutoff even when it started in
-            # time. Its result is stale and must not advance mathematical state.
-            solve_state = mark_deadline_reached(previous, finished_at=finished_at)
+            request_completed = bool(
+                returned.get("request_completed")
+                or returned.get("atomic_task_completed")
+            )
+            completed_after_deadline = bool(
+                returned.get("request_completed_after_deadline")
+                or returned.get("atomic_task_completed_after_deadline")
+            )
+            if request_completed:
+                # Provider and CodeAgent requests are atomic. Preserve the
+                # completed response first, then route to deadline formatting.
+                solve_state = merge_solve_state(previous, **returned)
+            else:
+                # A normal node may finish after the cutoff without completing
+                # its request. Its result is stale and must not advance state.
+                solve_state = previous
+            solve_state = mark_deadline_reached(solve_state, finished_at=finished_at)
             solve_state = merge_solve_state(
                 solve_state,
                 action_started_at=started_at,
@@ -185,9 +199,10 @@ def _node(agent: Any, node_name: str, callback: Any):
                 next_decision="deadline_format_answer",
                 answer_entry_reason=f"deadline_reached_after_{node_name}",
                 force_answer_output=True,
-                stale_after_deadline=True,
+                stale_after_deadline=not request_completed,
                 stale_after_deadline_action=node_name,
                 stale_after_deadline_observed_at=finished_at,
+                completed_request_after_deadline=completed_after_deadline,
             )
         else:
             # Nodes may return a partial solve_state. Do not erase prior material.

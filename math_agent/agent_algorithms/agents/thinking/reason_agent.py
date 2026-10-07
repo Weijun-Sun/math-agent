@@ -1111,6 +1111,13 @@ class ReasonerAgent:
         response = ModelResponse(content="", finish_reason="stop")
         last_text_output = ""
         repeated_failed_compute = False
+        request_completed = False
+        request_started_before_deadline = False
+        request_completed_after_deadline = False
+        atomic_task_started = False
+        atomic_task_started_before_deadline = False
+        atomic_task_completed = False
+        atomic_task_completed_after_deadline = False
         previous_assistant_text = next(
             (
                 str(item.get("content") or "")
@@ -1128,6 +1135,11 @@ class ReasonerAgent:
         )
         for interaction in interactions:
             if deadline_at and time.monotonic() >= float(deadline_at):
+                # A request is atomic: once the provider or CodeAgent has
+                # returned, preserve that result and let the workflow judge
+                # lateness. Do not start another request after the cutoff.
+                if request_completed or atomic_task_completed:
+                    break
                 raise ReasoningDeadlineReached(
                     reasoning_messages=tool_messages,
                     tool_trace=tool_trace,
@@ -1204,8 +1216,19 @@ class ReasonerAgent:
                     "required" if forced_tool_choice else "auto"
                 )
             try:
+                request_started_at = time.monotonic()
+                request_started_before_deadline = bool(
+                    deadline_at is None or request_started_at < float(deadline_at)
+                )
+                request_completed = False
                 response = normalize_model_response(
                     self.client.chat(**request_kwargs)
+                )
+                request_completed_at = time.monotonic()
+                request_completed = True
+                request_completed_after_deadline = bool(
+                    deadline_at is not None
+                    and request_completed_at > float(deadline_at)
                 )
             except Exception as exc:
                 emit_runtime_event(
@@ -1458,6 +1481,9 @@ class ReasonerAgent:
             )
             for call in calls:
                 call_id = str(call.get("id") or f"tool_call_{tool_call_count + 1}")
+                call_started_before_deadline = False
+                call_finished_at = 0.0
+                call_is_atomic = False
                 function = call.get("function", {})
                 name = str(function.get("name") or "") if isinstance(function, dict) else ""
                 raw_arguments = raw_arguments_by_id.get(call_id, "")
@@ -1539,6 +1565,11 @@ class ReasonerAgent:
                     )
                 else:
                     tool_started = time.perf_counter()
+                    call_started_at = time.monotonic()
+                    call_started_before_deadline = bool(
+                        deadline_at is None or call_started_at < float(deadline_at)
+                    )
+                    call_is_atomic = False
                     emit_runtime_event(
                         "reasoner_tool_execution_started",
                         {
@@ -1576,6 +1607,12 @@ class ReasonerAgent:
                             )
                         else:
                             tool_call_count += 1
+                            call_is_atomic = True
+                            atomic_task_started = True
+                            atomic_task_started_before_deadline = (
+                                atomic_task_started_before_deadline
+                                or call_started_before_deadline
+                            )
                             result = _normalize_compute_tool_result(
                                 ComputeAgentTool(
                                     client=self.client,
@@ -1606,6 +1643,16 @@ class ReasonerAgent:
                             f"compute_tool_execution_exception:{type(exc).__name__}",
                             stderr=str(exc),
                         )
+                    call_finished_at = time.monotonic()
+                    if call_is_atomic:
+                        atomic_task_completed = True
+                        atomic_task_completed_after_deadline = (
+                            atomic_task_completed_after_deadline
+                            or bool(
+                                deadline_at is not None
+                                and call_finished_at > float(deadline_at)
+                            )
+                        )
                     emit_runtime_event(
                         "reasoner_tool_execution_completed",
                         {
@@ -1624,6 +1671,12 @@ class ReasonerAgent:
                                 time.perf_counter() - tool_started, 3
                             ),
                             "result": result,
+                            "started_before_deadline": call_started_before_deadline,
+                            "completed_after_deadline": bool(
+                                call_is_atomic
+                                and deadline_at is not None
+                                and call_finished_at > float(deadline_at)
+                            ),
                         },
                     )
                 rejection_reason = str(result.get("rejection_reason") or "").strip()
@@ -1677,6 +1730,14 @@ class ReasonerAgent:
                     "result": result,
                     "obligation_fingerprint": obligation_fingerprint,
                     "reused": bool(result.get("reused")),
+                    "started_before_deadline": call_started_before_deadline
+                    if "call_started_before_deadline" in locals()
+                    else False,
+                    "completed_after_deadline": bool(
+                        call_is_atomic
+                        and deadline_at is not None
+                        and call_finished_at > float(deadline_at)
+                    ) if "call_finished_at" in locals() else False,
                 }
                 tool_trace.append(trace_item)
                 tool_feedback.append({"call_id": call_id, "result": result})
@@ -1754,6 +1815,13 @@ class ReasonerAgent:
                 1 for item in tool_trace if item.get("reused")
             ),
             "repeated_failed_compute": repeated_failed_compute,
+            "request_completed": request_completed,
+            "request_started_before_deadline": request_started_before_deadline,
+            "request_completed_after_deadline": request_completed_after_deadline,
+            "atomic_task_started": atomic_task_started,
+            "atomic_task_started_before_deadline": atomic_task_started_before_deadline,
+            "atomic_task_completed": atomic_task_completed,
+            "atomic_task_completed_after_deadline": atomic_task_completed_after_deadline,
             "tool_trace": tool_trace,
             "tool_feedback": tool_feedback,
             "tools_enabled": tools_enabled,

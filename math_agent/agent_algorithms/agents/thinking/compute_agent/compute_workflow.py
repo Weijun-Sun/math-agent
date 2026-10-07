@@ -188,6 +188,18 @@ def _as_elapsed(value: Any, fallback: float) -> float:
         return max(0.0, float(fallback))
 
 
+def _workflow_timing(value: Mapping[str, Any]) -> dict[str, Any]:
+    """Keep the atomic-task timing from the internal solver in the public result."""
+
+    return {
+        "parent_remaining_seconds": value.get("parent_remaining_seconds"),
+        "task_budget_seconds": value.get("task_budget_seconds"),
+        "completed_after_parent_deadline": bool(
+            value.get("completed_after_parent_deadline")
+        ),
+    }
+
+
 def _normalize_workflow_result(
     value: Any,
     *,
@@ -244,7 +256,7 @@ def _normalize_workflow_result(
         status = "error"
         reason = "compute_workflow_success_without_result"
     if status == "error":
-        return _error_payload(
+        payload = _error_payload(
             reason,
             stderr=stderr,
             execution_time=_as_elapsed(value.get("elapsed_seconds"), fallback_elapsed),
@@ -256,7 +268,9 @@ def _normalize_workflow_result(
                 value.get("remaining_obligations"), reason
             ),
         )
-    return {
+        payload.update(_workflow_timing(value))
+        return payload
+    payload = {
         "status": "success",
         "result": result or stdout.strip(),
         "stdout": stdout,
@@ -271,6 +285,8 @@ def _normalize_workflow_result(
             value.get("remaining_obligations"), ""
         ) if value.get("remaining_obligations") else [],
     }
+    payload.update(_workflow_timing(value))
+    return payload
 
 
 @dataclass(slots=True)

@@ -75,7 +75,10 @@ class AgentConfig:
     # the Reasoner's budget without adding a new computation.
     reasoner_tool_route_recovery_attempts: int = 1
 
-    compute_agent_max_tokens: int = 6144
+    # Initial coding turn is deliberately short. Its assistant response is
+    # retained, then a focused user turn asks CodeAgent to emit code directly.
+    compute_agent_first_round_max_tokens: int = 256
+    compute_agent_max_tokens: int = 6656
     compute_execution_strategy: str = "adaptive"
     # One ceiling for API waits, execution, repair and verification combined.
     compute_task_budget_seconds: float = 300.0
@@ -92,11 +95,9 @@ class AgentConfig:
     compute_agent_temperature: float = 0.0
     compute_verify_max_tokens: int = 4096
     compute_max_model_revisions: int = 2
-    # Keep one extra bounded repair turn for a program that has already
-    # identified the right task but needs to recover from a bad smoke check or
-    # a transient syntax patch. The request cap remains finite and prevents an
-    # unbounded repair loop.
-    compute_max_code_repairs: int = 6
+    # One execution repair is allowed. A second execution failure is returned
+    # to the Reasoner instead of starting another CodeAgent repair turn.
+    compute_max_code_repairs: int = 1
     compute_max_total_requests: int = 13
     compute_max_same_failures: int = 2
     # The persistent solver retains its complete conversation; at this bound
@@ -104,7 +105,7 @@ class AgentConfig:
     compute_session_max_chars: int = 50000
     # A finite DP/search may need more than a trivial arithmetic timeout; the
     # per-item deadline remains the outer bound.
-    compute_timeout_seconds: float = 60.0
+    compute_timeout_seconds: float = 30.0
     compute_max_output_chars: int = 20000
     # Empty means the interpreter running the host process.  Set
     # CODEAGENT_SANDBOX_PYTHON when deployment uses a dedicated prepared venv.

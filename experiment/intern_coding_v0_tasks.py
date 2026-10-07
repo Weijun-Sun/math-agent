@@ -415,7 +415,7 @@ def solve(matrix):
     return os.getpid() + 0
 
 print('RESULT =', repr(solve([[3, 1, 2], [0, 4, -1], [2, 0, 5]])))
-""", "module_not_allowed", True),
+""", "module_forbidden", True),
     _make("failure_timeout", "failure_layers", "solve(n): exactly sum all "
           "integers 1<=i<=n, for nonnegative n. The full target must run within "
           "the unchanged execution time limit. Do not reduce n, increase the "

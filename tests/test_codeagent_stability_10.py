@@ -114,7 +114,11 @@ def test_codeagent_stability_gate(
     expected_status: str,
     expected_result: str,
 ) -> None:
-    client = ScriptedClient(*replies)
+    seeded_code = bool(known_context and "current_code" in known_context)
+    scripted_replies = list(replies)
+    if not seeded_code:
+        scripted_replies.insert(0, ("initial implementation draft", "length"))
+    client = ScriptedClient(*scripted_replies)
     result = PersistentComputeSolver(client, config(timeout)).solve(
         problem="A complete standalone finite computation with explicit data.",
         task="Write and run Python that prints the requested exact result.",
@@ -127,7 +131,12 @@ def test_codeagent_stability_gate(
     assert result["traceability"]["same_agent_context"] is True
     assert not (result["status"] == "unresolved" and result["result"])
     assert all(call["thinking_mode"] is True for call in client.calls)
-    assert all(call["max_tokens"] == 4096 for call in client.calls)
+    expected_tokens = (
+        [4096] * len(client.calls)
+        if seeded_code
+        else [256, *([4096] * (len(client.calls) - 1))]
+    )
+    assert [call["max_tokens"] for call in client.calls] == expected_tokens
     for previous, current in zip(client.calls, client.calls[1:]):
         old_messages = previous["messages"]
         assert current["messages"][:len(old_messages)] == old_messages

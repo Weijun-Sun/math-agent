@@ -26,7 +26,7 @@ from typing import Any
 from experiment.intern_coding_v0_tasks import CASES, CodingCase
 from llm_client import InternChatClient
 from math_agent.agent_algorithms.agents.model_response import normalize_model_response
-from math_agent.agent_algorithms.agents.thinking.compute_agent.sandbox import ALLOWED_MODULES, CodeSandbox
+from math_agent.agent_algorithms.agents.thinking.compute_agent.sandbox import FORBIDDEN_MODULES, CodeSandbox
 from math_agent.agent_algorithms.config import load_agent_config
 
 
@@ -45,7 +45,7 @@ SYSTEM_PROMPT = """You are one CodeAgent handling one explicit finite computatio
 Keep this same task and conversation through interpretation, implementation,
 execution, debugging, and verification. The user task is authoritative.
 The Sandbox runs Python with no files, network, input, subprocesses, random
-numbers, eval, exec, or dynamic imports. Allowed imports: {modules}.
+numbers, eval, exec, or dynamic imports. Forbidden imports: {modules}.
 There is a {sandbox_timeout} second limit per execution and a {budget} second
 budget for the task. Never change the target, invent missing inputs, or return
 a guessed result after failed execution. Audit both solver and checker when
@@ -198,7 +198,7 @@ def _freeze_manifest(target: Path, config) -> dict[str, Any]:
         "schema": "intern-coding-v0-1", "settings": SETTINGS,
         "base_url": config.intern_base_url, "python": sys.version,
         "platform": platform.platform(), "openai_sdk": version("openai"),
-        "allowed_modules": sorted(ALLOWED_MODULES), "task_suite_sha256": _hash(task_data),
+        "forbidden_modules": sorted(FORBIDDEN_MODULES), "task_suite_sha256": _hash(task_data),
         "system_prompt_sha256": _hash(SYSTEM_PROMPT), "runtime_source_hashes": source,
         "harness_hashes": {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
                            for name in ("experiment/intern_coding_v0.py",
@@ -246,7 +246,7 @@ def run_case(case: CodingCase, config, mode: str, directory: Path) -> dict[str, 
     client.set_runtime_guard(deadline=deadline)
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT.format(
-            modules=", ".join(sorted(ALLOWED_MODULES)),
+            modules=", ".join(sorted(FORBIDDEN_MODULES)),
             sandbox_timeout=SETTINGS["sandbox_timeout_seconds"], budget=SETTINGS["task_budget_seconds"])},
         {"role": "user", "content": case.public_task()},
     ]
@@ -484,8 +484,8 @@ def preflight() -> dict[str, Any]:
         parsed, value, _ = read_literal(execution["stdout"])
         if case.expected_seed_fault == "semantic":
             assert execution_ok(execution) and parsed and not same_value(value, case.expected), case.name
-        elif case.expected_seed_fault == "module_not_allowed":
-            assert signature.startswith("module_not_allowed:"), case.name
+        elif case.expected_seed_fault == "module_forbidden":
+            assert signature.startswith("module_forbidden:"), case.name
         else:
             assert signature == case.expected_seed_fault, (case.name, signature)
         seeded.append({"name": case.name, "fault": case.expected_seed_fault, "observed": signature})

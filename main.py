@@ -21,10 +21,10 @@ from math_agent.agent_algorithms.state import (
 # Editable absolute paths for local batch tests. Command-line arguments still
 # take precedence.
 LOCAL_INPUT_FILE = Path(
-    r"E:\挑战杯实验\problems_new.jsonl"
+    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\data\AIME2025_题目测试集_with_answers.jsonl"
 )
 LOCAL_OUTPUT_DIR = Path(
-    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\output\10.6"
+    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\output\10.6V5"
 )
 
 
@@ -752,10 +752,9 @@ async def run(args: argparse.Namespace) -> None:##只负责执行
         1,
         int(args.max_concurrency or agent_config.local_max_concurrency),
     )
-    request_concurrency = max(
-        1,
-        min(max_concurrency, int(agent_config.intern_max_concurrency)),
-    )
+    # Keep item-level parallelism independent from the process-wide provider
+    # request gate. A single item may issue multiple sequential requests.
+    request_concurrency = max(1, int(agent_config.intern_max_concurrency))
     configure_request_controller(
         max_concurrency=request_concurrency,
         breaker_threshold=agent_config.intern_rate_limit_breaker,
@@ -777,7 +776,7 @@ async def run(args: argparse.Namespace) -> None:##只负责执行
         flush=True,
     )
     print(
-        f"[runner] loaded={len(items)} max_concurrency={max_concurrency} "
+        f"[runner] loaded={len(items)} item_concurrency={max_concurrency} "
         f"request_concurrency={request_concurrency}",
         flush=True,
     )

@@ -339,6 +339,38 @@ class InternChatClient:
             raise ValueError("Request timeout must be finite and positive")
         return self.runtime_scope(deadline=deadline, request_timeout_seconds=timeout_seconds)
 
+    def isolated_request_scope(self, *, deadline: float, timeout_seconds: float):
+        """Run an already-admitted subtask on its own deadline.
+
+        The normal request scope inherits the caller's deadline. CodeAgent is
+        different: once the host admits its task, that task must finish before
+        the host evaluates whether it crossed the caller's soft deadline.
+        Preserve cancellation, but replace the inherited deadline.
+        """
+
+        timeout_seconds = float(timeout_seconds)
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+            raise ValueError("Request timeout must be finite and positive")
+        cancel_event = getattr(self._runtime_guard, "cancel_event", None)
+        previous_deadline = getattr(self._runtime_guard, "deadline", None)
+        previous_cancel = getattr(self._runtime_guard, "cancel_event", None)
+        previous_timeout = getattr(self._runtime_guard, "request_timeout_seconds", None)
+
+        @contextmanager
+        def scope():
+            self.set_runtime_guard(cancel_event=cancel_event, deadline=float(deadline))
+            self._runtime_guard.request_timeout_seconds = timeout_seconds
+            try:
+                yield
+            finally:
+                self.set_runtime_guard(
+                    cancel_event=previous_cancel,
+                    deadline=previous_deadline,
+                )
+                self._runtime_guard.request_timeout_seconds = previous_timeout
+
+        return scope()
+
     def _remaining_runtime(self) -> float | None:
         """检查取消状态并返回题目剩余运行秒数。"""
 

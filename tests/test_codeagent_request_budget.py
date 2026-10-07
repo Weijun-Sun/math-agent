@@ -8,7 +8,9 @@ import pytest
 
 from llm_client import ClassifiedRequestError, InternChatClient
 from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_solver import (
+    FIRST_ROUND_CODE_PROMPT,
     PersistentComputeSolver,
+    SECOND_ROUND_CODE_PROMPT,
     SYSTEM_PROMPT,
 )
 from math_agent.agent_algorithms.config import AgentConfig
@@ -140,11 +142,38 @@ def test_persistent_request_obeys_network_cap_even_with_request_scope():
     result = PersistentComputeSolver(client, AgentConfig(compute_request_timeout_seconds=.02)).solve(
         problem="sum", task="sum", remaining_seconds=1)
     assert result["status"] == "unresolved"
-    assert result["task_budget_seconds"] == 1
+    assert result["task_budget_seconds"] == 300.0
+    assert result["parent_remaining_seconds"] == 1.0
     assert len(client.scopes) == 1
     assert all(timeout == .02 for _, timeout in client.scopes)
     assert result["rejection_reason"].startswith("timeout:")
     assert result["elapsed_seconds"] < 1
+
+
+def test_public_result_keeps_late_completion_metadata():
+    from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_workflow import (
+        _normalize_workflow_result,
+    )
+
+    result = _normalize_workflow_result(
+        {
+            "status": "executed",
+            "result": "42",
+            "stdout": "42",
+            "returncode": 0,
+            "execution_ok": True,
+            "elapsed_seconds": 2.0,
+            "parent_remaining_seconds": 0.1,
+            "task_budget_seconds": 10.0,
+            "completed_after_parent_deadline": True,
+        },
+        max_output_chars=20000,
+        fallback_elapsed=0,
+    )
+
+    assert result["status"] == "success"
+    assert result["completed_after_parent_deadline"] is True
+    assert result["parent_remaining_seconds"] == 0.1
 
 
 def test_explicit_nonretryable_failure_ends_without_spinning():
@@ -178,22 +207,29 @@ def test_persistent_first_turn_makes_action_first_contract_explicit():
 
     assert result["status"] == "unresolved"
     assert client.messages[0]["content"] == SYSTEM_PROMPT
-    instruction = "直接写代码，禁止思考任何其他的事情"
+    instruction = FIRST_ROUND_CODE_PROMPT
     user_content = client.messages[1]["content"]
     assert user_content.endswith(instruction)
     request = json.loads(user_content.removesuffix(instruction).strip())
     assert set(request) == {"problem", "task", "output_spec", "constraints"}
+    assert client.messages[-1] == {
+        "role": "user",
+        "content": SECOND_ROUND_CODE_PROMPT,
+    }
     assert AgentConfig().compute_request_timeout_seconds == 300.0
 
 
 def test_production_defaults_use_thinking_with_configured_concurrency() -> None:
     config = AgentConfig()
-    assert config.local_max_concurrency == 6
+    assert config.local_max_concurrency == 4
     assert config.intern_max_concurrency == 30
     assert config.reasoner_thinking_mode
     assert config.reasoner_first_round_max_tokens == 2048
     assert config.reasoner_request_timeout_seconds == 300
     assert config.intern_timeout_retries == 0
-    assert config.compute_agent_max_tokens == 6144
+    assert config.compute_agent_first_round_max_tokens == 256
+    assert config.compute_agent_max_tokens == 6656
     assert config.compute_request_timeout_seconds == config.compute_task_budget_seconds
     assert config.compute_recovery_request_timeout_seconds == config.compute_task_budget_seconds
+    assert config.compute_timeout_seconds == 30.0
+    assert config.compute_max_code_repairs == 1

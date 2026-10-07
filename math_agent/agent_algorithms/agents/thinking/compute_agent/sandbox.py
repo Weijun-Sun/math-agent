@@ -17,24 +17,6 @@ import tempfile
 from typing import Any
 
 
-ALLOWED_MODULES = {
-    "bisect",
-    "cmath",
-    "collections",
-    "decimal",
-    "fractions",
-    "functools",
-    "heapq",
-    "itertools",
-    "math",
-    "networkx",
-    "numpy",
-    "pandas",
-    "scipy",
-    "statistics",
-    "sympy",
-}
-
 FORBIDDEN_NAMES = {
     "__import__",
     "breakpoint",
@@ -110,7 +92,7 @@ class CodeSandbox:
     def __init__(
         self,
         *,
-        timeout_seconds: float = 10.0,
+        timeout_seconds: float = 30.0,
         max_output_chars: int = 20000,
         python_executable: str | None = None,
     ) -> None:
@@ -159,12 +141,12 @@ class CodeSandbox:
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     root = alias.name.split(".", 1)[0]
-                    if root not in ALLOWED_MODULES:
-                        return False, f"module_not_allowed:{root}"
+                    if root in FORBIDDEN_MODULES:
+                        return False, f"module_forbidden:{root}"
             if isinstance(node, ast.ImportFrom):
                 root = str(node.module or "").split(".", 1)[0]
-                if root not in ALLOWED_MODULES:
-                    return False, f"module_not_allowed:{root}"
+                if root in FORBIDDEN_MODULES:
+                    return False, f"module_forbidden:{root}"
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("__"):
                 return False, "forbidden_dunder_function"
         return True, ""

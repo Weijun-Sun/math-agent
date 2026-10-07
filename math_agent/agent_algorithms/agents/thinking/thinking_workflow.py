@@ -136,16 +136,26 @@ def _request_reasoner(
         float(agent.config.reasoner_request_timeout_seconds),
     )
     runtime_scope = getattr(agent.client, "runtime_scope", None)
+    isolated_scope = getattr(agent.client, "isolated_request_scope", None)
     set_guard = getattr(agent.client, "set_runtime_guard", None)
     clear_guard = getattr(agent.client, "clear_runtime_guard", None)
-    guard = (
-        runtime_scope(
-            deadline=float(deadline_at),
-            request_timeout_seconds=request_timeout,
+    if callable(isolated_scope) and deadline_at is not None:
+        # Admission is checked by ReasonerAgent before chat(). Once this
+        # request starts, give it its own request budget and judge lateness
+        # only after the provider returns.
+        guard = isolated_scope(
+            deadline=time.monotonic() + request_timeout,
+            timeout_seconds=request_timeout,
         )
-        if callable(runtime_scope) and deadline_at is not None
-        else nullcontext()
-    )
+    else:
+        guard = (
+            runtime_scope(
+                deadline=float(deadline_at),
+                request_timeout_seconds=request_timeout,
+            )
+            if callable(runtime_scope) and deadline_at is not None
+            else nullcontext()
+        )
     if not callable(runtime_scope) and callable(set_guard):
         set_guard(None, deadline_at)
     try:
@@ -200,6 +210,16 @@ def _request_reasoner(
     generation_report["repeated_response_retry_suppressed"] = bool(
         metadata.get("repeated_response_retry_suppressed")
     )
+    for timing_key in (
+        "request_completed",
+        "request_started_before_deadline",
+        "request_completed_after_deadline",
+        "atomic_task_started",
+        "atomic_task_started_before_deadline",
+        "atomic_task_completed",
+        "atomic_task_completed_after_deadline",
+    ):
+        generation_report[timing_key] = bool(metadata.get(timing_key))
     generation_report["conversation_messages"] = list(
         metadata.get("conversation_messages") or metadata.get("reasoning_messages") or messages
     )
@@ -407,11 +427,51 @@ def _store_reasoning_round(
         ),
         reasoning_elapsed_seconds=round(float(reason_elapsed_seconds), 3),
         finish_reason=finish_reason,
+        request_completed=bool(generation_report.get("request_completed")),
+        request_started_before_deadline=bool(
+            generation_report.get("request_started_before_deadline")
+        ),
+        request_completed_after_deadline=bool(
+            generation_report.get("request_completed_after_deadline")
+        ),
+        atomic_task_started=bool(generation_report.get("atomic_task_started")),
+        atomic_task_started_before_deadline=bool(
+            generation_report.get("atomic_task_started_before_deadline")
+        ),
+        atomic_task_completed=bool(generation_report.get("atomic_task_completed")),
+        atomic_task_completed_after_deadline=bool(
+            generation_report.get("atomic_task_completed_after_deadline")
+        ),
         used_reasoning_rounds=int(solve_state.get("used_reasoning_rounds", 0) or 0) + 1,
         next_decision="reason",
         **_merge_tool_trace(
             solve_state,
             generation_report.get("tool_trace") or [],
+        ),
+    )
+
+
+def _merge_request_timing(
+    solve_state: Dict[str, Any], generation_report: Mapping[str, Any]
+) -> Dict[str, Any]:
+    """Persist request timing even when the provider returned no text."""
+
+    return merge_solve_state(
+        solve_state,
+        request_completed=bool(generation_report.get("request_completed")),
+        request_started_before_deadline=bool(
+            generation_report.get("request_started_before_deadline")
+        ),
+        request_completed_after_deadline=bool(
+            generation_report.get("request_completed_after_deadline")
+        ),
+        atomic_task_started=bool(generation_report.get("atomic_task_started")),
+        atomic_task_started_before_deadline=bool(
+            generation_report.get("atomic_task_started_before_deadline")
+        ),
+        atomic_task_completed=bool(generation_report.get("atomic_task_completed")),
+        atomic_task_completed_after_deadline=bool(
+            generation_report.get("atomic_task_completed_after_deadline")
         ),
     )
 
@@ -440,6 +500,23 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     request_messages = _conversation_messages(problem, solve_state)
     deadline_at = reasoning_deadline_at(solve_state)
     reason_timeout = max(0.0, deadline_at - time.monotonic()) if deadline_at else None
+    request_grace = 0.0
+    if reason_timeout is not None:
+        try:
+            reasoner_budget = max(
+                0.1,
+                float(getattr(agent.config, "reasoner_request_timeout_seconds", 300.0)),
+            )
+        except (TypeError, ValueError):
+            reasoner_budget = 300.0
+        try:
+            compute_budget = max(
+                0.1,
+                float(getattr(agent.config, "compute_task_budget_seconds", 300.0)),
+            )
+        except (TypeError, ValueError):
+            compute_budget = 300.0
+        request_grace = max(reasoner_budget, compute_budget) + 1.0
     event_name = "initial_reason" if round_number == 1 else "reason"
     started_content = {
         "round": round_number,
@@ -482,7 +559,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     )
     try:
         response, output, report, elapsed = (
-            future.result(timeout=reason_timeout)
+            future.result(timeout=reason_timeout + request_grace)
             if reason_timeout is not None
             else future.result()
         )
@@ -740,6 +817,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 action_started_at=node_started,
                 action_finished_at=time.monotonic(),
             )
+            updated = _merge_request_timing(updated, report)
             return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
 
         if report.get("tool_trace"):
@@ -775,6 +853,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 action_started_at=node_started,
                 action_finished_at=time.monotonic(),
             )
+            updated = _merge_request_timing(updated, report)
         return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
 
     updated = _store_reasoning_round(

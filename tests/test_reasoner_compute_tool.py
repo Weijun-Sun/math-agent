@@ -396,7 +396,7 @@ def test_default_allows_more_than_five_computations_in_one_round(
     assert all(item["tools_enabled"] and item["tool_call_limit"] is None for item in interactions)
 
 
-def test_unlimited_computations_still_stop_at_reasoning_deadline(monkeypatch: Any) -> None:
+def test_completed_compute_is_returned_before_workflow_judges_deadline(monkeypatch: Any) -> None:
     clock = [100.0]
     monkeypatch.setattr(
         "math_agent.agent_algorithms.agents.thinking.reason_agent.time",
@@ -407,27 +407,29 @@ def test_unlimited_computations_still_stop_at_reasoning_deadline(monkeypatch: An
     def fake_execute(self: ComputeAgentTool, request: dict[str, Any]) -> dict[str, Any]:
         assert self.deadline_at == 101.0
         executed.append(request)
-        clock[0] = 101.0
+        clock[0] = 101.1
         return {"status": "success", "result": "5", "stdout": "5", "returncode": 0}
 
     monkeypatch.setattr(ComputeAgentTool, "execute", fake_execute)
     client = _ToolClient()
-    with pytest.raises(ReasoningDeadlineReached):
-        ReasonerAgent(client, AgentConfig()).reason(
-            "Compute 2 + 3.",
-            {
-                "used_reasoning_rounds": 1,
-                "reasoning_messages": [
-                    {"role": "system", "content": "Solve."},
-                    {"role": "user", "content": "Compute 2 + 3."},
-                    {"role": "assistant", "content": "The task is understood."},
-                ],
-            },
-            deadline_at=101.0,
-        )
+    _response, _output, metadata = ReasonerAgent(client, AgentConfig()).reason(
+        "Compute 2 + 3.",
+        {
+            "used_reasoning_rounds": 1,
+            "reasoning_messages": [
+                {"role": "system", "content": "Solve."},
+                {"role": "user", "content": "Compute 2 + 3."},
+                {"role": "assistant", "content": "The task is understood."},
+            ],
+        },
+        deadline_at=101.0,
+    )
 
     assert len(executed) == 1
     assert len(client.requests) == 1
+    assert metadata["atomic_task_completed"] is True
+    assert metadata["atomic_task_completed_after_deadline"] is True
+    assert metadata["tool_trace"][0]["completed_after_deadline"] is True
 
 
 _COMPLETE_COMPUTE_REQUEST = {

@@ -31,8 +31,10 @@ or resetting the agent.
 
 Patches apply atomically to the current source with unique exact-text anchors.
 Routine full-code rewrites are rejected; structural replacements require an
-explicit explanation and are recorded separately. Three consecutive identical
-failures terminate the loop; repeated failures first request a root-cause audit.
+explicit explanation and are recorded separately. An execution failure gets
+at most one same-context repair request. A timeout asks the agent to reduce
+code complexity; another execution failure reports the specific failure and
+terminates CodeAgent. No third repair request is made.
 For source supplied with the task, preserving a helper means preserving its interface and repairing its semantics,
 not keeping a broken implementation while bypassing it. External maintenance
 probes test original helpers directly. Local patches are checked against the
@@ -50,10 +52,10 @@ invents keys, edit text, code or verification. A rejected patch returns the
 unchanged current source explicitly so the next patch cannot target an edit
 that was never committed.
 
-Every request remains Thinking with a 4096-token output ceiling in the same
-conversation and consumes the same 300-second lifecycle budget. The first
-request receives a short direct-coding instruction. A repair request receives
-only the current source, concrete sandbox failure, and one patch instruction.
+Every request remains Thinking with the configured output ceiling in the same
+conversation and consumes the same lifecycle budget. The first request receives
+a short direct-coding instruction. A repair request receives only the current
+source, the concrete sandbox failure, and one direct repair instruction.
 
 ## Execution Result
 
@@ -61,7 +63,7 @@ A successful result requires current-version sandbox execution, return code zero
 no timeout, and nonempty stdout. This is an execution gate, not a mathematical
 semantic verifier. The observed stdout is returned immediately; the CodeAgent is
 not asked for a second verification review. A failed run returns no result and
-gets a bounded same-context repair opportunity.
+gets one same-context repair opportunity.
 Failures return an empty internal result and an external COMPUTE_ERROR. Public
 normalization rejects success flags conflicting with failure evidence.
 

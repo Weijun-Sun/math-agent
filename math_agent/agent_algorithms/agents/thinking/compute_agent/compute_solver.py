@@ -42,7 +42,12 @@ _LEADING_MUTATION = re.compile(
 )
 _TRAILING_UNRESOLVED = re.compile(r"<unresolved>([\s\S]*?)</unresolved>\Z")
 
-FIRST_LENGTH_RETRY_PROMPT = "直接写代码禁止任何其他的思考，分析和运算"
+FIRST_ROUND_CODE_PROMPT = "只写代码，禁止任何的其他思考。"
+SECOND_ROUND_CODE_PROMPT = (
+    "我都说了你只负责写代码，禁止解释、推导、验证或重新理解输入内容，"
+    "禁止任何其他的思考的内容。\n"
+    "我都说了让你直接写代码，不要做其他任何的思考，你在干啥呢？？？我要的代码呢？？？"
+)
 
 
 def _json_object(payload: str) -> dict[str, Any]:
@@ -259,6 +264,20 @@ def _request_category(exc: Exception) -> str:
     return "transport"
 
 
+def _reasoning_content(response: Any) -> str:
+    """Read provider reasoning text so a truncated first turn stays in context."""
+
+    def value(obj: Any, name: str) -> Any:
+        if isinstance(obj, dict):
+            return obj.get(name)
+        return getattr(obj, name, None)
+
+    choices = value(response, "choices") or []
+    choice = choices[0] if choices else None
+    message = value(choice, "message") if choice is not None else None
+    return str(value(message, "reasoning_content") or "")
+
+
 class PendingRequestTimeout(TimeoutError):
     error_category = "timeout"
     pending_request = True
@@ -273,7 +292,12 @@ def _chat(
 ) -> Any:
     """Bound a provider request without allowing an overlapping retry."""
 
-    request_scope = getattr(client, "request_scope", None)
+    # The CodeAgent task has already passed the host's admission check. Its
+    # provider request must use the task deadline, not the caller's remaining
+    # Reasoner deadline; the caller evaluates lateness after the task returns.
+    request_scope = getattr(client, "isolated_request_scope", None)
+    if not callable(request_scope):
+        request_scope = getattr(client, "request_scope", None)
     deadline = min(deadline, time.monotonic() + timeout_seconds)
     margin = min(
         0.5,
@@ -346,16 +370,22 @@ class PersistentComputeSolver:
             300.0,
             max(0.0, _number(self.config, "compute_task_budget_seconds", 300)),
         )
+        parent_remaining: float | None = None
         if remaining_seconds is not None:
             try:
-                parent_budget = float(remaining_seconds)
-                budget = (
-                    min(budget, max(0.0, parent_budget))
-                    if math.isfinite(parent_budget)
-                    else 0.0
-                )
+                parent_remaining = float(remaining_seconds)
+                # ``remaining_seconds`` is an admission signal only. A task
+                # admitted with positive time gets its complete independent
+                # CodeAgent budget and is judged for lateness after return.
+                if math.isfinite(parent_remaining) and parent_remaining <= 0:
+                    budget = 0.0
             except (TypeError, ValueError):
                 budget = 0.0
+        parent_deadline = (
+            started + parent_remaining
+            if parent_remaining is not None and math.isfinite(parent_remaining)
+            else None
+        )
         deadline = started + budget
 
         attempts: list[dict[str, Any]] = []
@@ -373,6 +403,9 @@ class PersistentComputeSolver:
         active_failure = ""
         same_failures = 0
         failed_signatures: dict[str, int] = {}
+        repair_requests_sent = 0
+        repair_pending = False
+        repair_exhausted = False
 
         prompt_context = output_spec or known_context
         try:
@@ -410,10 +443,11 @@ class PersistentComputeSolver:
                 "role": "user",
                 "content": (
                     json.dumps(request_payload, ensure_ascii=False)
-                    + "对上面给的问题直接写代码，禁止做任何的数学分析，也不要考虑问题的正确与否，直接写代码"
+                    + FIRST_ROUND_CODE_PROMPT
                 ),
             },
         ]
+        first_code_round_pending = not bool(code)
 
         def left() -> float:
             return max(0.0, deadline - time.monotonic())
@@ -426,8 +460,36 @@ class PersistentComputeSolver:
                 {"stage": "compute", "round": round_number, **data},
             )
 
-        def record_failure(category: str, detail: str) -> None:
+        max_code_repairs = max(
+            0,
+            int(_number(self.config, "compute_max_code_repairs", 1)),
+        )
+        sandbox_timeout_seconds = max(
+            0.1,
+            _number(self.config, "compute_timeout_seconds", 30),
+        )
+
+        def stop_after_repair_failure(category: str, detail: str) -> None:
+            nonlocal last_error, repair_exhausted, repair_pending
+            clean_detail = str(detail or category).strip()
+            repair_pending = False
+            repair_exhausted = True
+            last_error = f"code_repair_failed: {category}: {clean_detail}"
+            event(
+                "compute_repair_exhausted",
+                category=category,
+                detail=clean_detail,
+                repair_requests_sent=repair_requests_sent,
+            )
+
+        def record_failure(
+            category: str,
+            detail: str,
+            *,
+            execution_failure: bool = False,
+        ) -> None:
             nonlocal active_failure, last_error, same_failures
+            nonlocal repair_requests_sent, repair_pending, repair_exhausted
             clean_detail = str(detail or category).strip()
             signature = f"{category}:{clean_detail.splitlines()[-1][:240]}"
             failed_signatures[signature] = failed_signatures.get(signature, 0) + 1
@@ -436,32 +498,69 @@ class PersistentComputeSolver:
             )
             active_failure = signature
             last_error = f"{category}: {clean_detail}"
-            expected_action = (
-                "Return corrected complete code in one <python_code> action."
-            )
-            self.messages.append(
-                {
-                    "role": "user",
-                    "content": json.dumps(
-                        {
-                            "sandbox_failure": {
-                                "category": category,
-                                "detail": clean_detail,
-                                "repeat_count": failed_signatures[signature],
+            if execution_failure:
+                if repair_requests_sent < max_code_repairs:
+                    repair_requests_sent += 1
+                    repair_pending = True
+                    if category == "timeout":
+                        repair_message = (
+                            f"代码运行超时（沙盒运行上限为{sandbox_timeout_seconds:g}秒），"
+                            "说明当前代码复杂度可能过高。"
+                            "请降低代码复杂度并只返回一次修复后的完整 Python 代码，"
+                            "不要输出任何解释。"
+                        )
+                    else:
+                        repair_message = (
+                            "代码无法运行，具体失败原因如下：\n"
+                            f"{clean_detail}\n"
+                            "请修复该错误并只返回一次完整的 Python 代码，不要输出任何解释。"
+                        )
+                    self.messages.append(
+                        {"role": "user", "content": repair_message}
+                    )
+                    event(
+                        "compute_repair_requested",
+                        category=category,
+                        detail=clean_detail,
+                        repair_number=repair_requests_sent,
+                    )
+                else:
+                    repair_exhausted = True
+                    event(
+                        "compute_repair_exhausted",
+                        category=category,
+                        detail=clean_detail,
+                        repair_requests_sent=repair_requests_sent,
+                    )
+            else:
+                self.messages.append(
+                    {
+                        "role": "user",
+                        "content": json.dumps(
+                            {
+                                "sandbox_failure": {
+                                    "category": category,
+                                    "detail": clean_detail,
+                                    "repeat_count": failed_signatures[signature],
+                                },
+                                "remaining_seconds": round(left(), 3),
+                                "next_action": (
+                                    "Return corrected complete code in one <python_code> action."
+                                ),
+                                "instruction": (
+                                    "Return only the complete corrected Python code wrapper."
+                                ),
                             },
-                            "remaining_seconds": round(left(), 3),
-                            "next_action": expected_action,
-                            "instruction": "Return only the complete corrected Python code wrapper.",
-                        },
-                        ensure_ascii=False,
-                    ),
-                }
-            )
+                            ensure_ascii=False,
+                        ),
+                    }
+                )
             event(
                 "compute_failure",
                 category=category,
                 detail=clean_detail,
                 repeat_count=failed_signatures[signature],
+                execution_failure=execution_failure,
             )
 
         def execute_current() -> bool:
@@ -471,10 +570,7 @@ class PersistentComputeSolver:
                 return False
             sandbox = CodeSandbox(
                 timeout_seconds=min(
-                    max(
-                        0.1,
-                        _number(self.config, "compute_timeout_seconds", 60),
-                    ),
+                    sandbox_timeout_seconds,
                     max(0.1, left() - 0.02),
                 ),
                 max_output_chars=int(
@@ -520,24 +616,27 @@ class PersistentComputeSolver:
                     if rejection.startswith("syntax_error")
                     else "environment"
                 )
-                record_failure(category, rejection)
+                record_failure(category, rejection, execution_failure=True)
                 return False
             if result.get("timed_out"):
                 record_failure(
                     "timeout",
-                    "Sandbox timed out; keep the target and reduce execution cost.",
+                    "代码运行超过30秒，当前代码复杂度可能过高。",
+                    execution_failure=True,
                 )
                 return False
             if result.get("returncode") != 0:
                 record_failure(
                     "runtime",
                     str(result.get("stderr") or "nonzero exit")[-4000:],
+                    execution_failure=True,
                 )
                 return False
             if not stdout.strip():
                 record_failure(
                     "output",
                     "Execution exited successfully but printed no result.",
+                    execution_failure=True,
                 )
                 return False
 
@@ -572,6 +671,8 @@ class PersistentComputeSolver:
             "compute_session_started",
             strategy="direct_execute",
             budget_seconds=budget,
+            parent_remaining_seconds=parent_remaining,
+            task_deadline_independent=True,
         )
         max_requests = max(
             1,
@@ -594,6 +695,7 @@ class PersistentComputeSolver:
                 and left() > 0.15
                 and requests < max_requests
                 and same_failures < max_same_failures
+                and not repair_exhausted
             ):
                 context_chars = sum(
                     len(str(message.get("content", "")))
@@ -626,43 +728,50 @@ class PersistentComputeSolver:
                                 300,
                             ),
                         )
-                    response = normalize_model_response(
-                        _chat(
-                            self.client,
-                            deadline - 0.1,
-                            timeout_seconds=max(0.001, request_timeout),
-                            messages=deepcopy(self.messages),
-                            model=str(getattr(self.config, "intern_model", "")),
-                            temperature=0.0,
-                            top_p=1.0,
-                            thinking_mode=True,
-                            max_tokens=int(
-                                _number(
-                                    self.config,
-                                    "compute_agent_max_tokens",
-                                    4096,
-                                )
+                    request_max_tokens = int(
+                        _number(
+                            self.config,
+                            (
+                                "compute_agent_first_round_max_tokens"
+                                if first_code_round_pending
+                                else "compute_agent_max_tokens"
                             ),
-                            request_label="compute_direct",
+                            256 if first_code_round_pending else 4096,
                         )
                     )
+                    raw_response = _chat(
+                        self.client,
+                        deadline - 0.1,
+                        timeout_seconds=max(0.001, request_timeout),
+                        messages=deepcopy(self.messages),
+                        model=str(getattr(self.config, "intern_model", "")),
+                        temperature=0.0,
+                        top_p=1.0,
+                        thinking_mode=True,
+                        max_tokens=max(1, request_max_tokens),
+                        request_label="compute_direct",
+                    )
+                    reasoning_text = _reasoning_content(raw_response)
+                    response = normalize_model_response(raw_response)
                     for key in usage:
                         usage[key] += response.usage.get(key, 0)
                     text = response.content or ""
-                    if requests == 1 and response.was_truncated:
-                        retain_reply(text, accepted=False)
+                    if first_code_round_pending:
+                        first_code_round_pending = False
+                        assistant_reply = "\n".join(
+                            part for part in (reasoning_text, text) if part
+                        )
+                        retain_reply(assistant_reply, accepted=False)
                         self.messages.append(
                             {
                                 "role": "user",
-                                "content": FIRST_LENGTH_RETRY_PROMPT,
+                                "content": SECOND_ROUND_CODE_PROMPT,
                             }
                         )
-                        active_failure = "length:first_code_response_truncated"
-                        last_error = active_failure
-                        same_failures = 0
                         event(
-                            "compute_first_length_retry",
+                            "compute_second_code_round_requested",
                             response_chars=len(text),
+                            reasoning_chars=len(reasoning_text),
                             finish_reason=response.finish_reason,
                         )
                         continue
@@ -670,6 +779,9 @@ class PersistentComputeSolver:
                         kind, payload = parse_action(text)
                     except (TypeError, ValueError) as exc:
                         retain_reply(text, accepted=False)
+                        if repair_pending:
+                            stop_after_repair_failure("protocol", str(exc))
+                            break
                         record_failure("protocol", str(exc))
                         continue
                     # A provider may report length even when the requested
@@ -677,11 +789,20 @@ class PersistentComputeSolver:
                     # of spending another long Thinking request on recovery.
                     if left() <= 0:
                         retain_reply(text, accepted=False)
+                        if repair_pending:
+                            stop_after_repair_failure(
+                                "deadline",
+                                "No time remains after the repair response.",
+                            )
+                            break
                         record_failure("deadline", "No time remains after model reply.")
                         continue
                     retain_reply(text, accepted=True)
                 except Exception as exc:
                     category = _request_category(exc)
+                    if repair_pending:
+                        stop_after_repair_failure(category, str(exc))
+                        break
                     record_failure(category, str(exc))
                     if (
                         category == "context_limit"
@@ -693,9 +814,13 @@ class PersistentComputeSolver:
 
                 if kind == "unresolved":
                     last_error = str(payload)
+                    if repair_pending:
+                        stop_after_repair_failure("unresolved", last_error)
                     break
 
                 previous = code
+                was_repair = repair_pending
+                repair_pending = False
                 try:
                     if kind == "python_code":
                         if code:
@@ -751,19 +876,36 @@ class PersistentComputeSolver:
                     execute_current()
                 except (TypeError, ValueError) as exc:
                     code = previous
-                    record_failure(
-                        "maintenance_contract"
-                        if isinstance(exc, MaintenanceError)
-                        else "patch",
-                        str(exc),
-                    )
+                    if was_repair:
+                        stop_after_repair_failure(
+                            "maintenance_contract"
+                            if isinstance(exc, MaintenanceError)
+                            else "patch",
+                            str(exc),
+                        )
+                    else:
+                        record_failure(
+                            "maintenance_contract"
+                            if isinstance(exc, MaintenanceError)
+                            else "patch",
+                            str(exc),
+                        )
         except Exception as exc:
             last_error = f"internal_error:{type(exc).__name__}: {exc}"
             event("compute_internal_error", reason=last_error)
 
         elapsed = time.monotonic() - started
+        completed_after_parent_deadline = bool(
+            completed
+            and parent_deadline is not None
+            and time.monotonic() > parent_deadline
+        )
         if not completed:
-            if same_failures >= max_same_failures and last_error:
+            if repair_exhausted and last_error and not last_error.startswith(
+                "code_repair_"
+            ):
+                last_error = f"code_repair_exhausted: {last_error}"
+            elif same_failures >= max_same_failures and last_error:
                 last_error = "same_failure_loop: " + last_error
             last_error = last_error or (
                 "deadline_exhausted"
@@ -795,7 +937,8 @@ class PersistentComputeSolver:
             "events": events,
             "verification_performed": False,
             "remaining_obligations": [] if completed else [last_error],
-            "code_repair_count": len(patches),
+            "code_repair_count": repair_requests_sent,
+            "repair_exhausted": repair_exhausted,
             "model_revision_count": sum(
                 item.get("kind") == "replace" for item in patches
             ),
@@ -806,6 +949,8 @@ class PersistentComputeSolver:
             "elapsed_seconds": round(elapsed, 3),
             "task_budget_seconds": budget,
             "deadline_exhausted": left() <= 0.15,
+            "parent_remaining_seconds": parent_remaining,
+            "completed_after_parent_deadline": completed_after_parent_deadline,
             "workspace_state": {
                 "goal": task,
                 "current_code_sha256": _hash(code),
