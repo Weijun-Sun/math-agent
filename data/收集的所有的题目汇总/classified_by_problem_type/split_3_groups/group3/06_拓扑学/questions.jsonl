@@ -1,0 +1,877 @@
+{"id":3101,"problem":"计算环面T²的Euler示性数。","answer":"环面可以由一个四边形粘合得到。经过识别后V=1，E=2，F=1，因此χ=V-E+F=0。","subject":"曲面论","source":"math_kb"}
+{"id":3359,"problem":"证明给定映射构成局部平凡纤维丛。","answer":"验证投影映射连续，并构造局部平凡化映射φ_α:p^{-1}(U_α)→U_α×F。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3401,"problem":"构造圆周S¹的万有覆盖空间。","answer":"覆盖空间为R，定义π:R→S¹，π(t)=e^{it}，验证局部同胚性质。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3402,"problem":"证明路径连通局部单连通空间覆盖空间对应基本群子群。","answer":"利用提升性质，将覆盖变换与基本群作用建立对应关系。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3403,"problem":"证明同胚空间具有相同基本群（拓扑不变量）。","answer":"设h:X→Y为同胚，诱导映射h_*保持路径同伦类结构，构成群同构。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3404,"problem":"证明覆盖映射p:E→B具有路径提升唯一性。","answer":"设两个提升具有相同初值，由局部平凡覆盖片的唯一性，连通性推出两提升在整个区间一致。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3405,"problem":"证明连通覆盖空间对应基本群子群。","answer":"利用覆盖变换群作用以及路径提升性质，将覆盖空间分类转化为基本群子群分类。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3406,"problem":"计算圆周S¹的基本群。","answer":"π₁(S¹)=Z，利用万有覆盖R→S¹，每个闭路径对应整数绕数。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3407,"problem":"证明同伦等价空间具有同构基本群。","answer":"利用同伦逆映射诱导基本群同态，证明两个诱导映射互为逆。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3409,"problem":"利用Mayer-Vietoris计算圆环上同调群。","answer":"将S¹分解为两个可缩开集，利用Mayer-Vietoris长正合序列计算得到H¹(S¹)=R。","subject":"微分形式","source":"微分几何题库"}
+{"id":3410,"problem":"计算二维球面的Betti数。","answer":"b₀=1，b₂=1，其余为0。由球面的同调群得到。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3415,"problem":"证明偶数维球面不存在处处非零切向量场（毛球定理）。","answer":"利用Euler示性类积分等于欧拉示性数，偶数维球面χ非零，因此存在零点。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3456,"problem":"计算球面S²的π₂。","answer":"π₂(S²)=Z，每个映射对应整数度数（Hopf度）。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3457,"problem":"判断映射是否为纤维化。","answer":"若满足同伦提升性质则称为纤维化。验证任意同伦可提升到总空间。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3458,"problem":"说明Serre谱序列的用途。","answer":"Serre谱序列用于计算纤维丛总空间的同调，利用基空间和纤维的同调信息逐页计算。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3504,"problem":"说明Thurston几何化猜想。","answer":"三维流形可分解为标准几何结构，通过Ricci流演化和手术证明三维流形分类。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3506,"problem":"定义Gromov-Hausdorff距离。","answer":"两个度量空间嵌入共同空间后的Hausdorff距离的下确界，通过等距嵌入比较度量空间。","subject":"黎曼几何","source":"微分几何题库"}
+{"id":3507,"problem":"定义Alexandrov空间。","answer":"具有曲率下界意义的度量空间，利用三角比较定义非光滑曲率界。","subject":"黎曼几何","source":"微分几何题库"}
+{"id":3514,"problem":"说明Floer同调的构造思想。","answer":"利用周期轨道构造链复形，通过作用泛函临界点和梯度流建立同调理论。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3592,"problem":"说明Hopf纤维化。","answer":"S³→S²为圆纤维丛，利用复射影空间构造。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3613,"problem":"说明Freedman四维拓扑分类定理。","answer":"单连通闭四维拓扑流形由交叉形式分类，利用Casson柄和拓扑手术证明。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3616,"problem":"写出纤维丛同伦长正合序列。","answer":"...π_n(F)→π_n(E)→π_n(B)...，利用纤维化定义建立同伦群关系。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3619,"problem":"说明Thom同构定理。","answer":"H*(B)≈H*+n(E,E-0)，由纤维方向积分得到。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3630,"problem":"说明Brouwer度的同伦不变性。","answer":"同伦映射度数相等，由基本类证明。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":3631,"problem":"说明Lefschetz不动点定理。","answer":"L(f)≠0则存在不动点，由迹公式计算。","subject":"微分拓扑","source":"微分几何题库"}
+{"id":4239,"problem":"设X是一个拓扑空间，A⊂X。假设对每个x∈A存在开集U_x使U_x⊂A。证明A在X中是开集。","answer":"A在X中是开集。","subject":"拓扑学","source":"math_kb"}
+{"id":4240,"problem":"考虑集合X={a,b,c}上的9种拓扑。比较它们的粗细关系。","answer":"{a,b,c}上有9种不同的拓扑，它们按包含关系构成偏序集。","subject":"拓扑学","source":"math_kb"}
+{"id":4241,"problem":"证明例子中给出的族T_c是X上的一个拓扑。它在X上是否构成拓扑？","answer":"T_c是X上的一个拓扑，称为余有限拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":4242,"problem":"(i)若{T_α}是X上的一族拓扑，证明∩T_α是X上的拓扑。∪T_α呢？(ii)设{T_α}是一族拓扑，证明存在包含所有T_α的唯一最小拓扑和包含在所有T_α中的唯一最大拓扑。","answer":"拓扑族的交仍是拓扑。并一般不是拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":4243,"problem":"证明：若B是X上某拓扑的一个基，则由B生成的拓扑等于所有包含B的拓扑的交。若B是子基时证明同样结论。","answer":"由基B生成的拓扑等于所有包含B的拓扑的交。对子基同样成立。","subject":"拓扑学","source":"math_kb"}
+{"id":4244,"problem":"证明R上的标准拓扑与K-拓扑不可比较。","answer":"R上的标准拓扑与K-拓扑不可比较。","subject":"拓扑学","source":"math_kb"}
+{"id":4245,"problem":"考虑R上下列五种拓扑。对每种拓扑，判断它包含其他哪些拓扑。","answer":"标准拓扑⊂K-拓扑，严格包含。","subject":"拓扑学","source":"math_kb"}
+{"id":4246,"problem":"(i)应用引理13.2证明可数族是R的标准拓扑的一个基。(ii)证明该族生成与R的下限拓扑不同的拓扑。","answer":"可数族B={(a,b): a,b∈Q}构成R标准拓扑的基。B_={[a,b)}生成下限拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":4247,"problem":"证明：若Y是X的子空间且A⊂Y，则A作为Y的子空间继承的拓扑与A作为X的子空间继承的拓扑相同。","answer":"A从Y继承的子空间拓扑与从X继承的相同。","subject":"拓扑学","source":"math_kb"}
+{"id":4248,"problem":"设T和T_是X上的两个拓扑且T_严格细于T。关于Y⊂X上的相应子空间拓扑你能得出什么结论？","answer":"若T⊂T\u0027，则Y上子空间拓扑T|_Y ⊂ T\u0027|_Y。","subject":"拓扑学","source":"math_kb"}
+{"id":4249,"problem":"考虑集合[-1,1]作为R的子空间。描述其拓扑。","answer":"[-1,1]作为R的子空间继承标准拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":4250,"problem":"映射f: X→Y称为开映射若对X的每个开集U，f(U)在Y中开。证明投影π_1和π_2是开映射。","answer":"投影映射π_1,π_2是开映射。","subject":"拓扑学","source":"math_kb"}
+{"id":4252,"problem":"若L是平面中的一条直线，描述L作为R_d×R和R×R的子空间的拓扑。","answer":"R_d×R中L继承离散拓扑；R×R中L继承标准拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":4253,"problem":"证明R×R上的字典序拓扑与积拓扑R_d×R相同。与R²的标准拓扑比较。","answer":"字典序拓扑=R_d×R积拓扑，严格细于R²标准拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":4254,"problem":"设T是集合X的一族子集，含∅,X且对有限并与任意交封闭。证明该族是拓扑。","answer":"该族T的补集族构成一个拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":4255,"problem":"证明：若A在Y中闭且Y在X中闭，则A在X中闭。","answer":"A在X中闭。","subject":"拓扑学","source":"math_kb"}
+{"id":4256,"problem":"证明：若A在X中闭且B在Y中闭，则A×B在X×Y中闭。","answer":"A×B在X×Y中闭。","subject":"拓扑学","source":"math_kb"}
+{"id":4257,"problem":"证明：UA开于X，AU闭于X。","answer":"U∖A开于X，A∖U闭于X。","subject":"拓扑学","source":"math_kb"}
+{"id":4258,"problem":"设X是序拓扑全序集。证明cl((a,b))⊂[a,b]。何时等号成立？","answer":"cl((a,b))⊂[a,b]恒成立。X为线性连续统时等号成立。","subject":"拓扑学","source":"math_kb"}
+{"id":4260,"problem":"批评一个关于闭包的错误证明。","answer":"证明有误：混淆了\"U与并集相交\"与\"U与某个固定A_α相交\"。","subject":"拓扑学","source":"math_kb"}
+{"id":4262,"problem":"证明序拓扑Hausdorff。","answer":"每个序拓扑是Hausdorff的。","subject":"拓扑学","source":"math_kb"}
+{"id":4263,"problem":"证明两Hausdorff空间之积Hausdorff。","answer":"两Hausdorff空间之积Hausdorff。","subject":"拓扑学","source":"math_kb"}
+{"id":4264,"problem":"证明Hausdorff子空间Hausdorff。","answer":"Hausdorff子空间Hausdorff。","subject":"拓扑学","source":"math_kb"}
+{"id":4265,"problem":"X Hausdorff当且仅当Δ闭。","answer":"X Hausdorff⇔Δ在X×X中闭。","subject":"拓扑学","source":"math_kb"}
+{"id":4266,"problem":"余有限拓扑中1/n收敛到哪里？","answer":"余有限拓扑中1/n收敛到R中每点。","subject":"拓扑学","source":"math_kb"}
+{"id":4267,"problem":"T_1的等价定义。","answer":"T₁⇔每点有不含另一点的邻域。","subject":"拓扑学","source":"math_kb"}
+{"id":4268,"problem":"确定K={1/n}在各拓扑中的闭包。","answer":"标准拓扑cl(K)=K∪{0}；余有限拓扑cl(K)=R；离散cl(K)=K。","subject":"拓扑学","source":"math_kb"}
+{"id":4269,"problem":"求区间在下限拓扑中的闭包。","answer":"下限拓扑cl(A)=[0,√2)，cl(B)=[√2,3)。","subject":"拓扑学","source":"math_kb"}
+{"id":4270,"problem":"确定有序平方中集合的闭包。","answer":"需逐点分析有序平方中闭包。","subject":"拓扑学","source":"math_kb"}
+{"id":4271,"problem":"边界的性质。","answer":"(i)int(A)∩∂A=∅,cl(A)=int(A)∪∂A。(ii)∂A=∅⇔A既开又闭。(iii)U开⇒∂U=cl(U)∖U。","subject":"拓扑学","source":"math_kb"}
+{"id":4272,"problem":"求R²中集合的边界和内部。","answer":"A={y=0}:int=∅,cl=A,bd=A。B={x\u003e0,y≠0}:int=B,cl={x≥0}。","subject":"拓扑学","source":"math_kb"}
+{"id":4273,"problem":"连续映射是否保持聚点？","answer":"不必然。","subject":"拓扑学","source":"math_kb"}
+{"id":4276,"problem":"(a,b)与(0,1)同胚。","answer":"(a,b)≅(0,1),[a,b]≅[0,1]。","subject":"拓扑学","source":"math_kb"}
+{"id":4277,"problem":"右连续函数与下限拓扑。","answer":"(i)右连续f:R_l→R连续。(ii)f:R→R_l连续⇔f常值。","subject":"拓扑学","source":"math_kb"}
+{"id":4280,"problem":"连续扩张的唯一性。","answer":"Y Hausdorff时扩张唯一。","subject":"拓扑学","source":"math_kb"}
+{"id":4281,"problem":"箱拓扑的基。","answer":"箱拓扑基为ΠB_α。","subject":"拓扑学","source":"math_kb"}
+{"id":4283,"problem":"积空间的Hausdorff性。","answer":"各X_α Hausdorff⇒积空间Hausdorff。","subject":"拓扑学","source":"math_kb"}
+{"id":4285,"problem":"箱拓扑下定理19.6的方向。","answer":"正向对箱拓扑成立，反向不成立。","subject":"拓扑学","source":"math_kb"}
+{"id":4287,"problem":"R^∞的闭包。","answer":"积拓扑cl(R^∞)=R^ω。箱拓扑cl(R^∞)=R^∞。","subject":"拓扑学","source":"math_kb"}
+{"id":4288,"problem":"字典序R×R可度量化。","answer":"字典序R×R可度量化。","subject":"拓扑学","source":"math_kb"}
+{"id":4290,"problem":"R^ω上三种拓扑比较。","answer":"连续性和收敛性依赖拓扑选择。","subject":"拓扑学","source":"math_kb"}
+{"id":4291,"problem":"一致拓扑下R^∞的闭包。","answer":"cl(R^∞)={序列收敛到0}。","subject":"拓扑学","source":"math_kb"}
+{"id":4292,"problem":"一致度量与箱拓扑的关系。","answer":"U(x,ε)≠B_ρ(x,ε)。U(x,ε)在一致拓扑中不开。","subject":"拓扑学","source":"math_kb"}
+{"id":4295,"problem":"第一可数性。","answer":"R_ℓ和有序平方第一可数。","subject":"拓扑学","source":"math_kb"}
+{"id":4298,"problem":"用闭集刻画连续性。","answer":"各子集为连续映射下闭集的原像。","subject":"拓扑学","source":"math_kb"}
+{"id":4299,"problem":"粗细拓扑的连通性。","answer":"较粗拓扑下的连通性蕴含较细拓扑下的连通性。","subject":"拓扑学","source":"math_kb"}
+{"id":4300,"problem":"连通子集的并与交。","answer":"A∪(∪A_α)连通。","subject":"拓扑学","source":"math_kb"}
+{"id":4301,"problem":"余有限拓扑连通。","answer":"无限集余有限拓扑连通。","subject":"拓扑学","source":"math_kb"}
+{"id":4302,"problem":"连通集与边界。","answer":"C连通且交A与X∖A⇒C交∂A。","subject":"拓扑学","source":"math_kb"}
+{"id":4303,"problem":"R_l是否连通？","answer":"R_ℓ不连通。","subject":"拓扑学","source":"math_kb"}
+{"id":4304,"problem":"一致拓扑R^ω的连通性。","answer":"一致拓扑R^ω不连通。","subject":"拓扑学","source":"math_kb"}
+{"id":4305,"problem":"不同胚的判定。","answer":"(i)(0,1),(0,1],[0,1]两两不同胚。(ii)n\u003e1时R^n≅R。","subject":"拓扑学","source":"math_kb"}
+{"id":4306,"problem":"Borsuk-Ulam定理(n=1)。","answer":"存在x使f(x)=f(-x)。","subject":"拓扑学","source":"math_kb"}
+{"id":4308,"problem":"X×[0,1)为线性连续统。","answer":"X良序⇒X×[0,1)字典序为线性连续统。","subject":"拓扑学","source":"math_kb"}
+{"id":4309,"problem":"道路连通性质。","answer":"(i)是。(ii)否。(iii)是。(iv)是。","subject":"拓扑学","source":"math_kb"}
+{"id":4310,"problem":"R²开连通子集道路连通。","answer":"R²开连通子集道路连通。","subject":"拓扑学","source":"math_kb"}
+{"id":4311,"problem":"R_l的分支与连续映射。","answer":"R_ℓ连通分支=单点。R_ℓ→R连续=右连续。","subject":"拓扑学","source":"math_kb"}
+{"id":4312,"problem":"局部道路连通空间中连通开集道路连通。","answer":"局部道路连通中连通开集道路连通。","subject":"拓扑学","source":"math_kb"}
+{"id":4313,"problem":"梳子空间。","answer":"(i)梳子空间。(ii)处处不局部连通例。","subject":"拓扑学","source":"math_kb"}
+{"id":4314,"problem":"粗细拓扑的紧致性。","answer":"(i)细⇒粗紧致。(ii)紧致Hausdorff两拓扑⇒相等或不可比较。","subject":"拓扑学","source":"math_kb"}
+{"id":4315,"problem":"余有限与余可数拓扑的紧致性。","answer":"(i)余有限拓扑每子集紧致。(ii)余可数拓扑中[0,1]不紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":4316,"problem":"有限并紧致。","answer":"有限个紧致并紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":4317,"problem":"紧致子集有界闭。","answer":"度量空间紧致子集有界闭。逆不真。","subject":"拓扑学","source":"math_kb"}
+{"id":4318,"problem":"紧致子集的开集分离。","answer":"Hausdorff中不交紧致集可开集分离。","subject":"拓扑学","source":"math_kb"}
+{"id":4319,"problem":"紧致⇒投影闭。","answer":"X紧致⇒投影闭。","subject":"拓扑学","source":"math_kb"}
+{"id":4324,"problem":"连通度量空间不可数。","answer":"多于一点的连通度量空间不可数。","subject":"拓扑学","source":"math_kb"}
+{"id":4325,"problem":"一致拓扑中的无聚点集。","answer":"[0,1]^ω一致拓扑{e_n}无聚点。","subject":"拓扑学","source":"math_kb"}
+{"id":4326,"problem":"R_l中[0,1]非聚点紧致。","answer":"[0,1]在R_ℓ中非聚点紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":4327,"problem":"聚点紧致性的保持。","answer":"(i)连续像聚点紧致。(ii)闭子集聚点紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":4328,"problem":"可数紧致⇔聚点紧致。","answer":"T₁可数紧致⇔聚点紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":4329,"problem":"可数紧致与递减闭集列。","answer":"可数紧致⇔递减非空闭集列有非空交。","subject":"拓扑学","source":"math_kb"}
+{"id":4330,"problem":"G_δ集与第一可数性。","answer":"(i)第一可数T₁中每点G_δ。(ii)反例存在。","subject":"拓扑学","source":"math_kb"}
+{"id":4331,"problem":"紧致度量空间有可数基。","answer":"紧致可度量空间有可数基。","subject":"拓扑学","source":"math_kb"}
+{"id":4332,"problem":"可度量+可分⇒第二可数。","answer":"(i)可度量+可分⇒第二可数。(ii)可度量+Lindelöf⇒第二可数。","subject":"拓扑学","source":"math_kb"}
+{"id":4333,"problem":"R_l和有序平方不可度量化。","answer":"R_ℓ和有序平方不可度量化。","subject":"拓扑学","source":"math_kb"}
+{"id":4334,"problem":"R^ω一致拓扑的可数性。","answer":"R^ω一致拓扑下满足全部分离公理和可数性公理。","subject":"拓扑学","source":"math_kb"}
+{"id":4335,"problem":"闭子空间的Lindelöf性。","answer":"Lindelöf闭子空间Lindelöf。可分闭子空间不一定。","subject":"拓扑学","source":"math_kb"}
+{"id":4336,"problem":"连续像保持性质。","answer":"Lindelöf（可分）连续像亦然。","subject":"拓扑学","source":"math_kb"}
+{"id":4337,"problem":"Lindelöf×紧致=Lindelöf。","answer":"X Lindelöf+Y紧致⇒X×Y Lindelöf。","subject":"拓扑学","source":"math_kb"}
+{"id":4338,"problem":"正则空间中闭包不交邻域。","answer":"正则空间每对点有闭包不交邻域。","subject":"拓扑学","source":"math_kb"}
+{"id":4339,"problem":"拓扑学标准习题。","answer":"正规空间两不交闭集有闭包不交邻域。","subject":"拓扑学","source":"math_kb"}
+{"id":4340,"problem":"设X是一个拓扑空间，A⊂X。证明：A的闭包等于包含A的所有闭集的交集。","answer":"Union of two metrizable closed subspaces in compact Hausdorff is metrizable.","subject":"拓扑学","source":"math_kb"}
+{"id":4341,"problem":"证明：拓扑空间X是T₁空间当且仅当X的每个单点集都是闭集。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4342,"problem":"设X是一个集合，T={U⊂X: X\\U是有限集或X本身}∪{∅}。证明T是X上的一个拓扑（余有限拓扑）。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4343,"problem":"设X是一个拓扑空间，A⊂X。证明：A是开集当且仅当A的每个点都有一个邻域包含在A中。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4344,"problem":"证明：从拓扑空间X到拓扑空间Y的映射f是连续的当且仅当对Y的每个闭集C，f⁻¹(C)是X中的闭集。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4345,"problem":"设X是一个集合，T={U⊂X: X\\U是可数集或X本身}∪{∅}。证明T是X上的一个拓扑（余可数拓扑）。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4346,"problem":"设B是拓扑空间X的一个基。证明：U⊂X是开集当且仅当对每个x∈U，存在B∈B使得x∈B⊂U。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4347,"problem":"证明：拓扑空间X中，有限个开集的交集是开集；任意个开集的并集是开集。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4348,"problem":"设f: X→Y是连续映射，A⊂X。证明：f(Ā)⊂cl(f(A))（其中Ā表示A的闭包）。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4349,"problem":"证明：若B是拓扑空间X的一个基，则B中的元素覆盖X。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4350,"problem":"证明：实数空间R是连通的。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4351,"problem":"证明：连通空间在连续映射下的像也是连通的。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4352,"problem":"设X是一个拓扑空间，A是X的连通子集。如果A⊂B⊂Ā，证明B也是连通的。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4353,"problem":"证明：有理数集Q作为R的子空间是完全不连通的。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4354,"problem":"设X和Y是拓扑空间，X×Y是积空间。证明：X×Y连通当且仅当X和Y都连通。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4355,"problem":"证明：若拓扑空间X的每个点都有一个连通的邻域，则X的每个连通分支都是开集。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4356,"problem":"设A是连通空间X的真非空子集，证明A的边界∂A≠∅。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4357,"problem":"证明：道路连通空间一定是连通的。举出连通但非道路连通的例子。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4358,"problem":"证明：单位闭区间[0,1]与圆周S¹不同胚。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4359,"problem":"设X是连通空间，f: X→R是连续映射。证明f(X)是一个区间（介值定理）。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4360,"problem":"证明：若X是局部连通空间，则X的每个连通分支既是开集也是闭集。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4361,"problem":"证明：若拓扑空间X有有限个连通分支，则每个连通分支是开集。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4362,"problem":"证明：Hausdorff空间的每个紧致子集都是闭集。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4363,"problem":"证明：紧致空间中的无穷子集必有聚点（极限点）。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4364,"problem":"证明：实数空间R中的闭区间[a,b]是紧致的（Heine-Borel定理）。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4365,"problem":"设X是紧致空间，Y是Hausdorff空间，f: X→Y是连续的一一对应。证明f是同胚。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4366,"problem":"证明：紧致空间的闭子集是紧致的。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4367,"problem":"证明：如果X是紧致空间，则X的每个无限子集都有极限点。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4368,"problem":"证明：紧致度量空间是可分的。（提示：利用完全有界性构造可数稠密集）","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4369,"problem":"证明：在度量空间中，紧致子集是有界闭集。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4370,"problem":"设X是紧致Hausdorff空间，证明X是正则空间。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4371,"problem":"证明：有限个紧致空间的积空间是紧致的。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4372,"problem":"证明：Hausdorff空间中的收敛序列极限唯一。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4373,"problem":"证明：度量空间是Hausdorff空间。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4374,"problem":"证明：正则的T₁空间是Hausdorff空间。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4375,"problem":"证明：正规空间的闭子空间是正规的。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4376,"problem":"叙述Urysohn引理并证明其必要性：如果X是正规空间，A,B是X中不相交的闭集，则存在连续函数f: X→[0,1]使得f(A)=0，f(B)=1。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4377,"problem":"证明：紧致Hausdorff空间是正规的。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4378,"problem":"证明：第二可数正则空间是正规的。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4379,"problem":"设X是T₁空间，A⊂X。证明：x是A的聚点当且仅当x的每个邻域包含A中不同于x的点。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4380,"problem":"证明：若拓扑空间X满足第一可数性公理，则X中的序列极限由可数邻域基决定。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4381,"problem":"设(X,d)是度量空间。证明：d: X×X→R是连续函数。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4383,"problem":"证明：完备度量空间的闭子空间是完备的。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4384,"problem":"设(X,d)是度量空间，定义d̄(x,y)=min{d(x,y),1}。证明d̄也是X上的度量，且与d等价。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4385,"problem":"证明：度量空间中的紧致子集是完备的。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4386,"problem":"设(X,d)是度量空间，A⊂X非空，定义f(x)=d(x,A)=inf{d(x,a): a∈A}。证明f是连续函数。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4387,"problem":"证明：R上的标准度量拓扑与序拓扑相同。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4389,"problem":"定义基本群π₁(X,x₀)并证明其确实是一个群。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4390,"problem":"证明：圆周S¹的基本群同构于整数加群Z。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4391,"problem":"证明：如果X是道路连通的，则对任意x₀,x₁∈X，π₁(X,x₀)≅π₁(X,x₁)。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4392,"problem":"证明：球面S²是单连通的（即基本群平凡）。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4393,"problem":"证明：基本群是同伦不变量：如果X≃Y，则π₁(X)≅π₁(Y)。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4394,"problem":"计算环面T²=S¹×S¹的基本群。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4395,"problem":"证明：若X和Y是道路连通空间，则π₁(X×Y)≅π₁(X)×π₁(Y)。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4396,"problem":"定义覆盖空间和提升性质。证明：如果p: E→B是覆盖映射，则p具有道路提升性质。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4397,"problem":"证明：如果p: E→B是覆盖映射，e₀∈E，b₀=p(e₀)，则p*: π₁(E,e₀)→π₁(B,b₀)是单同态。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4398,"problem":"证明：实数线R是圆周S¹的覆盖空间，覆盖映射p(t)=(cos 2πt, sin 2πt)。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4400,"problem":"判断R上的以下子集族是否为拓扑：T={U⊂R: 0∉U或R\\U有限}。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4401,"problem":"在R中，设A={1,1/2,1/3,...,1/n,...}，求A的聚点集合A\u0027。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4402,"problem":"判断以下空间哪些是连通的：(1)R（标准拓扑），(2)Q（作为R的子空间），(3)R\\{0}，(4)Cantor集。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4403,"problem":"判断以下空间哪些是紧致的：(1)[0,1]，(2)(0,1]，(3)R，(4)Cantor集。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4404,"problem":"证明：若f: X→Y是连续映射，且X是紧致的，则f(X)是紧致的。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4405,"problem":"证明：在Hausdorff空间中，两个不相交的紧致子集可以被开集分离。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4406,"problem":"证明：可数紧致空间中的每个可数无穷子集都有聚点。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4407,"problem":"证明：正则且正规的空间称为T₃空间。证明：T₃空间一定是T₂空间。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4408,"problem":"证明：Urysohn度量化定理：第二可数的正则T₁空间可度量化。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4409,"problem":"证明：拓扑空间X的任何一个子集A的内部int(A)是包含在A中的最大开集。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4410,"problem":"证明：若f: X→Y和g: Y→Z都是连续映射，则复合映射g∘f: X→Z也是连续的。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4411,"problem":"设X和Y是拓扑空间，p: X×Y→X是投影映射。证明p是连续开映射。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4412,"problem":"证明：若A是拓扑空间X的既开又闭的子集，则A的边界∂A=∅。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4413,"problem":"证明：第二可数空间是可分的。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4414,"problem":"证明：可分度量空间是第二可数的。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4415,"problem":"证明：Lindelöf正则空间是正规的。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4416,"problem":"证明：拓扑空间X是Hausdorff空间当且仅当对角线Δ={(x,x): x∈X}是X×X中的闭集。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4417,"problem":"证明：若Y是紧致Hausdorff空间X的子空间，则Y是紧致的当且仅当Y是闭的。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4418,"problem":"证明：从紧致空间到Hausdorff空间的连续双射是同胚。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4419,"problem":"设X是局部紧致Hausdorff空间。证明X的一点紧致化X*=X∪{∞}是紧致Hausdorff空间。","answer":"Products of Lindelöf spaces need not be Lindelöf (Sorgenfrey plane).","subject":"拓扑学","source":"math_kb"}
+{"id":4420,"problem":"证明：如果X是紧致度量空间，则X是完备的。","answer":"从紧致空间到Hausdorff空间的连续双射是同胚。","subject":"拓扑学","source":"math_kb"}
+{"id":4421,"problem":"设X是度量空间，A⊂X。证明：A是开集当且仅当A是若干开球的并。","answer":"X*=X∪{∞}是紧致Hausdorff空间。","subject":"拓扑学","source":"math_kb"}
+{"id":4422,"problem":"证明：任何度量空间都满足第一可数性公理。","answer":"紧致度量空间是完备的。","subject":"拓扑学","source":"math_kb"}
+{"id":4423,"problem":"证明：若d₁和d₂是X上的两个等价度量，则它们诱导相同的拓扑。","answer":"A开当且仅当A是若干开球的并。","subject":"拓扑学","source":"math_kb"}
+{"id":4424,"problem":"设X是一个非空集合。定义一族子集T⊂P(X)如下：U∈T当且仅当U=∅或X\\U是有限集。证明T是X上的一个拓扑（余有限拓扑）。当X为有限集时，这个拓扑是什么？","answer":"任何度量空间都满足第一可数性公理。","subject":"拓扑学","source":"math_kb"}
+{"id":4425,"problem":"设X是一个拓扑空间。证明：对于任意子集A,B⊂X，有(1) cl(∅)=∅；(2) A⊂cl(A)；(3) cl(cl(A))=cl(A)；(4) cl(A∪B)=cl(A)∪cl(B)。反之，若一个算子cl:P(X)→P(X)满足上述四条性质，证明存在X上的唯一拓扑使得该算子为闭包算子。","answer":"若d₁和d₂是等价度量，则它们诱导相同的拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":4426,"problem":"在实数空间R（标准拓扑）中，设A=(0,1)∪{2}∪(3,4]∪{1/n: n∈Z⁺}。求A的内部int(A)、闭包cl(A)、边界∂A和导集A\u0027（聚点集）。","answer":"int(A)=(0,1)∪(3,4)；cl(A)=[0,1]∪{2}∪[3,4]∪{0}；∂A={0,1,2,3,4}∪{1/n: n∈Z⁺}；A\u0027=[0,1]∪[3,4]","subject":"拓扑学","source":"math_kb"}
+{"id":4427,"problem":"设X是一个拓扑空间，A⊂X。证明以下等式成立：(1) int(A)=X\\cl(X\\A)；(2) cl(A)=X\\int(X\\A)；(3) ∂A=cl(A)\\int(A)=cl(A)∩cl(X\\A)。","answer":"三个等式均成立，它们揭示了内部、闭包和边界之间的对偶关系。","subject":"拓扑学","source":"math_kb"}
+{"id":4428,"problem":"设X是一个拓扑空间，A⊂X。证明：若存在A中的序列{xₙ}收敛到x，则x∈cl(A)。反之，如果X满足第一可数公理，且x∈cl(A)，则存在A中的序列收敛到x。给出一个不满足第一可数公理的空间，使得该逆命题不成立。","answer":"正向命题始终成立。逆命题在第一可数空间中成立。反例：取X为不可数集配备余可数拓扑，A=X\\{x₀}，则x₀∈cl(A)，但任何A中的序列都不收敛到x₀。","subject":"拓扑学","source":"math_kb"}
+{"id":4429,"problem":"设X是一个集合，B⊂P(X)。证明：B是X上某个拓扑的基当且仅当(1) ∪_{B∈B}B = X；(2) 对任意B₁,B₂∈B和任意x∈B₁∩B₂，存在B₃∈B使得x∈B₃⊂B₁∩B₂。","answer":"B是X上某拓扑的基当且仅当条件(1)和(2)成立。由B生成的拓扑T={U⊂X: 对每个x∈U, ∃B∈B使x∈B⊂U}。","subject":"拓扑学","source":"math_kb"}
+{"id":4430,"problem":"证明：实数空间R中的全体开区间(a,b)（其中a,b∈Q，a\u003cb）构成R的标准拓扑的一个可数基。","answer":"集合B={(a,b): a,b∈Q, a\u003cb}是R的标准拓扑的一个可数基。","subject":"拓扑学","source":"math_kb"}
+{"id":4431,"problem":"设X=R×R，配以字典序拓扑。证明：X的序拓扑的一个基由所有形如(a×b, a×c)的开区间组成，其中a,b,c∈R且b\u003cc。这个空间可度量吗？","answer":"字典序拓扑的基由{x∈R×R: a×b \u003c x \u003c a×c}和端点修正的开区间组成。该空间不可度量，因为它满足第一可数公理但不满足第二可数公理，且不是Lindelöf空间。","subject":"拓扑学","source":"math_kb"}
+{"id":4432,"problem":"设S是集合X上某个拓扑的子基。证明：由S生成的拓扑T等于包含S的所有拓扑的交。即T=∩{T\u0027: T\u0027是X上的拓扑且S⊂T\u0027}。","answer":"由S生成的拓扑等于包含S的所有拓扑的交。","subject":"拓扑学","source":"math_kb"}
+{"id":4433,"problem":"设(X,T)是一个拓扑空间，Y⊂X。证明：族T_Y={V⊂Y: 存在U∈T使得V=U∩Y}是Y上的一个拓扑，称为子空间拓扑（相对拓扑）。","answer":"T_Y是Y上的拓扑，称为子空间拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":4434,"problem":"设X和Y是拓扑空间，X×Y配备积拓扑。证明投影映射p: X×Y→X, p(x,y)=x是开映射（即把开集映为开集）。p一定是闭映射吗？说明理由。","answer":"投影映射p是开映射，但不一定是闭映射。","subject":"拓扑学","source":"math_kb"}
+{"id":4435,"problem":"设~是拓扑空间X上的一个等价关系，X/~为商集，π: X→X/~为自然投影。在X/~上定义商拓扑为：U⊂X/~是开集当且仅当π⁻¹(U)在X中开。证明商拓扑是使π连续的最细拓扑（即任何使π连续的拓扑都比商拓扑粗）。","answer":"商拓扑是使π连续的最细拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":4436,"problem":"设f: X→Y是连续满射。证明：f是商映射当且仅当f把饱和开集映为开集（其中A⊂X称为饱和的若A=f⁻¹(f(A))）。如果f是连续开（或闭）满射，证明f是商映射。","answer":"连续满射f是商映射⇔f把饱和开集映为开集。连续开（或闭）满射一定是商映射。","subject":"拓扑学","source":"math_kb"}
+{"id":4437,"problem":"设(X,d_X)和(Y,d_Y)是度量空间。证明：f: X→Y在x₀∈X处连续当且仅当对任意ε\u003e0，存在δ\u003e0使得d_X(x,x₀)\u003cδ⇒d_Y(f(x),f(x₀))\u003cε。","answer":"度量空间中点处连续的ε-δ刻画等价于拓扑连续性定义。","subject":"拓扑学","source":"math_kb"}
+{"id":4438,"problem":"证明：单位开区间(0,1)与实数空间R同胚。","answer":"f(x)=tan(π(x-1/2))是(0,1)到R的同胚。","subject":"拓扑学","source":"math_kb"}
+{"id":4439,"problem":"（粘合引理）设X= A∪B，其中A和B是X的闭子集。设f: A→Y和g: B→Y是连续映射，且在A∩B上有f=g。定义h: X→Y为h(x)=f(x)若x∈A，h(x)=g(x)若x∈B。证明h是连续的。","answer":"粘合引理成立。","subject":"拓扑学","source":"math_kb"}
+{"id":4440,"problem":"叙述Tietze扩张定理并证明：设X是正规空间，A⊂X是闭子集。则任何连续函数f: A→[-1,1]都可扩展为连续函数F: X→[-1,1]，即F|_A=f。","answer":"Tietze扩张定理：正规空间闭子集上的连续函数可连续扩张到全空间。","subject":"拓扑学","source":"math_kb"}
+{"id":4441,"problem":"证明：拓扑空间X是紧致的当且仅当X的任意具有有限交性质（FIP）的闭集族都有非空交集。（一族子集具有FIP若任意有限个成员的交非空。）","answer":"紧致性等价于闭集族的有限交性质（FIP）条件。","subject":"拓扑学","source":"math_kb"}
+{"id":4442,"problem":"（Tube引理）设X和Y是拓扑空间，Y紧致。设x₀∈X，N是X×Y中一个包含{x₀}×Y的开集。证明存在x₀的邻域W使得W×Y⊂N。","answer":"Tube引理成立。","subject":"拓扑学","source":"math_kb"}
+{"id":4443,"problem":"设X是局部紧致Hausdorff空间但不是紧致的。令X*=X∪{∞}，定义T*为X*上的拓扑：U⊂X*开当且仅当要么U⊂X且在X中开，要么∞∈U且X*\\U在X中紧致。证明(X*,T*)是紧致Hausdorff空间（称为X的一点紧致化）。","answer":"X的一点紧致化是紧致Hausdorff空间。","subject":"拓扑学","source":"math_kb"}
+{"id":4444,"problem":"（Tychonoff定理）证明：任意多个紧致空间的积空间（在乘积拓扑下）是紧致的。","answer":"Tychonoff定理：乘积拓扑下任意个紧致空间的积是紧致的。","subject":"拓扑学","source":"math_kb"}
+{"id":4445,"problem":"证明：拓扑空间X是连通的当且仅当X中既开又闭的子集只有∅和X。","answer":"X连通⇔X中既开又闭的子集只有∅和X。","subject":"拓扑学","source":"math_kb"}
+{"id":4446,"problem":"证明：道路连通空间一定是连通空间。并举一个连通但非道路连通的例子。","answer":"道路连通⇒连通。经典反例：拓扑学者正弦曲线（topologist\u0027s sine curve）是连通但不道路连通的。","subject":"拓扑学","source":"math_kb"}
+{"id":4447,"problem":"设X是拓扑空间。在X上定义关系：x~y若存在X的连通子集同时包含x和y。证明~是等价关系，其等价类称为X的连通分支。证明每个连通分支是X中的极大连通子集且是闭集。","answer":"~是等价关系。连通分支是极大连通子集且是闭集。","subject":"拓扑学","source":"math_kb"}
+{"id":4448,"problem":"证明：拓扑空间X是局部连通的当且仅当X的每个连通分支在X中是开集。","answer":"X局部连通⇔每个连通分支是开集。","subject":"拓扑学","source":"math_kb"}
+{"id":4449,"problem":"证明：Hausdorff空间（T₂空间）一定是T₁空间，但反之不真。给出一个T₁但非Hausdorff的例子。","answer":"Hausdorff⇒T₁。但T₁不可推出Hausdorff，反例：无限集配余有限拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":4450,"problem":"（Urysohn引理）设X是正规空间，A,B是X中不相交的闭子集。证明存在连续函数f: X→[0,1]使得f(A)={0}，f(B)={1}。","answer":"Urysohn引理成立：正规空间的不交闭集可被连续函数分离。","subject":"拓扑学","source":"math_kb"}
+{"id":4451,"problem":"证明：拓扑空间X是正则的当且仅当对每个x∈X和x的每个开邻域U，存在x的开邻域V使得cl(V)⊂U。","answer":"正则性等价于每点有闭包含于任意开邻域的邻域。","subject":"拓扑学","source":"math_kb"}
+{"id":4452,"problem":"（嵌入引理）设X是T₁空间，{fₐ: X→[0,1]}ₐ∈J为连续函数族满足：对任意x₀∈X和x₀的邻域U，存在α使fₐ(x₀)\u003e0且fₐ在X\\U上恒为0。证明F: X→[0,1]^J, F(x)=(fₐ(x))ₐ∈J为嵌入。","answer":"F是嵌入（同胚到像）。","subject":"拓扑学","source":"math_kb"}
+{"id":4453,"problem":"设(X,d)是度量空间。定义d̄(x,y)=min{d(x,y),1}。证明d̄也是X上的度量，且d̄诱导的拓扑与d诱导的拓扑相同。","answer":"d̄是X上的有界度量，且拓扑等价于d。","subject":"拓扑学","source":"math_kb"}
+{"id":4454,"problem":"（Urysohn度量化定理）证明：第二可数的正则T₁空间可度量化。","answer":"Urysohn度量化定理：第二可数+T₁+正则⇒可度量化。","subject":"拓扑学","source":"math_kb"}
+{"id":4455,"problem":"（Baire纲定理）证明：完备度量空间是Baire空间，即完备度量空间中可数个稠密开集的交仍稠密。","answer":"完备度量空间是Baire空间。","subject":"拓扑学","source":"math_kb"}
+{"id":4456,"problem":"证明：如果A是X的形变收缩核（deformation retract），则A与X同伦等价。","answer":"形变收缩⇒同伦等价。","subject":"拓扑学","source":"math_kb"}
+{"id":4457,"problem":"设S¹∨S¹为两个圆周的楔和（wedge sum，一个公共点）。使用Seifert-van Kampen定理计算π₁(S¹∨S¹)。","answer":"π₁(S¹∨S¹, x₀) ≅ Z * Z（两个整数加群的自由积），即由两个生成元a,b生成的自由群。","subject":"拓扑学","source":"math_kb"}
+{"id":4458,"problem":"证明：如果f,g: X→Y是同伦的映射（f≃g），则它们诱导的基本群同态f*,g*: π₁(X,x₀)→π₁(Y,f(x₀))满足：存在道路连接f(x₀)和g(x₀)使得f*和g*相差一个共轭。如果f(x₀)=g(x₀)，则f*=g*。","answer":"同伦映射诱导的基本群同态相差一个共轭。若基点固定则相等。","subject":"拓扑学","source":"math_kb"}
+{"id":4459,"problem":"设X是一个拓扑空间。X上的一个滤子F是P(X)的非空子族，满足：(1) ∅∉F；(2) 若A,B∈F则A∩B∈F；(3) 若A∈F且A⊂B则B∈F。证明：x∈X是F的极限点（F→x）当且仅当x的每个邻域属于F。进一步，证明在T₂空间中滤子的极限唯一。","answer":"T₂空间中滤子极限唯一。","subject":"拓扑学","source":"math_kb"}
+{"id":4460,"problem":"证明：在任意拓扑空间中，x∈cl(A)当且仅当存在A中的网（net）收敛到x。并说明为何序列不足以刻画聚点。","answer":"网可完全刻画闭包运算，而序列仅限于第一可数空间。","subject":"拓扑学","source":"math_kb"}
+{"id":4461,"problem":"设X是第一可数空间。证明：x∈cl(A)当且仅当存在A中的序列{xₙ}收敛到x。并利用此结果证明：第一可数空间中，f: X→Y在x₀处连续当且仅当对任意xₙ→x₀有f(xₙ)→f(x₀)。","answer":"第一可数空间中序列可完全刻画闭包和连续性。","subject":"拓扑学","source":"math_kb"}
+{"id":4462,"problem":"设S是集合X上的一个子基。证明：由S生成的拓扑T等于所有有限交的任意并组成的族。即T={∪_{α∈J}(∩_{i=1}^{n_α} S_{α,i}) : S_{α,i}∈S}（其中空交约定为X，空并约定为∅）。","answer":"子基生成的拓扑由所有子基元素的有限交的任意并构成。","subject":"拓扑学","source":"math_kb"}
+{"id":4463,"problem":"设(X,d)是度量空间。证明：B={B(x,ε): x∈X, ε\u003e0}是X上某个拓扑的基（称为由d诱导的度量拓扑）。其中B(x,ε)={y∈X: d(x,y)\u003cε}。","answer":"全体开球的族构成度量拓扑的基。","subject":"拓扑学","source":"math_kb"}
+{"id":4464,"problem":"证明：如果拓扑空间X有可数基（第二可数），则X是可分的（存在可数稠密集）且是Lindelöf空间（任意开覆盖有可数子覆盖）。","answer":"第二可数⇒可分且Lindelöf。","subject":"拓扑学","source":"math_kb"}
+{"id":4465,"problem":"考虑单位闭区间[0,1]上的等价关系~：0~1，且其他点各自成类。证明商空间[0,1]/~同胚于圆周S¹。","answer":"[0,1]/0~1 ≅ S¹。","subject":"拓扑学","source":"math_kb"}
+{"id":4466,"problem":"设{Xₐ}ₐ∈J是一族拓扑空间，对每个α，Aₐ是Xₐ的子空间。证明：在乘积拓扑下，ΠₐAₐ是ΠₐXₐ的子空间且ΠₐAₐ上的乘积拓扑等于子空间拓扑。","answer":"ΠₐAₐ上的乘积拓扑等于从ΠₐXₐ继承的子空间拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":4467,"problem":"在球面S²={(x,y,z)∈R³: x²+y²+z²=1}上定义等价关系~为：x~−x（对径点等同）。证明商空间S²/~同胚于实射影平面RP²。","answer":"S²/对径等同 ≅ RP²。","subject":"拓扑学","source":"math_kb"}
+{"id":4468,"problem":"证明：实数空间R与R²不同胚。[提示：考虑去掉一点后的空间连通性。]","answer":"R与R²不同胚。","subject":"拓扑学","source":"math_kb"}
+{"id":4469,"problem":"设X是紧致Hausdorff空间，A和B是X中不相交闭集。使用Urysohn引理构造连续函数f: X→[0,1]使得f(A)={0}且f(B)={1}。并由此推出紧致Hausdorff空间是完全正则的。","answer":"紧致Hausdorff空间⇒正规⇒完全正则。","subject":"拓扑学","source":"math_kb"}
+{"id":4470,"problem":"设X,Y是拓扑空间，f: X→Y。证明以下命题等价：(1) f连续；(2) 对Y的每个闭集C，f⁻¹(C)在X中闭；(3) 对任意A⊂X，f(cl(A))⊂cl(f(A))；(4) 对任意B⊂Y，cl(f⁻¹(B))⊂f⁻¹(cl(B))。","answer":"四个条件等价，均为连续性的等价刻画。","subject":"拓扑学","source":"math_kb"}
+{"id":4471,"problem":"证明：在度量空间中，以下三个条件等价：(1) X是紧致的；(2) X是序列紧致的（每个序列有收敛子列）；(3) X是可数紧致的（每个可数开覆盖有有限子覆盖）。","answer":"度量空间中，紧致⇔序列紧致⇔可数紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":4472,"problem":"证明Heine-Borel定理：R的子集K是紧致的当且仅当K是有界闭集。","answer":"R中K紧致⇔K有界且闭。","subject":"拓扑学","source":"math_kb"}
+{"id":4473,"problem":"证明：在Hausdorff空间X中，以下条件等价：(1) X是局部紧致的；(2) 每个点有紧致邻域；(3) 每个点有邻域基由紧致邻域组成。","answer":"Hausdorff空间中局部紧致的三个等价刻画。","subject":"拓扑学","source":"math_kb"}
+{"id":4474,"problem":"证明：如果X是紧致度量空间，Y是度量空间，f: X→Y连续，则f是一致连续的。","answer":"紧致度量空间上的连续函数一致连续。","subject":"拓扑学","source":"math_kb"}
+{"id":4476,"problem":"设{Aₐ}ₐ∈J是拓扑空间X的一族连通子集，且它们的交∩ₐAₐ非空。证明∪ₐAₐ是连通的。","answer":"有公共点的连通子集族之并连通。","subject":"拓扑学","source":"math_kb"}
+{"id":4477,"problem":"证明：拓扑空间X中的每个道路连通分支是连通的，且是X中的极大道路连通子集。道路连通分支是否一定是闭集？","answer":"道路连通分支是极大道路连通子集。不一定是闭集，但若X是局部道路连通的则是开集。","subject":"拓扑学","source":"math_kb"}
+{"id":4479,"problem":"设X配备余有限拓扑（X为无限集）。判断X满足T₀、T₁、T₂公理的哪些。证明你的结论。","answer":"余有限拓扑是T₁但非T₂（当X无限时）。","subject":"拓扑学","source":"math_kb"}
+{"id":4480,"problem":"证明：一个拓扑空间X是Tychonoff空间（即完全正则T₁空间）当且仅当X同胚于某个紧致Hausdorff空间的子空间。","answer":"X是Tychonoff⇔X可嵌入紧致Hausdorff空间。","subject":"拓扑学","source":"math_kb"}
+{"id":4481,"problem":"证明：紧致Hausdorff空间是正规的，从而是T₃（正则T₁）空间。","answer":"紧致Hausdorff⇒正规⇒T₃。","subject":"拓扑学","source":"math_kb"}
+{"id":4482,"problem":"判断以下空间哪些是Lindelöf的、哪些是可分的、哪些是第二可数的：(1) R（标准拓扑）；(2) R_l（下限拓扑）；(3) 不可数集配余可数拓扑。","answer":"(1) R：Lindelöf、可分、第二可数。 (2) R_l：Lindelöf、可分、非第二可数。 (3) 余可数：非Lindelöf、可分、非第二可数。","subject":"拓扑学","source":"math_kb"}
+{"id":4483,"problem":"（闭球套定理）证明：完备度量空间(X,d)中，若{B(xₙ,rₙ)}是一列递减非空闭球满足rₙ→0，则∩ₙB(xₙ,rₙ)恰含一点。","answer":"完备度量空间中直径趋于0的闭球套有唯一交点。","subject":"拓扑学","source":"math_kb"}
+{"id":4485,"problem":"叙述Nagata-Smirnov度量化定理：拓扑空间X可度量化当且仅当X是T₃空间且有σ-局部有限基。并证明必要性：如果X可度量化，则X有σ-局部有限基。","answer":"Nagata-Smirnov定理的（⇒）方向：可度量化⇒T₃+σ-局部有限基。","subject":"拓扑学","source":"math_kb"}
+{"id":4486,"problem":"列出圆周S¹的所有连通覆盖空间（不区分支架的同构）。对每个覆盖映射p: E→S¹，计算覆盖空间E的基本群π₁(E)。","answer":"S¹的连通覆盖空间（在同构意义下）一一对应于π₁(S¹)≅Z的子群。每个n∈N对应n次覆盖S¹→S¹（旋转n等分），Z对应万有覆盖R→S¹。","subject":"拓扑学","source":"math_kb"}
+{"id":4487,"problem":"设X为两个圆周在一点粘合的空间（楔和，wedge sum）S¹∨S¹。使用van Kampen定理计算其基本群。","answer":"π₁(S¹∨S¹) ≅ Z * Z（自由群由两个生成元生成）。","subject":"拓扑学","source":"math_kb"}
+{"id":4488,"problem":"设i: A→X为包含映射。称A是X的收缩核（retract）若存在连续映射r: X→A使r∘i=id_A。证明：如果A是X的收缩核且X是道路连通的，则π₁(A)同构于π₁(X)的一个子群。","answer":"收缩核的基本群是母空间基本群的子群。","subject":"拓扑学","source":"math_kb"}
+{"id":4489,"problem":"设T₁和T₂是集合X上的两个拓扑。证明：T₁∩T₂也是X上的拓扑。并说明T₁∪T₂是否为拓扑。","answer":"拓扑的交仍是拓扑，但一般不封闭于并。","subject":"拓扑学","source":"math_kb"}
+{"id":4491,"problem":"证明以下映射总是连续的：(1) 常值映射c: X→Y, c(x)=y₀（固定y₀）；(2) 恒等映射id: X→X；(3) 包含映射i: A→X（A为子空间）。","answer":"常值映射、恒等映射、包含映射都是连续的。","subject":"拓扑学","source":"math_kb"}
+{"id":4492,"problem":"设B是拓扑空间X的一个基，Y⊂X。证明：B_Y={B∩Y: B∈B}是Y的子空间拓扑的一个基。","answer":"B∩Y全体构成子空间拓扑的基。","subject":"拓扑学","source":"math_kb"}
+{"id":4493,"problem":"设X是完全正则T₁空间。构造X的Stone-Čech紧致化βX：令Φ: X→[0,1]^C为嵌入，其中C为X到[0,1]的所有连续函数集。令βX=cl(Φ(X))⊂[0,1]^C。证明βX满足以下泛性质：任何X到紧致Hausdorff空间Y的连续映射f都唯一扩展为βX→Y的连续映射。","answer":"βX是X的Stone-Čech紧致化，满足紧致Hausdorff空间的泛性质。","subject":"拓扑学","source":"math_kb"}
+{"id":4494,"problem":"设X是一个全序集，配备序拓扑。证明：X是Hausdorff空间。","answer":"全序集的序拓扑是Hausdorff的。","subject":"拓扑学","source":"math_kb"}
+{"id":4495,"problem":"在R上定义三种拓扑：T_std（标准拓扑），T_l（下限拓扑，基为[a,b)），T_K（K-拓扑，基为(a,b)及(a,b)\\K）。比较这三种拓扑的粗细。","answer":"T_std ⊊ T_l 且 T_std ⊊ T_K，但T_l与T_K不可比较。","subject":"拓扑学","source":"math_kb"}
+{"id":4496,"problem":"设d1,d2是X上的两个度量。证明：d1和d2诱导相同拓扑当且仅当对任意x∈X和ε\u003e0，存在δ\u003e0使B_{d1}(x,δ)⊂B_{d2}(x,ε)且B_{d2}(x,δ)⊂B_{d1}(x,ε)。","answer":"两度量诱导相同拓扑⇔每个球包含另一度量下更小的球。","subject":"拓扑学","source":"math_kb"}
+{"id":4497,"problem":"在R^ω（乘积拓扑，可数个R的积）中，令A为所有坐标为正整数的点的集合。证明A在R^ω中的闭包是全体坐标非负的点的集合。","answer":"closure(A)={(x1,x2,...)∈R^ω: xi≥0对每个i}。","subject":"拓扑学","source":"math_kb"}
+{"id":4498,"problem":"将单位正方形I2=[0,1]×[0,1]按以下方式粘合：(0,y)∼(1,1-y)（上下边逆转），(x,0)∼(x,1)（左右边同向）。证明所得商空间同胚于Klein瓶。","answer":"I2/按给定粘合同胚于Klein瓶。","subject":"拓扑学","source":"math_kb"}
+{"id":4499,"problem":"设f: X→Y和g: X→Z连续。证明映射h: X→Y×Z, h(x)=(f(x),g(x))连续。","answer":"连续映射的对角线映射连续。","subject":"拓扑学","source":"math_kb"}
+{"id":4500,"problem":"设pi: X→Y是商映射。证明对任意连续映射f: X→Z若与pi兼容（pi(x)=pi(xprime)⇒f(x)=f(xprime)），则存在唯一的连续映射fbar: Y→Z使f=fbar∘pi。","answer":"与商映射兼容的连续映射唯一通过商空间分解。","subject":"拓扑学","source":"math_kb"}
+{"id":4501,"problem":"证明：X紧致当且仅当对X中任何具有有限交性质(FIP)的闭集族{Fα}（任意有限个成员的交非空），有∩Fα≠∅。","answer":"紧致性等价于FIP闭集族有非空交。","subject":"拓扑学","source":"math_kb"}
+{"id":4502,"problem":"证明Rn中的子集K紧致当且仅当K有界且闭（Heine-Borel定理的n维版本）。","answer":"Rn中紧致⇔有界闭。","subject":"拓扑学","source":"math_kb"}
+{"id":4503,"problem":"证明：一族拓扑空间的乘积X=ΠXα（乘积拓扑下）紧致当且仅当每个因子Xα紧致。（Tychonoff定理的逆）","answer":"乘积紧致⇔每个因子紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":4504,"problem":"设X连通，f: X→R连续。证明f(X)是R中的一个区间。","answer":"连通空间在R上的连续像是一个区间。","subject":"拓扑学","source":"math_kb"}
+{"id":4505,"problem":"证明：若X是局部道路连通的，则X的连通分支与道路连通分支相同。","answer":"局部道路连通⇒连通分支=道路连通分支。","subject":"拓扑学","source":"math_kb"}
+{"id":4506,"problem":"证明：X×Y连通当且仅当X和Y都连通。","answer":"X×Y连通⇔X连通且Y连通。","subject":"拓扑学","source":"math_kb"}
+{"id":4507,"problem":"证明：X是局部连通的当且仅当每个连通分支是开集。给出一个连通但不局部连通的例子。","answer":"X局部连通⇔连通分支开。反例：拓扑学者正弦曲线。","subject":"拓扑学","source":"math_kb"}
+{"id":4508,"problem":"证明：X是完全正则的当且仅当对每个x0∈X和闭集A（x0∉A），存在连续f: X→[0,1]使f(x0)=1且f(A)=0。","answer":"完全正则的等价定义：闭集与点可被连续函数分离。","subject":"拓扑学","source":"math_kb"}
+{"id":4509,"problem":"证明：每个正则的Lindeloef空间是正规的。","answer":"正则+Lindeloef⇒正规。","subject":"拓扑学","source":"math_kb"}
+{"id":4510,"problem":"证明：在第二可数空间中，每个开覆盖都有可数子覆盖（Lindeloef性质）。","answer":"第二可数⇒Lindeloef。","subject":"拓扑学","source":"math_kb"}
+{"id":4511,"problem":"证明：任何度量空间(X,d)都有一个完备化，即存在完备度量空间(Xhat,dhat)及等距嵌入i: X→Xhat使i(X)在Xhat中稠密。","answer":"度量空间的完备化存在且唯一（在等距同构意义下）。","subject":"拓扑学","source":"math_kb"}
+{"id":4513,"problem":"证明：在度量空间中，以下条件等价：(1)可分；(2)第二可数；(3)Lindeloef。","answer":"度量空间中，可分⇔第二可数⇔Lindeloef。","subject":"拓扑学","source":"math_kb"}
+{"id":4514,"problem":"计算实射影平面RP2的基本群。","answer":"pi1(RP2) ≅ Z/2Z（二元素群）。","subject":"拓扑学","source":"math_kb"}
+{"id":4515,"problem":"证明不存在连续映射f: S1→S1满足f(-x)=-f(x)对所有x∈S1成立。由此推出对任何连续g: S1→R存在x使g(x)=g(-x)。","answer":"不存在奇映射S1→S1。等值点定理成立。","subject":"拓扑学","source":"math_kb"}
+{"id":4516,"problem":"证明二维球面S2是单连通的（即pi1(S2)={1}）。","answer":"S2是单连通的。","subject":"拓扑学","source":"math_kb"}
+{"id":4517,"problem":"证明：X是Hausdorff空间当且仅当对角线Δ={(x,x): x∈X}在X×X（积拓扑）中闭。","answer":"X Hausdorff⇔Δ在X×X中闭。","subject":"拓扑学","source":"math_kb"}
+{"id":4518,"problem":"判断：在拓扑空间中，一个集合若同时是开集和闭集，则它必须是空集或全空间。","answer":"错误。既开又闭的集在连通空间中只有∅和X，但在不连通空间中有非平凡闭开集。","subject":"拓扑学","source":"math_kb"}
+{"id":4519,"problem":"证明Sorgenfrey直线R_l（下限拓扑）是Lindeloef的，但不是第二可数的。","answer":"R_l Lindeloef但非第二可数。","subject":"拓扑学","source":"math_kb"}
+{"id":4520,"problem":"设X是拓扑空间，定义锥CX=(X×[0,1])/(X×{1})。证明若X紧致则CX紧致。","answer":"X紧致⇒CX紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":4521,"problem":"设G紧致拓扑群连续作用在Hausdorff空间X上。证明轨道空间X/G（商拓扑）也是Hausdorff的。","answer":"紧致群作用在Hausdorff空间上的轨道空间Hausdorff。","subject":"拓扑学","source":"math_kb"}
+{"id":4522,"problem":"设X是紧致Hausdorff空间，A,B不交闭。证明存在开集U,V使A⊂U，B⊂V且U∩V=∅。","answer":"紧致Hausdorff⇒正规。","subject":"拓扑学","source":"math_kb"}
+{"id":4523,"problem":"判断以下子集是否紧致：(1)(0,1)⊂R (2)[0,1]∩Q⊂R (3)(0,1]⊂R_l（下限拓扑）","answer":"(1)否，不紧致。(2)否，[0,1]∩Q非闭。(3)否，R_l中(0,1]不紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":4524,"problem":"设X紧致Hausdorff，A⊂C(X)是含常值函数的子代数且分离点。证明A在C(X)中稠密（Stone-Weierstrass定理）。","answer":"Stone-Weierstrass定理：分离点并含常值的子代数在C(X)中稠密。","subject":"拓扑学","source":"math_kb"}
+{"id":4525,"problem":"在X={a,b,c}上定义拓扑T={∅,{a},{b,c},X}。判断(X,T)是T0,T1还是T2？","answer":"不是T0（更非T1,T2），因为b和c不可区分。","subject":"拓扑学","source":"math_kb"}
+{"id":4526,"problem":"设(X,d)是度量空间。固定x0∈X，定义fx(y)=d(x,y)-d(x0,y)。证明映射Φ: X→Cb(X)(有界连续函数), Φ(x)=fx是等距嵌入。","answer":"X可等距嵌入到有界连续函数空间Cb(X)中。","subject":"拓扑学","source":"math_kb"}
+{"id":4527,"problem":"设T1,T2是X上的两个拓扑，id: (X,T1)→(X,T2)为恒等映射。判断：id连续当且仅当T1比T2细（T2⊂T1）。","answer":"正确。id连续⇔T2⊂T1。","subject":"拓扑学","source":"math_kb"}
+{"id":4528,"problem":"用van Kampen定理计算Klein瓶K的基本群。K可表示为正方形I2的商：(x,0)~(x,1)和(0,y)~(1,1-y)。","answer":"pi1(K) ≅ ⟨a,b | a^2=b^2⟩，即⟨a,b | aba^{-1}b=1⟩。","subject":"拓扑学","source":"math_kb"}
+{"id":4529,"problem":"设X是离散拓扑空间。证明X中的序列{x_n}收敛当且仅当存在N使n≥N时x_n为常值。","answer":"离散拓扑中序列收敛⇔终归常值。","subject":"拓扑学","source":"math_kb"}
+{"id":4530,"problem":"在无限集X配余有限拓扑中，证明任何序列{x_n}如果各项互异，则收敛到X中的每个点。","answer":"余有限拓扑中各项互异的序列收敛到任意点。","subject":"拓扑学","source":"math_kb"}
+{"id":4531,"problem":"判断：拓扑空间X是T_1空间当且仅当X的每个有限子集是闭集。","answer":"正确。T_1⇔有限子集闭。","subject":"拓扑学","source":"math_kb"}
+{"id":4532,"problem":"设X是Hausdorff空间，A,B⊂X是不相交的紧致子集。证明存在不交开集U,V使A⊂U,B⊂V。","answer":"Hausdorff空间中不交紧致子集可被开集分离。","subject":"拓扑学","source":"math_kb"}
+{"id":4533,"problem":"判断：R^ω（可数个R的积）在乘积拓扑下是第一可数吗？是第二可数吗？在箱拓扑下呢？","answer":"乘积拓扑下R^ω第一可数且第二可数。箱拓扑下既非第一可数也非第二可数。","subject":"拓扑学","source":"math_kb"}
+{"id":4534,"problem":"证明：紧致Hausdorff空间是仿紧的。","answer":"紧致Hausdorff空间是仿紧的。","subject":"拓扑学","source":"math_kb"}
+{"id":4535,"problem":"证明：度量空间X是紧致的当且仅当X是完备且完全有界的。","answer":"度量空间紧致⇔完备+完全有界。","subject":"拓扑学","source":"math_kb"}
+{"id":4536,"problem":"设~是Hausdorff空间X上的等价关系，商映射π: X→X/~是开映射。证明X/~是Hausdorff的当且仅当R={(x,y): x~y}是X×X中的闭集。","answer":"商空间Hausdorff⇔等价关系R在X×X中闭（当π开时）。","subject":"拓扑学","source":"math_kb"}
+{"id":4537,"problem":"设X是任意拓扑空间，Y紧致。设x0∈X，W是X×Y中包含{x0}×Y的开集。证明存在x0的邻域U使U×Y⊂W。","answer":"Tube引理：x0的邻域U×Y包含于W。","subject":"拓扑学","source":"math_kb"}
+{"id":4538,"problem":"将正方形I^2按(0,y)~(1,y)和(x,0)~(x,1)粘合得环面T^2。若改为(0,y)~(1,1-y)和(x,0)~(x,1)，得什么空间？基本群是什么？","answer":"得Klein瓶K，π_1(K)≅⟨a,b|a^2=b^2⟩。","subject":"拓扑学","source":"math_kb"}
+{"id":4539,"problem":"证明：f: X→Y连续当且仅当对每个x∈X和f(x)的每个邻域V，存在x的邻域U使f(U)⊂V。","answer":"连续的点式刻画：邻域映射到邻域。","subject":"拓扑学","source":"math_kb"}
+{"id":4540,"problem":"设X是T_1空间，{f_n: X→[0,1]}_{n=1}^∞是连续函数族。若对每个x0和邻域U存在n使f_n(x0)\u003e0且f_n|_(X\\U)=0，证明F: X→[0,1]^ω, F(x)=(f_n(x))是嵌入。","answer":"T_1空间若有可数分离函数族则可嵌入Hilbert立方体。","subject":"拓扑学","source":"math_kb"}
+{"id":4541,"problem":"设p: X→Y是连续满射。证明若p是开映射（开集像开），则p是商映射。","answer":"连续开满射是商映射。","subject":"拓扑学","source":"math_kb"}
+{"id":4542,"problem":"设X是局部紧致Hausdorff空间，A⊂X。证明A是局部紧致的（在子空间拓扑下）当且仅当A是某个开集与闭集的交。","answer":"局部紧致Hausdorff空间中，子空间局部紧致⇔为开集与闭集之交。","subject":"拓扑学","source":"math_kb"}
+{"id":4543,"problem":"设X是局部紧致Hausdorff空间但不是紧致的。证明X的一点紧致化在保持X不动且附加一点的紧致Hausdorff空间中是唯一的（即与X选择无关）。","answer":"局部紧致非紧致Hausdorff空间的一点紧致化唯一。","subject":"拓扑学","source":"math_kb"}
+{"id":4544,"problem":"证明：紧致Hausdorff空间是正规的（T_4）。","answer":"紧致Hausdorff⇒正规。","subject":"拓扑学","source":"math_kb"}
+{"id":4545,"problem":"证明：拓扑空间X不连通当且仅当存在连续满射f: X→{0,1}（离散拓扑）。","answer":"X不连通⇔存在连续满射到两点离散空间。","subject":"拓扑学","source":"math_kb"}
+{"id":4546,"problem":"称拓扑空间X为不可约的若任意两个非空开集必相交。证明：不可约的T_1空间一定是单点集（或离散？）。给出一个不可约的非T_1空间的例子。","answer":"不可约T_1空间只能为单点。非T_1反例：Zariski拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":4547,"problem":"证明：若X是局部道路连通的则X是局部连通的。反之不真，试举反例。","answer":"局部道路连通⇒局部连通。反之不真。","subject":"拓扑学","source":"math_kb"}
+{"id":4548,"problem":"利用连通性证明：不存在连续映射r: D^2→S^1使r|_(S^1)=id_S^1（即S^1不是D^2的收缩核）。","answer":"S^1不是D^2的收缩核（Brouwer不动点定理的推论）。","subject":"拓扑学","source":"math_kb"}
+{"id":4549,"problem":"判断以下包含关系是否总是成立：T_4⇒T_3⇒T_2⇒T_1⇒T_0。","answer":"通常是的，但注意T_4定义包含T_1（或T_3），有些教材T_3=T_1+正则，T_4=T_1+正规。","subject":"拓扑学","source":"math_kb"}
+{"id":4550,"problem":"证明：第二可数空间是可分的，并且是Lindeloef的。","answer":"第二可数⇒可分且Lindeloef。","subject":"拓扑学","source":"math_kb"}
+{"id":4551,"problem":"证明：第二可数的T_3空间是可度量化的。（Urysohn度量化定理）","answer":"Urysohn度量化定理：第二可数+T_3⇒可度量化。","subject":"拓扑学","source":"math_kb"}
+{"id":4552,"problem":"判断：正规空间的任意子空间是否正规？","answer":"不成立。正规空间的子空间不一定正规。","subject":"拓扑学","source":"math_kb"}
+{"id":4553,"problem":"设(X,d)是度量空间。证明X可等距嵌入到一个完备度量空间中。","answer":"X可等距嵌入到C_b(X)（有界连续函数空间），该空间完备。","subject":"拓扑学","source":"math_kb"}
+{"id":4554,"problem":"设X是完备度量空间，{U_n}是X中的可数个稠密开集。证明∩U_n在X中稠密。（Baire纲定理）","answer":"完备度量空间的稠密开集可数交仍稠密。","subject":"拓扑学","source":"math_kb"}
+{"id":4556,"problem":"利用覆叠空间理论证明π_1(S^1)≅Z。","answer":"π_1(S^1)≅Z。万有覆叠p: R→S^1, p(t)=(cos2πt,sin2πt)。","subject":"拓扑学","source":"math_kb"}
+{"id":4557,"problem":"计算S^1∨S^1∨S^1（三个圆周的楔和）的基本群。","answer":"π_1(S^1∨S^1∨S^1)≅Z*Z*Z（三个生成元的自由群）。","subject":"拓扑学","source":"math_kb"}
+{"id":4558,"problem":"将环面T^2表示为正方形的商：(x,0)~(x,1),(0,y)~(1,y)。用van Kampen定理计算其基本群。","answer":"π_1(T^2)≅Z×Z（两个生成元的交换群）。","subject":"拓扑学","source":"math_kb"}
+{"id":4559,"problem":"设p: E→B是覆叠映射，f: X→B连续，X道路连通且局部道路连通。若存在e0∈E和x0∈X使p(e0)=f(x0)，证明存在提升f̃: X→E使f̃(x0)=e0当且仅当f_*(π_1(X,x0))⊂p_*(π_1(E,e0))。","answer":"提升存在准则：基本群条件。","subject":"拓扑学","source":"math_kb"}
+{"id":4560,"problem":"设B是道路连通、局部道路连通且半局部单连通的拓扑空间。证明B的连通覆叠空间（在同构意义下）一一对应于π_1(B)的子群。","answer":"覆叠空间分类定理。","subject":"拓扑学","source":"math_kb"}
+{"id":4561,"problem":"陈述Borsuk-Ulam定理：不存在连续映射f: S^2→S^1使f(-x)=-f(x)对一切x∈S^2成立。","answer":"Borsuk-Ulam定理（n=2情形）：不存在奇映射S^2→S^1。","subject":"拓扑学","source":"math_kb"}
+{"id":4562,"problem":"叙述并证明Tietze扩张定理：若X是正规空间，A是X的闭子集，则任何连续函数f: A→[0,1]可连续扩张到X上。","answer":"Tietze扩张定理：正规空间闭子集上的连续函数可扩张到全空间。","subject":"拓扑学","source":"math_kb"}
+{"id":4563,"problem":"设X是拓扑空间，A,B⊂X。证明：(1) A_∪B_⊂(A∪B)__；(2) cl(A)=A∪A_。其中Aprime表示A的导集（聚点集）。","answer":"导集与闭包的基本关系：(A∪B)__包含Aprime∪Bprime；闭包=A∪Aprime。","subject":"拓扑学","source":"math_kb"}
+{"id":4564,"problem":"证明：(1) 紧致空间的闭子集紧致。(2) Hausdorff空间的紧致子集是闭集。","answer":"紧致空间闭子集紧致；Hausdorff空间紧致子集闭。","subject":"拓扑学","source":"math_kb"}
+{"id":4565,"problem":"判断并证明：int(A)=X\\cl(X\\A)是否总成立？","answer":"总成立。这是闭包与内部的标准对偶关系。","subject":"拓扑学","source":"math_kb"}
+{"id":4566,"problem":"证明：度量空间X第二可数当且仅当X是可分的。","answer":"度量空间中第二可数⇔可分。","subject":"拓扑学","source":"math_kb"}
+{"id":4567,"problem":"叙述Nagata-Smirnov度量化定理：X可度量化当且仅当X是T₃空间且有σ-局部有限基。并证明必要性方向。","answer":"Nagata-Smirnov定理：T₃+σ-局部有限基⇔可度量化。","subject":"拓扑学","source":"math_kb"}
+{"id":4568,"problem":"设{Xα}α∈J是一族拓扑空间，Aα⊂Xα。证明：在乘积拓扑下cl(ΠAα)=Π(cl(Aα))。","answer":"乘积拓扑中，子集积的闭包等于各因子闭包的积。","subject":"拓扑学","source":"math_kb"}
+{"id":4569,"problem":"设p: X→Y是商映射，f: X→Z连续且关于p恒定（p(x)=p(y)⇒f(x)=f(y)）。证明存在唯一连续映射g: Y→Z使f=g∘p。","answer":"商映射的泛性质。","subject":"拓扑学","source":"math_kb"}
+{"id":4570,"problem":"设f: X→Y连续，A⊂X。证明限制映射f|_A: A→Y连续（A配子空间拓扑）。","answer":"连续映射的限制连续。","subject":"拓扑学","source":"math_kb"}
+{"id":4571,"problem":"证明：若f: X→Y和g: Y→Z是同胚，则g∘f: X→Z也是同胚。","answer":"同胚的复合是同胚。","subject":"拓扑学","source":"math_kb"}
+{"id":4572,"problem":"证明：局部紧致Hausdorff空间是完全正则的。","answer":"局部紧致Hausdorff⇒完全正则。","subject":"拓扑学","source":"math_kb"}
+{"id":4573,"problem":"判断：在任意度量空间中，闭且有界子集一定是紧致的吗？","answer":"不成立。在无限维度量空间中闭包有界不一定紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":4574,"problem":"在T₁空间中，证明可数紧致等价于聚点紧致（列紧）。","answer":"T₁空间中可数紧致⇔聚点紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":4575,"problem":"设X连通，f: X→Y连续。证明f(X)是Y的连通子集。","answer":"连通集的连续像连通。","subject":"拓扑学","source":"math_kb"}
+{"id":4576,"problem":"设X是连通空间，从X中去掉一点后可能有多少个连通分支？分别给出例子：(1) 去掉一点仍连通 (2) 去掉一点恰有2个分支 (3) 去掉一点有无穷多个分支。","answer":"去掉一点后的分支数取决于空间类型。","subject":"拓扑学","source":"math_kb"}
+{"id":4577,"problem":"设{Aα}是X的一族连通子集，且对任意α,β有Aα∩Aβ≠∅。证明∪Aα连通。","answer":"两两交非空的连通子集族之并连通。","subject":"拓扑学","source":"math_kb"}
+{"id":4578,"problem":"证明：X正则当且仅当对每个x∈X和开邻域U，存在开邻域V使cl(V)⊂U。","answer":"正则的等价条件：闭包含于开邻域。","subject":"拓扑学","source":"math_kb"}
+{"id":4579,"problem":"构造一个完全正则（Tychonoff）但不是正规的空间。","answer":"Tychonoff板是经典反例：完全正则但不正规。","subject":"拓扑学","source":"math_kb"}
+{"id":4580,"problem":"证明：若X是第一可数空间，则x∈cl(A)当且仅当存在A中序列收敛到x。","answer":"第一可数空间中序列可刻画闭包。","subject":"拓扑学","source":"math_kb"}
+{"id":4581,"problem":"判断：第二可数空间一定是第一可数的吗？第一可数空间一定是第二可数的吗？","answer":"第二可数⇒第一可数。反之不真。","subject":"拓扑学","source":"math_kb"}
+{"id":4583,"problem":"设(X,d)是度量空间。对任意非空子集A⊂X，定义d_A(x)=inf{d(x,a): a∈A}。证明d_A: X→R是Lipschitz连续的（Lipschitz常数为1）。","answer":"点到集合的距离函数是Lipschitz连续的。","subject":"拓扑学","source":"math_kb"}
+{"id":4585,"problem":"设X和Y同伦等价（X≃Y）。证明π_1(X,x0)≅π_1(Y,f(x0))。","answer":"同伦等价的空间有同构的基本群。","subject":"拓扑学","source":"math_kb"}
+{"id":4586,"problem":"利用π_1(X×Y)≅π_1(X)×π_1(Y)计算环面T^2=S^1×S^1的基本群。","answer":"π_1(T^2)≅Z×Z。","subject":"拓扑学","source":"math_kb"}
+{"id":4587,"problem":"设p: E→B是道路连通空间的覆叠映射，H=p_*(π_1(E))⊂π_1(B)。证明：覆叠变换群Deck(E/B)≅N(H)/H，其中N(H)是H在π_1(B)中的正规化子。特别地，若H是正规子群则Deck(E/B)≅π_1(B)/H。","answer":"覆叠变换群与基本群的子群之间的关系。","subject":"拓扑学","source":"math_kb"}
+{"id":4588,"problem":"将RP²表示为圆盘D²的商：在边界上对径点等同。利用van Kampen定理计算π_1(RP²)。","answer":"π_1(RP²)≅Z/2Z。","subject":"拓扑学","source":"math_kb"}
+{"id":4589,"problem":"证明：若f: X→Y连续，则诱导同态f_*: π_1(X,x0)→π_1(Y,f(x0))是群同态。且(id_X)_*=id，(g∘f)_*=g_*∘f_*。","answer":"基本群是拓扑空间的函子。","subject":"拓扑学","source":"math_kb"}
+{"id":4590,"problem":"设X是局部紧致Hausdorff空间，C(X,Y)表示从X到Y的连续映射空间（配紧致开拓扑）。证明赋值映射ε: C(X,Y)×X→Y, ε(f,x)=f(x)是连续的。","answer":"紧致开拓扑下赋值映射连续（当X局部紧致Hausdorff）。","subject":"拓扑学","source":"math_kb"}
+{"id":4591,"problem":"证明：X是T₁空间当且仅当每个单点集{x}是闭集。","answer":"T₁⇔每个单点集闭。","subject":"拓扑学","source":"math_kb"}
+{"id":4592,"problem":"判断：在一般拓扑空间中，紧致是否等价于序列紧致？","answer":"不。紧致⇔序列紧致仅在度量空间中成立。一般拓扑空间中两者不等价。","subject":"拓扑学","source":"math_kb"}
+{"id":4593,"problem":"在拓扑空间X中定义关系：x~y若存在连续道路γ: [0,1]→X使γ(0)=x,γ(1)=y。证明~是等价关系。","answer":"道路连通是等价关系。","subject":"拓扑学","source":"math_kb"}
+{"id":4594,"problem":"设(X_n,d_n)为可数度量空间族。定义D(x,y)=∑_{n=1}^∞ (1/2^n)·min{d_n(x_n,y_n),1}。证明D是X=ΠX_n上的度量且诱导乘积拓扑。","answer":"可数度量空间族的乘积可度量化。","subject":"拓扑学","source":"math_kb"}
+{"id":4595,"problem":"在一个只有两个点的集合X={a,b}上，有多少种不同的拓扑？列出所有。","answer":"X={a,b}上有4种拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":4596,"problem":"证明：连续开满射一定是商映射。","answer":"连续开满射⇒商映射。","subject":"拓扑学","source":"math_kb"}
+{"id":4597,"problem":"证明：X×Y道路连通当且仅当X和Y都道路连通。","answer":"X×Y道路连通⇔X,Y道路连通。","subject":"拓扑学","source":"math_kb"}
+{"id":4598,"problem":"判断：在任意非空集合X上，{∅,X}是拓扑吗？P(X)（幂集）是拓扑吗？","answer":"{∅,X}是平凡拓扑（粗拓扑）。P(X)是离散拓扑（细拓扑）。","subject":"拓扑学","source":"math_kb"}
+{"id":4599,"problem":"若T₁⊂T₂（作为集合），哪个拓扑更细？","answer":"T₂比T₁细（T₂有更多开集）。","subject":"拓扑学","source":"math_kb"}
+{"id":4600,"problem":"证明：B是X上某拓扑的基当且仅当(1) ∪_{B∈B}B=X；(2) 对任意B₁,B₂∈B和任意x∈B₁∩B₂，存在B₃∈B使x∈B₃⊂B₁∩B₂。","answer":"B是基⇔覆盖且交条件成立。","subject":"拓扑学","source":"math_kb"}
+{"id":4601,"problem":"设B是X的拓扑基，Y⊂X。证明B_Y={B∩Y: B∈B}是Y的子空间拓扑的基。","answer":"子空间的基由原空间基与子空间相交而得。","subject":"拓扑学","source":"math_kb"}
+{"id":4602,"problem":"证明：若f: X→Y是连续双射且开映射，则f是同胚。","answer":"连续双射+开⇒同胚。","subject":"拓扑学","source":"math_kb"}
+{"id":4603,"problem":"设X紧致，Y Hausdorff，f: X→Y连续双射。证明f是同胚。","answer":"紧致到Hausdorff的连续双射是同胚。","subject":"拓扑学","source":"math_kb"}
+{"id":4604,"problem":"证明：紧致Hausdorff空间是正则的。","answer":"紧致Hausdorff⇒正则。","subject":"拓扑学","source":"math_kb"}
+{"id":4605,"problem":"判断：紧致空间一定是Hausdorff的吗？","answer":"不。紧致不一定Hausdorff。","subject":"拓扑学","source":"math_kb"}
+{"id":4606,"problem":"证明：在局部连通空间中，每个连通分支既是开集也是闭集。","answer":"局部连通空间中连通分支开且闭。","subject":"拓扑学","source":"math_kb"}
+{"id":4607,"problem":"证明：X完全不连通（每个连通分支为单点集）当且仅当X的每个连通子集是单点集。","answer":"完全不连通⇔连通子集只有单点。","subject":"拓扑学","source":"math_kb"}
+{"id":4608,"problem":"证明：第二可数空间既是可分的又是Lindeloef的。","answer":"第二可数⇒可分且Lindeloef。","subject":"拓扑学","source":"math_kb"}
+{"id":4609,"problem":"利用Urysohn引理证明：X正规当且仅当对任意不相交闭集A,B，存在连续f: X→[0,1]使f(A)={0}且f(B)={1}。","answer":"Urysohn引理：正规⇔不交闭集可被连续函数分离。","subject":"拓扑学","source":"math_kb"}
+{"id":4610,"problem":"证明：任何度量空间都有完备化，且在等距同构意义下唯一。","answer":"度量空间完备化存在且唯一。","subject":"拓扑学","source":"math_kb"}
+{"id":4611,"problem":"证明Cantor集C是紧致的、完全不连通的、无孤立点的度量空间。","answer":"Cantor集是紧致、完全不连通、完备、无孤立点的度量空间。","subject":"拓扑学","source":"math_kb"}
+{"id":4612,"problem":"证明：离散度量空间（d(x,y)=1若x≠y，d(x,x)=0）是完备的。","answer":"离散度量空间完备。","subject":"拓扑学","source":"math_kb"}
+{"id":4613,"problem":"证明：可缩空间（同伦等价于单点）是单连通的（基本群平凡）。","answer":"可缩⇒单连通。","subject":"拓扑学","source":"math_kb"}
+{"id":4614,"problem":"将Klein瓶表示为八边形对边粘合，计算其基本群。","answer":"π_1(K)≅⟨a,b|aba^{-1}b=1⟩。","subject":"拓扑学","source":"math_kb"}
+{"id":4615,"problem":"计算T^2#RP^2（环面与射影平面的连通和）的基本群。","answer":"π_1(T^2#RP^2)≅⟨a,b,c|aba^{-1}b^{-1}=1, c^2=aba^{-1}b^{-1}⟩。","subject":"拓扑学","source":"math_kb"}
+{"id":4616,"problem":"证明：若X紧致，f: X→Y连续，则f(X)紧致。","answer":"紧致空间的连续像紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":4617,"problem":"判断：在拓扑空间中，一个集合如果既不是开集也不是闭集，这样的集合可能存在吗？","answer":"可能存在。很多集合既不开也不闭。","subject":"拓扑学","source":"math_kb"}
+{"id":4618,"problem":"判断：cl(cl(A))=cl(A)总是成立吗？","answer":"总是成立。闭包运算是幂等的。","subject":"拓扑学","source":"math_kb"}
+{"id":4619,"problem":"判断：int(A)=X\\cl(X\\A)是否总成立？","answer":"总成立。这是内部与闭包的标准对偶关系。","subject":"拓扑学","source":"math_kb"}
+{"id":4620,"problem":"判断：所有度量空间都是Hausdorff空间吗？","answer":"是。任何度量空间都是Hausdorff的。","subject":"拓扑学","source":"math_kb"}
+{"id":4621,"problem":"判断：R中紧致子集一定是有界闭集吗？","answer":"是。Heine-Borel定理：R中紧致⇔有界闭。","subject":"拓扑学","source":"math_kb"}
+{"id":4622,"problem":"判断：R\\{0}（标准拓扑）是连通的吗？","answer":"不连通。R\\{0}有两个连通分支。","subject":"拓扑学","source":"math_kb"}
+{"id":4923,"problem":"若L是平面中的一条直线，描述L作为R_d×R的子空间和R×R的子空间的拓扑。","answer":"R_d×R中L继承离散拓扑；R×R中L继承标准拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":4924,"problem":"设T是集合X的一族子集，含∅,X且对有限并与任意交封闭。证明该族是X上的拓扑。","answer":"该族T的补集族构成一个拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":4925,"problem":"证明两Hausdorff之积Hausdorff。","answer":"两Hausdorff空间之积Hausdorff。","subject":"拓扑学","source":"math_kb"}
+{"id":4926,"problem":"Hausdorff子空间Hausdorff。","answer":"Hausdorff子空间Hausdorff。","subject":"拓扑学","source":"math_kb"}
+{"id":4927,"problem":"K={1/n}在各拓扑中的闭包。","answer":"标准拓扑cl(K)=K∪{0}；余有限拓扑cl(K)=R；离散cl(K)=K。","subject":"拓扑学","source":"math_kb"}
+{"id":4928,"problem":"有序平方中集合的闭包。","answer":"需逐点分析有序平方中闭包。","subject":"拓扑学","source":"math_kb"}
+{"id":4929,"problem":"R²中集合的边界和内部。","answer":"A={y=0}:int=∅,cl=A,bd=A。B={x\u003e0,y≠0}:int=B,cl={x≥0}。","subject":"拓扑学","source":"math_kb"}
+{"id":4930,"problem":"恒等映射的连续性与同胚条件。","answer":"(i)i连续⇔T\u0027⊂T。(ii)i同胚⇔T=T\u0027。","subject":"拓扑学","source":"math_kb"}
+{"id":4932,"problem":"一致度量与箱拓扑。","answer":"U(x,ε)≠B_ρ(x,ε)。U(x,ε)在一致拓扑中不开。","subject":"拓扑学","source":"math_kb"}
+{"id":4933,"problem":"闭集刻画连续性。","answer":"各子集为连续映射下闭集的原像。","subject":"拓扑学","source":"math_kb"}
+{"id":4935,"problem":"R_l的分支与映射。","answer":"R_ℓ连通分支=单点。R_ℓ→R连续=右连续。","subject":"拓扑学","source":"math_kb"}
+{"id":4936,"problem":"局部道路连通⇒连通开集道路连通。","answer":"局部道路连通中连通开集道路连通。","subject":"拓扑学","source":"math_kb"}
+{"id":4937,"problem":"余有限拓扑紧致性。","answer":"(i)余有限拓扑每子集紧致。(ii)余可数拓扑中[0,1]不紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":4938,"problem":"紧致集开集分离。","answer":"Hausdorff中不交紧致集可开集分离。","subject":"拓扑学","source":"math_kb"}
+{"id":4941,"problem":"一致拓扑中无聚点集。","answer":"[0,1]^ω一致拓扑{e_n}无聚点。","subject":"拓扑学","source":"math_kb"}
+{"id":4942,"problem":"Lindelöf×紧致。","answer":"X Lindelöf+Y紧致⇒X×Y Lindelöf。","subject":"拓扑学","source":"math_kb"}
+{"id":4943,"problem":"正则空间闭包不交邻域。","answer":"正则空间每对点有闭包不交邻域。","subject":"拓扑学","source":"math_kb"}
+{"id":4944,"problem":"正规空间闭包不交邻域。","answer":"正规空间两不交闭集有闭包不交邻域。","subject":"拓扑学","source":"math_kb"}
+{"id":4945,"problem":"序拓扑正则。","answer":"序拓扑正则。","subject":"拓扑学","source":"math_kb"}
+{"id":4946,"problem":"粗细拓扑的分离性。","answer":"Hausdorff加细后仍Hausdorff；正则/正规可能失去。","subject":"拓扑学","source":"math_kb"}
+{"id":4948,"problem":"闭映射保持正规性。","answer":"X正规且p闭连续满射⇒Y正规。","subject":"拓扑学","source":"math_kb"}
+{"id":4950,"problem":"正则Lindelöf正规。","answer":"正则Lindelöf⇒正规。","subject":"拓扑学","source":"math_kb"}
+{"id":4951,"problem":"R^ω的正规性。","answer":"R^ω积拓扑和一致拓扑下皆正规。","subject":"拓扑学","source":"math_kb"}
+{"id":4952,"problem":"Urysohn引理细节。","answer":"有理数r\u003cs⇒cl(U_r)⊂U_s。","subject":"拓扑学","source":"math_kb"}
+{"id":4953,"problem":"度量空间中Urysohn引理。","answer":"f(x)=d(x,A)/(d(x,A)+d(x,B))满足Urysohn引理。","subject":"拓扑学","source":"math_kb"}
+{"id":4954,"problem":"紧致集与函数分离。","answer":"A紧致B闭∃f分离。","subject":"拓扑学","source":"math_kb"}
+{"id":4955,"problem":"第二可数Hausdorff不可度量化的例子。","answer":"R_K有可数基Hausdorff但不可度量化。","subject":"拓扑学","source":"math_kb"}
+{"id":4956,"problem":"紧致Hausdorff可度量化条件。","answer":"紧致Hausdorff可度量化⇔第二可数。","subject":"拓扑学","source":"math_kb"}
+{"id":4957,"problem":"嵌入引理的证明细节。","answer":"{f_α}分离点与闭集⇒X嵌入[0,1]^J。","subject":"拓扑学","source":"math_kb"}
+{"id":4958,"problem":"设 X 是非空集合，B 是 X 的子集族。证明：B 是 X 上某个拓扑的基当且仅当 (1) ∪_{B∈B} B = X；(2) 对任意 B₁,B₂∈B 和任意 x∈B₁∩B₂，存在 B₃∈B 使得 x∈B₃⊆B₁∩B₂。","answer":"由基生成拓扑的标准方法：τ = {∪_{i∈I} B_i : B_i ∈ B}","subject":"拓扑学","source":"math_kb"}
+{"id":4959,"problem":"证明：若拓扑空间 X 有可数基，则 X 的任意开覆盖有可数子覆盖（即 X 是 Lindelöf 空间）。","answer":"设 U 是 X 的开覆盖。对每个 x∈X，取 U_x∈U 含 x。设 B={B_n} 是可数基，取 B_{n_x}∈B 使 x∈B_{n_x}⊆U_x。所有这些 B_{n_x} 构成可数族。对每个被选基元取一个 U_x，得到 U 的可数子覆盖。","subject":"拓扑学","source":"math_kb"}
+{"id":4960,"problem":"设 (X,d) 是度量空间。证明：所有开球 {B_d(x,ε): x∈X, ε\u003e0} 的族是 X 上某个拓扑的基，该拓扑称为由度量 d 诱导的度量拓扑。","answer":"验证开球族满足基的两个条件：每个 x∈B_d(x,1) 所以 X 被覆盖；若 y∈B_d(x₁,ε₁)∩B_d(x₂,ε₂)，取 δ=min(ε₁-d(x₁,y), ε₂-d(x₂,y))\u003e0，则 B_d(y,δ)⊆交集。","subject":"拓扑学","source":"math_kb"}
+{"id":4961,"problem":"设 B₁ 和 B₂ 是集合 X 上的两个基，分别生成拓扑 τ₁ 和 τ₂。证明：τ₁=τ₂ 当且仅当 (1) 对每个 B₁∈B₁ 和 x∈B₁，存在 B₂∈B₂ 使 x∈B₂⊆B₁；(2) 对每个 B₂∈B₂ 和 x∈B₂，存在 B₁∈B₁ 使 x∈B₁⊆B₂。","answer":"条件(1)表示 B₂ 中每个成员在 τ₁ 中开（因是 B₁ 中成员之并），故 τ₂⊆τ₁。条件(2)对称地给出 τ₁⊆τ₂。因此 τ₁=τ₂。","subject":"拓扑学","source":"math_kb"}
+{"id":4962,"problem":"设 S 是 X 的子集族且 ∪_{S∈S} S = X。令 B 为 S 中有限交的全体。证明：B 是某拓扑的基。该拓扑称为由子基 S 生成的拓扑。","answer":"显然 B 覆盖 X（因为 B 包含 S，而 S 覆盖 X）。对 B₁=∩Sᵢ 和 B₂=∩Tⱼ 以及 x∈B₁∩B₂，有 x∈B₁∩B₂∈B（因为 B₁∩B₂ 仍然是 S 中成员的有限交），所以基的条件(2)自动满足。","subject":"拓扑学","source":"math_kb"}
+{"id":4963,"problem":"设 x 是拓扑空间 X 中的点。X 在 x 处的邻域基是指一族邻域 {U_α}，使得 x 的每个邻域都包含某个 U_α。证明：若 B 是 X 的拓扑基，则 B_x = {B∈B: x∈B} 是 x 处的邻域基。","answer":"设 U 是 x 的任一邻域，则存在开集 V 使 x∈V⊆U。由于 B 是拓扑基，存在 B∈B 使 x∈B⊆V⊆U。故 B∈B_x 且 B⊆U，所以 B_x 是邻域基。","subject":"拓扑学","source":"math_kb"}
+{"id":4964,"problem":"设 (X,τ_X) 和 (Y,τ_Y) 是拓扑空间。在 X×Y 上定义积拓扑为由子基 S = {π_X^{-1}(U): U∈τ_X} ∪ {π_Y^{-1}(V): V∈τ_Y} 生成的拓扑，其中 π_X, π_Y 是投影映射。证明：投影映射 π_X: X×Y→X 是连续开映射。","answer":"对 X 中任意开集 U，π_X^{-1}(U) = U×Y 属于子基 S，因此在积拓扑中开，故 π_X 连续。对 X×Y 中的基元 B = U×V（U∈τ_X,V∈τ_Y），π_X(B) = U 是开集，故 π_X 是开映射。","subject":"拓扑学","source":"math_kb"}
+{"id":4965,"problem":"设 X 是拓扑空间，~ 是 X 上的等价关系。令 X/~ 为等价类全体，q: X→X/~ 为自然投影 q(x)=[x]。在 X/~ 上定义商拓扑为 U⊆X/~ 开当且仅当 q^{-1}(U) 在 X 中开。证明 q 是连续满射，且商拓扑是使 q 连续的最细拓扑。","answer":"q 连续由定义直接得到。若 τ 是 X/~ 上使 q 连续的任意拓扑，对任意 U∈τ，q^{-1}(U) 在 X 中开，由商拓扑定义 U 在商拓扑中开，故 τ⊆商拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":4966,"problem":"设 (X,τ) 是拓扑空间，A⊆X。在 A 上定义子空间拓扑为 τ_A = {U∩A: U∈τ}。证明：(A,τ_A) 是拓扑空间，且包含映射 i: A→X 连续。","answer":"验证拓扑三公理：∅=∅∩A∈τ_A，A=X∩A∈τ_A；任意并和有限交仍为 (U∩A) 的形式。对 X 中开集 U，i^{-1}(U)=U∩A∈τ_A，故 i 连续。","subject":"拓扑学","source":"math_kb"}
+{"id":4967,"problem":"证明：拓扑空间 X 和 Y 是 Hausdorff 的当且仅当积空间 X×Y 是 Hausdorff 的。","answer":"必要性：设 (x₁,y₁)≠(x₂,y₂)∈X×Y。若 x₁≠x₂，取 X 中分离开集 U₁,U₂，则 U₁×Y 和 U₂×Y 分离两点。若 x₁=x₂ 则 y₁≠y₂，类似处理。充分性：对 x₁≠x₂∈X，取 (x₁,y₀) 和 (x₂,y₀) 在 X×Y 中的分离邻域，其投影到 X 的分量分离 x₁,x₂。","subject":"拓扑学","source":"math_kb"}
+{"id":4968,"problem":"举例说明：存在商映射既不是开映射也不是闭映射。","answer":"考虑 X=ℝ 带标准拓扑，定义等价关系 ~ 将整数集 ℤ 缩为一点。商映射 q:ℝ→ℝ/~ 是连续满射且是商映射。取开集 ∪_{n∈ℤ}(n-1/2, n+1/2)，其像不是开的（因为像的逆像含整数邻域外部分）。取闭集 {n+1/n: n∈ℤ}，其像不是闭的（极限点 [ℤ] 不在像中）。","subject":"拓扑学","source":"math_kb"}
+{"id":4969,"problem":"设 {X_α}_{α∈A} 是一族拓扑空间，A 为无限指标集。在乘积 ∏X_α 上定义箱拓扑为所有 ∏U_α（每个 U_α⊆X_α 开）为基的拓扑；积拓扑为由投影映射 π_α 确定的子基生成的拓扑。证明：当 A 无限时，箱拓扑比积拓扑细（即包含更多开集）。","answer":"积拓扑的基元是 ∏U_α，其中除有限个 α 外 U_α=X_α。箱拓扑允许所有 U_α 均为真子集。因此每个积拓扑基元是箱拓扑基元，反之不真。取 X_α=ℝ，U_α=(-1,1)（所有 α），则 ∏(-1,1) 在箱拓扑中是开集，但在积拓扑中不是。","subject":"拓扑学","source":"math_kb"}
+{"id":4970,"problem":"设 f: X→Y 是拓扑空间之间的映射。证明以下条件等价：(a) f 连续；(b) Y 中每个开集的逆像在 X 中开；(c) Y 中每个闭集的逆像在 X 中闭。","answer":"(a)⇒(b) 是定义。(b)⇒(c) 对 Y 中闭集 C，f^{-1}(C)=X\\f^{-1}(Y\\C)，而 Y\\C 开，故 f^{-1}(C) 闭。(c)⇒(a) 对 Y 中开集 U，f^{-1}(U)=X\\f^{-1}(Y\\U)，Y\\U 闭，故 f^{-1}(U) 开。","subject":"拓扑学","source":"math_kb"}
+{"id":4971,"problem":"判断并证明：区间 [0,1) 和 (0,1) （带标准拓扑）是否同胚？","answer":"不同胚。假设存在同胚 f:[0,1)→(0,1)，则 f 限制在 [0,1)\\{{0}} 到 (0,1)\\{{f(0)}} 是同胚即 (0,1) 去掉一点与 (0,1) 去掉另一点同胚。但 (0,1) 去掉一点后不连通（有两连通分支），而同胚保持连通性，矛盾。","subject":"拓扑学","source":"math_kb"}
+{"id":4972,"problem":"证明：若 f:X→Y 和 g:Y→Z 是连续映射，则复合映射 g∘f:X→Z 也连续。","answer":"对 Z 中任意开集 W，(g∘f)^{-1}(W) = f^{-1}(g^{-1}(W))。由 g 连续，g^{-1}(W) 在 Y 中开；由 f 连续，f^{-1}(g^{-1}(W)) 在 X 中开。故 g∘f 连续。","subject":"拓扑学","source":"math_kb"}
+{"id":4973,"problem":"证明：若 f:X→Y 是同胚，则 X 连通当且仅当 Y 连通。","answer":"若 Y 不连通，存在非空不交开集 U,V 使 Y=U∪V。则 f^{-1}(U) 和 f^{-1}(V) 是 X 中非空不交开集且 X=f^{-1}(U)∪f^{-1}(V)，故 X 不连通。反之由 f^{-1} 同胚得到。","subject":"拓扑学","source":"math_kb"}
+{"id":4974,"problem":"证明：连续双射 f:X→Y 是同胚当且仅当 f 是开映射（或闭映射）。","answer":"若 f 是同胚，则 f^{-1} 连续，故对 X 中开集 U，(f^{-1})^{-1}(U)=f(U) 在 Y 中开，所以 f 是开映射。反之若 f 是连续双射且开，则对 X 中开集 U，f(U) 开即 (f^{-1})^{-1}(U) 开，故 f^{-1} 连续，f 是同胚。","subject":"拓扑学","source":"math_kb"}
+{"id":4975,"problem":"设 X={a,b,c}，判断 τ={∅, {a}, {b}, {a,b}, {a,b,c}} 是否为 X 上的拓扑？说明原因。","answer":"不是拓扑。因为 {a},{b}∈τ，但 {a}∩{b}=∅∈τ，有限交封闭性未违反；但 {a}∪{b}={a,b}∈τ；不过还需要检查任意并：{a}∪{b}={a,b}正确。实际上这个 τ 违反的是：{a} 和 {b} 的并已在 τ 中。检查所有条件它都满足？再思考：实际上 τ={∅,{a},{b},{a,b},{a,b,c}} 确实是一个拓扑！因为 ∅,X∈τ；任意并：{a}∪{b}={a,b}∈τ；有限交：{a}∩{b}=∅∈τ。所以这是一个拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":4976,"problem":"在 ℝ 的标准拓扑中，求集合 A=(0,1]∪{2} 的闭包、内部和边界。","answer":"闭包 cl(A)=[0,1]∪{2}；内部 int(A)=(0,1)；边界 ∂A={0,1,2}。","subject":"拓扑学","source":"math_kb"}
+{"id":4977,"problem":"设 τ₁ 和 τ₂ 是 X 上的两个拓扑。证明：恒等映射 id_X:(X,τ₁)→(X,τ₂) 连续当且仅当 τ₁ 比 τ₂ 细（即 τ₂⊆τ₁）。","answer":"id_X 连续当且仅当对任意 U∈τ₂，id_X^{-1}(U)=U∈τ₁。这正是 τ₂⊆τ₁ 的定义。","subject":"拓扑学","source":"math_kb"}
+{"id":4978,"problem":"设 A 是拓扑空间 X 的子集，A\u0027 表示 A 的导集（所有极限点之集）。证明：cl(A)=A∪A\u0027。","answer":"显然 A⊆cl(A) 且 A\u0027⊆cl(A)，故 A∪A\u0027⊆cl(A)。反之若 x∈cl(A)，则 x 的每个邻域与 A 相交。若 x∉A，则每个邻域含 A 中不同于 x 的点，故 x∈A\u0027。因此 cl(A)⊆A∪A\u0027。","subject":"拓扑学","source":"math_kb"}
+{"id":4979,"problem":"证明：若拓扑空间 X 满足第一可数公理（每点有可数邻域基），则对任意子集 A⊆X，x∈cl(A) 当且仅当存在 A 中的序列收敛到 x。","answer":"（⇐）若序列 a_n→x，则 x 的每个邻域含 a_n，故与 A 相交，所以 x∈cl(A)。\n（⇒）设 x∈cl(A)。取 {U_n} 为 x 的可数邻域基。不妨设 U₁⊇U₂⊇⋯（否则用 B_n=∩_{i≤n}U_i）。对每个 n，取 a_n∈A∩U_n，则 a_n→x。","subject":"拓扑学","source":"math_kb"}
+{"id":4980,"problem":"证明：紧致空间中的闭子集是紧致的。","answer":"设 X 是紧致空间，A 是 X 中闭集。设 {U_α} 是 A 的任意开覆盖。则 {U_α}∪{X\\A} 是 X 的开覆盖。由 X 紧致，存在有限子覆盖。除去 X\\A，得到 {U_α} 的有限子覆盖 A。故 A 紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":4981,"problem":"证明：若 X 是紧致 Hausdorff 空间，则 X 是正规的（即任意两个不交闭集有不相交开邻域）。","answer":"先证紧致 Hausdorff 空间是正则的：对闭集 C 和点 x∉C，对每个 y∈C 取不交开集 U_y∋x, V_y∋y，由 C 紧致得有限子覆盖。然后用类似方法将闭集推广到正规性。","subject":"拓扑学","source":"math_kb"}
+{"id":4982,"problem":"叙述并证明 ℝ 中闭区间 [a,b] 的紧致性（Heine-Borel 定理的一维情形）。","answer":"定理：闭区间 [a,b] 在 ℝ 的标准拓扑中是紧致的。\n证明：设 {U_α} 是 [a,b] 的任意开覆盖。令 S={x∈[a,b]: [a,x] 可被 {U_α} 有限覆盖}。S 非空（a∈S）。令 c=sup S，则 c∈[a,b]。存在 U_α₀ 含 c，由 c=sup S 知 [a,c-ε] 可被有限覆盖，加上 U_α₀ 即得 [a,c] 可被有限覆盖。类似可证 c=b。","subject":"拓扑学","source":"math_kb"}
+{"id":4983,"problem":"叙述 Tychonoff 定理，并证明有限个紧致空间的积空间是紧致的。","answer":"Tychonoff 定理：一族紧致空间的积空间（在积拓扑下）是紧致的。\n有限积情形：设 X,Y 紧致，{W_α} 是 X×Y 的开覆盖。对每个 x∈X，{y: (x,y)∈某 W_α} 是 Y 的开覆盖，由 Y 紧致有有限子覆盖。用\"管状引理\"构造含 x 的开集 U_x 使得 U_x×Y 被有限覆盖。由 X 紧致，有限个 U_x 覆盖 X，即得 X×Y 被有限覆盖。","subject":"拓扑学","source":"math_kb"}
+{"id":4984,"problem":"证明：拓扑空间 X 连通当且仅当 X 不能表示为两个非空不交开集之并。","answer":"（⇒）若 X=U∪V，U,V 非空不交开，则 U,V 都是既开又闭的真子集，故 X 不连通。\n（⇐）若 X 不连通，则存在非空真子集 A 既开又闭。令 B=X\\A，则 X=A∪B 为分离。","subject":"拓扑学","source":"math_kb"}
+{"id":4985,"problem":"证明：连通空间在连续映射下的像仍是连通的。由此推出ℝ上的介值定理。","answer":"设 f:X→Y 连续，X 连通。若 f(X) 不连通，则存在非空不交开集 U,V 使 f(X)=U∪V。则 f^{-1}(U) 和 f^{-1}(V) 是 X 中非空不交开集且 X=f^{-1}(U)∪f^{-1}(V)，矛盾。\n介值定理：若 f:[a,b]→ℝ 连续且 f(a)\u003cc\u003cf(b)，则存在 x₀∈(a,b) 使 f(x₀)=c。假若不然，f([a,b]) 不连通，但 [a,b] 连通，矛盾。","subject":"拓扑学","source":"math_kb"}
+{"id":4986,"problem":"给出一个连通但不道路连通的拓扑空间的例子（拓扑学家正弦曲线），并证明。","answer":"令 X = {(x,sin(1/x)): x\u003e0} ∪ {(0,y): |y|≤1} ⊆ℝ² 带子空间拓扑。\nX 连通：因为 {(x,sin(1/x)): x\u003e0} 是连通集的连续像所以连通，而 {(0,y)} 是其聚点集。\nX 不道路连通：假设有道路 γ:[0,1]→X 从 (0,0) 到某点 (x₀,sin(1/x₀))，由连续性 γ 必穿过 {(0,y)} 上的所有点，这不可能。","subject":"拓扑学","source":"math_kb"}
+{"id":4987,"problem":"证明：拓扑空间 X 是局部连通的当且仅当 X 的每个连通分支是开集。","answer":"（⇒）设 X 局部连通，C 是 X 的一个连通分支。取 x∈C，由局部连通性，存在连通的邻域 U 含 x。由于 C 是包含 x 的最大连通集，U⊆C。故 C 是 x 的邻域，所以 C 是开集。\n（⇐）若每个连通分支是开集，取 x∈X 和 x 的邻域 U。设 C_x 是 x 所在的连通分支，则 C_x 是开集且 C_x⊆U，故 X 局部连通。","subject":"拓扑学","source":"math_kb"}
+{"id":4988,"problem":"证明：在 Hausdorff 空间中，收敛序列的极限是唯一的。","answer":"设 x_n→x 且 x_n→y，x≠y。由 Hausdorff 性质，存在不交开集 U∋x, V∋y。由收敛性，存在 N₁ 使 n≥N₁ 时 x_n∈U，存在 N₂ 使 n≥N₂ 时 x_n∈V。取 N=max(N₁,N₂)，则 x_N∈U∩V=∅，矛盾。故 x=y。","subject":"拓扑学","source":"math_kb"}
+{"id":4989,"problem":"证明：每个正规空间（T₄）都是正则空间（T₃）。说明 T₃ 和 T₄ 在何种条件下等价？","answer":"正规空间定义：T₁ + 任意两个不交闭集可被开集分离。正则空间定义：T₁ + 任意闭集和不在其中的点可分离。\n正规⇒正则：对闭集 C 和点 x∉C，{x} 是闭集（T₁），由正规性 {x} 和 C 可被开集分离，故正则。\n等价条件：紧致 Hausdorff 空间中 T₃⇔T₄（实际上紧致 Hausdorff 空间是正规的）。","subject":"拓扑学","source":"math_kb"}
+{"id":4990,"problem":"叙述 Urysohn 引理，并用它证明：正规空间中任意两个不交闭集可用连续函数分离。","answer":"Urysohn 引理：设 X 是正规空间，A,B 是 X 中不交闭集。则存在连续函数 f:X→[0,1] 使得 f(A)={0} 且 f(B)={1}。\n构造思路：对每个二进有理数 r∈[0,1]，构造开集 U_r 使得 A⊆U₀, B⊆X\\U₁ 且 r₁\u003cr₂⇒cl(U_{r₁})⊆U_{r₂}。定义 f(x)=inf{r: x∈U_r}。","subject":"拓扑学","source":"math_kb"}
+{"id":4991,"problem":"证明：任一度量空间 (X,d) 都有完备化。即存在完备度量空间 (X̃,d̃) 和等距嵌入 i:X→X̃ 使得 i(X) 在 X̃ 中稠密。","answer":"用 Cauchy 序列等价类构造。令 X̃ 为 X 中 Cauchy 序列的等价类（(x_n)~(y_n) 当 d(x_n,y_n)→0）。定义 d̃([x_n],[y_n])=lim d(x_n,y_n)。则 (X̃,d̃) 是完备度量空间，i:x→[(x)] 是等距嵌入且像稠密。","subject":"拓扑学","source":"math_kb"}
+{"id":4992,"problem":"叙述 Urysohn 度量化定理并给出证明思路。","answer":"Urysohn 度量化定理：第二可数的正则 Hausdorff 空间可度量化。\n证明思路：(1) 由第二可数性和正则性，X 是正规的。(2) 由 Urysohn 引理，构造可数个连续函数 f_n:X→[0,1] 分离点和闭集。(3) 用这些函数构造嵌入 F:X→[0,1]^ℕ，F(x)=(f₁(x),f₂(x),...)。(4) [0,1]^ℕ 可度量化（积空间）。(5) F 是嵌入，因此 X 同胚于度量空间的子空间。","subject":"拓扑学","source":"math_kb"}
+{"id":4993,"problem":"计算圆周 S¹ 的基本群 π₁(S¹)。","answer":"π₁(S¹) ≅ ℤ。\n证明思路：使用覆盖空间 exp:ℝ→S¹, exp(t)=(cos2πt, sin2πt)。ℝ 是 S¹ 的万有覆盖（ℝ 单连通）。S¹ 的每个环路由 ℝ 中道路提升。提升的终点表明该环路绕 S¹ 的圈数。从而建立 π₁(S¹) 到 ℤ 的同构：环路绕 S¹ 的卷绕数。","subject":"拓扑学","source":"math_kb"}
+{"id":4994,"problem":"使用 Seifert-van Kampen 定理计算楔积 S¹∨S¹ 的基本群。","answer":"π₁(S¹∨S¹) ≅ ℤ*ℤ（自由群）。\n将 S¹∨S¹ 分解为 U₁=S¹∪{一点的小邻域} 和 U₂=S¹∪{一点的小邻域}，其中两个 S¹ 在交点处连接。U₁≃S¹，U₂≃S¹，U₁∩U₂ 可缩。由 van Kampen 定理，基本群是自由积 ℤ*ℤ。","subject":"拓扑学","source":"math_kb"}
+{"id":4995,"problem":"设 X 是度量空间，证明 X 满足第一可数公理。","answer":"对每个 x in X，{B_d(x,1/n): n in N} 是可数邻域基。","subject":"拓扑学","source":"math_kb"}
+{"id":4996,"problem":"设 X 是第二可数空间。证明 X 的任意开覆盖都有可数子覆盖(Lindelof性质)。","answer":"设 B={B_n} 是可数基，U 是开覆盖。令 J={n: 存在U in U, B_n subset U}。对 n in J 取 U_n in U 使 B_n subset U_n。则 {U_n}_{n in J} 是 U 的可数子覆盖。","subject":"拓扑学","source":"math_kb"}
+{"id":4997,"problem":"设 B 是 X 上的拓扑基，tau 是由 B 生成的拓扑。证明：U in tau 当且仅当对每个 x in U 存在 B in B 使 x in B subset U。","answer":"由基生成拓扑的定义：tau = {并B\u0027: B\u0027 subset B}。若 U=并B\u0027，则对 x in U 存在 x in B subset U。反之若条件成立，令 B\u0027={B in B: B subset U}，则 U=并B\u0027 in tau。","subject":"拓扑学","source":"math_kb"}
+{"id":4998,"problem":"设 (X,d) 是度量空间。令 B={B(x,eps): x in X, eps\u003e0}。证明开球族 B 满足基的两个条件。","answer":"(1) 每个 x in B(x,1) 故 X 被覆盖。(2) 若 z in B(x,eps)交B(y,del)，令 r=min(eps-d(x,z), del-d(y,z))\u003e0，则 B(z,r) subset B(x,eps)交B(y,del)。","subject":"拓扑学","source":"math_kb"}
+{"id":4999,"problem":"设 S subset P(X) 是子基满足 并S=X。令 tau(S) 为包含 S 的最粗拓扑。描述 tau(S) 中开集的结构。","answer":"tau(S) 中的开集是 S 中成员有限交的任意并。即基 B={交_{i=1}^n S_i: S_i in S, n in N}，tau(S)={并B\u0027: B\u0027 subset B}。","subject":"拓扑学","source":"math_kb"}
+{"id":5000,"problem":"证明第二可数空间是可分的。反之成立吗？给出反例(R带下限拓扑)。","answer":"设 B={B_n} 是可数基。从非空 B_n 中选一点 x_n，D={x_n} 可数稠密。故第二可数=\u003e可分。反例：R_l(下限拓扑)可分(Q稠密)但不是第二可数的。","subject":"拓扑学","source":"math_kb"}
+{"id":5001,"problem":"设 (X,tau_X) 和 (Y,tau_Y) 是拓扑空间。证明 B={U x V: U in tau_X, V in tau_Y} 是 X x Y 上某拓扑的基，该拓扑即为积拓扑。","answer":"显然 X x Y in B，故条件(1)成立。对 (U1 x V1)交(U2 x V2)=(U1交U2)x(V1交V2) in B，故有限交仍为基元。","subject":"拓扑学","source":"math_kb"}
+{"id":5002,"problem":"设 X=R 带标准拓扑，定义 x~y 当且仅当 x-y in Z。描述商空间 X/~ 的拓扑结构。","answer":"商空间同胚于圆 S^1。映射 f:R-\u003eS^1, f(t)=(cos2pi t, sin2pi t) 诱导同胚 f~:X/~-\u003eS^1。","subject":"拓扑学","source":"math_kb"}
+{"id":5003,"problem":"证明：Hausdorff 空间的子空间(带子空间拓扑)也是 Hausdorff 的。","answer":"设 X Hausdorff，A subset X。对 x!=y in A，存在 X 中不交开集 U,V 使 x in U, y in V。则 U交A, V交A 是 A 中不交开集分离 x,y。","subject":"拓扑学","source":"math_kb"}
+{"id":5004,"problem":"证明：若 X 和 Y 连通，则 X x Y 连通。","answer":"固定 y0 in Y。X x {y0} ≅ X 连通，{x} x Y ≅ Y 连通。这些集合两两交于(x,y0)，故 X x Y = 并({x}xY) 连通。","subject":"拓扑学","source":"math_kb"}
+{"id":5005,"problem":"设 X 是拓扑空间，A subset X。定义 ~ 将 A 中所有点等同为一点。描述商空间 X/A 的拓扑。","answer":"X/A 将 A 坍缩为一点 p=[A]。U subset X/A 开当且仅当 q^{-1}(U) 在 X 中开。p not in U 时 U 是 X\\A 中开集；p in U 时 A subset q^{-1}(U) 且 q^{-1}(U)\\A 在 X\\A 中开。","subject":"拓扑学","source":"math_kb"}
+{"id":5006,"problem":"设 A 是 X 的子空间，B subset A。证明 B 在 A 中闭当且仅当存在 X 中闭集 C 使 B = C交A。","answer":"B 在 A 中闭 \u003c=\u003e A\\B 在 A 中开 \u003c=\u003e 存在 X 中开集 U 使 A\\B=U交A \u003c=\u003e B=A交(X\\U)，C=X\\U 闭。","subject":"拓扑学","source":"math_kb"}
+{"id":5007,"problem":"证明 f:X-\u003eY 连续当且仅当对每个 x in X 和 f(x) 的每个邻域 V，存在 x 的邻域 U 使 f(U) subset V。","answer":"若 f 连续，对邻域 V 含 f(x)，f^{-1}(V) 是含 x 的开集，取 U=f^{-1}(V)。反之若条件成立，对 Y 中开集 W，取 x in f^{-1}(W)，存在 U_x 使 f(U_x) subset W，故 f^{-1}(W)=并U_x 开。","subject":"拓扑学","source":"math_kb"}
+{"id":5008,"problem":"证明任意两个非空开区间 (a,b) 和 (c,d) 同胚。","answer":"f(x)=c+[(d-c)/(b-a)](x-a) 是线性双射，连续且逆连续，故为同胚。","subject":"拓扑学","source":"math_kb"}
+{"id":5009,"problem":"设 X=A并B，A,B 是 X 中闭子集。若 f:A-\u003eY 和 g:B-\u003eY 连续且在 A交B 上 f=g，则 h:X-\u003eY 定义为 h|_A=f, h|_B=g 连续。","answer":"对 Y 中闭集 C，h^{-1}(C)=f^{-1}(C)并g^{-1}(C)。由 f,g 连续，f^{-1}(C) 在 A 中闭，g^{-1}(C) 在 B 中闭。A,B 在 X 中闭，故 h^{-1}(C) 在 X 中闭，h 连续。","subject":"拓扑学","source":"math_kb"}
+{"id":5010,"problem":"证明 R 和 R^2(带标准拓扑)不同胚。","answer":"假设有同胚 f:R-\u003eR^2，则 R\\{0} 与 R^2\\{f(0)} 同胚。R\\{0} 不连通(两个连通分支)，R^2\\{一点} 道路连通。同胚保持连通性，矛盾。","subject":"拓扑学","source":"math_kb"}
+{"id":5013,"problem":"证明闭包运算满足：(1) cl(空集)=空集；(2) A subset cl(A)；(3) cl(cl(A))=cl(A)；(4) cl(A并B)=cl(A)并cl(B)。","answer":"由闭包定义直接验证。(1) 空集是闭集。(2) x in A =\u003e x 的每个邻域与 A 交非空。(3) cl(A)是最小闭超集。(4) cl(A)并cl(B)是含 A并B 的闭集。","subject":"拓扑学","source":"math_kb"}
+{"id":5014,"problem":"在度量空间中，证明 x 是 A 的聚点当且仅当存在 A\\{x} 中的序列收敛到 x。","answer":"若 x 是聚点，对每个 n 取 x_n in (B(x,1/n)\\{x})交A，则 x_n-\u003ex。反之若 x_n-\u003ex 且 x_n!=x，则对 eps\u003e0 存在 N 使 x_n in B(x,eps)，故 x 是聚点。","subject":"拓扑学","source":"math_kb"}
+{"id":5015,"problem":"设 X 是无限集，定义有限补拓扑 tau={U subset X: X\\U 有限或 U=空集}。判断(X,tau)是否是 Hausdorff 的。","answer":"不是 Hausdorff 的。任意非空开集 U,V 满足 U交V!=空集(否则 X 是两有限集之并有限，矛盾)。故不能分离不同点。但 X 是 T1 的(单点集闭)。","subject":"拓扑学","source":"math_kb"}
+{"id":5016,"problem":"证明 X 紧致当且仅当 X 的每一族具有有限交性质的闭集有非空交。","answer":"(=\u003e)设 {F_a} 是闭集族有FIP。若交F_a=空，则 {X\\F_a} 是开覆盖有有限子覆盖，矛盾。(\u003c=)若开覆盖 {U_a} 无有限子覆盖，则 {X\\U_a} 有FIP但交为空，矛盾。","subject":"拓扑学","source":"math_kb"}
+{"id":5017,"problem":"设 X 紧致 Hausdorff。证明 A subset X 紧致当且仅当 A 在 X 中闭。","answer":"(=\u003e)若 A 紧致，取 x not in A，对每个 y in A 取不交开集分离 x,y，由 A 紧致得 x 有邻域不交 A，故 A 闭。(\u003c=)若 A 闭，由 X 紧致，闭子集紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":5018,"problem":"证明若 X 紧致 f:X-\u003eR 连续，则 f 有界且达到最大最小值。","answer":"f(X) 是 R 中紧致集(连续像保持紧致)。R 中紧致集有界闭，故含上下确界。因此 f 达到最大最小值。","subject":"拓扑学","source":"math_kb"}
+{"id":5019,"problem":"设 X 是局部紧 Hausdorff 空间。构造 X 的 Alexandroff 一点紧化 X^+=X并{oo}，证明 X^+ 紧致 Hausdorff。","answer":"X^+ 开集定义为：(1)X 中原开集；(2)含 oo 且补为 X 中紧致闭集的集合。验证构成拓扑且 X^+ 紧致 Hausdorff。","subject":"拓扑学","source":"math_kb"}
+{"id":5020,"problem":"证明拓扑空间 X 连通当且仅当 X 不能表示为两个非空不交开集之并。","answer":"(=\u003e)若 X=U并V,U,V非空不交开，则U,V是既开又闭的真子集，X不连通。(\u003c=)若 X 不连通，则存在非空真闭开集 A，B=X\\A 即分离。","subject":"拓扑学","source":"math_kb"}
+{"id":5021,"problem":"证明连通空间在连续映射下的像仍连通。由此推出 R 上的介值定理。","answer":"设 f:X-\u003eY 连续，X 连通。若 f(X) 不连通，存在非空不交开集 U,V 使 f(X)=U并V。则 f^{-1}(U),f^{-1}(V) 是非空不交开集覆盖 X，矛盾。","subject":"拓扑学","source":"math_kb"}
+{"id":5022,"problem":"证明 R^n 中任意凸子集是道路连通的。","answer":"设 A 凸，x,y in A。定义 gamma:[0,1]-\u003eA, gamma(t)=tx+(1-t)y。由凸性 gamma(t) in A 对所有 t。gamma 连续(仿射映射)，故 A 道路连通。","subject":"拓扑学","source":"math_kb"}
+{"id":5023,"problem":"证明 X 是局部连通的当且仅当 X 的每个连通分支是开集。","answer":"(=\u003e)取 x in 分支 C，由局部连通存在连通邻域 U 含 x。由 C 是最大连通集，U subset C，故 C 是 x 的邻域，C 开。(\u003c=)若每个分支开，取 x 的邻域 U，x 所在分支 C_x 开且 C_x subset U，故 X 局部连通。","subject":"拓扑学","source":"math_kb"}
+{"id":5024,"problem":"举出连通但不道路连通的例子(拓扑学家正弦曲线)并证明。","answer":"X = {(x,sin(1/x)): x\u003e0} 并 {(0,y): |y|\u003c=1}。X 连通(第一部分连通且第二部分是其聚点集)，但不道路连通。","subject":"拓扑学","source":"math_kb"}
+{"id":5025,"problem":"证明 Q(带 R 的子空间拓扑)是完全不连通的(每个连通分支是单点集)。","answer":"设 C subset Q 含不同点 a\u003cb。取无理数 r in (a,b)，则 C subset ((-oo,r)交Q)并((r,oo)交Q) 为两个不交相对开集之并，故 C 不连通。","subject":"拓扑学","source":"math_kb"}
+{"id":5026,"problem":"证明在 Hausdorff 空间中收敛序列的极限唯一。","answer":"设 x_n-\u003ex 且 x_n-\u003ey, x!=y。由 Hausdorff 存在不交开集 U 含 x, V 含 y。由收敛性存在 N 使 x_N in U 且 x_N in V，矛盾。故 x=y。","subject":"拓扑学","source":"math_kb"}
+{"id":5027,"problem":"证明正规空间(T4)是正则空间(T3)。说明二者在何种条件下等价。","answer":"正规=T1+不交闭集可分离。正则=T1+闭集和点可分离。正规=\u003e正则：对闭集 C 和 x not in C，{x}闭(由T1)，由正规性 {x}和C可分离。等价条件：紧致Hausdorff空间中正则\u003c=\u003e正规。","subject":"拓扑学","source":"math_kb"}
+{"id":5028,"problem":"叙述 Urysohn 引理，并用它证明正规空间中不交闭集可用连续函数分离。","answer":"Urysohn引理：X正规，A,B不交闭。存在连续 f:X-\u003e[0,1] 使 f(A)=0, f(B)=1。构造：对二进有理数递归构造开集族 {U_r}，定义 f(x)=inf{r: x in U_r} 即为所求。","subject":"拓扑学","source":"math_kb"}
+{"id":5029,"problem":"定义完全正则空间(Tychonoff)，证明完全正则 Hausdorff 空间可嵌入到某立方体 [0,1]^J 中。","answer":"完全正则=T1+对闭集A和x not in A存在连续 f:X-\u003e[0,1]使f(x)=0,f(A)=1。取所有连续函数族F，定义对角线映射 F:X-\u003e[0,1]^F，F(x)=(f(x))_{f in F}。F是嵌入。","subject":"拓扑学","source":"math_kb"}
+{"id":5033,"problem":"定义两个映射同伦的概念，说明形变收缩的含义，并给出例子。","answer":"f,g:X-\u003eY 连续同伦若存在连续 F:Xx[0,1]-\u003eY 使 F(.,0)=f,F(.,1)=g。A subset X 是形变收缩核若存在 r:X-\u003eA 使 r|_A=id 且 i r ≃ id_X 相对 A。例：S^1 是 R^2\\{0} 的形变收缩核。","subject":"拓扑学","source":"math_kb"}
+{"id":5034,"problem":"证明 pi1(X x Y) ≅ pi1(X) x pi1(Y)。","answer":"定义 phi:pi1(X x Y)-\u003epi1(X)x pi1(Y) 为 phi([gamma])=([p circ gamma],[q circ gamma])，其中 p,q 为投影。phi 是同构。","subject":"拓扑学","source":"math_kb"}
+{"id":5035,"problem":"证明 pi1(S^2)=0，即 S^2 是单连通的。","answer":"分解 S^2 = U 并 V，U=S^2\\{N}, V=S^2\\{S}(球极投影同胚于R^2，可缩)。U交V ≃ S^1。由 Seifert-van Kampen 定理，pi1(S^2) 是 pi1(U)*pi1(V) 的商，但 pi1(U)=pi1(V)=0，故 pi1(S^2)=0。","subject":"拓扑学","source":"math_kb"}
+{"id":5037,"problem":"用 Seifert-van Kampen 定理计算环面 T^2 的基本群。","answer":"pi1(T^2) ≅ Z x Z。将 T^2 视为正方形粘对边，U=T^2\\{p}≃S^1 v S^1，V≃D^2(开邻域)。U交V≃S^1。van Kampen给出 pi1(T^2)=(Z*Z)/[a,b]=Z x Z。","subject":"拓扑学","source":"math_kb"}
+{"id":5038,"problem":"证明：第二可数空间必为 Lindelof 空间。举例说明 Lindelof 空间不必是第二可数的。","answer":"第二可数=\u003eLindelof已证。反例：Sorgenfrey直线R_l(Lindelof但非第二可数)。","subject":"拓扑学","source":"math_kb"}
+{"id":5039,"problem":"设 d1,d2 是 X 上的两个度量。证明 d1 和 d2 诱导相同拓扑当且仅当对每个 x in X 和 eps\u003e0，存在 del\u003e0 使 B_{d1}(x,del) subset B_{d2}(x,eps) 且反过来成立。","answer":"这是度量等价的条件。每个 x 的开球是另一个度量下的开集即可。","subject":"拓扑学","source":"math_kb"}
+{"id":5040,"problem":"设 X_n=R 对每个 n in N，X=prod_{n=1}^{oo}R。证明箱拓扑比积拓扑严格细。","answer":"积拓扑基元：prod U_n，除有限个外U_n=R。箱拓扑基元：所有U_n可任意取。例：prod(-1/n,1/n)在箱拓扑中开，在积拓扑中不是。","subject":"拓扑学","source":"math_kb"}
+{"id":5041,"problem":"说明商映射不一定是开映射或闭映射，并给出反例。","answer":"取 X=[0,1]并[2,3]，Y=[0,2]粘合映射 f:X-\u003eY,f(t)=t(t in [0,1]),f(t)=t-1(t in [2,3])。f 是商映射但不是开映射([0,1]开但f([0,1])=[0,1]在Y中不开)。","subject":"拓扑学","source":"math_kb"}
+{"id":5042,"problem":"设 X 连通，A subset X。A 一定连通吗？如不成立，给出反例。","answer":"不一定。X=R(连通)，A=(0,1)并(2,3)不连通。一般连通性不遗传给子空间。","subject":"拓扑学","source":"math_kb"}
+{"id":5043,"problem":"证明常值映射、恒等映射、包含映射都是连续的。","answer":"常值映射 f(x)=c：f^{-1}(U)=X(若c in U)或空集，开。恒等映射 id_X^{-1}(U)=U，开。包含映射 i:A-\u003eX：i^{-1}(U)=U交A，在子空间拓扑中开。","subject":"拓扑学","source":"math_kb"}
+{"id":5044,"problem":"证明椭圆 x^2/a^2 + y^2/b^2 = 1 与圆 x^2 + y^2 = 1 同胚。","answer":"映射 f(椭圆)-\u003e圆：f(x,y)=(x/a, y/b)是同胚(线性双射且逆连续)。","subject":"拓扑学","source":"math_kb"}
+{"id":5045,"problem":"证明若 f:X1-\u003eY1 和 g:X2-\u003eY2 连续，则 h:X1 x X2-\u003eY1 x Y2, h(x1,x2)=(f(x1),g(x2)) 连续。","answer":"只需证每个分量连续。p1∘h = f∘p1_X 是连续映射复合，故连续。同理 p2∘h 连续。由积拓扑的泛性质，h 连续。","subject":"拓扑学","source":"math_kb"}
+{"id":5046,"problem":"设 X 是拓扑空间。证明集合 A subset X 是闭集当且仅当 A 包含其所有聚点(极限点)。","answer":"A闭=\u003eX\\A开。若x是A的聚点，每个邻域含A中异于x的点，故x不能有完全含于X\\A的邻域，所以x in A。(\u003c=)若A含所有聚点，取x not in A，则x不是聚点，故存在邻域U使U交A subset {x}但x not in A，所以U交A=空集，U subset X\\A，故X\\A开。","subject":"拓扑学","source":"math_kb"}
+{"id":5047,"problem":"定义：A 在 X 中稠密若 cl(A)=X；A 无处稠密若 int(cl(A))=空集。证明 R 中 Q(有理数)稠密而 Z(整数)无处稠密。","answer":"cl(Q)=R(任意开区间含无理数)，故Q稠密。cl(Z)=Z，int(Z)=空集，故Z无处稠密。","subject":"拓扑学","source":"math_kb"}
+{"id":5048,"problem":"设 X 是拓扑空间，x in X。S 是 X 的子基。证明 S_x={S in S: x in S} 是 x 处的邻域子基(即 S 中有限交构成邻域基)。","answer":"由子基生成拓扑的定义，B={交_{有限}S_i: S_i in S} 是基。B_x={B in B: x in B} 是邻域基。","subject":"拓扑学","source":"math_kb"}
+{"id":5049,"problem":"在度量空间中证明紧致、可数紧致、序列紧致三者等价。","answer":"紧致=\u003e可数紧致(显然)。可数紧致=\u003e序列紧致(度量空间中可数紧致空间是序列紧致的)。序列紧致=\u003e紧致(使用Lebesgue数引理)。因此三者等价。","subject":"拓扑学","source":"math_kb"}
+{"id":5050,"problem":"证明：若 X 紧致，Y Hausdorff，f:X-\u003eY 是连续双射，则 f 是同胚。","answer":"只需证 f 是开映射(或闭映射)。对 X 中闭集 C，C 紧致(紧致空间中闭子集紧致)，f(C)在Y中紧致(连续像保持紧致)，Y Hausdorff 中紧致集闭，故 f(C)闭，f 是闭映射，f^{-1}连续。","subject":"拓扑学","source":"math_kb"}
+{"id":5051,"problem":"证明局部紧致 Hausdorff 空间的正则性(从而也是Tychonoff的)。","answer":"设 X 局部紧 Hausdorff。先证 X 正则：对闭集 C 和 x not in C，取 x 的紧致邻域 K。由 X Hausdorff，K 正规。使用 K 中闭集 K交C 和 x 可分离，得到 X 中分离 x 和 C 的开集。","subject":"拓扑学","source":"math_kb"}
+{"id":5052,"problem":"证明若 X 连通，~是等价关系，则商空间 X/~ 连通。","answer":"商映射 q:X-\u003eX/~ 是连续满射。连通空间的连续像是连通的，故 X/~ 连通。","subject":"拓扑学","source":"math_kb"}
+{"id":5053,"problem":"定义单连通空间，并给出一个单连通和非单连通的例子。","answer":"单连通：连通且基本群平凡(即所有环路可缩)。例：R^n, S^n(n\u003e=2), D^n 是单连通的。非单连通：S^1(pi1=Z), 环面 T^2(pi1=ZxZ)。","subject":"拓扑学","source":"math_kb"}
+{"id":5054,"problem":"列举 T1, T2(Hausdorff), T3(正则), T4(正规)四个分离公理及各层次之间的蕴含关系。","answer":"T4=\u003eT3=\u003eT2=\u003eT1。紧致Hausdorff空间中T3\u003c=\u003eT4。度量空间中全部成立。","subject":"拓扑学","source":"math_kb"}
+{"id":5055,"problem":"叙述 Tietze 扩张定理并用 Urysohn 引理证明。","answer":"Tietze 定理：设 X 正规，A 闭，f:A-\u003e[-1,1]连续，则存在连续 F:X-\u003e[-1,1]使 F|_A=f。证明：递归构造 F_n 在A上逼近 f，F=sum F_n 即为所求。","subject":"拓扑学","source":"math_kb"}
+{"id":5058,"problem":"设 A 是 X 的形变收缩核。证明包含映射 i:A-\u003eX 诱导 pi1(A)~=pi1(X)(同构)。","answer":"由形变收缩定义：存在 r:X-\u003eA 使 r i=id_A 且 i r ≃ id_X(同伦)。诱导同态 r_* i_* = id 且 i_* r_* = id(因同伦映射诱导相同同态)。故 i_* 是同构。","subject":"拓扑学","source":"math_kb"}
+{"id":5059,"problem":"定义同伦等价，并举例说明两个空间可以同伦等价但不同胚。","answer":"f:X-\u003eY 是同伦等价若存在 g:Y-\u003eX 使 g f ≃ id_X 且 f g ≃ id_Y。X 可缩若 X ≃ {点}。例：R^2\\{0}与S^1同伦等价但不同胚(S^1紧致R^2\\{0}不紧致)。","subject":"拓扑学","source":"math_kb"}
+{"id":5060,"problem":"验证无限集X上的有限补拓扑tau={U: X\\U有限}并{空集}确实构成拓扑。","answer":"验证三条公理即可。","subject":"拓扑学","source":"math_kb"}
+{"id":5061,"problem":"在R标准拓扑中求A=(0,1)并[2,3]并{4}的闭包、内部和边界。","answer":"cl(A)=[0,1]并[2,3]并{4}；int(A)=(0,1)并(2,3)；bdy(A)={0,1,2,3,4}。","subject":"拓扑学","source":"math_kb"}
+{"id":5062,"problem":"在度量空间中证明：x是A的聚点当且仅当存在A\\{x}中的序列收敛到x。","answer":"见前类似题的更正式表述。","subject":"拓扑学","source":"math_kb"}
+{"id":5063,"problem":"证明第二可数正则Hausdorff空间是正规的。","answer":"利用可数基构造分离开集。","subject":"拓扑学","source":"math_kb"}
+{"id":5064,"problem":"证明：B是X上拓扑的基当且仅当(1)并B=X；(2)对任意B1,B2 in B和x in B1交B2，存在B3 in B使x in B3 subset B1交B2。","answer":"条件(1)(2)是基的标准判定条件。","subject":"拓扑学","source":"math_kb"}
+{"id":5065,"problem":"设B是X的拓扑基。证明：U subset X是开集当且仅当对每个x in U存在B in B使x in B subset U。","answer":"这是基生成拓扑的等价刻画。","subject":"拓扑学","source":"math_kb"}
+{"id":5066,"problem":"在R上定义d1(x,y)=|x-y|, d2(x,y)=|x-y|/(1+|x-y|)。证明d1和d2诱导相同拓扑。","answer":"每个d1-开球含d2-开球反之亦然。","subject":"拓扑学","source":"math_kb"}
+{"id":5067,"problem":"在积空间X x Y中证明投影映射pi_X:X x Y-\u003eX是连续开映射。","answer":"对X中开集U，pi_X^{-1}(U)=U x Y是积拓扑基元，故pi_X连续。对基元U x V，pi_X(U x V)=U开，故pi_X开。","subject":"拓扑学","source":"math_kb"}
+{"id":5068,"problem":"证明：连续满射p:X-\u003eY是商映射当且仅当p是开的或p是闭的。","answer":"(\u003c=)若p开，取U subset Y使p^{-1}(U)开，则U=p(p^{-1}(U))开，故p是商映射。同理闭的情况。\n(=\u003e)反之不一定(前已举例)。","subject":"拓扑学","source":"math_kb"}
+{"id":5069,"problem":"设A是X的子空间，B subset A。证明B在A中开当且仅当存在X中开集U使B=U交A。","answer":"由子空间拓扑定义直接得证。","subject":"拓扑学","source":"math_kb"}
+{"id":5070,"problem":"证明若f:X-\u003eY连续，A subset X，则限制映射f|_A:A-\u003eY连续。","answer":"f|_A = f ∘ i，其中i:A-\u003eX是包含映射(连续)。连续映射的复合连续。","subject":"拓扑学","source":"math_kb"}
+{"id":5071,"problem":"证明线段(0,1)和正方形(0,1)x(0,1)不同胚。","answer":"去掉(0,1)中任意一点得不连通空间，但(0,1)^2去掉一点连通。同胚保持连通性。","subject":"拓扑学","source":"math_kb"}
+{"id":5072,"problem":"判断以下空间对是否同胚：(1)R和(0,1)；(2)[0,1]和S^1；(3)(0,1)和S^1。","answer":"(1)是同胚(f(x)=1/(1+e^{-x}))。(2)不同胚([0,1]去掉两端点不连通而S^1去掉一点连通)。(3)不同胚(S^1紧致(0,1)不紧致)。","subject":"拓扑学","source":"math_kb"}
+{"id":5074,"problem":"设f:X-\u003eY连续，X紧致连通。证明f(X)紧致连通。从而证明R中紧致连通子集只有闭区间(含退化情形)。","answer":"紧致连通空间的连续像紧致连通。R中连通子集是区间，区间紧致仅当闭有界。故为闭区间[a,b]。","subject":"拓扑学","source":"math_kb"}
+{"id":5076,"problem":"陈述Tychonoff定理并简述无限积情形的证明思路。","answer":"Tychonoff定理：一族紧致空间的积(积拓扑下)紧致。证明需要选择公理。思路：使用有限交性质(FIP)。超滤方法或Alexander子基方法。","subject":"拓扑学","source":"math_kb"}
+{"id":5077,"problem":"证明X连通当且仅当X上每个连续函数f:X-\u003e{0,1}(离散拓扑)是常值。","answer":"(=\u003e)若f不常值，f^{-1}(0)和f^{-1}(1)是非空不交开集覆盖X，矛盾。(\u003c=)若X不连通，取非空不交开覆盖U,V,定义f(U)=0,f(V)=1,f连续但不常值。","subject":"拓扑学","source":"math_kb"}
+{"id":5078,"problem":"证明连通分支构成X的一个划分，且每个分支是闭集。进一步，若X只有有限多个分支，则每个分支也是开集。","answer":"分支是极大连通子集，构成划分。分支的闭包仍连通，故分支闭。有限多分支时补集为有限个闭之并，故开。","subject":"拓扑学","source":"math_kb"}
+{"id":5079,"problem":"设G是拓扑群(乘法运算和逆运算连续的群)。证明G的单位元所在连通分支是G的正规子群。","answer":"设C是单位元e所在的连通分支。对a,b in C，乘法连续=\u003eab in C(连通集连续像连通，CxC连通到像)。逆元连续=\u003ea^{-1} in C。正规性：对g in G，g^{-1}Cg是含e的连通分支，故等于C。","subject":"拓扑学","source":"math_kb"}
+{"id":5080,"problem":"设X紧致Hausdorff，K subset X紧致，x not in K。证明存在开集U,V使x in U, K subset V, U交V=空。","answer":"对每个y in K，取不交开集U_y含x, V_y含y。{V_y}覆盖K，取有限子覆盖{V_yi}，令V=并V_yi，U=交U_yi。","subject":"拓扑学","source":"math_kb"}
+{"id":5081,"problem":"证明X是正则的当且仅当对每个x in X和x的每个邻域W，存在x的邻域U使cl(U) subset W。","answer":"(=\u003e)取x的邻域W，则存在开U使x in U subset cl(U) subset W(由正则可分离x和X\\W)。\n(\u003c=)对闭集A和x not in A，取W=X\\A，存在U使cl(U) subset X\\A，则U和X\\cl(U)分离x和A。","subject":"拓扑学","source":"math_kb"}
+{"id":5082,"problem":"定义完全正规空间(hereditarily normal)：每个子空间都是正规的。证明度量空间是完全正规的。","answer":"度量空间的所有子空间都是度量空间从而正规，故完全正规。","subject":"拓扑学","source":"math_kb"}
+{"id":5083,"problem":"在R^n中，证明由欧氏范数、1-范数、oo-范数定义的度量诱导相同拓扑。","answer":"任何两个范数在R^n上等价(有限维空间范数等价定理)，故诱导相同拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":5085,"problem":"证明在度量空间中以下条件等价：(1)可分；(2)第二可数；(3)Lindelof。","answer":"(1)=\u003e(2)：取可数稠密集D，B={B(d,1/n): d in D, n in N}是可数基。\n(2)=\u003e(3)：第二可数=\u003eLindelof已证。\n(3)=\u003e(1)：Lindelof=\u003e可分(对覆盖{B(x,1/n): x in X}取可数子覆盖表示稠密集)。","subject":"拓扑学","source":"math_kb"}
+{"id":5086,"problem":"给出两个映射同伦和相对同伦(保持子集不动)的精确定义。","answer":"同伦定义。相对同伦：F(x,t)=f(x)对所有x in A,t in [0,1]。","subject":"拓扑学","source":"math_kb"}
+{"id":5087,"problem":"使用覆盖空间方法完整计算pi1(S1)≅Z。","answer":"取覆盖p:R-\u003eS1, p(t)=(cos2pi t,sin2pi t)。R单连通。沿S1中环路提升到R，端点的差(卷绕数)给出pi1(S1)-\u003eZ的同构。","subject":"拓扑学","source":"math_kb"}
+{"id":5088,"problem":"证明X可缩当且仅当X与{点}同伦等价。进而证明可缩空间是道路连通的。","answer":"(=\u003e)常值映射c(x)=x0，id_X，存在F:id_X≃c，即X可缩。\n(\u003c=)X≃{点}，存在f:X-\u003e{点}, g:{点}-\u003eX使gf≃id_X, fg≃id_{点}。gf=gf是X上的常值映射。\n道路连通：对x,y，同伦F:id_X≃c_{x0}，取gamma(t)=F(x,2t)(t\u003c=1/2)和F(y,2-2t)(t\u003e=1/2)。","subject":"拓扑学","source":"math_kb"}
+{"id":5089,"problem":"Sorgenfrey平面R_l x R_l不是Lindelof的。证明之。(R_l是下限拓扑实数线)","answer":"Sorgenfrey平面是可分的但非Lindelof。反对角线L={(x,-x): x in R}是闭的离散子集不可数。","subject":"拓扑学","source":"math_kb"}
+{"id":5090,"problem":"简述以下定理的内容：(1)Jordan曲线定理；(2)Borsuk-Ulam定理；(3)Hairy Ball定理。","answer":"(1)简单闭曲线将平面分成两个连通分支。(2)连续f:S^n-\u003eR^n必存在x使f(x)=f(-x)。(3)偶数维球面上不存在非零连续切向量场。","subject":"拓扑学","source":"math_kb"}
+{"id":5092,"problem":"在R标准拓扑中计算Q和Z的内部和闭包。","answer":"int(Q)=空, cl(Q)=R; int(Z)=空, cl(Z)=Z。","subject":"拓扑学","source":"math_kb"}
+{"id":5093,"problem":"在R中求A=[0,1)∪{2}∪(3,4]的导集、闭包、内部和边界。","answer":"A′=[0,1]∪[3,4] ; cl(A)=[0,1]∪{2}∪[3,4] ; int(A)=(0,1)∪(3,4) ; bdy={0,1,2,3,4}。","subject":"拓扑学","source":"math_kb"}
+{"id":5094,"problem":"验证B={{x}: x in X}是离散拓扑的基。","answer":"B覆盖X(每个x in {x})。B1交B2为空或为B3，故基的条件(2)自动满足。基生成离散拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":5095,"problem":"叙述积拓扑的泛性质：f:Y-\u003eX*Y连续当且仅当分量映射连续。","answer":"积拓扑定义为使所有投影连续的最粗拓扑，此等价于泛性质。","subject":"拓扑学","source":"math_kb"}
+{"id":5096,"problem":"叙述商拓扑的泛性质：对连续g:X-\u003eZ在等价关系下不变，存在唯一G:X/~-\u003eZ使G o q=g。","answer":"由商拓扑定义，G([x])=g(x)良定义且连续。","subject":"拓扑学","source":"math_kb"}
+{"id":5098,"problem":"判断S^1(圆周)和[0,1]是否同胚？证明之。","answer":"不同胚。S^1去掉任一点连通，[0,1]去掉内部一点不连通。连通性同胚不变。","subject":"拓扑学","source":"math_kb"}
+{"id":5099,"problem":"证明紧致空间中闭子集紧致。举反例说明非Hausdorff空间中非闭子集可能紧致。","answer":"闭子集紧致已证。反例：X={a,b}平凡拓扑紧致，A={a}不闭但紧致(有限集)。","subject":"拓扑学","source":"math_kb"}
+{"id":5100,"problem":"证明连通空间的商空间连通。","answer":"商映射是连续满射。连通性的连续像保持连通，故商空间连通。","subject":"拓扑学","source":"math_kb"}
+{"id":5101,"problem":"给出T1但非T2的例子，并证明T2空间必为T1。","answer":"X无限集有限补拓扑是T1(单点闭)但非T2(任意非空开集相交)。T2空间中不同点有不交开邻域，故每个点不在另一点的邻域中，单点闭。","subject":"拓扑学","source":"math_kb"}
+{"id":5103,"problem":"X上离散度量d(x,y)=0(x=y),1(x!=y)。描述其开球、紧致子集和完备性。","answer":"B(x,1/2)={x},B(x,2)=X。紧致子集=有限集。离散度量空间完备(Cauchy列最终常值)。","subject":"拓扑学","source":"math_kb"}
+{"id":5106,"problem":"证明每个连通分支是闭集。","answer":"设C是连通分支。cl(C)连通(连通集闭包连通)，C⊆cl(C)。由C是极大连通子集，cl(C)=C，故C闭。","subject":"拓扑学","source":"math_kb"}
+{"id":5107,"problem":"覆叠空间分类定理：X连通局部道路连通，则连通覆叠与pi1(X)的子群一一对应。","answer":"对应：覆叠p:~X-\u003eX映射到子群p_*(pi1(~X))⊆pi1(X)。万有覆叠对应{1}，平凡覆叠对应pi1(X)。","subject":"拓扑学","source":"math_kb"}
+{"id":5108,"problem":"在度量空间中证明紧致、可数紧致和序列紧致等价。","answer":"紧致=\u003e可数紧致(显然)。可数紧致=\u003e序列紧致(反证)。序列紧致=\u003e紧致(Lebesgue数引理)。","subject":"拓扑学","source":"math_kb"}
+{"id":5110,"problem":"证明第二可数空间的子空间(子空间拓扑)仍是第二可数的。","answer":"设B={B_n}是X的可数基。则B_A={B_n交A: n in N}是A的可数基。","subject":"拓扑学","source":"math_kb"}
+{"id":5112,"problem":"设B是X的拓扑基，x in X。证明B_x={B in B: x in B}是x处的邻域基。","answer":"对x的任意邻域U，存在开集V使x in V subset U。由基的定义存在B in B使x in B subset V subset U，且x in B故B in B_x。","subject":"拓扑学","source":"math_kb"}
+{"id":5113,"problem":"证明可数个度量空间(X_n,d_n)的积(积拓扑)是可度量化的。","answer":"定义D(x,y)=sum(1/2^n)d_n(x_n,y_n)/(1+d_n(x_n,y_n))。D是度量且诱导积拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":5114,"problem":"设X正则且A是X中闭集。证明商空间X/A(将A坍缩为一点)是Hausdorff的。","answer":"设p:X-\u003eX/A。需分离q=[A]和x not in q。X正则，取不交开集U包含A,V包含x，则p(U)和p(V)分离q和x。","subject":"拓扑学","source":"math_kb"}
+{"id":5115,"problem":"设X连通，A subset X是否一定连通？举例说明。","answer":"不一定。X=R(连通)但A=(0,1)并(2,3)不连通。","subject":"拓扑学","source":"math_kb"}
+{"id":5116,"problem":"设f:X-\u003eY。证明f连续当且仅当对每个x和f(x)的邻域V，存在x的邻域U使f(U) subset V。","answer":"(=\u003e)取含f(x)的开集W包含在V中，U=f^{-1}(W)满足。(\u003c=)对Y开集W，x in f^{-1}(W)，存在U_x使f(U_x) subset W，f^{-1}(W)=并U_x开。","subject":"拓扑学","source":"math_kb"}
+{"id":5117,"problem":"设f:Z-\u003eX*Y。证明f连续当且仅当p_X o f和p_Y o f连续。","answer":"积拓扑的泛性质。对基元U*V，f^{-1}(U*V)=(p_X o f)^{-1}(U)交(p_Y o f)^{-1}(V)，由两分量连续即得开。反之若f连续，投影连续故复合连续。","subject":"拓扑学","source":"math_kb"}
+{"id":5118,"problem":"同胚保持哪些拓扑性质？列举至少5个。","answer":"同胚保持：开闭性、连通性(以及连通分支数)、紧致性、分离公理T1-T4、可数公理、可分性、度量性、基本群等。","subject":"拓扑学","source":"math_kb"}
+{"id":5120,"problem":"证明紧致Hausdorff空间是正则的。","answer":"设C闭,x not in C。X紧致Hausdorff=\u003eC紧致。对y in C取不交开集U_y∋x,V_y∋y。{V_y}覆盖C取有限子覆盖V_yi，U=交U_yi和V=并V_yi分离x和C。","subject":"拓扑学","source":"math_kb"}
+{"id":5121,"problem":"用正则性证明紧致Hausdorff空间是正规的。","answer":"设A,B不交闭。X紧致Hausdorff=\u003eX正则(已证)。对a in A取不交U_a∋a,V_a⊇B。{U_a}覆盖A(紧致)取有限子覆盖U_{ai}，U=并U_{ai},V=交V_{ai}分离A,B。","subject":"拓扑学","source":"math_kb"}
+{"id":5122,"problem":"证明(0,1)是连通的。","answer":"假设(0,1)=U并V,U,V非空不交开。取u in U,v in V(u\u003cv)，令c=sup{x in (0,1): [u,x]⊆U}。导出矛盾。","subject":"拓扑学","source":"math_kb"}
+{"id":5123,"problem":"证明局部连通空间中每个连通分支是开集。","answer":"设X局部连通，C是连通分支。取x in C，存在连通邻域U∋x。由C是含x的最大连通集，U⊆C。故C开。","subject":"拓扑学","source":"math_kb"}
+{"id":5124,"problem":"证明道路连通空间是连通的。反之不成立，举例说明。","answer":"道路连通=\u003e连通已证。反例：拓扑学家正弦曲线X={(x,sin(1/x)): x\u003e0}并{(0,y): |y|\u003c=1}连通但不道路连通。","subject":"拓扑学","source":"math_kb"}
+{"id":5125,"problem":"在Hausdorff空间中证明收敛序列的极限唯一。","answer":"设x_n-\u003ex且x_n-\u003ey但x!=y。取不交开集U,V分离x,y。存在N使x_N in U且x_N in V，矛盾。","subject":"拓扑学","source":"math_kb"}
+{"id":5127,"problem":"指出正则空间不一定是正规空间的经典反例。","answer":"Moore平面(Niemytzki平面)是Tychonoff的(完全正则)但不是正规的。Sorgenfrey平面R_l*R_l也是正则但不正规。正规性是最强的纯点集分离公理。","subject":"拓扑学","source":"math_kb"}
+{"id":5128,"problem":"设(X,d)是度量空间，A⊆X。证明d_A=d|(A*A)是A上的度量且诱导子空间拓扑。","answer":"d_A显然满足度量公理(限制保持性质)。开球B_{d_A}(a,eps)=B_d(a,eps)交A，因此d_A的度量拓扑就是子空间拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":5129,"problem":"证明度量空间X,Y的积X*Y(积拓扑)是可度量化的。","answer":"定义d((x1,y1),(x2,y2))=max(d_X(x1,x2),d_Y(y1,y2))。d是度量。开球B_d((x,y),eps)=B_X(x,eps)*B_Y(y,eps)是积拓扑基元，故d诱导积拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":5131,"problem":"证明pi1(X*Y)≅pi1(X)*pi1(Y)(直积)。","answer":"φ([γ])=([p_X∘γ],[p_Y∘γ])是同构。","subject":"拓扑学","source":"math_kb"}
+{"id":5132,"problem":"列出(1)S^1 (2)S^2 (3)T^2 (4)RP^2的基本群。","answer":"pi1(S^1)=Z, pi1(S^2)=0, pi1(T^2)=Z*Z, pi1(RP^2)=Z_2。","subject":"拓扑学","source":"math_kb"}
+{"id":5133,"problem":"用形变收缩计算R^3减去z-轴后的空间的基本群。","answer":"R^3\\(z-轴)形变收缩到S^1(沿径向投影到单位圆)。因此pi1≅pi1(S^1)≅Z。","subject":"拓扑学","source":"math_kb"}
+{"id":5134,"problem":"证明度量空间满足第一可数公理(每点有可数邻域基)。","answer":"对x形成B(x,1/n)的可数邻域基。","subject":"拓扑学","source":"math_kb"}
+{"id":5135,"problem":"证明U是开集当且仅当U可表为基中成员的并。","answer":"由基生成拓扑定义，tau={并B\u0027: B\u0027 subset B}。","subject":"拓扑学","source":"math_kb"}
+{"id":5136,"problem":"描述子空间A中开集和闭集的构造。","answer":"开集=U交A(U在X中开)。闭集=C交A(C在X中闭)。","subject":"拓扑学","source":"math_kb"}
+{"id":5137,"problem":"证明常值映射f:X-\u003eY,f(x)=c连续。","answer":"对Y中开集U，f^{-1}(U)=X(若c in U)或空集(若c not in U)，都开。","subject":"拓扑学","source":"math_kb"}
+{"id":5138,"problem":"构造(0,1)到R的同胚。","answer":"f(x)=tan(pi x - pi/2)是(0,1)-\u003eR的双射且双向连续。","subject":"拓扑学","source":"math_kb"}
+{"id":5139,"problem":"用开覆盖定义直接证明[0,1]紧致。","answer":"设{U_a}是覆盖。S={x: [0,x]有限可覆盖}。c=sup S。导出c=1。","subject":"拓扑学","source":"math_kb"}
+{"id":5140,"problem":"设f:X-\u003eY连续，X连通。证明f(X)连通。","answer":"若f(X)=U并V不交开，则f^{-1}(U),f^{-1}(V)分离X，矛盾。","subject":"拓扑学","source":"math_kb"}
+{"id":5141,"problem":"列举R^n中的道路连通集。","answer":"开/闭球、开/闭立方体、半空间、凸多边形、星形区域都是道路连通的。","subject":"拓扑学","source":"math_kb"}
+{"id":5142,"problem":"举例说明商空间可能不是Hausdorff的。","answer":"X=R将Q坍缩为一点q。在X/~中q和任一无理点x不可分离。","subject":"拓扑学","source":"math_kb"}
+{"id":5143,"problem":"证明局部紧Hausdorff空间是完全正则的(Tychonoff)。","answer":"一点紧化X^+紧致Hausdorff=\u003eX^+正规=\u003eX正则。由完全正则性从嵌入[0,1]^J得到。","subject":"拓扑学","source":"math_kb"}
+{"id":5144,"problem":"第二可数正则Hausdorff空间X为何可度量化？","answer":"X嵌入[0,1]^N(可度量化)，故X可度量化。","subject":"拓扑学","source":"math_kb"}
+{"id":5145,"problem":"用覆叠空间方法计算pi1(S^1)。","answer":"覆叠p:R-\u003eS^1给出同构pi1(S^1)≅Z。","subject":"拓扑学","source":"math_kb"}
+{"id":5147,"problem":"定义可缩空间并举例。","answer":"X可缩若id_X≃常值映射。例：R^n,D^n,凸集可缩。S^n不可缩。","subject":"拓扑学","source":"math_kb"}
+{"id":5149,"problem":"证明度量空间的完备化在等距意义下唯一。","answer":"若(Y1,d1)和(Y2,d2)都是X的完备化，则存在等距同构Y1-\u003eY2。","subject":"拓扑学","source":"math_kb"}
+{"id":5150,"problem":"正规空间是否一定是正则的？说明理由。","answer":"正规=\u003e正则：正规是T1+不交闭可分离。正则= T1+闭与点可分离。{x}闭(T1)故正规给出闭{x}与闭C可分离=\u003e正则。","subject":"拓扑学","source":"math_kb"}
+{"id":5151,"problem":"证明度量空间中第二可数、可分、Lindelof等价。","answer":"(1)=\u003e(2)=\u003e(3)已证。(3)=\u003e(1)：Lindelof=\u003e每n存在可数覆盖，所有球心可数稠密=\u003e可分。可分=\u003eB(d,1/n)可数=\u003e第二可数。","subject":"拓扑学","source":"math_kb"}
+{"id":5152,"problem":"证明任意一族连通空间{X_a}的积(积拓扑)连通。","answer":"固定基点x0。S={x in prod X_a: 除有限个a外x_a=x0_a}。S中每个有限子积连通，且S稠密于全积。故全积连通。","subject":"拓扑学","source":"math_kb"}
+{"id":5153,"problem":"叙述正规空间上的单位分解定理。","answer":"{U_i}是正规空间X的有限开覆盖，则存在连续函数f_i:X-\u003e[0,1]使supp(f_i)⊆U_i且和f_i=1。","subject":"拓扑学","source":"math_kb"}
+{"id":5154,"problem":"在R中取S1={(-oo,a): a in R}和S2={(b,oo): b in R}。证明S=S1∪S2是R标准拓扑的子基。","answer":"S中元的有限交=(a,b)(开区间)。开区间是R标准拓扑的基，故S是子基。","subject":"拓扑学","source":"math_kb"}
+{"id":5155,"problem":"证明若X,Y是Hausdorff的，则X×Y也是Hausdorff的。","answer":"对(x1,y1)!=(x2,y2)，若x1!=x2取不交U,V，则U×Y,V×Y分离两点。若x1=x2则y1!=y2类似。","subject":"拓扑学","source":"math_kb"}
+{"id":5156,"problem":"证明正方形边界∂I^2与S^1同胚。","answer":"映射f:∂I^2-\u003eS^1,f(x,y)=(x-1/2,y-1/2)/||(x-1/2,y-1/2)||是同胚(从中心投影到外接圆)。","subject":"拓扑学","source":"math_kb"}
+{"id":5158,"problem":"叙述连通覆叠空间分类定理。","answer":"X道路连通且局部道路连通，则X的连通覆叠(p:~X-\u003eX)与π₁(X)的子群一一对应：对应子群H=p_*(π₁(~X))。","subject":"拓扑学","source":"math_kb"}
+{"id":5159,"problem":"设X是拓扑空间。证明Kuratowski闭包公理：对任意A,B⊂X有：(1)cl(∅)=∅；(2)A⊂cl(A)；(3)cl(cl(A))=cl(A)；(4)cl(A∪B)=cl(A)∪cl(B)。","answer":"Kuratowski四条闭包公理成立。","subject":"拓扑学","source":"math_kb"}
+{"id":5160,"problem":"设X是拓扑空间，A⊂X。证明：x∈cl(A)当且仅当x的每个邻域都与A相交。","answer":"x∈cl(A)⇔∀邻域U_x, U_x∩A≠∅。","subject":"拓扑学","source":"math_kb"}
+{"id":5161,"problem":"设X=R（标准拓扑），A=Q（有理数集）。求A的内部、闭包和边界。","answer":"int(Q)=∅, cl(Q)=R, ∂Q=R。","subject":"拓扑学","source":"math_kb"}
+{"id":5162,"problem":"证明：若拓扑空间X有可数基，则X的每个开覆盖有可数子覆盖（即X是Lindelöf空间）。","answer":"第二可数空间⇒Lindelöf空间。","subject":"拓扑学","source":"math_kb"}
+{"id":5163,"problem":"设X,Y是拓扑空间。验证乘积拓扑的基B={U×V:U开于X,V开于Y}确实满足拓扑基的两个条件。","answer":"B是X×Y上某拓扑的基。","subject":"拓扑学","source":"math_kb"}
+{"id":5164,"problem":"判断：字典序拓扑空间I×I（其中I=[0,1]）是否为第二可数空间？说明理由。","answer":"I×I在字典序拓扑下不是第二可数的。","subject":"拓扑学","source":"math_kb"}
+{"id":5165,"problem":"设X是拓扑空间，~是X上的等价关系，π:X→X/~是自然投射。证明：商拓扑是使π连续的最细拓扑。","answer":"商拓扑是使π连续的最大（最细）拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":5166,"problem":"证明：两个Hausdorff空间的积空间仍是Hausdorff空间。","answer":"X,Y Hausdorff ⇒ X×Y Hausdorff。","subject":"拓扑学","source":"math_kb"}
+{"id":5167,"problem":"证明：连通空间的子空间不一定连通。构造一个反例。","answer":"连通空间的子空间可以是不连通的。","subject":"拓扑学","source":"math_kb"}
+{"id":5168,"problem":"将正方形I²=[0,1]×[0,1]按以下方式粘合边界：(0,t)~(1,1-t)和(t,0)~(1-t,1)（对边反向粘合）。得到的商空间是什么？","answer":"得到的空间是实射影平面RP²。","subject":"拓扑学","source":"math_kb"}
+{"id":5169,"problem":"设X,Y,Z是拓扑空间，f:X→Y和g:Y→Z连续。证明复合映射g∘f:X→Z连续。","answer":"连续映射的复合仍连续。","subject":"拓扑学","source":"math_kb"}
+{"id":5170,"problem":"判断：连续双射一定是同胚吗？若否，给出反例。","answer":"连续双射不一定是同胚。","subject":"拓扑学","source":"math_kb"}
+{"id":5171,"problem":"叙述并证明Urysohn引理：若X是正规空间，A,B是不交闭集，则存在连续函数f:X→[0,1]使f(A)=0且f(B)=1。","answer":"正规空间的不交闭集可被连续函数分离。","subject":"拓扑学","source":"math_kb"}
+{"id":5172,"problem":"设X= A ∪ B，其中A,B是X的闭子集。若f:A→Y和g:B→Y连续且在A∩B上相等，证明h:X→Y（定义为h|A=f, h|B=g）连续。","answer":"粘合引理：闭覆盖上相容的连续映射可粘合为连续映射。","subject":"拓扑学","source":"math_kb"}
+{"id":5173,"problem":"证明：Hausdorff空间的紧致子集是闭集。","answer":"Hausdorff空间中的紧致子集是闭集。","subject":"拓扑学","source":"math_kb"}
+{"id":5175,"problem":"证明：拓扑空间X紧致当且仅当X中具有有限交性质的闭集族有非空交。","answer":"紧致性⇔闭集族的有限交性质(FIP)蕴涵非空交。","subject":"拓扑学","source":"math_kb"}
+{"id":5176,"problem":"证明：连通空间在连续映射下的像连通。并由此推出连续函数介值定理。","answer":"连通性的连续像连通。","subject":"拓扑学","source":"math_kb"}
+{"id":5177,"problem":"证明：(1)道路连通空间必连通；(2)反之不真，举出反例。","answer":"道路连通⇒连通，但连通⇏道路连通。","subject":"拓扑学","source":"math_kb"}
+{"id":5178,"problem":"求有理数集Q作为R（标准拓扑）的子空间的连通分支。","answer":"Q的每个连通分支是单点集。","subject":"拓扑学","source":"math_kb"}
+{"id":5179,"problem":"使用van Kampen定理计算二维环面T²=S¹×S¹的基本群。","answer":"π₁(T²)≅Z×Z。","subject":"拓扑学","source":"math_kb"}
+{"id":5180,"problem":"设X是R³中去除z轴的单位圆周{(x,y,0):x²+y²=1}的补集。计算X的基本群。","answer":"π₁(X)≅Z。","subject":"拓扑学","source":"math_kb"}
+{"id":5181,"problem":"解释同伦等价的概念，并给出一个同伦等价但不同胚的例子。","answer":"同伦等价是比同胚更弱的等价关系。","subject":"拓扑学","source":"math_kb"}
+{"id":5186,"problem":"证明：在Hausdorff空间中，收敛序列的极限唯一。","answer":"Hausdorff空间中序列极限唯一。","subject":"拓扑学","source":"math_kb"}
+{"id":5187,"problem":"证明：紧致Hausdorff空间是正规空间。","answer":"紧致Hausdorff⇒正规。","subject":"拓扑学","source":"math_kb"}
+{"id":5189,"problem":"设X为无限集。验证T={U⊂X:U=∅或X\\U有限}是X上的一个拓扑（称为余有限拓扑或有限补拓扑）。","answer":"T是X上的拓扑（余有限拓扑）。","subject":"拓扑学","source":"math_kb"}
+{"id":5190,"problem":"设(X,d)是度量空间。证明族B={B_d(x,ε):x∈X,ε\u003e0}是某个拓扑的基（度量拓扑的基）。","answer":"开球族是度量拓扑的基。","subject":"拓扑学","source":"math_kb"}
+{"id":5191,"problem":"设X=[0,2]⊂R（标准拓扑），A=(0,1]。问A在X的子空间拓扑中哪些是开集？(0,1], (0.5,2], [0,0.5), (0.5,1.5]。","answer":"在子空间拓扑中：A内开集为A与R中开集的交。","subject":"拓扑学","source":"math_kb"}
+{"id":5192,"problem":"证明：(0,1)和(0,∞)作为R的子空间是同胚的。","answer":"(0,1)≅(0,∞)（同胚）。","subject":"拓扑学","source":"math_kb"}
+{"id":5193,"problem":"给出局部紧致的定义，并证明Hausdorff空间X是局部紧致的当且仅当存在X的一点紧化。","answer":"局部紧致Hausdorff空间等价于存在一点紧化。","subject":"拓扑学","source":"math_kb"}
+{"id":5194,"problem":"证明拓扑学家的正弦曲线S={(x,sin(1/x)):x\u003e0}∪{(0,y):|y|≤1}⊂R²是连通但非道路连通的。","answer":"S连通但非道路连通。","subject":"拓扑学","source":"math_kb"}
+{"id":5195,"problem":"列出T₀,T₁,T₂(T₃,T₄)分离公理的定义，并说明它们之间的蕴涵关系。","answer":"分离公理层次：T₄⇒T₃⇒T₂⇒T₁⇒T₀（附加正则/正规条件）。","subject":"拓扑学","source":"math_kb"}
+{"id":5196,"problem":"设X=R(标准拓扑),A=[0,1)∪(1,2]。求cl(A),int(A),∂A。","answer":"cl(A)=[0,2],int(A)=(0,1)∪(1,2),∂A={0,1,2}。","subject":"拓扑学","source":"math_kb"}
+{"id":5197,"problem":"判断:在拓扑空间中,序列的极限点一定是聚点吗?反之,聚点一定是序列极限吗?说明理由。","answer":"不,两者不一定等价。","subject":"拓扑学","source":"math_kb"}
+{"id":5198,"problem":"设X是拓扑空间,A⊂X。证明:X\\cl(A)=int(X\\A)且X\\int(A)=cl(X\\A)。","answer":"闭包与内部互为对偶:补集的闭包等于内部的补。","subject":"拓扑学","source":"math_kb"}
+{"id":5199,"problem":"设A是拓扑空间X的子集。记A\u0027为A的导集(聚点集)。证明:cl(A)=A∪A\u0027。","answer":"闭包等于原集并上导集。","subject":"拓扑学","source":"math_kb"}
+{"id":5200,"problem":"判断:(1)第二可数空间是否一定可分?(2)可分度量空间是否一定第二可数?说明理由。","answer":"(1)是;(2)是(对度量空间)。","subject":"拓扑学","source":"math_kb"}
+{"id":5201,"problem":"证明Sorgenfrey直线L(以下限拓扑)可分但不满足第二可数公理。","answer":"L是可分但非第二可数的空间。","subject":"拓扑学","source":"math_kb"}
+{"id":5202,"problem":"设d1,d2是X上的度量。证明:若存在正常数C1,C2使C1 d1(x,y)≤d2(x,y)≤C2 d1(x,y)对一切x,y∈X成立,则d1和d2诱导相同的拓扑。","answer":"Lipschitz等价的度量诱导相同拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":5203,"problem":"设S是X的子集族。解释子基S如何生成一个拓扑(即由子基生成拓扑的定义)。","answer":"由子基生成拓扑:取S中有限交的全体为基,再由基生成拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":5204,"problem":"证明:积空间X×Y连通当且仅当X和Y都连通。","answer":"积空间连通⇔各因子空间连通。","subject":"拓扑学","source":"math_kb"}
+{"id":5205,"problem":"判断:商映射一定是开映射或闭映射吗?给出反例。","answer":"商映射不一定是开映射或闭映射。","subject":"拓扑学","source":"math_kb"}
+{"id":5206,"problem":"设Y=(0,1]∪{2}⊂R(标准拓扑)。判断下列Y的子集在子空间拓扑中是否开:(1)(0,1),(2)(0.5,1],(3){2},(4)(0,1]∪{2}。","answer":"(1)开 (2)开 (3)开 (4)开。","subject":"拓扑学","source":"math_kb"}
+{"id":5207,"problem":"设X=∏_{i=1}^∞[0,1]是无限个单位区间的积空间。比较箱拓扑和积拓扑的粗细。","answer":"箱拓扑比积拓扑细(严格更细)。","subject":"拓扑学","source":"math_kb"}
+{"id":5208,"problem":"设f:(R,d_标准)→(R,d_离散)定义为f(x)=x。判断f是否连续。","answer":"f不连续。","subject":"拓扑学","source":"math_kb"}
+{"id":5209,"problem":"证明:S1(单位圆周)与R不同胚。","answer":"S1与R不同胚。","subject":"拓扑学","source":"math_kb"}
+{"id":5210,"problem":"设p:X→Y是商映射,g:Y→Z是映射。证明:g连续当且仅当g∘p连续。","answer":"商映射的右合成保持连续性。","subject":"拓扑学","source":"math_kb"}
+{"id":5214,"problem":"判断并证明:在度量空间中,紧致性、序列紧致性和极限点紧致性三者等价。","answer":"度量空间中这三者等价。","subject":"拓扑学","source":"math_kb"}
+{"id":5215,"problem":"判断以下R2中的子集是否为紧致(标准拓扑):(1)[0,1]×[0,1];(2)[0,1)×[0,1];(3){(x,y):x2+y2=1};(4){(x,y):x\u003e0,y=sin(1/x)}。","answer":"(1)紧致 (2)不紧致 (3)紧致 (4)不紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":5216,"problem":"证明:若X是局部连通空间,则X的每个连通分支是开集。","answer":"局部连通空间中连通分支开。","subject":"拓扑学","source":"math_kb"}
+{"id":5217,"problem":"设f:X→Y连续且满。若X是(道路)连通的,证明Y也是(道路)连通的。","answer":"(道路)连通性的连续像(道路)连通。","subject":"拓扑学","source":"math_kb"}
+{"id":5218,"problem":"判断:Cantor集C是否为完全不连通空间?它是否包含任何非平凡连通子集?","answer":"Cantor集是完全不连通的。","subject":"拓扑学","source":"math_kb"}
+{"id":5219,"problem":"在拓扑空间中定义道路连通分支(path component),证明它构成X的一个划分。","answer":"道路连通分支是X的一个划分。","subject":"拓扑学","source":"math_kb"}
+{"id":5220,"problem":"设A是X的形变收缩核。证明π1(A)是π1(X)的子群且包含映射诱导的单射。","answer":"形变收缩核对应的基本群是子群。","subject":"拓扑学","source":"math_kb"}
+{"id":5221,"problem":"计算两个圆周楔积(wedge sum)S1∨S1的基本群。","answer":"π1(S1∨S1)是自由群F2。","subject":"拓扑学","source":"math_kb"}
+{"id":5222,"problem":"计算Klein瓶K的基本群。","answer":"π1(K)=⟨a,b|aba^{-1}b⟩≅Z⋊Z,即非交换的。","subject":"拓扑学","source":"math_kb"}
+{"id":5223,"problem":"叙述并证明覆叠空间的道路提升性质。","answer":"道路提升性质:给定覆叠p:̃X→X,道路γ:[0,1]→X,̃x0∈p^{-1}(γ(0)),存在唯一提升̃γ:[0,1]→̃X使p∘̃γ=γ且̃γ(0)=̃x0。","subject":"拓扑学","source":"math_kb"}
+{"id":5224,"problem":"计算S2的基本群。","answer":"π1(S2)=0(S2是单连通的)。","subject":"拓扑学","source":"math_kb"}
+{"id":5225,"problem":"证明:完备度量空间的闭子空间完备。反之,完备度量空间的任意子空间不一定完备。","answer":"完备度量空间的闭子集完备。","subject":"拓扑学","source":"math_kb"}
+{"id":5226,"problem":"证明:每个紧致度量空间是完备的。","answer":"紧致度量空间完备。","subject":"拓扑学","source":"math_kb"}
+{"id":5227,"problem":"设d(x,y)=|x-y|是R上标准度量。定义新度量ρ(x,y)=|x-y|/(1+|x-y|)。证明ρ与d诱导相同拓扑,但(R,ρ)不是完备度量空间。","answer":"ρ诱导标准拓扑但R非ρ-完备。","subject":"拓扑学","source":"math_kb"}
+{"id":5229,"problem":"举例说明:存在正则但非正规的拓扑空间。","answer":"正则⇏正规。例子:Sorgenfrey平面或Tychonoff板。","subject":"拓扑学","source":"math_kb"}
+{"id":5230,"problem":"证明:T3且Lindelöf的空间是T4(即正规且T1)。","answer":"正则Lindelöf空间⇒正规。","subject":"拓扑学","source":"math_kb"}
+{"id":5231,"problem":"判断:(1)第一可数是否蕴涵Lindelöf?(2)反之?(3)度量空间中这些概念的关系。","answer":"(1)否 (2)否 (3)度量空间中第二可数⇔可分⇔Lindelöf。","subject":"拓扑学","source":"math_kb"}
+{"id":5232,"problem":"证明:若X是T1空间且紧致,则X中的任意无限子集有聚点。反之,若X中的任意无限子集有聚点且X是T1空间,则X紧致吗?","answer":"T1紧致空间⇒无限子集有聚点。反之不真。","subject":"拓扑学","source":"math_kb"}
+{"id":5233,"problem":"设X拓扑空间,∼是等价关系,π:X→X/∼是自然投射。证明:商拓扑是使π连续的最细拓扑。","answer":"商拓扑是使π连续的最大(最细)拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":5234,"problem":"设X为无限集。验证T={U⊂X:U=∅或X\\U有限}是X上的一个拓扑(称为余有限拓扑)。","answer":"T是X上的拓扑(余有限拓扑)。","subject":"拓扑学","source":"math_kb"}
+{"id":6332,"problem":"证明:第二可数空间是Lindelöf空间。","answer":"第二可数空间⇒Lindelöf空间。","subject":"拓扑学","source":"math_kb"}
+{"id":6333,"problem":"证明:拓扑空间X的连通分支是X中极大的连通子集。连通分支是闭集。","answer":"连通分支是极大连通子集,且是闭集。","subject":"拓扑学","source":"math_kb"}
+{"id":6334,"problem":"设f:X→Y是连续映射,其中X紧致Y Hausdorff。证明f(X)在Y中是闭集。","answer":"紧致Hausdorff空间的连续像是闭集。","subject":"拓扑学","source":"math_kb"}
+{"id":6335,"problem":"证明:紧致T1空间中的无限集必有聚点(极限点紧致)。","answer":"T1紧致⇒极限点紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":6336,"problem":"设X是无限集,配有余有限拓扑。求子集A⊂X的闭包、内部和边界。","answer":"A的闭包:若A有限则cl(A)=A;若A无限则cl(A)=X。内部:int(A)=∅除非A=X。边界:∂A=cl(A)\\int(A)。","subject":"拓扑学","source":"math_kb"}
+{"id":6337,"problem":"证明:由子基S生成的拓扑T是X上包含S的最小拓扑。","answer":"子基生成的拓扑是包含S的最小拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":6338,"problem":"证明:两个紧致空间的积空间紧致。","answer":"有限积的紧致性。","subject":"拓扑学","source":"math_kb"}
+{"id":6340,"problem":"设X是拓扑空间,A⊂X连通。证明:对任意B使A⊂B⊂cl(A),B连通。","answer":"连通集介于它和它的闭包之间时仍连通。","subject":"拓扑学","source":"math_kb"}
+{"id":6342,"problem":"设f:S^1→S^1定义为f(z)=z^n(n∈Z)。计算诱导同态f_*:π_1(S^1)→π_1(S^1)并说明其对应的整数映射。","answer":"f_*:Z→Z, f_*(k)=nk。","subject":"拓扑学","source":"math_kb"}
+{"id":6343,"problem":"写出拓扑空间定义的三条开集公理。","answer":"开集公理:(1)∅,X∈T;(2)有限交封闭;(3)任意并封闭。","subject":"拓扑学","source":"math_kb"}
+{"id":6344,"problem":"写出集族B成为X上某拓扑基的两个充分必要条件。","answer":"基的判定条件:(1)覆盖X;(2)有限交条件。","subject":"拓扑学","source":"math_kb"}
+{"id":6345,"problem":"写出子空间拓扑的定义并证明Y的子集W在子空间拓扑中开当且仅当W=U∩Y对某X中开集U。","answer":"子空间拓扑:W开于Y⇔W=U∩Y,U开于X。","subject":"拓扑学","source":"math_kb"}
+{"id":6346,"problem":"写出一般拓扑空间中连续映射的定义。","answer":"f:X→Y连续⇔Y中开集的原像是X中开集。","subject":"拓扑学","source":"math_kb"}
+{"id":6347,"problem":"写出紧致空间的定义,并举例说明紧致和非紧致空间。","answer":"X紧致⇔每个开覆盖有有限子覆盖。","subject":"拓扑学","source":"math_kb"}
+{"id":6348,"problem":"写出连通空间的定义。证明:X连通当且仅当X中既开又闭的子集只有∅和X。","answer":"连通⇔无平凡既开又闭子集。","subject":"拓扑学","source":"math_kb"}
+{"id":6349,"problem":"写出正规空间的定义,并说明它和正则空间的区别。","answer":"正规:不交闭集可被开集分离。正则:点与闭集可被开集分离。","subject":"拓扑学","source":"math_kb"}
+{"id":6351,"problem":"写出同伦的定义,并给出两个同伦映射的例子。","answer":"f≃g若存在连续H:X×I→Y使H(x,0)=f(x),H(x,1)=g(x)。","subject":"拓扑学","source":"math_kb"}
+{"id":6352,"problem":"证明:f:X→Y连续当且仅当对任意A⊂X,f(cl(A))⊂cl(f(A))。","answer":"连续⇔闭包保持(closure-preserving)。","subject":"拓扑学","source":"math_kb"}
+{"id":6353,"problem":"判断:第二可数性是否遗传到子空间?Lindelöf性呢?","answer":"第二可数遗传。Lindelöf也遗传(对闭子空间)。","subject":"拓扑学","source":"math_kb"}
+{"id":6354,"problem":"将矩形[0,1]×[0,1]的两个竖边按反向等同(0,t)~(1,1-t),上下边保持不变。得到的商空间是什么?","answer":"得到Möbius带(Möbius band)。","subject":"拓扑学","source":"math_kb"}
+{"id":6355,"problem":"设X是正规空间,A,B是不交闭集。用Urysohn引理构造连续函数f:X→[0,1]使f(A)=0,f(B)=1。","answer":"Urysohn引理构造:使用正规性构造开集族{U_r:r∈Q∩[0,1]}。","subject":"拓扑学","source":"math_kb"}
+{"id":6356,"problem":"证明:局部紧致Hausdorff空间是正则的(T3)。","answer":"局部紧致Hausdorff⇒正则。","subject":"拓扑学","source":"math_kb"}
+{"id":6357,"problem":"求R(标准拓扑)中开集A=(0,1)∪(1,2)∪(3,4)的连通分支。","answer":"A有三个连通分支:(0,1),(1,2),(3,4)。","subject":"拓扑学","source":"math_kb"}
+{"id":6359,"problem":"已知π_1(S^1)≅Z。用Seifert-van Kampen定理计算n个圆周楔积∨_n S^1的基本群。","answer":"π_1(∨_n S^1)≅Z*...*Z=自由群F_n。","subject":"拓扑学","source":"math_kb"}
+{"id":6360,"problem":"判断:开集的边界一定没有内点。这个命题正确吗?","answer":"正确。开集的边界是无处稠密的(无内点)。","subject":"拓扑学","source":"math_kb"}
+{"id":6361,"problem":"证明:度量空间满足第一可数公理。","answer":"度量空间第一可数:每点有可数邻域基。","subject":"拓扑学","source":"math_kb"}
+{"id":6362,"problem":"设X是拓扑空间,~是等价关系。证明:若X是Hausdorff且商映射π:X→X/~是开映射,则X/~是Hausdorff。","answer":"Hausdorff空间在开商映射下的像Hausdorff。","subject":"拓扑学","source":"math_kb"}
+{"id":6363,"problem":"证明:S^1和[0,1]不同胚。","answer":"S^1和[0,1]不同胚。","subject":"拓扑学","source":"math_kb"}
+{"id":6364,"problem":"使用Alexander子基定理证明Tychonoff定理(紧致空间的积紧致)。","answer":"Alexander子基定理:若存在子基S,使S的每个覆盖有有限子覆盖,则X紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":6365,"problem":"考虑X={(x,y)|x\u003e0,y=sin(1/x)}∪{(0,0)}⊂R^2。X是否道路连通?","answer":"X不是道路连通的(但有唯一的连通分支)。","subject":"拓扑学","source":"math_kb"}
+{"id":6366,"problem":"用Urysohn度量化定理证明:第二可数T4空间可度量化。","answer":"Urysohn度量化定理的证明概述。","subject":"拓扑学","source":"math_kb"}
+{"id":6367,"problem":"计算实射影直线RP^1的基本群。","answer":"π_1(RP^1)≅Z。","subject":"拓扑学","source":"math_kb"}
+{"id":6368,"problem":"证明:第二可数空间是Lindelöf的,并且是第一可数的。","answer":"第二可数⇒Lindelöf+第一可数。","subject":"拓扑学","source":"math_kb"}
+{"id":6369,"problem":"设X={a,b}有离散拓扑,Y={1,2,3}有平凡拓扑。描述乘积空间X×Y的拓扑。","answer":"X×Y的拓扑:8个开集。","subject":"拓扑学","source":"math_kb"}
+{"id":6370,"problem":"设A是拓扑空间X的连通子集,C是X的一个连通分支且A∩C≠∅。证明A⊂C。","answer":"连通分支是极大连通子集。","subject":"拓扑学","source":"math_kb"}
+{"id":6372,"problem":"证明商映射的泛性质:设p:X→Y是商映射,f:X→Z连续且对等价关系常数(即x~x\u0027⇒f(x)=f(x\u0027)),则存在唯一的连续映射g:Y→Z使f=g∘p。","answer":"商映射的泛性质:商映射通过映射的分解唯一。","subject":"拓扑学","source":"math_kb"}
+{"id":6373,"problem":"判断:R和R^2是否同胚?说明理由。","answer":"R和R^2不同胚。","subject":"拓扑学","source":"math_kb"}
+{"id":6375,"problem":"证明:连通空间的商空间(商拓扑下)是连通的。","answer":"连通空间的商空间连通。","subject":"拓扑学","source":"math_kb"}
+{"id":6377,"problem":"用van Kampen定理计算二维环面T^2=S^1×S^1的基本群,并与Klein瓶的基本群比较。","answer":"π_1(T^2)=Z×Z(交换),π_1(K)=Z⋊Z(非交换)。","subject":"拓扑学","source":"math_kb"}
+{"id":6378,"problem":"叙述Stone-Cech紧化βX的定义和泛性质,并说明它的存在性依赖于完全正则性。","answer":"Stone-Cech紧化:完全正则空间的最大Hausdorff紧化。","subject":"拓扑学","source":"math_kb"}
+{"id":6379,"problem":"设X是无限集。定义T={U⊂X:U=∅或X\\U可数}。验证T是X上的拓扑(称为余可数拓扑)。","answer":"余可数拓扑是X上的拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":6380,"problem":"设B是X上的拓扑基。证明:X的子集U开于由B生成的拓扑当且仅当对任意x∈U存在B_x∈B使x∈B_x⊂U。","answer":"开集的特征:每点含在一个基元中。","subject":"拓扑学","source":"math_kb"}
+{"id":6381,"problem":"设Y⊂X是子空间。证明:A⊂Y在Y中闭当且仅当A=F∩Y,F闭于X。","answer":"子空间闭集=原空间中闭集与Y的交。","subject":"拓扑学","source":"math_kb"}
+{"id":6382,"problem":"证明:开区间(-1,1)与R同胚。","answer":"(-1,1)≅R。","subject":"拓扑学","source":"math_kb"}
+{"id":6383,"problem":"证明:紧致度量空间是全有界的(totally bounded)。","answer":"紧致度量空间全有界。","subject":"拓扑学","source":"math_kb"}
+{"id":6384,"problem":"证明:若X局部道路连通且连通,则X道路连通。","answer":"局部道路连通+连通⇒道路连通。","subject":"拓扑学","source":"math_kb"}
+{"id":6386,"problem":"证明:π_1(X×Y)≅π_1(X)×π_1(Y)。","answer":"乘积空间的基本群是各因子基本群的直积。","subject":"拓扑学","source":"math_kb"}
+{"id":6387,"problem":"证明:紧致Hausdorff空间是正规的(T4)。","answer":"紧致Hausdorff⇒正规。","subject":"拓扑学","source":"math_kb"}
+{"id":6388,"problem":"设X是拓扑空间,A,B⊂X。证明:cl(A∩B)⊂cl(A)∩cl(B),并举例说明反向包含不一定成立。","answer":"cl(A∩B)⊂cl(A)∩cl(B)。反向不成立。","subject":"拓扑学","source":"math_kb"}
+{"id":6390,"problem":"设X=∏_{n=1}^∞R(可数个R的积)。证明:在箱拓扑中,对角线D={(x_n):x_1=x_2=...}是闭集;但在积拓扑中,D是闭集吗?","answer":"在箱拓扑中D闭,在积拓扑中D也闭?不对,需验证。","subject":"拓扑学","source":"math_kb"}
+{"id":6391,"problem":"设X=A∪B,其中A,B是X的子集且int(A)∪int(B)=X。若f:A→Y和g:B→Y连续且在A∩B上相等,证明h:X→Y(定义为h|A=f,h|B=g)连续。","answer":"若A,B的内点覆盖X,粘合引理成立。","subject":"拓扑学","source":"math_kb"}
+{"id":6392,"problem":"判断:局部紧致Hausdorff空间的闭子空间是否局部紧致?开子空间呢?","answer":"闭子空间是;开子空间是(对Hausdorff空间)。","subject":"拓扑学","source":"math_kb"}
+{"id":6393,"problem":"设X为拓扑空间,定义等价关系:若存在连通集同时包含x和y则x~y。求商空间X/~的拓扑性质(描述其连通性)。","answer":"X/~是完全不连通的(Totally disconnected)。","subject":"拓扑学","source":"math_kb"}
+{"id":6394,"problem":"证明:若度量空间X中每个递减闭球套的交非空,则X是完备的。反之,在完备度量空间中是否每个递减闭球套都有非空交?","answer":"闭球套条件⇒完备。完备⇒递减闭球套有非空交(需半径→0)。","subject":"拓扑学","source":"math_kb"}
+{"id":6395,"problem":"叙述Lefschetz不动点定理(Lefschetz fixed point theorem)并给出其在S^n上的应用。","answer":"Lefschetz不动点定理:若Lefschetz数L(f)≠0,则f有不动点。","subject":"拓扑学","source":"math_kb"}
+{"id":6396,"problem":"证明:若X是正规空间,则任何两个不交闭集可被连续函数分离(与Urysohn引理等价)。","answer":"X正规⇔不交闭集可被连续函数分离。","subject":"拓扑学","source":"math_kb"}
+{"id":6397,"problem":"在度量空间R^2中(标准Euclid度量),判断集合A={(x,y):x^2+y^2≤1}是否为开集?求其内部、闭包和边界。","answer":"闭圆盘int(A)={(x,y):x^2+y^2\u003c1},cl(A)=A,∂A=S^1。","subject":"拓扑学","source":"math_kb"}
+{"id":6398,"problem":"设{f_α:X→Y_α}是映射族,Y_α有拓扑。X上使每个f_α连续的最粗拓扑称为由{f_α}生成的初始拓扑,它的子基是什么?","answer":"初始拓扑的子基:{f_α^{-1}(U_α):U_α开于Y_α}。","subject":"拓扑学","source":"math_kb"}
+{"id":6399,"problem":"证明:可数个第二可数空间的积空间(在积拓扑下)是第二可数的。","answer":"可数积保持第二可数性。","subject":"拓扑学","source":"math_kb"}
+{"id":6400,"problem":"设X是拓扑空间,R是X上的等价关系。证明:商映射π:X→X/R是开映射当且仅当对每个开集U⊂X,其饱和集R(U)=π^{-1}(π(U))是开的。","answer":"商映射开⇔开集的饱和集开。","subject":"拓扑学","source":"math_kb"}
+{"id":6401,"problem":"判断以下空间是否局部紧致:(1)R^n;(2)有理数Q;(3)无限离散空间。","answer":"(1)是;(2)否;(3)是(但需说明)。","subject":"拓扑学","source":"math_kb"}
+{"id":6402,"problem":"证明:连通空间在商映射下的像是连通的。","answer":"商映射保持连通性。","subject":"拓扑学","source":"math_kb"}
+{"id":6404,"problem":"列举S^1的所有连通覆叠空间,并说明它们对应的基本群子群。","answer":"S^1的连通覆叠:对应Z的子群nZ。","subject":"拓扑学","source":"math_kb"}
+{"id":6405,"problem":"设X是满足T1的拓扑空间。证明:X正则⇔对任意x∈X和x的邻域U,存在x的邻域V使cl(V)⊂U。","answer":"正则性的闭包刻画。","subject":"拓扑学","source":"math_kb"}
+{"id":6406,"problem":"设X,Y是拓扑空间,f:X→Y。证明:f连续当且仅当对任意B⊂Y,f^{-1}(int(B))⊂int(f^{-1}(B))。","answer":"连续⇔内部保持。","subject":"拓扑学","source":"math_kb"}
+{"id":6407,"problem":"证明Kuratowski十四集定理:在拓扑空间中,对一个给定子集重复应用闭包和补集运算最多得到14个不同集合。","answer":"Kuratowski十四集定理。","subject":"拓扑学","source":"math_kb"}
+{"id":6409,"problem":"证明:∏X_α是Hausdorff空间当且仅当每个X_α是Hausdorff空间。","answer":"积空间Hausdorff⇔每个因子Hausdorff。","subject":"拓扑学","source":"math_kb"}
+{"id":6410,"problem":"设f:X→Y是连续双射,X紧致,Y Hausdorff。证明f将紧致集映为紧致集,并由此推出f是同胚。","answer":"连续双射f:X→Y在X紧致Y Hausdorff下是同胚。","subject":"拓扑学","source":"math_kb"}
+{"id":6411,"problem":"给出局部紧致空间(locally compact)的定义并给出一个反例(非局部紧致的Hausdorff空间)。","answer":"局部紧致:每点有紧致邻域。Q是非局部紧致的例子。","subject":"拓扑学","source":"math_kb"}
+{"id":6412,"problem":"用拓扑学方法证明连续函数的介值定理:若f:[a,b]→R连续且f(a)\u003cd\u003cf(b),则存在c∈(a,b)使f(c)=d。","answer":"介值定理是连通性的推论。","subject":"拓扑学","source":"math_kb"}
+{"id":6413,"problem":"证明:度量空间X的子空间A完备当且仅当A在X中闭。","answer":"子空间完备⇔闭(对度量空间)。","subject":"拓扑学","source":"math_kb"}
+{"id":6414,"problem":"用覆叠空间理论证明:对n≥2,π_1(RP^n)=Z_2。","answer":"π_1(RP^n)≅Z_2(n≥2)。","subject":"拓扑学","source":"math_kb"}
+{"id":6415,"problem":"比较T0,T1,T2分离公理,并各举一例。","answer":"T0⊂T1⊂T2(严格包含)。","subject":"拓扑学","source":"math_kb"}
+{"id":6417,"problem":"判断:R在标准拓扑下是否满足第二可数公理?","answer":"是,R有可数基{开区间(a,b):a\u003cb,a,b∈Q}。","subject":"拓扑学","source":"math_kb"}
+{"id":6418,"problem":"设p:X→Y是商映射,Z⊂Y是子空间(有子空间拓扑)。证明:若p是开映射,则p|_{p^{-1}(Z)}:p^{-1}(Z)→Z是商映射。","answer":"开商映射限制到子空间仍是商映射。","subject":"拓扑学","source":"math_kb"}
+{"id":6419,"problem":"判断:商映射的复合是否是商映射?证明或举反例。","answer":"商映射的复合是商映射。","subject":"拓扑学","source":"math_kb"}
+{"id":6421,"problem":"写出道路连通空间(path-connected)的定义,并判断S^n(n≥1)是否道路连通。","answer":"S^n(n≥1)是道路连通的。","subject":"拓扑学","source":"math_kb"}
+{"id":6423,"problem":"证明:若A是X的形变收缩核,则包含映射i:A→X诱导基本群的同构i_*:π_1(A)→π_1(X)。","answer":"形变收缩核诱导基本群同构。","subject":"拓扑学","source":"math_kb"}
+{"id":6424,"problem":"证明:有限个正规空间的积空间不一定正规(举反例)。","answer":"正规性的有限积不保持(反例:Sorgenfrey直线L×L非正规)。","subject":"拓扑学","source":"math_kb"}
+{"id":6425,"problem":"判断:在一般拓扑空间中,序列收敛能否完全刻画拓扑(即开集、闭包和连续性)?","answer":"不能,需要网(net)或滤子(filter)。","subject":"拓扑学","source":"math_kb"}
+{"id":6426,"problem":"在积空间X×Y中,S={p_X^{-1}(U):U开于X}∪{p_Y^{-1}(V):V开于Y}是子基。证明由此子基生成的拓扑就是积拓扑。","answer":"投影逆像生成的子基给出积拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":6427,"problem":"设B和B\u0027是X上的两个拓扑基。证明:由B生成的拓扑细于由B\u0027生成的拓扑当且仅当对每个x∈X和每个含x的B\u0027基元B\u0027,存在B中基元B使x∈B⊂B\u0027。","answer":"基的比较准则。","subject":"拓扑学","source":"math_kb"}
+{"id":6428,"problem":"证明:f:X→Y是同胚当且仅当f是连续双射且f是开映射(或闭映射)。","answer":"连续双射+开⇔同胚。","subject":"拓扑学","source":"math_kb"}
+{"id":6429,"problem":"在度量空间中,证明紧致性等价于序列紧致性。","answer":"度量空间中紧致⇔序列紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":6430,"problem":"在有限拓扑空间中,连通性的刻画是什么?","answer":"有限拓扑空间连通当且仅当不能表示为两个非空开集的不交并。","subject":"拓扑学","source":"math_kb"}
+{"id":6432,"problem":"设X是R^2中挖去两个不同点的空间。求π_1(X)并找出一组生成元。","answer":"π_1(R^2\\{p,q})是自由群F_2(秩2自由群)。","subject":"拓扑学","source":"math_kb"}
+{"id":6433,"problem":"证明:Lindelöf空间的闭子空间是Lindelöf的。","answer":"Lindelöf性对闭子空间保持。","subject":"拓扑学","source":"math_kb"}
+{"id":6434,"problem":"判断:若T₁和T₂是X上的两个拓扑,则T₁∪T₂一定是X上的拓扑吗?","answer":"不一定。","subject":"拓扑学","source":"math_kb"}
+{"id":6435,"problem":"用邻域系给出拓扑空间的等价定义。","answer":"邻域系公理:每个点有非空邻域系,满足超集、有限交和开核条件。","subject":"拓扑学","source":"math_kb"}
+{"id":6436,"problem":"设Y⊂X是子空间。证明:包含映射i:Y→X是连续的且是嵌入。","answer":"包含映射是嵌入。","subject":"拓扑学","source":"math_kb"}
+{"id":6437,"problem":"证明:连续单射f:X→Y是嵌入当且仅当f是开映射(或闭映射)到f(X)上。","answer":"嵌入⇔连续单射+相对开(或闭)。","subject":"拓扑学","source":"math_kb"}
+{"id":6438,"problem":"证明:紧致Hausdorff空间是局部紧致的。","answer":"紧致⇒局部紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":6439,"problem":"证明:X连通当且仅当每个连续映射f:X→{0,1}(离散拓扑)是常值映射。","answer":"连通⇔每个连续函数到离散两点集是常值。","subject":"拓扑学","source":"math_kb"}
+{"id":6441,"problem":"计算映射f:S^1→S^1,f(z)=z^{-1}诱导的π_1同态。","answer":"f_*:Z→Z,f_*(k)=-k。","subject":"拓扑学","source":"math_kb"}
+{"id":6442,"problem":"在度量空间中,证明紧致性等价于序列紧致性(每个序列有收敛子列)。","answer":"度量空间中紧致⇔序列紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":6443,"problem":"设X是拓扑空间,{A_α}是一族连通子集且交非空。证明∪A_α连通。","answer":"一族有交点的连通子集的并连通。","subject":"拓扑学","source":"math_kb"}
+{"id":6447,"problem":"证明:若X×Y是不连通空间的积,则X和Y中至少有一个不连通。","answer":"积空间不连通⇒至少一个因子不连通。","subject":"拓扑学","source":"math_kb"}
+{"id":6449,"problem":"设X局部道路连通。证明X中每个连通分支也是道路连通的。","answer":"局部道路连通空间中连通分支=道路连通分支。","subject":"拓扑学","source":"math_kb"}
+{"id":6450,"problem":"证明一点紧化的泛性质:若X局部紧致Hausdorff,Y紧致Hausdorff,f:X→Y是连续嵌入且Y\\f(X)为单点,则Y同胚于X的一点紧化。","answer":"一点紧化的唯一性。","subject":"拓扑学","source":"math_kb"}
+{"id":6451,"problem":"求拓扑学家的正弦曲线S={(x,sin(1/x)):x\u003e0}∪{(0,y):|y|≤1}的连通分支和道路连通分支。","answer":"S有1个连通分支,2个道路连通分支。","subject":"拓扑学","source":"math_kb"}
+{"id":6452,"problem":"证明:正规空间的闭连续像是正规的。","answer":"正规性的闭连续像保持。","subject":"拓扑学","source":"math_kb"}
+{"id":6454,"problem":"设X是拓扑空间,~是等价关系,p:X→X/~是商映射。证明:若Y是拓扑空间,则f:X/~→Y连续当且仅当f∘p:X→Y连续。","answer":"商映射的泛性质:f连续⇔f∘p连续。","subject":"拓扑学","source":"math_kb"}
+{"id":6455,"problem":"设Y⊂X是子空间。证明:若Y在X中开,则Y的子空间拓扑中的开集也是X中的开集。","answer":"开子空间的开集在原空间中开。","subject":"拓扑学","source":"math_kb"}
+{"id":6456,"problem":"设(X,d)是度量空间。证明:由度量诱导的拓扑(开球基生成的)T_d是X上使d连续的最小拓扑。","answer":"度量拓扑是使度量函数连续的最小拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":6457,"problem":"判断:在度量空间中,可分性是否等价于第二可数性?证明或举反例。","answer":"度量空间中可分⇔第二可数。","subject":"拓扑学","source":"math_kb"}
+{"id":6458,"problem":"设f:X→Y,g:Y→Z是映射。证明:若f和g都连续则g∘f连续;若g∘f连续,g不一定连续,give a counterexample。","answer":"复合保持连续性,但右因子不一定连续。","subject":"拓扑学","source":"math_kb"}
+{"id":6459,"problem":"解释为什么闭区间[0,1]和开区间(0,1)不同胚。","answer":"[0,1]和(0,1)不同胚。","subject":"拓扑学","source":"math_kb"}
+{"id":6460,"problem":"证明:单位圆周S^1和正方形边界∂I^2同胚。","answer":"S^1≅∂I^2(同胚)。","subject":"拓扑学","source":"math_kb"}
+{"id":6461,"problem":"设R^2有字典序:(x1,y1)\u003c(x2,y2)若x1\u003cx2或(x1=x2且y1\u003cy2)。描述字典序拓扑中,点(a,b)的邻域基。","answer":"字典序拓扑的邻域基:含点的开区间。","subject":"拓扑学","source":"math_kb"}
+{"id":6462,"problem":"设X是紧致Hausdorff空间,~是等价关系,R⊂X×X是关系图。证明:X/~是Hausdorff当且仅当R在X×X中闭。","answer":"紧致Hausdorff空间的商空间Hausdorff⇔等价关系图闭。","subject":"拓扑学","source":"math_kb"}
+{"id":6464,"problem":"证明:(0,1)和S^1不同胚。","answer":"(0,1)和S^1不同胚。","subject":"拓扑学","source":"math_kb"}
+{"id":6465,"problem":"证明:可数个连通空间的积空间(积拓扑)连通。","answer":"可数积保持连通性。","subject":"拓扑学","source":"math_kb"}
+{"id":6466,"problem":"在度量空间中,证明以下三个定义等价:(1)开集原像开;(2)序列连续;(3)ε-δ连续。","answer":"度量空间中连续定义的等价性。","subject":"拓扑学","source":"math_kb"}
+{"id":6467,"problem":"证明:可数个第一可数空间的积空间(积拓扑下)是第一可数的。","answer":"可数积保持第一可数性。","subject":"拓扑学","source":"math_kb"}
+{"id":6468,"problem":"将方形I×I按(0,t)~(1,t)等同竖边。得到的商空间是什么?若改按(0,t)~(1,1-t)等同呢?","answer":"前者圆柱面,后者Möbius带。","subject":"拓扑学","source":"math_kb"}
+{"id":6469,"problem":"叙述Alexander子基定理,并用它证明Tychonoff定理。","answer":"Alexander子基定理:若拓扑空间有子基S使S的每个覆盖有有限子覆盖,则空间紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":6470,"problem":"定义CW复形中附胞腔的过程,并用商空间语言描述。","answer":"附n-胞腔:将n维闭球D^n通过边界映射粘合到(n-1)-骨架。","subject":"拓扑学","source":"math_kb"}
+{"id":6471,"problem":"设X是紧致空间,Y是度量空间。证明:函数空间C(X,Y)在一致收敛拓扑下等于紧开拓扑。","answer":"紧致空间上,一致收敛拓扑=紧开拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":6472,"problem":"判断:同胚是否保持闭包、内部和边界运算?即若f是同胚,是否f(cl(A))=cl(f(A)),f(int(A))=int(f(A)),f(∂A)=∂f(A)?","answer":"同胚保持所有拓扑运算。","subject":"拓扑学","source":"math_kb"}
+{"id":6473,"problem":"设X=R^2,Y={(x,y):x^2+y^2=1}(单位圆周)。判断Y的以下子集在子空间拓扑中是否开:(1)Y本身;(2)上半圆{sinθ\u003e0};(3)单点{(1,0)}。","answer":"(1)开(2)开(3)不开。","subject":"拓扑学","source":"math_kb"}
+{"id":6474,"problem":"设(X_1,d_1),(X_2,d_2)是度量空间。证明以下都是X_1×X_2上的度量且诱导积拓扑:(1)d_∞((x1,x2),(y1,y2))=max(d1,d2);(2)d_1=d1+d2;(3)d_E^2=√(d1^2+d2^2)。","answer":"三种度量等价且诱导积拓扑。","subject":"拓扑学","source":"math_kb"}
+{"id":6475,"problem":"设G是拓扑群(群运算和逆运算连续)。证明:左乘映射L_g(h)=gh是同胚。","answer":"拓扑群中左乘是同胚。","subject":"拓扑学","source":"math_kb"}
+{"id":6476,"problem":"设X是拓扑空间,Y是度量空间。比较C(X,Y)上的紧开拓扑和点态收敛拓扑。","answer":"紧开拓扑细于点态收敛拓扑(当X非紧时严格更细)。","subject":"拓扑学","source":"math_kb"}
+{"id":6477,"problem":"设群G作用在拓扑空间X上(连续作用)。证明:轨道空间X/G的商映射π:X→X/G是开映射。","answer":"群作用的轨道映射是开映射。","subject":"拓扑学","source":"math_kb"}
+{"id":6478,"problem":"解释为什么在积拓扑中选取子基S={p_α^{-1}(U_α)}而不是直接用基元?这对无限积特别重要。","answer":"子基构造使无限积的积拓扑有合理的大小。","subject":"拓扑学","source":"math_kb"}
+{"id":6479,"problem":"设p:X→Y是商映射。证明:一个映射f:Y→Z连续当且仅当f∘p连续。并解释为什么这称为商映射的泛性质。","answer":"商映射的泛性质。","subject":"拓扑学","source":"math_kb"}
+{"id":6480,"problem":"证明:正规空间(Frechet?正规T1)的闭子空间是正规的。","answer":"正规性的闭子空间保持。","subject":"拓扑学","source":"math_kb"}
+{"id":6481,"problem":"证明:正则空间(T3)的子空间是正则的。","answer":"正则性遗传到子空间。","subject":"拓扑学","source":"math_kb"}
+{"id":6482,"problem":"证明:完全正则T1(Tychonoff)空间可嵌入到一个紧致Hausdorff空间中。","answer":"Tychonoff空间可嵌入到[0,1]^J,从而有紧致Hausdorff紧化。","subject":"拓扑学","source":"math_kb"}
+{"id":6483,"problem":"判断:是否存在T0但非T1的空间?是否存在T1但非T2的空间?给出例子。","answer":"存在。T0⇏T1,T1⇏T2。","subject":"拓扑学","source":"math_kb"}
+{"id":6484,"problem":"证明:度量空间X紧致当且仅当X完备且全有界。","answer":"度量空间中紧致⇔完备+全有界。","subject":"拓扑学","source":"math_kb"}
+{"id":6487,"problem":"用van Kampen定理计算S^1∨S^1∨S^1(三个圆周的楔积)的基本群。","answer":"π_1(S^1∨S^1∨S^1)=F_3(秩3自由群)。","subject":"拓扑学","source":"math_kb"}
+{"id":6488,"problem":"证明:若p:̃X→X是覆叠映射,则对任意映射f:Y→X(Y连通且局部道路连通),若f存在提升̃f:Y→̃X,则提升在给定基点上唯一。","answer":"覆叠空间中提升的唯一性。","subject":"拓扑学","source":"math_kb"}
+{"id":6489,"problem":"设L(p,q)是透镜空间(lens space),它是S^3通过Z_p作用的商空间。计算π_1(L(p,q))。","answer":"π_1(L(p,q))≅Z_p。","subject":"拓扑学","source":"math_kb"}
+{"id":6490,"problem":"证明:R^n中开集的连通分支是开集,且连通分支的个数至多可数。","answer":"R^n中开集的连通分支开且个数可数。","subject":"拓扑学","source":"math_kb"}
+{"id":6491,"problem":"证明:任何连通空间X到离散空间D的连续映射是常值映射。反之这个性质刻画了连通性。","answer":"连通⇔连续映射到离散空间必常值。","subject":"拓扑学","source":"math_kb"}
+{"id":6492,"problem":"判断:R在余可数拓扑(可数补拓扑)下是否连通?是否道路连通?","answer":"R在余可数拓扑下连通但不道路连通(除非平凡)。","subject":"拓扑学","source":"math_kb"}
+{"id":6493,"problem":"求GL(n,C)(n阶复可逆矩阵全体)在通常拓扑下的连通分支数。","answer":"GL(n,C)连通(道路连通)。","subject":"拓扑学","source":"math_kb"}
+{"id":6494,"problem":"设X紧致,Y Hausdorff,f:X→Y连续。证明f的图Γ_f={(x,f(x)):x∈X}在X×Y中闭。","answer":"紧致Hausdorff空间中连续映射的图闭。","subject":"拓扑学","source":"math_kb"}
+{"id":6496,"problem":"设X是紧致度量空间,{x_n}是X中序列。证明{x_n}有收敛子列。","answer":"紧致度量空间序列紧致。","subject":"拓扑学","source":"math_kb"}
+{"id":6497,"problem":"证明:紧致度量空间是第二可数的。","answer":"紧致度量空间第二可数。","subject":"拓扑学","source":"math_kb"}
+{"id":6498,"problem":"设I=[0,1]。以下开覆盖是否有有限子覆盖:(1){(1/(n+2),1-1/(n+2)):n∈N};(2){(0,1-1/n):n≥2}∪{(1/2,1)}。","answer":"(1)无(2)有。","subject":"拓扑学","source":"math_kb"}
+{"id":6499,"problem":"设X,Y是紧致Hausdorff空间,f:X→Y连续。若f是双射,则f是同胚。","answer":"紧致Hausdorff空间之间的连续双射是同胚。","subject":"拓扑学","source":"math_kb"}
+{"id":6500,"problem":"设X是度量空间,A⊂X。证明:A在X中完备当且仅当A在X中闭。","answer":"完备度量空间中子空间完备⇔闭。","subject":"拓扑学","source":"math_kb"}
+{"id":6501,"problem":"证明Baire纲定理:完备度量空间不能表示为可数个无处稠密集的并。","answer":"完备度量空间是Baire空间。","subject":"拓扑学","source":"math_kb"}
+{"id":6503,"problem":"计算SO(3)(三维旋转群)的基本群。","answer":"π_1(SO(3))≅Z_2。","subject":"拓扑学","source":"math_kb"}
+{"id":6504,"problem":"证明基本群π_1(X,x_0)中乘法(闭路复合)的结合律。","answer":"闭路复合满足结合律:([α][β])[γ]=[α]([β][γ])。","subject":"拓扑学","source":"math_kb"}
+{"id":6505,"problem":"证明π_1(S^1×S^1)≅Z×Z。","answer":"环面基本群是Z×Z。","subject":"拓扑学","source":"math_kb"}
+{"id":6506,"problem":"证明:若X道路连通且局部道路连通,则X有万有覆叠当且仅当X满足某种条件(半局部单连通)。","answer":"万有覆叠存在⇔X半局部单连通。","subject":"拓扑学","source":"math_kb"}
+{"id":6507,"problem":"计算图(graph)的基本群:一个连通图的基本群是自由群,其秩为E-V+1(其中E边数,V顶点数)。","answer":"图的基本群=自由群,秩=第一Betti数。","subject":"拓扑学","source":"math_kb"}
+{"id":6510,"problem":"证明:正规T1空间是完全正则的(即T4⇒T3.5)。","answer":"T4⇒T3.5(正规⇒完全正则)。","subject":"拓扑学","source":"math_kb"}
+{"id":6511,"problem":"判断并解释:Urysohn引理和Tietze扩张定理的关系。","answer":"Urysohn引理⇔Tietze扩张定理(在正规空间中等价)。","subject":"拓扑学","source":"math_kb"}
+{"id":6513,"problem":"证明:拓扑空间X是完全正则的当且仅当X同胚于某[[0,1]^J(某积空间)的子空间。","answer":"完全正则⇔可嵌入到[0,1]^J。","subject":"拓扑学","source":"math_kb"}
+{"id":6514,"problem":"证明Tietze扩张定理:若X正规,A⊂X闭,f:A→R连续,则存在连续延拓F:X→R使F|_A=f。","answer":"Tietze扩张定理的证明(有界情形)。","subject":"拓扑学","source":"math_kb"}
+{"id":6515,"problem":"在R(标准拓扑)中,求A=[0,1]∩Q的闭包、内部和边界。","answer":"cl(A)=[0,1],int(A)=∅,∂A=[0,1]。","subject":"拓扑学","source":"math_kb"}
+{"id":6516,"problem":"设A是拓扑空间X的子集。证明:A的导集A\u0027(聚点集)是闭集当且仅当每个聚点的聚点仍是A的聚点。","answer":"A\u0027闭⇔A\u0027\u0027⊂A\u0027(导集无新聚点)。","subject":"拓扑学","source":"math_kb"}
+{"id":6517,"problem":"判断:是否存在既开又闭的非空真子集?若存在,给出例子。","answer":"存在(如离散拓扑中任何子集;连通空间中则不存在)。","subject":"拓扑学","source":"math_kb"}
+{"id":6518,"problem":"设X={a,b,c}有拓扑T={∅,{a},{b},{a,b},X}。求子集A={a,b}的内部、闭包和边界。","answer":"int(A)={a,b}=A,cl(A)=X,∂A={c}。","subject":"拓扑学","source":"math_kb"}
+{"id":6519,"problem":"证明:在拓扑空间中,∂A=cl(A)∩cl(X\\A)=cl(A)\\int(A),并说明为什么边界点不能是内点。","answer":"边界的两种等价定义。","subject":"拓扑学","source":"math_kb"}
+{"id":6520,"problem":"给出R上标准拓扑的一个可数基。","answer":"B={(a,b):a\u003cb,a,b∈Q}是R标准拓扑的可数基。","subject":"拓扑学","source":"math_kb"}
+{"id":6521,"problem":"证明:若B是X的拓扑基,则B的任意子集族若满足(1)覆盖X和(2)有限交条件也是基当且仅当?解释。","answer":"拓扑基的充要条件是覆盖和有限交条件。","subject":"拓扑学","source":"math_kb"}
+{"id":6522,"problem":"证明:度量空间是正规的(即T4)。","answer":"度量空间是正规的。","subject":"拓扑学","source":"math_kb"}
+{"id":6523,"problem":"设X是局部紧致Hausdorff空间。证明:X中任意点有紧致邻域基。","answer":"局部紧致Hausdorff空间中每点有紧致邻域基。","subject":"拓扑学","source":"math_kb"}
+{"id":6524,"problem":"设X紧致,Y Hausdorff。证明:任何连续映射f:X→Y是闭映射。","answer":"从紧致到Hausdorff的连续映射闭。","subject":"拓扑学","source":"math_kb"}
+{"id":6525,"problem":"证明:若X局部道路连通,则X的道路连通分支是既开又闭的。","answer":"局部道路连通⇒道路分支既开又闭。","subject":"拓扑学","source":"math_kb"}
+{"id":6526,"problem":"判断:连通空间的可数积(积拓扑)是否连通?无限不可数积呢?","answer":"可数积连通,不可数积也连通(积拓扑下)。","subject":"拓扑学","source":"math_kb"}
+{"id":6527,"problem":"设X是拓扑空间,∼是等价关系。证明:X的每个连通分支在商映射下的像是连通的,但像可能重合。","answer":"商空间中的连通分支不一定对应原空间的分支。","subject":"拓扑学","source":"math_kb"}
+{"id":6529,"problem":"设(X,d)是度量空间。证明:d:X×X→R(乘积空间取积拓扑)是连续的。","answer":"度量函数在乘积拓扑下连续。","subject":"拓扑学","source":"math_kb"}
+{"id":6532,"problem":"计算圆盘D^2={x∈R^2:||x||≤1}的基本群。","answer":"π_1(D^2)=0(D^2可缩)。","subject":"拓扑学","source":"math_kb"}
+{"id":6533,"problem":"设p:̃X→X是覆叠映射。证明诱导同态p_*:π_1(̃X,̃x_0)→π_1(X,x_0)是单射。","answer":"覆叠映射诱导基本群的单射。","subject":"拓扑学","source":"math_kb"}
+{"id":6534,"problem":"计算三叶结(trefoil knot)的补空间基本群(三叶结群)。","answer":"三叶结群=⟨a,b|a^3=b^2⟩(或等价地⟨a,b|aba=bab⟩)。","subject":"拓扑学","source":"math_kb"}
+{"id":6535,"problem":"用van Kampen定理证明:若X=∪U_α且U_α∩U_β是单连通的(对α≠β),则π_1(X)是π_1(U_α)的自由积。","answer":"van Kampen定理的自由积版本。","subject":"拓扑学","source":"math_kb"}
+{"id":6536,"problem":"计算Möbius带M的基本群。","answer":"π_1(M)≅Z。","subject":"拓扑学","source":"math_kb"}
+{"id":6538,"problem":"证明:第二可数是可遗传的(子空间保持),且是拓扑性质(同胚保持)。","answer":"第二可数性是遗传的拓扑性质。","subject":"拓扑学","source":"math_kb"}
+{"id":6539,"problem":"判断并证明:在拓扑空间中(不假定度量),可分空间是否一定是Lindelöf的?Lindelöf空间是否一定是可分的?","answer":"不。可分⇏Lindelöf,Lindelöf⇏可分。","subject":"拓扑学","source":"math_kb"}
+{"id":6540,"problem":"证明:正则Lindelöf空间是正规的。","answer":"正则+Lindelöf⇒正规。","subject":"拓扑学","source":"math_kb"}
+{"id":6541,"problem":"画出分离公理的完整层次图(T0到T4)并指出哪些蕴含关系需要T1条件。","answer":"T4⇒T3⇒T2⇒T1⇒T0;但T3需要T1,T4需要T1。","subject":"拓扑学","source":"math_kb"}
+{"id":6542,"problem":"用闭包条件证明:f:X→Y连续当且仅当对任意B⊂Y,cl(f^{-1}(B))⊂f^{-1}(cl(B))。","answer":"连续的闭包刻画(内部刻画的对偶)。","subject":"拓扑学","source":"math_kb"}
+{"id":6543,"problem":"设在拓扑空间X中,x_n→x。证明:若A是包含所有x_n(除有限个外)的集合,则x∈cl(A)。","answer":"收敛序列的极限是集合的聚点。","subject":"拓扑学","source":"math_kb"}
+{"id":6544,"problem":"在R的标准拓扑中,求A={x∈R:x=1/n或x=0,n∈N}的内部、闭包和边界。","answer":"int(A)=∅,cl(A)=A,∂A=A。","subject":"拓扑学","source":"math_kb"}
+{"id":6545,"problem":"判断:开集的补集一定是闭集;闭集的补集一定是开集。","answer":"正确。这是拓扑中开集和闭集的定义关系。","subject":"拓扑学","source":"math_kb"}
+{"id":6546,"problem":"证明:在拓扑空间中,点x是集合A的内点当且仅当存在开集U使x∈U⊂A。","answer":"内点的等价定义。","subject":"拓扑学","source":"math_kb"}
+{"id":6547,"problem":"设(X,\u003c)是全序集,配以序拓扑。证明:每个开区间(a,b)都是开集,但反之不真——序拓扑中开集不一定是开区间。","answer":"序拓扑中开区间是基元素但不是所有的开集。","subject":"拓扑学","source":"math_kb"}
+{"id":6548,"problem":"设d1,d2是X上的度量。若存在常数C\u003e0使d1(x,y)≤C·d2(x,y),则d1拓扑细于d2?准确说,d2拓扑细于d1(因d2球更小)?","answer":"不等号方向决定拓扑粗细。","subject":"拓扑学","source":"math_kb"}
+{"id":6549,"problem":"在度量空间中,证明开球B(x,r)的闭包包含在闭球B[x,r]={y:d(x,y)≤r}中,但不一定相等。","answer":"开球的闭包⊂闭球,两者可能不相等。","subject":"拓扑学","source":"math_kb"}
+{"id":6573,"problem":"证明 $S^1$ 的基本群为 $\\mathbb{Z}$。即 $\\pi_1(S^1,1)\\cong\\mathbb{Z}$。","answer":"证明完成（见解题步骤）","subject":"拓扑学","source":"math_kb"}
+{"id":6574,"problem":"设 $X$ 为紧致空间，$Y$ 为 Hausdorff 空间，$f:X\\to Y$ 为连续双射。证明：$f$ 是同胚映射。","answer":"证明完成（见解题步骤）","subject":"拓扑学","source":"math_kb"}
+{"id":6575,"problem":"设 $X$ 为拓扑空间，$A,B\\subseteq X$ 为连通子集，且 $A\\cap B\\neq\\emptyset$。证明 $A\\cup B$ 连通。","answer":"证明完成（见解题步骤）","subject":"拓扑学","source":"math_kb"}
+{"id":6576,"problem":"陈述并证明 Urysohn 引理：在正规空间 $X$ 中，对任意不相交的闭集 $A,B$，存在连续函数 $f:X\\to[0,1]$ 使 $f|_A\\equiv 0$，$f|_B\\equiv 1$。","answer":"证明完成（见解题步骤）","subject":"拓扑学","source":"math_kb"}
+{"id":6577,"problem":"设 $(X,d)$ 为完备度量空间。证明：$X$ 不能表示为可数个无处稠密子集的并（Baire 范畴定理）。","answer":"证明完成（见解题步骤）","subject":"拓扑学","source":"math_kb"}
+{"id":6578,"problem":"设 $\\{X_\\alpha\\}_{\\alpha\\in I}$ 为一族拓扑空间。证明乘积拓扑是使所有投射 $\\pi_\\beta:\\prod X_\\alpha\\to X_\\beta$ 连续的最粗拓扑。","answer":"证明完成（见解题步骤）","subject":"拓扑学","source":"math_kb"}
+{"id":6580,"problem":"设 $X$ 为拓扑空间，$A\\subseteq X$。证明 $\\partial A=\\overline{A}\\cap\\overline{X\\setminus A}$，其中 $\\partial A$ 为 $A$ 的边界。","answer":"证明完成（见解题步骤）","subject":"拓扑学","source":"math_kb"}
+{"id":6581,"problem":"设 $\\mathcal{S}$ 为集合 $X$ 上的一个子集族，且覆盖 $X$。证明以 $\\mathcal{S}$ 为子基生成的拓扑由 $\\mathcal{S}$ 中有限个集合的交的任意并构成。","answer":"证明完成（见解题步骤）","subject":"拓扑学","source":"math_kb"}
+{"id":6622,"problem":"叙述 Tietze 扩张定理：设 $X$ 为正规空间，$A\\subseteq X$ 为闭集，$f:A\\to[a,b]$ 连续。则存在连续延拓 $F:X\\to[a,b]$。","answer":"证明完成（见解题步骤）","subject":"拓扑学","source":"math_kb"}
+{"id":6623,"problem":"计算 $\\pi_1(S^1\\vee S^1)$（两个圆周在一点相粘的空间的基本群），并证明其同构于两个生成元的自由群 $F_2$。","answer":"$\\pi_1(S^1ee S^1)\\cong\\mathbb{Z}*\\mathbb{Z}=F_2$（两个生成元的自由群）","subject":"拓扑学","source":"math_kb"}
+{"id":6624,"problem":"叙述 Tychonoff 定理：任意一族紧致空间的乘积在乘积拓扑下仍为紧致空间。","answer":"证明完成（见解题步骤）","subject":"拓扑学","source":"math_kb"}
+{"id":6625,"problem":"证明：道路连通空间必为连通空间。逆命题是否成立？给出反例。","answer":"逆不成立。反例：拓扑学家正弦曲线 $T=\\{0\\}\times[-1,1]\\cup\\{(x,\\sin(1/x)):x\u003e0\\}$ 连通但不道路连通。","subject":"拓扑学","source":"math_kb"}
+{"id":6626,"problem":"陈述 Urysohn 度量化定理：每个具有可数基的正则 $T_1$ 空间可度量化。","answer":"证明完成（见解题步骤）","subject":"拓扑学","source":"math_kb"}
+{"id":6627,"problem":"证明实投影空间 $\\mathbb{R}P^n$ 同胚于 $S^n/(x\\sim -x)$（$n$ 维球面模对径点等同）。","answer":"证明完成（见解题步骤）","subject":"拓扑学","source":"math_kb"}
+{"id":6737,"problem":"证明：任意紧致光滑 $n$ 维流形 $M$ 可光滑嵌入到 $\\mathbb{R}^{2n+1}$ 中。","answer":"Whitney嵌入定理（弱形式）：$n$维紧致流形可嵌入 $\\mathbb{R}^{2n+1}$。强形式给出 $\\mathbb{R}^{2n}$。","subject":"微分几何","source":"math_kb"}
+{"id":6738,"problem":"证明毛球定理（Hairy Ball Theorem）：球面 $S^2$ 上不存在处处非零的连续切向量场。等价地，$S^2$ 的 Euler 示性数为 2。","answer":"$S^2$ 上不存在处处非零切向量场。一般地，$S^{2k}$ 上不存在。证明使用映射度或 Poincaré–Hopf 指标定理。","subject":"微分几何","source":"math_kb"}
+{"id":6742,"problem":"使用 Mayer-Vietoris 序列计算 $S^n$ 的 de Rham 上同调群 $H^k_{\\text{dR}}(S^n)$（$n\\geq 1$）。","answer":"$H^0(S^n)=\\mathbb{R}$, $H^n(S^n)=\\mathbb{R}$, $H^k(S^n)=0$ 对 $0\u003ck\u003cn$。证明对 $n$ 归纳使用Mayer-Vietoris。","subject":"微分几何","source":"math_kb"}
+{"id":6844,"problem":"计算两个圆周的一点并（八字形）$S^1\\vee S^1$ 的基本群 $\\pi_1(S^1\\vee S^1)$。证明它为两个生成元的自由群 $F_2$（$\\mathbb{Z}*\\mathbb{Z}$）。","answer":"$\\pi_1(S^1\\vee S^1)\\cong\\mathbb{Z}*\\mathbb{Z}$（秩2的自由群）。使用Seifert-van Kampen定理。","subject":"拓扑学","source":"math_kb"}
+{"id":6845,"problem":"证明 Urysohn 度量化定理：具有可数基的正则 $T_1$ 空间可度量化（同胚于某度量空间的子空间，实际上同胚于 Hilbert 立方 $[0,1]^\\omega$ 的子空间）。","answer":"紧致 Hausdorff 空间的 Urysohn 度量化条件：第二可数 $T_3$ 空间可度量化。","subject":"拓扑学","source":"math_kb"}
+{"id":7135,"problem":"Let $M^n$ and $N^n$ be oriented closed manifolds and let $F: N \\to M$ be a smooth map. Fix a smooth $n$-form $\\omega$ on $M$ with $\\int_M \\omega = 1$. Let $q \\in M$ be a regular value of $F$ with $F^{-1}(q) = \\{p_1, \\ldots, p_k\\}$. Prove that $\\left|\\int_N F^*\\omega\\right| \\le k$.","answer":"$$\\left|\\int_N F^*\\omega\\right| \\le k.$$","subject":"微分几何","source":"math_kb"}
+{"id":7151,"problem":"A manifold $(M^{2n},\\omega)$ is called symplectic if $\\omega$ is a closed non-degenerate two-form, i.e. $\\omega^n$ is a nowhere vanishing $2n$-form. Determine exactly which unit spheres $S^{2n}\\subset\\mathbb{R}^{2n+1}$ admit a symplectic structure, and justify your answer.","answer":"The sphere $S^{2n}$ admits a symplectic structure exactly for $n=1$, i.e. only $S^2$.","subject":"微分几何","source":"math_kb"}
+{"id":7471,"problem":"设(X,d)为紧度量空间，f:X到X为等距映射，即d(f(x),f(y))=d(x,y)对所有x,y∈X成立。证明f是满射，从而为自同胚。","answer":"f是满射，因此是自同胚。","subject":"拓扑学","source":"math_kb"}
+{"id":7473,"problem":"Let $X$ and $Y$ be connected topological spaces and let $A \\subsetneq X$ and $B \\subsetneq Y$ be proper subsets. Show that $(X \\times Y) \\setminus (A \\times B)$ is connected.","answer":"$(X \\times Y) \\setminus (A \\times B)$ is connected.","subject":"拓扑学","source":"math_kb"}
+{"id":7474,"problem":"Let $p: X \\to Y$ be a quotient map. Suppose that $Y$ is connected and that $p^{-1}(\\{y\\})$ is connected for every $y \\in Y$. Show that $X$ is connected.","answer":"$X$ is connected.","subject":"拓扑学","source":"math_kb"}
+{"id":7475,"problem":"证明$\\pi_1(S^1,1)\\cong\\mathbb{Z}$。使用覆叠空间理论：考虑覆叠映射$p:\\mathbb{R}","answer":"$\\pi_1(S^1)\\cong\\mathbb{Z}$。生成元为$[\\omega]$其中$\\omega(s)=e^{2\\pi i s}$($s\\in[0,1]$)。","subject":"拓扑学","source":"math_kb"}
+{"id":7476,"problem":"使用Mayer-Vietoris序列计算球面$S^n$的奇异同调群$H_k(S^n)$。将$S^n$分解为上下两个半球（","answer":"$H_0(S^n)\\cong\\mathbb{Z}$（连通），$H_n(S^n)\\cong\\mathbb{Z}$，$H_k(S^n)=0$($0\u003ck\u003cn$或$k\u003en$)。","subject":"拓扑学","source":"math_kb"}
+{"id":7833,"problem":"证Borel sigma-代数B(R)可由开集、开区间、或半无穷区间等价生成。","answer":"sigma(open)=sigma(intervals)=sigma({(-inf,a]})。开集=可数个开区间之并；区间可由半无穷区间通过补集和交表示。三族生成元等价。","subject":"测度积分","source":"8.1新编中高难度题库"}
+{"id":7893,"problem":"证B(R)可由开集/区间/半无穷区间等价生成。","answer":"sigma(open)=sigma(intervals)=sigma({(-inf,a]})。","subject":"测度积分","source":"8.1新编中高难度题库(2)"}
+{"id":8003,"problem":"int=∅, cl={b,c}, ∂={b,c}，A闭","answer":"1. 开集中无空集包含于A；2. 补集{a}开⇒A闭；3. 闭集闭包自身；4. 边界=cl\\int","subject":"拓扑学","source":"团队首版编制"}
+{"id":8004,"problem":"∩U_n={0}不是开集","answer":"1. 每个U_n开；2. 交为{0}；3. {0}不含任何开区间；4. 不违反有限交公理","subject":"拓扑学","source":"团队首版编制"}
+{"id":8006,"problem":"cl(A)=[0,1)","answer":"1. 0的邻域[0,ε)与A相交；2. 1的邻域[1,1+ε)与A不相交；3. 其余点类似","subject":"拓扑学","source":"团队首版编制"}
+{"id":8106,"problem":"在R中，直接使用开覆盖定义证明$K={0}\\cup{1/n:n\\in N}$紧致。","answer":"K紧致。","subject":"数学分析","source":"首版自建训练题112题"}
+{"id":8148,"problem":"证明：度量空间(X,d)中，紧致等价于完全有界且完备。","answer":"证明完成。","subject":"数学分析","source":"扩充题358题"}
+{"id":8175,"problem":"证R^n中有界闭集等价于紧致集。","answer":"证明完成(Heine-Borel定理)。","subject":"数学分析","source":"扩充题358题"}
+{"id":8227,"problem":"设f:X-Y连续,X紧致,证f(X)紧致。","answer":"证明完成。","subject":"数学分析","source":"扩充题358题"}
+{"id":8228,"problem":"设f:X-Y连续,X连通,证f(X)连通。","answer":"证明完成。","subject":"数学分析","source":"扩充题358题"}
+{"id":8251,"problem":"设 X 为不可数集，$\\tau={A\\subset X: A$可数 或 A^c可数} 为 X 上的可数补拓扑。证明 $\\tau$ 的 $Borel \\sigma$ 代数等于 P(X)。","answer":"I = 2π/√3。","subject":"复分析","source":"扩充题358题"}
+{"id":8354,"problem":"证明：R 上的 $Borel \\sigma$ 代数 B(R) 是由全体开区间 (a,b)（a\u003cb，$a,b\\in Q$）生成的 $\\sigma$ 代数。","answer":"≤ 4πe²。","subject":"复分析","source":"扩充题358题"}
+{"id":8394,"problem":"f连续,K紧致=\u003ef(K)紧致。","answer":"pi。","subject":"复分析","source":"新增扩充题200"}
+{"id":8785,"problem":"证R上的Borel集族B(R)为sigma代数。","answer":"证明完成。","subject":"测度积分","source":"扩充题358题"}
+{"id":8946,"problem":"证明：R 中任意 Borel 集可表示为可数个开集的交（$G\\delta$）与可数个闭集的并（$F\\sigma$）的组合。","answer":"Borel σ 代数由开集生成，而每个开集是 Fσ，每个闭集是 Gδ。","subject":"测度积分","source":"扩充题358题"}
+{"id":9238,"problem":"证R上的$Borel \\sigma-$代数B(R)由所有开区间生成。","answer":"B(R)=σ({开区间})。","subject":"测度积分","source":"扩充题358题"}

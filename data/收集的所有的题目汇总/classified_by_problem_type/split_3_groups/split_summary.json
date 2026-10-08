@@ -1,0 +1,135 @@
+﻿{
+    "category_group_root":  "E:\\tiaozhanbei\\Challenge-Cup-2026\\data\\merged_math_test_set\\classified_by_problem_type\\split_3_groups",
+    "groups":  [
+                   {
+                       "group":  "group1",
+                       "category_count":  6,
+                       "question_count":  4288,
+                       "categories":  [
+                                          {
+                                              "order":  1,
+                                              "problem_type":  "离散数学",
+                                              "count":  2001,
+                                              "folder":  "01_离散数学"
+                                          },
+                                          {
+                                              "order":  2,
+                                              "problem_type":  "数值分析",
+                                              "count":  130,
+                                              "folder":  "02_数值分析"
+                                          },
+                                          {
+                                              "order":  3,
+                                              "problem_type":  "测度积分",
+                                              "count":  104,
+                                              "folder":  "03_测度积分"
+                                          },
+                                          {
+                                              "order":  4,
+                                              "problem_type":  "微分几何",
+                                              "count":  549,
+                                              "folder":  "04_微分几何"
+                                          },
+                                          {
+                                              "order":  5,
+                                              "problem_type":  "概率论",
+                                              "count":  982,
+                                              "folder":  "05_概率论"
+                                          },
+                                          {
+                                              "order":  6,
+                                              "problem_type":  "抽象代数",
+                                              "count":  522,
+                                              "folder":  "06_抽象代数"
+                                          }
+                                      ]
+                   },
+                   {
+                       "group":  "group2",
+                       "category_count":  6,
+                       "question_count":  735,
+                       "categories":  [
+                                          {
+                                              "order":  1,
+                                              "problem_type":  "随机过程",
+                                              "count":  81,
+                                              "folder":  "01_随机过程"
+                                          },
+                                          {
+                                              "order":  2,
+                                              "problem_type":  "复分析",
+                                              "count":  156,
+                                              "folder":  "02_复分析"
+                                          },
+                                          {
+                                              "order":  3,
+                                              "problem_type":  "常微分方程",
+                                              "count":  176,
+                                              "folder":  "03_常微分方程"
+                                          },
+                                          {
+                                              "order":  4,
+                                              "problem_type":  "统计推断",
+                                              "count":  180,
+                                              "folder":  "04_统计推断"
+                                          },
+                                          {
+                                              "order":  5,
+                                              "problem_type":  "泛函分析",
+                                              "count":  85,
+                                              "folder":  "05_泛函分析"
+                                          },
+                                          {
+                                              "order":  6,
+                                              "problem_type":  "线性回归",
+                                              "count":  57,
+                                              "folder":  "06_线性回归"
+                                          }
+                                      ]
+                   },
+                   {
+                       "group":  "group3",
+                       "category_count":  6,
+                       "question_count":  4223,
+                       "categories":  [
+                                          {
+                                              "order":  1,
+                                              "problem_type":  "偏微分方程",
+                                              "count":  108,
+                                              "folder":  "01_偏微分方程"
+                                          },
+                                          {
+                                              "order":  2,
+                                              "problem_type":  "非基础及进阶课程",
+                                              "count":  888,
+                                              "folder":  "02_非基础及进阶课程"
+                                          },
+                                          {
+                                              "order":  3,
+                                              "problem_type":  "高等代数",
+                                              "count":  849,
+                                              "folder":  "03_高等代数"
+                                          },
+                                          {
+                                              "order":  4,
+                                              "problem_type":  "运筹学",
+                                              "count":  310,
+                                              "folder":  "04_运筹学"
+                                          },
+                                          {
+                                              "order":  5,
+                                              "problem_type":  "数学分析",
+                                              "count":  1191,
+                                              "folder":  "05_数学分析"
+                                          },
+                                          {
+                                              "order":  6,
+                                              "problem_type":  "拓扑学",
+                                              "count":  877,
+                                              "folder":  "06_拓扑学"
+                                          }
+                                      ]
+                   }
+               ],
+    "unclassified_count":  243
+}

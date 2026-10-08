@@ -1,0 +1,33 @@
+{
+  "version": "skill-eval-v1",
+  "strict_release_gate": true,
+  "source_path_expected": "E:\\挑战杯实验\\problems\\_new\\.jsonl",
+  "source_path_fallback": "E:\\挑战杯实验\\problems_new.jsonl",
+  "source_answers_expected": "E:\\挑战杯实验\\problems\\_new\\_answers.jsonl",
+  "source_answers_fallback": "E:\\挑战杯实验\\problems_new_answers.jsonl",
+  "source_role": "112-question-design-reference",
+  "notes": [
+    "The expected source path is part of the release contract.",
+    "The fallback path is development-only and must never make the release gate pass.",
+    "Rows from this file are reviewed routing anchors; they do not replace paired Intern A/B runs."
+  ],
+  "rows": [
+    {"idx":0,"split":"dev","family_id":"finite_graph_path_count","subject_id":"discrete_mathematics","status":"covered","skill_type":"METHOD","accepted_skill_ids":["method.discrete_structure","domain.discrete_mathematics","type.counting"]},
+    {"idx":100,"split":"dev","family_id":"finite_difference_derivative","subject_id":"numerical_analysis","status":"covered","skill_type":"KNOWLEDGE","accepted_skill_ids":["knowledge.numerical_analysis","domain.numerical_analysis","type.exact_calculation"]},
+    {"idx":88,"split":"dev","family_id":"lebesgue_integrability_conditions","subject_id":"measure_integral","status":"covered","skill_type":"KNOWLEDGE","accepted_skill_ids":["knowledge.measure_integral","domain.measure_integral","type.quick_objective"]},
+    {"idx":89,"split":"dev","family_id":"capacity_probability_model","subject_id":"probability","status":"covered","skill_type":"METHOD","accepted_skill_ids":["method.probability_modeling","domain.probability","type.exact_calculation"]},
+    {"idx":87,"split":"dev","family_id":"dihedral_group_definitions","subject_id":"abstract_algebra","status":"covered","skill_type":"KNOWLEDGE","accepted_skill_ids":["knowledge.abstract_algebra","domain.abstract_algebra","type.quick_objective"]},
+    {"idx":90,"split":"dev","family_id":"random_walk_cover_time","subject_id":"random_processes","status":"covered","skill_type":"METHOD","accepted_skill_ids":["method.random_processes","domain.random_processes"]},
+    {"idx":105,"split":"dev","family_id":"dispersion_definition","subject_id":"statistical_inference","status":"covered","skill_type":"KNOWLEDGE","accepted_skill_ids":["knowledge.statistical_inference","domain.statistical_inference"]},
+    {"idx":107,"split":"dev","family_id":"regression_model_choice","subject_id":"linear_regression","status":"covered","skill_type":"KNOWLEDGE","accepted_skill_ids":["knowledge.linear_regression","domain.linear_regression","type.quick_objective"]},
+    {"idx":99,"split":"dev","family_id":"poisson_discretization","subject_id":"partial_differential_equations","status":"covered","skill_type":"METHOD","accepted_skill_ids":["method.partial_differential_equations","domain.partial_differential_equations"]},
+    {"idx":98,"split":"hidden","family_id":"matrix_condition_number_definition","subject_id":"higher_algebra","status":"covered","skill_type":"KNOWLEDGE","accepted_skill_ids":["knowledge.higher_algebra","domain.higher_algebra","type.quick_objective"]},
+    {"idx":96,"split":"hidden","family_id":"linear_programming_duality","subject_id":"operations_research","status":"covered","skill_type":"KNOWLEDGE","accepted_skill_ids":["knowledge.operations_research","domain.operations_research","type.quick_objective"]},
+    {"idx":94,"split":"hidden","family_id":"cauchy_sequence_criterion","subject_id":"mathematical_analysis","status":"covered","skill_type":"KNOWLEDGE","accepted_skill_ids":["knowledge.mathematical_analysis","domain.mathematical_analysis","type.quick_objective"]},
+    {"idx":93,"split":"hidden","family_id":"real_set_compactness","subject_id":"topology","status":"covered","skill_type":"KNOWLEDGE","accepted_skill_ids":["knowledge.topology","domain.topology","type.quick_objective"]},
+    {"idx":62,"split":"reference","family_id":"euclidean_geometry_not_differential_geometry","subject_id":"differential_geometry","status":"coverage_gap","skill_type":"NONE","accepted_skill_ids":[]},
+    {"idx":91,"split":"reference","family_id":"fourier_transform_not_complex_analysis_anchor","subject_id":"complex_analysis","status":"coverage_gap","skill_type":"NONE","accepted_skill_ids":[]},
+    {"idx":97,"split":"reference","family_id":"operator_pde_boundary","subject_id":"functional_analysis","status":"coverage_gap","skill_type":"NONE","accepted_skill_ids":[]},
+    {"idx":1,"split":"reference","family_id":"unassigned_advanced_problem","subject_id":"advanced_courses","status":"coverage_gap","skill_type":"NONE","accepted_skill_ids":[]}
+  ]
+}
