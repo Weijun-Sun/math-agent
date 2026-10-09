@@ -61,9 +61,10 @@ from math_agent.agent_algorithms.state import (
 
 
 _TOOL_ROUTE_RECOVERY_MESSAGE = (
-    "你上一轮已经明确需要进行工具计算，但没有返回原生工具调用。"
-    "现在必须立即返回且只能返回一次原生 compute_agent 工具调用，"
-    "禁止继续进行数学推理、解释或输出普通文本。"
+    "Protocol recovery: your previous response committed to a computation but "
+    "emitted no native tool call. Issue exactly one native compute_agent call now "
+    "with non-empty problem, task, output_spec, and constraints. The four fields "
+    "must be a self-contained executable task. Do not continue mathematical prose."
 )
 
 
