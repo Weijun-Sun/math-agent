@@ -27,24 +27,37 @@ class AgentConfig:
     # the request budget. Rate limits still use the shared cooldown controller.
     # Timeouts have already consumed the request deadline and are not retried
     # by default. Transport and rate-limit failures retain a bounded retry.
-    intern_max_retries: int = 3
+    intern_max_retries: int = 1
     intern_timeout_retries: int = 0
     intern_rate_limit_breaker: int = 2
     intern_rate_limit_base_delay: float = 3.0
 
     graph_recursion_limit: int = 512
     problem_timeout_seconds: float = 20 * 60
+    max_total_requests_per_problem: int = 100
+    request_finalize_threshold_per_problem: int = 95
 
     reasoner_temperature: float = 0.1
     # The first turn only establishes a compact model. A smaller output budget
     # prevents it from expanding into a full solve that pollutes later turns.
     reasoner_first_round_max_tokens: int = 2048
-    reasoner_max_tokens: int = 4096
+    reasoner_max_tokens: int = 5000
+    # A required native call needs enough room for four self-contained fields,
+    # but must not become another full mathematical derivation.
+    reasoner_forced_tool_max_tokens: int = 1536
     reasoner_thinking_mode: bool = True
     # Bound each provider request made by the Reasoner. This is not the
     # CodeAgent lifecycle budget: a native tool call still owns its separate
     # 300-second task window below.
     reasoner_request_timeout_seconds: float = 300
+    # Include the modeling turn in one history summary; preserve the original
+    # system, problem and latest raw turn.
+    history_compression_enabled: bool = True
+    history_compression_threshold_tokens: int = 14000
+    history_compression_max_tokens: int = 4096
+    history_compression_temperature: float = 0.0
+    history_compression_thinking_mode: bool = False
+    history_compression_timeout_seconds: float = 240.0
     # Local runs use the compute tool unless explicitly disabled.
     enable_compute_tool: bool = True
     # Skills stay opt-in while the core reasoning loop is evaluated.  This
@@ -53,28 +66,31 @@ class AgentConfig:
     # Coverage is a bounded control action.  It must never consume the whole
     # remaining item budget while waiting for a provider response.
     coverage_checker_timeout_seconds: float = 120.0
-    # None allows unlimited calls within the reasoning deadline. Explicit
-    # integer quotas remain available for experiments; zero disables calls.
-    max_compute_agent_calls_per_turn: int | None = None
-    reasoner_empty_response_retries: int = 1
+    # Keep one CodeAgent execution per Reasoner turn. A later Reasoner turn
+    # may request another independent computation.
+    max_compute_agent_calls_per_turn: int = 1
+    # Reasoner never retries inside one request. Empty responses are counted
+    # across external workflow rounds instead.
+    reasoner_empty_response_retries: int = 0
+    reasoner_empty_stop_retry_delay_seconds: float = 3.0
+    reasoner_empty_stop_max_attempts: int = 3
     # Production routing trusts native function calls. Text-shaped tool-call
     # recovery is kept only as an explicit compatibility experiment because
     # broad prose recovery can turn a truncated derivation into a tool task.
     reasoner_allow_prose_tool_recovery: bool = False
-    # If macro state and the last Reasoner turn both identify a concrete finite
-    # computation, require the native tool on the next interaction. Ordinary
-    # turns remain ``auto``; this is only an action-changing stagnation escape.
+    # Recover explicit compute commitments that did not produce a native call.
+    # Ordinary Reasoner turns still use auto; each recovery uses an external
+    # workflow turn rather than another request inside the Reasoner node.
     reasoner_force_compute_on_explicit_bottleneck: bool = True
-    # If the previous Reasoner response explicitly commits to running a
-    # computation but emits no native call, require the tool on the next turn.
-    # This recovers provider text/tool routing drift without inventing a task
-    # from the original problem.
     reasoner_force_compute_on_explicit_action: bool = True
-    # One short same-context recovery is enough to correct a provider response
-    # that ignored a required native tool route; further attempts would waste
-    # the Reasoner's budget without adding a new computation.
     reasoner_tool_route_recovery_attempts: int = 1
-
+    # Normal progress is time-driven, but one pathological item must not spend
+    # the batch-wide provider budget forever. This is an outer-round circuit
+    # breaker, not an inner Reasoner retry loop.
+    reasoner_max_external_rounds: int = 8
+    # A repeated assistant turn receives one state-level correction. Repeating
+    # again enters best-effort formatting instead of issuing more requests.
+    reasoner_stagnation_recovery_attempts: int = 1
     # Initial coding turn is deliberately short. Its assistant response is
     # retained, then a focused user turn asks CodeAgent to emit code directly.
     compute_agent_first_round_max_tokens: int = 256
@@ -98,7 +114,7 @@ class AgentConfig:
     # One execution repair is allowed. A second execution failure is returned
     # to the Reasoner instead of starting another CodeAgent repair turn.
     compute_max_code_repairs: int = 1
-    compute_max_total_requests: int = 13
+    compute_max_total_requests: int = 3
     compute_max_same_failures: int = 2
     # The persistent solver retains its complete conversation; at this bound
     # it returns UNRESOLVED rather than silently resetting the workspace.
@@ -127,6 +143,9 @@ class AgentConfig:
     coverage_checker_temperature: float = 0.1
     # Coverage is a bounded audit after a stopped Reasoner turn; keep it fast.
     coverage_checker_thinking_mode: bool = False
+    # The checker is auxiliary. Two consecutive unavailable responses should
+    # not trap the complete solve in an auxiliary-request loop.
+    coverage_unavailable_max_attempts: int = 2
 
     # Macro checkpoints are compact control records, not another proof turn.
     # They run after first-pass modeling, truncated turns, and insufficient
@@ -137,7 +156,7 @@ class AgentConfig:
     macro_controller_timeout_seconds: float = 200
     macro_controller_max_attempts: int = 1
     macro_controller_enabled: bool = True
-    # The controller uses a bounded Fast request to extract compact state.
+    # State extraction is a bounded Fast request, not another reasoning turn.
     macro_controller_backend: str = "llm"
     # A controller checkpoint must never wait behind an active Reasoner
     # request.  On timeout or unavailable capacity it commits a local,

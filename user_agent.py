@@ -7,6 +7,7 @@ import time
 from typing import Any
 from uuid import uuid4
 
+from request_budget import BudgetedChatClient, ProblemRequestBudget, request_budget_scope
 from math_agent.agent_algorithms.config import AgentConfig, load_agent_config
 from math_agent.agent_algorithms.state import InternGraphState, initial_solve_state, render_trace
 from math_agent.agent_algorithms.workflow import build_workflow
@@ -28,7 +29,7 @@ class ReasoningAgent:
         if not callable(getattr(client, "chat", None)):
             raise TypeError("ReasoningAgent requires a callable client.chat() method.")
 
-        self.client = client
+        self.client = BudgetedChatClient(client)
         self.config = kwargs.get("config") or load_agent_config()
         self.workflow = build_workflow(self)
 
@@ -40,12 +41,20 @@ class ReasoningAgent:
             if not isinstance(metadata, dict):
                 raise TypeError("metadata must be a dict provided by the platform.")
             state = _build_initial_state(problem, metadata, self.config)
-            final_state = self.workflow.invoke(
-                state,
-                config={"recursion_limit": int(self.config.graph_recursion_limit)},
+            budget = ProblemRequestBudget(
+                getattr(self.config, "max_total_requests_per_problem", 100),
+                getattr(self.config, "request_finalize_threshold_per_problem", 95),
             )
+            with request_budget_scope(budget):
+                final_state = self.workflow.invoke(
+                    state,
+                    config={"recursion_limit": int(self.config.graph_recursion_limit)},
+                )
+            _attach_request_budget(final_state, budget)
             return _success_result(final_state)
         except Exception as exc:  # noqa: BLE001
+            if "budget" in locals() and "state" in locals():
+                _attach_request_budget(state, budget)
             summary = _thinking_summary(state) if "state" in locals() else {}
             return _error_result(
                 idx,
@@ -68,6 +77,9 @@ def _build_initial_state(problem: str, metadata: dict[str, Any], config: AgentCo
             "dynamic_skills": skills_enabled,
             "compute_agent": bool(config.enable_compute_tool),
             "macro_control": bool(config.macro_controller_enabled),
+            "history_compression": bool(
+                getattr(config, "history_compression_enabled", True)
+            ),
             "coverage_check": True,
         },
     }
@@ -177,20 +189,23 @@ def _success_result(final_state: dict[str, Any]) -> dict[str, Any]:
 
     metadata = final_state.get("metadata", {})
     idx = metadata.get("idx") if isinstance(metadata, dict) else None
-    workflow_answer = str(final_state.get("final_response") or "").strip()
-    final_response = workflow_answer
     solve_state = final_state.get("solve_state", {}) if isinstance(final_state, dict) else {}
     if not isinstance(solve_state, dict):
         solve_state = {}
+    workflow_answer = str(final_state.get("final_response") or "").strip()
+    final_response = (
+        workflow_answer
+        or str(solve_state.get("formatted_answer") or "").strip()
+        or "UNDETERMINED"
+    )
     submission_ready = bool(solve_state.get("final_submission_ready"))
+    determined = final_response.upper() not in {"UNKNOWN", "UNDETERMINED"}
     return {
         "idx": idx,
         "final_response": final_response,
         "status": (
             "success"
-            if submission_ready and final_response
-            else "submitted"
-            if submission_ready
+            if submission_ready and final_response and determined
             else "incomplete"
         ),
         **_thinking_summary(final_state),
@@ -246,6 +261,21 @@ def _thinking_summary(state: dict[str, Any]) -> dict[str, Any]:
                 solve_state.get("first_sufficiency_round", 0) or 0
             ),
         },
+        "history_compression": {
+            "count": int(solve_state.get("history_compression_count", 0) or 0),
+            "failures": int(
+                solve_state.get("history_compression_failures", 0) or 0
+            ),
+            "last_input_tokens": int(
+                solve_state.get("history_compression_last_input_tokens", 0) or 0
+            ),
+            "last_output_tokens": int(
+                solve_state.get("history_compression_last_output_tokens", 0) or 0
+            ),
+            "last_reason": str(
+                solve_state.get("history_compression_last_reason") or ""
+            ),
+        },
         "compute_integrity": {
             "attempt_count": int(solve_state.get("compute_attempt_count", 0) or 0),
             "failure_count": int(solve_state.get("compute_failure_count", 0) or 0),
@@ -285,7 +315,14 @@ def _thinking_summary(state: dict[str, Any]) -> dict[str, Any]:
             if isinstance(item, dict)
         ],
         "skill_route": dict(solve_state.get("skill_route", {}) or {}),
+        "request_budget": dict(solve_state.get("request_budget", {}) or {}),
     }
+
+
+def _attach_request_budget(state: dict[str, Any], budget: ProblemRequestBudget) -> None:
+    solve_state = state.get("solve_state")
+    if isinstance(solve_state, dict):
+        solve_state["request_budget"] = budget.snapshot()
 
 
 def _thinking_trace(state: dict[str, Any]) -> list[dict[str, Any]]:

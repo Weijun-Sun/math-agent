@@ -32,7 +32,10 @@ DEFAULT_REASONING_DEADLINE_SECONDS = 16 * 60.0
 _STAGE_LABELS = {
     "input": "题目输入",
     "reason": "推理者",
+    "compute": "代码工具",
+    "history_compression": "历史压缩器",
     "macro_control": "宏观控制器",
+    "length_review": "截断轮并发检查",
     "format_answer": "答案整理者",
     "coverage_check": "覆盖检查器",
     "finalize": "答案输出",
@@ -109,9 +112,20 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         # Full native Reasoner -> Tool observations.  This is cumulative
         # evidence, separate from the message sequence used for the next call.
         "tool_trace": [],
+        # A Reasoner turn may publish a tool call, but the call is executed
+        # only by the external compute graph node.
+        "pending_tool_calls": [],
+        "reasoner_tool_route_recovery_pending": False,
+        "reasoner_tool_route_recovery_attempts": 0,
         "problem_modeling": "",
         "used_reasoning_rounds": 0,
         "reasoning_context_tokens": 0,
+        "history_compression_count": 0,
+        "history_compression_failures": 0,
+        "history_compression_last_input_tokens": 0,
+        "history_compression_last_output_tokens": 0,
+        "history_compression_last_reason": "",
+        "history_compression_retry_after_round": 0,
         "finish_reason": "",
         "last_clean_prefix": "",
         "last_original_chars": 0,
@@ -126,8 +140,17 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "reasoning_stagnation_count": 0,
         "stagnation_recovery_requested": False,
         "stagnation_recovery_exhausted": False,
+        "reasoner_max_rounds_exhausted": False,
         "reasoning_elapsed_seconds": 0.0,
         "reasoning_started_at": 0.0,
+        # Provider failures and empty stops are handled across external rounds.
+        # Two request failures or three consecutive empty stops enter the
+        # best-effort answer path.
+        "reasoner_request_failure_streak": 0,
+        "reasoner_request_failure_exhausted": False,
+        "reasoner_last_response_empty": False,
+        "reasoner_empty_response_finish_reason": "",
+        "reasoner_empty_response_wait_count": 0,
         "reasoning_deadline_seconds": DEFAULT_REASONING_DEADLINE_SECONDS,
         "reasoning_deadline_at": 0.0,
         "deadline_reached": False,
@@ -143,6 +166,7 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "request_completed": False,
         "request_started_before_deadline": False,
         "request_completed_after_deadline": False,
+        "provider_request_pending": False,
         "atomic_task_started": False,
         "atomic_task_started_before_deadline": False,
         "atomic_task_completed": False,
@@ -174,6 +198,8 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "compute_call_reused_count": 0,
         "compute_call_duplicate_count": 0,
         "compute_call_protocol_error_count": 0,
+        "compute_request_repair_attempts": 0,
+        "compute_request_repair_exhausted": False,
         "compute_call_stability": None,
         "compute_last_status": "",
         "compute_last_error": "",

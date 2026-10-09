@@ -29,12 +29,23 @@ from math_agent.agent_algorithms.agents.thinking.macro_control import (
 from math_agent.agent_algorithms.agents.thinking.reason_agent import (
     ReasoningDeadlineReached,
     ReasonerAgent,
+    _compute_obligation_fingerprint,
+    _compute_result_cache,
+    _compute_tool_error,
     _estimate_message_tokens,
+    _missing_tool_parameters,
+    _normalize_compute_tool_result,
+    _normalize_tool_arguments,
+    _tool_context_content,
 )
+from math_agent.agent_algorithms.agents.thinking.compute_agent import ComputeAgentTool
 from math_agent.agent_algorithms.agents.thinking.solving_state_maintainer.problem_modeling_agent import (
     ProblemModelingAgent,
 )
-from math_agent.agent_algorithms.generation_guard import inspect_generation
+from math_agent.agent_algorithms.generation_guard import (
+    detect_cross_round_loop,
+    inspect_generation,
+)
 from math_agent.agent_algorithms.state import (
     NodeResult,
     answer_finalization_deadline_reached,
@@ -46,6 +57,13 @@ from math_agent.agent_algorithms.state import (
     module_enabled,
     reasoning_deadline_at,
     refresh_remaining_budget,
+)
+
+
+_TOOL_ROUTE_RECOVERY_MESSAGE = (
+    "你上一轮已经明确需要进行工具计算，但没有返回原生工具调用。"
+    "现在必须立即返回且只能返回一次原生 compute_agent 工具调用，"
+    "禁止继续进行数学推理、解释或输出普通文本。"
 )
 
 
@@ -89,6 +107,29 @@ def _latest_assistant(solve_state: Mapping[str, Any]) -> str:
     return ""
 
 
+def _assistant_rounds(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return the latest prose turn since the most recent tool result."""
+
+    rounds: list[dict[str, Any]] = []
+    last_tool_index = max(
+        (
+            index
+            for index, item in enumerate(messages)
+            if isinstance(item, Mapping) and item.get("role") == "tool"
+        ),
+        default=-1,
+    )
+    for item in messages[last_tool_index + 1 :]:
+        if not isinstance(item, Mapping) or item.get("role") != "assistant":
+            continue
+        if item.get("tool_calls"):
+            continue
+        content = str(item.get("content") or "").strip()
+        if content:
+            rounds.append({"round": len(rounds) + 1, "content": content})
+    return rounds[-1:]
+
+
 def _macro_control_is_worth_calling(agent: Any, solve_state: Mapping[str, Any]) -> bool:
     """Run state extraction only for a usable truncated Reasoner prefix."""
 
@@ -117,6 +158,11 @@ def _request_reasoner(
     round_number: int,
     messages: list[dict[str, Any]],
     reasoner_empty_response_streak: int = 0,
+    reasoner_tool_route_recovery_pending: bool = False,
+    reasoner_tool_route_recovery_attempts: int = 0,
+    compute_request_repair_exhausted: bool = False,
+    stagnation_recovery_requested: bool = False,
+    reasoning_repeat_count: int = 0,
     macro_state: Mapping[str, Any] | None = None,
     latest_coverage_check: Mapping[str, Any] | None = None,
     reasoning_started_at: float | None = None,
@@ -127,6 +173,11 @@ def _request_reasoner(
         "used_reasoning_rounds": max(0, int(round_number) - 1),
         "reasoning_messages": messages,
         "reasoner_empty_response_streak": max(0, int(reasoner_empty_response_streak)),
+        "reasoner_tool_route_recovery_pending": bool(reasoner_tool_route_recovery_pending),
+        "reasoner_tool_route_recovery_attempts": max(0, int(reasoner_tool_route_recovery_attempts)),
+        "compute_request_repair_exhausted": bool(compute_request_repair_exhausted),
+        "stagnation_recovery_requested": bool(stagnation_recovery_requested),
+        "reasoning_repeat_count": max(0, int(reasoning_repeat_count)),
         "macro_state": dict(macro_state or {}),
         "latest_coverage_check": dict(latest_coverage_check or {}),
         "reasoning_started_at": reasoning_started_at or 0.0,
@@ -179,11 +230,20 @@ def _request_reasoner(
         )
     else:
         generation_report = dict(generation_report)
+    # The production Reasoner returns one complete request report directly.
+    # Preserve that report instead of reducing it to the text-only generation
+    # inspector; in particular, pending tool calls must reach the outer graph.
+    for key, value in metadata.items():
+        if key != "generation_report":
+            generation_report[key] = value
     generation_report["request_max_tokens"] = int(metadata.get("request_max_tokens") or 0)
     generation_report["request_timeout_seconds"] = request_timeout
     generation_report["initial_reasoning_round"] = bool(metadata.get("initial_reasoning_round"))
     generation_report["tool_call_count"] = int(metadata.get("tool_call_count") or 0)
     generation_report["tool_trace"] = list(metadata.get("tool_trace") or [])
+    generation_report["pending_tool_calls"] = list(
+        metadata.get("pending_tool_calls") or []
+    )
     generation_report["tools_enabled"] = bool(metadata.get("tools_enabled"))
     generation_report["response_empty"] = bool(metadata.get("response_empty"))
     generation_report["provider_response_empty"] = bool(
@@ -375,7 +435,6 @@ def _store_reasoning_round(
         or getattr(response, "finish_reason", "")
         or ""
     ).lower()
-    length_truncated = bool(response.was_truncated) or finish_reason in {"length", "token_limit"}
     clean_output = _history_output(
         generation_report,
         output,
@@ -386,20 +445,17 @@ def _store_reasoning_round(
         if round_number == 1 and clean_output
         else ""
     )
-    if length_truncated:
-        base = generation_report.get("conversation_before_final") or request_messages
-        messages = (
-            append_assistant_message(list(base), clean_output)
-            if clean_output
-            else [dict(item) for item in base if isinstance(item, Mapping)]
-        )
-    else:
-        messages = [
-            dict(item)
-            for item in list(generation_report.get("conversation_messages") or request_messages)
-            if isinstance(item, Mapping)
-        ]
-        if messages and messages[-1].get("role") == "assistant" and not messages[-1].get("tool_calls"):
+    messages = [
+        dict(item)
+        for item in list(generation_report.get("conversation_messages") or request_messages)
+        if isinstance(item, Mapping)
+    ]
+    if not generation_report.get("pending_tool_calls"):
+        if (
+            len(messages) > len(request_messages)
+            and messages[-1].get("role") == "assistant"
+            and not messages[-1].get("tool_calls")
+        ):
             if clean_output:
                 messages[-1] = {**messages[-1], "content": clean_output}
             else:
@@ -420,6 +476,10 @@ def _store_reasoning_round(
         last_usable_as_history=bool(clean_output),
         reasoner_empty_response_streak=int(
             generation_report.get("reasoner_empty_response_streak") or 0
+        ),
+        reasoner_last_response_empty=bool(generation_report.get("response_empty")),
+        reasoner_empty_response_finish_reason=(
+            finish_reason if generation_report.get("response_empty") else ""
         ),
         reasoner_repeat_retry_used=bool(
             solve_state.get("reasoner_repeat_retry_used")
@@ -444,6 +504,7 @@ def _store_reasoning_round(
         ),
         used_reasoning_rounds=int(solve_state.get("used_reasoning_rounds", 0) or 0) + 1,
         next_decision="reason",
+        pending_tool_calls=list(generation_report.get("pending_tool_calls") or []),
         **_merge_tool_trace(
             solve_state,
             generation_report.get("tool_trace") or [],
@@ -484,14 +545,49 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     if answer_finalization_deadline_reached(solve_state, finished_at=node_started):
         updated = mark_deadline_reached(solve_state, finished_at=node_started)
         return {"solve_state": refresh_remaining_budget(updated), "trace": []}
-    if not module_enabled(solve_state, "reasoning"):
+    max_rounds = max(
+        2,
+        int(getattr(agent.config, "reasoner_max_external_rounds", 12) or 12),
+    )
+    used_rounds = int(solve_state.get("used_reasoning_rounds", 0) or 0)
+    if used_rounds >= max_rounds:
+        content = {
+            "used_rounds": used_rounds,
+            "max_external_rounds": max_rounds,
+            "reason": "external_reasoner_round_circuit_breaker",
+            "next": "format_answer",
+        }
+        emit_runtime_event("reasoner_round_budget_exhausted", content)
+        updated = merge_solve_state(
+            solve_state,
+            current_phase="reasoner_round_budget_exhausted",
+            next_decision="format_answer",
+            force_answer_output=True,
+            reasoner_max_rounds_exhausted=True,
+            answer_entry_reason="reasoner_round_budget_exhausted",
+            best_effort_reason="reasoner_round_budget_exhausted",
+            action_started_at=node_started,
+            action_finished_at=time.monotonic(),
+        )
         return {
-            "solve_state": refresh_remaining_budget(
-                # Disabling the Reasoner is not evidence that the answer is
-                # covered.  Keep the state on the normal route; only the
-                # outer deadline gate may authorize a fallback submission.
-                merge_solve_state(solve_state, next_decision="reason")
-            ),
+            "solve_state": refresh_remaining_budget(updated),
+            "trace": [
+                _runtime_trace_event(
+                    "reason", "reasoner_round_budget_exhausted", content
+                )
+            ],
+        }
+    if not module_enabled(solve_state, "reasoning"):
+        updated = merge_solve_state(
+            solve_state,
+            current_phase="reasoning_disabled",
+            next_decision="format_answer",
+            force_answer_output=True,
+            answer_entry_reason="reasoning_disabled",
+            best_effort_reason="reasoning_disabled",
+        )
+        return {
+            "solve_state": refresh_remaining_budget(updated),
             "trace": [],
         }
 
@@ -499,24 +595,16 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     round_number = int(solve_state.get("used_reasoning_rounds", 0) or 0) + 1
     request_messages = _conversation_messages(problem, solve_state)
     deadline_at = reasoning_deadline_at(solve_state)
-    reason_timeout = max(0.0, deadline_at - time.monotonic()) if deadline_at else None
-    request_grace = 0.0
-    if reason_timeout is not None:
-        try:
-            reasoner_budget = max(
-                0.1,
-                float(getattr(agent.config, "reasoner_request_timeout_seconds", 300.0)),
-            )
-        except (TypeError, ValueError):
-            reasoner_budget = 300.0
-        try:
-            compute_budget = max(
-                0.1,
-                float(getattr(agent.config, "compute_task_budget_seconds", 300.0)),
-            )
-        except (TypeError, ValueError):
-            compute_budget = 300.0
-        request_grace = max(reasoner_budget, compute_budget) + 1.0
+    try:
+        reasoner_budget = max(
+            0.1,
+            float(getattr(agent.config, "reasoner_request_timeout_seconds", 300.0)),
+        )
+    except (TypeError, ValueError):
+        reasoner_budget = 300.0
+    # Once admitted, one Reasoner request owns its configured atomic window.
+    # Do not accidentally add the entire remaining item budget to that wait.
+    reason_wait_timeout = reasoner_budget + 1.0
     event_name = "initial_reason" if round_number == 1 else "reason"
     started_content = {
         "round": round_number,
@@ -548,6 +636,21 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         reasoner_empty_response_streak=int(
             solve_state.get("reasoner_empty_response_streak", 0) or 0
         ),
+        reasoner_tool_route_recovery_pending=bool(
+            solve_state.get("reasoner_tool_route_recovery_pending")
+        ),
+        reasoner_tool_route_recovery_attempts=int(
+            solve_state.get("reasoner_tool_route_recovery_attempts", 0) or 0
+        ),
+        compute_request_repair_exhausted=bool(
+            solve_state.get("compute_request_repair_exhausted")
+        ),
+        stagnation_recovery_requested=bool(
+            solve_state.get("stagnation_recovery_requested")
+        ),
+        reasoning_repeat_count=int(
+            solve_state.get("reasoning_repeat_count", 0) or 0
+        ),
         macro_state=solve_state.get("macro_state")
         if isinstance(solve_state.get("macro_state"), Mapping)
         else {},
@@ -558,10 +661,8 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         deadline_at=deadline_at,
     )
     try:
-        response, output, report, elapsed = (
-            future.result(timeout=reason_timeout + request_grace)
-            if reason_timeout is not None
-            else future.result()
+        response, output, report, elapsed = future.result(
+            timeout=reason_wait_timeout
         )
     except (FutureTimeoutError, ReasoningDeadlineReached) as exc:
         deadline_exception = None
@@ -616,6 +717,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     except Exception as exc:  # noqa: BLE001
         recovered_messages = getattr(exc, "reasoning_messages", None)
         recovered_trace = getattr(exc, "tool_trace", None)
+        pending_request = bool(getattr(exc, "pending_request", False))
         updated = solve_state
         if isinstance(recovered_messages, list) and recovered_messages:
             updated = merge_solve_state(
@@ -633,6 +735,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             "message_count": len(recovered_messages or []),
             "tool_trace_count": len(recovered_trace or []),
             "context_preserved": bool(recovered_messages or recovered_trace),
+            "pending_request": pending_request,
         }
         emit_runtime_event(
             f"{event_name}_failed",
@@ -643,9 +746,43 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             updated,
             current_phase="reasoning_failed",
             next_decision="reason",
+            finish_reason="reasoner_error",
+            used_reasoning_rounds=round_number,
             answer_entry_reason="reasoning_failed",
             reasoning_error=f"{type(exc).__name__}: {exc}",
+            reasoner_request_failure_streak=int(
+                solve_state.get("reasoner_request_failure_streak", 0) or 0
+            ) + 1,
         )
+        failure_streak = int(updated.get("reasoner_request_failure_streak", 0) or 0)
+        if failure_streak >= 2 or pending_request:
+            failure_content["consecutive_failures"] = failure_streak
+            emit_runtime_event("reasoner_request_failure_exhausted", failure_content)
+            trace.append(
+                _runtime_trace_event(
+                    "reason",
+                    "reasoner_request_failure_exhausted",
+                    failure_content,
+                )
+            )
+            updated = merge_solve_state(
+                updated,
+                current_phase="reasoning_request_failure_exhausted",
+                next_decision="format_answer",
+                force_answer_output=True,
+                reasoner_request_failure_exhausted=True,
+                answer_entry_reason=(
+                    "reasoner_request_pending_timeout"
+                    if pending_request
+                    else "reasoner_request_failure_exhausted"
+                ),
+                best_effort_reason=(
+                    "reasoner_request_pending_timeout"
+                    if pending_request
+                    else "reasoner_request_failure_exhausted"
+                ),
+                provider_request_pending=pending_request,
+            )
         trace.append(_runtime_trace_event("reason", f"{event_name}_failed", failure_content))
         if recovered_messages or recovered_trace:
             trace.append(
@@ -670,6 +807,26 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         output,
         round_number=round_number,
     )
+    finish_reason = str(getattr(response, "finish_reason", "") or "").lower()
+    loop_candidate = (
+        str(output or "").strip()
+        if finish_reason in {"length", "token_limit"}
+        else effective_clean_output
+    )
+    loop_report = (
+        detect_cross_round_loop(
+            _assistant_rounds(request_messages),
+            loop_candidate,
+        )
+        if loop_candidate and not report.get("pending_tool_calls")
+        else {"loop_detected": False, "signals": [], "current_hash": ""}
+    )
+    repeated_round = bool(loop_report.get("loop_detected"))
+    repeat_count = (
+        int(solve_state.get("reasoning_repeat_count", 0) or 0) + 1
+        if repeated_round
+        else 0
+    )
     finished_content = {
         "round": round_number,
         "elapsed_seconds": round(float(elapsed), 3),
@@ -681,6 +838,8 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "generation_removed_chars": max(0, len(output) - len(generation_clean_output)),
         "removed_chars": max(0, len(output) - len(effective_clean_output)),
         "repeat_count": int(report.get("repeat_count") or 0),
+        "cross_round_repeat": repeated_round,
+        "cross_round_repeat_count": repeat_count,
         "clean_reason": str(report.get("clean_reason") or ""),
     }
     emit_runtime_event(
@@ -710,7 +869,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 modeling_content,
             )
         )
-    for item in list(report.get("tool_trace") or []):
+    for item in list(report.get("pending_tool_calls") or []):
         if not isinstance(item, Mapping):
             continue
         trace.append(
@@ -727,71 +886,126 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 },
             )
         )
-        trace.append(
-            _runtime_trace_event(
-                "reason",
-                "reasoner_tool_result_attached",
-                {
-                    "round": round_number,
-                    "call_id": str(item.get("call_id") or ""),
-                    "tool_name": str(item.get("name") or ""),
-                    "result": item.get("result") or {},
-                },
-            )
+        emit_runtime_event("reasoner_tool_call_requested", trace[-1]["content"])
+    # A native tool round has no assistant prose by design.  Commit only the
+    # assistant(tool_calls) message here.  The external compute node owns
+    # execution and appends the tool observation in a separate graph step.
+    solve_state = merge_solve_state(
+        solve_state,
+        reasoner_tool_route_recovery_pending=False,
+        reasoner_tool_route_recovery_attempts=(
+            0 if report.get("pending_tool_calls")
+            else int(solve_state.get("reasoner_tool_route_recovery_attempts", 0) or 0)
+        ),
+    )
+    if report.get("pending_tool_calls"):
+        updated = _store_reasoning_round(
+            solve_state=solve_state,
+            response=response,
+            output="",
+            generation_report=report,
+            round_number=round_number,
+            request_messages=request_messages,
+            reason_elapsed_seconds=elapsed,
         )
-    if not output.strip():
+        updated = merge_solve_state(
+            updated,
+            problem=problem,
+            current_phase="tool_call_requested",
+            next_decision="compute",
+            pending_tool_calls=list(report.get("pending_tool_calls") or []),
+            reasoner_request_failure_streak=0,
+            reasoner_request_failure_exhausted=False,
+            reasoning_repeat_count=0,
+            stagnation_recovery_requested=False,
+            stagnation_recovery_exhausted=False,
+            last_reasoning_evidence_signature="",
+            action_started_at=node_started,
+            action_finished_at=time.monotonic(),
+        )
+        return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
+
+    route_retries = int(solve_state.get("reasoner_tool_route_recovery_attempts", 0) or 0)
+    route_retry_limit = max(
+        0, int(getattr(agent.config, "reasoner_tool_route_recovery_attempts", 1) or 0)
+    )
+    if (
+        report.get("forced_tool_choice")
+        and route_retries < route_retry_limit
+        and int(report.get("reasoner_empty_response_streak", 0) or 0)
+        < max(
+            1,
+            int(
+                getattr(agent.config, "reasoner_empty_stop_max_attempts", 3)
+                or 3
+            ),
+        )
+        and not report.get("request_completed_after_deadline")
+    ):
+        updated = _store_reasoning_round(
+            solve_state=solve_state,
+            response=response,
+            output=output,
+            generation_report=report,
+            round_number=round_number,
+            request_messages=request_messages,
+            reason_elapsed_seconds=elapsed,
+        )
+        messages = list(updated.get("reasoning_messages") or [])
+        messages.append({"role": "user", "content": _TOOL_ROUTE_RECOVERY_MESSAGE})
+        updated = merge_solve_state(
+            updated,
+            problem=problem,
+            reasoning_messages=messages,
+            reasoning_context_tokens=_estimate_message_tokens(messages),
+            current_phase="tool_route_recovery_pending",
+            next_decision="reason",
+            reasoner_tool_route_recovery_pending=True,
+            reasoner_tool_route_recovery_attempts=route_retries + 1,
+            reasoner_request_failure_streak=0,
+            reasoner_request_failure_exhausted=False,
+            reasoning_repeat_count=repeat_count,
+            reasoning_stagnation_count=(
+                int(solve_state.get("reasoning_stagnation_count", 0) or 0)
+                + (1 if repeated_round else 0)
+            ),
+            last_reasoning_evidence_signature=str(
+                loop_report.get("current_hash") or ""
+            ),
+            action_started_at=node_started,
+            action_finished_at=time.monotonic(),
+        )
+        recovery_content = {
+            "stage": "reason",
+            "round": round_number,
+            "retry": route_retries + 1,
+            "retry_limit": route_retry_limit,
+            "content_chars": len(output),
+            "message": _TOOL_ROUTE_RECOVERY_MESSAGE,
+            "next": "reason",
+        }
+        emit_runtime_event("reasoner_tool_route_recovery", recovery_content)
+        trace.append(_runtime_trace_event("reason", "reasoner_tool_route_recovery", recovery_content))
+        return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
+
+    if bool(report.get("response_empty")) or not output.strip():
         empty_streak = int(report.get("reasoner_empty_response_streak") or 1)
-        if empty_streak >= 2:
-            if report.get("tool_trace"):
-                # A provider may return an empty follow-up after a successful
-                # tool exchange. Persist the native assistant/tool protocol
-                # before ending the bounded retry window; otherwise the tool
-                # result disappears from the core conversation.
-                empty_report = dict(report)
-                empty_report["finish_reason"] = "empty_response"
-                updated = _store_reasoning_round(
-                    solve_state=solve_state,
-                    response=response,
-                    output="",
-                    generation_report=empty_report,
-                    round_number=round_number,
-                    request_messages=request_messages,
-                    reason_elapsed_seconds=elapsed,
-                )
-                updated = merge_solve_state(
-                    updated,
-                    problem=problem,
-                    current_phase="reasoning_empty_response_exhausted",
-                    next_decision="reason",
-                    finish_reason="empty_response",
-                    reasoner_empty_response_streak=empty_streak,
-                    answer_entry_reason="reasoner_empty_response_exhausted",
-                    action_started_at=node_started,
-                    action_finished_at=time.monotonic(),
-                )
-                failure_content = {
-                    "round": round_number,
-                    "consecutive_empty_rounds": empty_streak,
-                    "reason": "Reasoner returned no follow-up text after preserving a tool result.",
-                    "empty_response_reason": str(
-                        report.get("response_empty_reason") or "unknown_empty_response"
-                    ),
-                    "finish_reason": str(getattr(response, "finish_reason", "") or ""),
-                    "tool_result_preserved": True,
-                }
-                emit_runtime_event("reason_empty_response_exhausted", failure_content)
-                trace.append(
-                    _runtime_trace_event(
-                        "reason",
-                        "reason_empty_response_exhausted",
-                        failure_content,
-                    )
-                )
-                return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
+        empty_finish_reason = str(getattr(response, "finish_reason", "") or "").lower()
+        empty_limit = max(
+            1,
+            int(
+                getattr(agent.config, "reasoner_empty_stop_max_attempts", 3)
+                or 3
+            ),
+        )
+        if empty_streak >= empty_limit:
             failure_content = {
                 "round": round_number,
                 "consecutive_empty_rounds": empty_streak,
-                "reason": "Reasoner returned no text or tool call after bounded retries.",
+                "reason": (
+                    "Reasoner returned no text or tool call in "
+                    f"{empty_limit} external rounds."
+                ),
                 "empty_response_reason": str(
                     report.get("response_empty_reason") or "unknown_empty_response"
                 ),
@@ -810,50 +1024,105 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                 solve_state,
                 problem=problem,
                 current_phase="reasoning_empty_response_exhausted",
-                next_decision="reason",
+                next_decision="format_answer",
                 finish_reason="empty_response",
+                used_reasoning_rounds=round_number,
                 reasoner_empty_response_streak=empty_streak,
+                reasoner_last_response_empty=True,
+                reasoner_empty_response_finish_reason=empty_finish_reason,
+                reasoner_request_failure_streak=0,
+                force_answer_output=True,
                 answer_entry_reason="reasoner_empty_response_exhausted",
+                reasoning_error=(
+                    "Reasoner returned no text or tool call in "
+                    f"{empty_limit} consecutive external rounds. "
+                    "Entering best-effort answer formatting."
+                ),
                 action_started_at=node_started,
                 action_finished_at=time.monotonic(),
             )
             updated = _merge_request_timing(updated, report)
             return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
 
-        if report.get("tool_trace"):
-            empty_report = dict(report)
-            empty_report["finish_reason"] = "empty_response"
-            updated = _store_reasoning_round(
-                solve_state=solve_state,
-                response=response,
-                output="",
-                generation_report=empty_report,
-                round_number=round_number,
-                request_messages=request_messages,
-                reason_elapsed_seconds=elapsed,
+        updated = merge_solve_state(
+            solve_state,
+            problem=problem,
+            current_phase="reasoning_empty_response",
+            next_decision="reason",
+            finish_reason="empty_response",
+            used_reasoning_rounds=round_number,
+            reasoner_empty_response_streak=empty_streak,
+            reasoner_last_response_empty=True,
+            reasoner_empty_response_finish_reason=empty_finish_reason,
+            reasoner_request_failure_streak=0,
+            action_started_at=node_started,
+            action_finished_at=time.monotonic(),
+        )
+        updated = _merge_request_timing(updated, report)
+        return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
+
+    if repeated_round:
+        updated = _store_reasoning_round(
+            solve_state=solve_state,
+            response=response,
+            output=output,
+            generation_report=report,
+            round_number=round_number,
+            request_messages=request_messages,
+            reason_elapsed_seconds=elapsed,
+        )
+        recovery_limit = max(
+            0,
+            int(
+                getattr(agent.config, "reasoner_stagnation_recovery_attempts", 1)
+                or 0
+            ),
+        )
+        exhausted = repeat_count > recovery_limit
+        repeat_content = {
+            "round": round_number,
+            "repeat_count": repeat_count,
+            "recovery_limit": recovery_limit,
+            "signals": list(loop_report.get("signals") or []),
+            "next": "format_answer" if exhausted else "reason",
+        }
+        event_type = (
+            "reasoner_cross_round_repeat_exhausted"
+            if exhausted
+            else "reasoner_cross_round_repeat_detected"
+        )
+        emit_runtime_event(event_type, repeat_content)
+        trace.append(_runtime_trace_event("reason", event_type, repeat_content))
+        updated = merge_solve_state(
+            updated,
+            problem=problem,
+            current_phase=event_type,
+            next_decision="format_answer" if exhausted else "reason",
+            finish_reason=(
+                "stagnation_exhausted" if exhausted else "stagnation_recovery"
+            ),
+            reasoning_repeat_count=repeat_count,
+            reasoning_stagnation_count=int(
+                solve_state.get("reasoning_stagnation_count", 0) or 0
             )
-            updated = merge_solve_state(
-                updated,
-                problem=problem,
-                current_phase="tool_result_preserved_after_empty_response",
-                next_decision="reason",
-                finish_reason="empty_response",
-                reasoner_empty_response_streak=empty_streak,
-                action_started_at=node_started,
-                action_finished_at=time.monotonic(),
-            )
-        else:
-            updated = merge_solve_state(
-                solve_state,
-                problem=problem,
-                current_phase="reasoning_empty_response",
-                next_decision="reason",
-                finish_reason="empty_response",
-                reasoner_empty_response_streak=empty_streak,
-                action_started_at=node_started,
-                action_finished_at=time.monotonic(),
-            )
-            updated = _merge_request_timing(updated, report)
+            + 1,
+            stagnation_recovery_requested=not exhausted,
+            stagnation_recovery_exhausted=exhausted,
+            last_reasoning_evidence_signature=str(
+                loop_report.get("current_hash") or ""
+            ),
+            force_answer_output=exhausted,
+            answer_entry_reason=(
+                "reasoner_cross_round_repeat_exhausted" if exhausted else ""
+            ),
+            best_effort_reason=(
+                "reasoner_cross_round_repeat_exhausted" if exhausted else ""
+            ),
+            reasoner_request_failure_streak=0,
+            reasoner_request_failure_exhausted=False,
+            action_started_at=node_started,
+            action_finished_at=time.monotonic(),
+        )
         return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
 
     updated = _store_reasoning_round(
@@ -868,14 +1137,254 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     updated = merge_solve_state(
         updated,
         problem=problem,
+        reasoner_request_failure_streak=0,
+        reasoner_request_failure_exhausted=False,
+        reasoning_repeat_count=0,
+        stagnation_recovery_requested=False,
+        stagnation_recovery_exhausted=False,
+        last_reasoning_evidence_signature=str(
+            loop_report.get("current_hash") or ""
+        ),
+        reasoner_tool_route_recovery_attempts=(
+            0
+            if not report.get("forced_tool_choice")
+            else int(solve_state.get("reasoner_tool_route_recovery_attempts", 0) or 0)
+        ),
         action_started_at=node_started,
         action_finished_at=time.monotonic(),
     )
     return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
 
 
+def compute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
+    """Execute pending CodeAgent calls outside the Reasoner node.
+
+    The node receives a completed ``assistant(tool_calls)`` turn, performs the
+    isolated computation, and appends one ``tool`` message per requested call.
+    Every outcome, including validation and sandbox failures, is therefore
+    visible to the next Reasoner request.
+    """
+
+    node_started = time.monotonic()
+    solve_state = _solve_state(state)
+    problem = str(state.get("problem") or solve_state.get("problem") or "").strip()
+    pending = [
+        dict(item)
+        for item in list(solve_state.get("pending_tool_calls") or [])
+        if isinstance(item, Mapping)
+    ]
+    messages = _conversation_messages(problem, solve_state)
+    if not pending:
+        updated = merge_solve_state(
+            solve_state,
+            current_phase="tool_result_attached",
+            next_decision="reason",
+            pending_tool_calls=[],
+        )
+        return {
+            "solve_state": refresh_remaining_budget(updated),
+            "trace": [
+                _runtime_trace_event(
+                    "compute",
+                    "compute_node_skipped",
+                    {"reason": "no_pending_tool_calls", "next": "reason"},
+                )
+            ],
+        }
+
+    deadline_at = reasoning_deadline_at(solve_state)
+    cache = _compute_result_cache(messages, problem)
+    max_calls_raw = getattr(agent.config, "max_compute_agent_calls_per_turn", 1)
+    max_calls = None if max_calls_raw is None else max(0, int(max_calls_raw))
+    trace: list[Dict[str, Any]] = []
+    tool_trace: list[Dict[str, Any]] = []
+    completed_calls = 0
+    atomic_started = False
+    atomic_started_before_deadline = False
+    atomic_completed = False
+    atomic_completed_after_deadline = False
+    repair_attempts = max(
+        0, int(solve_state.get("compute_request_repair_attempts", 0) or 0)
+    )
+    repair_exhausted = bool(solve_state.get("compute_request_repair_exhausted"))
+    repair_limit = max(
+        1,
+        int(getattr(agent.config, "compute_request_repair_max_attempts", 3) or 3),
+    )
+
+    for index, pending_call in enumerate(pending):
+        call_id = str(pending_call.get("call_id") or f"tool_call_{index + 1}")
+        name = str(pending_call.get("name") or "")
+        arguments = {
+            field: str(value or "").strip()
+            for field, value in dict(pending_call.get("arguments") or {}).items()
+        }
+        raw_arguments = pending_call.get("raw_arguments", "")
+        if not arguments:
+            arguments, parse_ok, _canonical = _normalize_tool_arguments(
+                raw_arguments,
+                fallback_problem=problem,
+            )
+        else:
+            parse_ok = bool(pending_call.get("arguments_parse_ok", True))
+        fingerprint = str(
+            pending_call.get("obligation_fingerprint")
+            or _compute_obligation_fingerprint(problem, arguments)
+        )
+        missing = _missing_tool_parameters(arguments) if name == "compute_agent" else []
+        call_started_at = time.monotonic()
+        call_started_before_deadline = bool(
+            not deadline_at or call_started_at < float(deadline_at)
+        )
+        emit_runtime_event(
+            "compute_node_call_started",
+            {
+                "stage": "compute",
+                "call_id": call_id,
+                "tool_name": name,
+                "arguments": arguments,
+                "arguments_parse_ok": parse_ok,
+                "missing_parameters": missing,
+            },
+        )
+
+        if missing:
+            repair_attempts += 1
+            repair_exhausted = repair_attempts >= repair_limit
+            result = _compute_tool_error(
+                "missing_tool_parameters",
+                stderr=(
+                    "Missing or empty required fields: "
+                    f"{', '.join(missing)}. No code was executed. "
+                    "Return a new compute_agent request with all four non-empty fields. "
+                    f"Repair attempt {repair_attempts} of {repair_limit}."
+                    + (
+                        " The repair limit is exhausted; continue solving without "
+                        "another CodeAgent request."
+                        if repair_exhausted
+                        else ""
+                    )
+                ),
+            )
+            result["missing_parameters"] = missing
+            result["repair_attempt"] = repair_attempts
+            result["repair_limit"] = repair_limit
+            result["repair_exhausted"] = repair_exhausted
+        elif name != "compute_agent":
+            result = _compute_tool_error(f"unknown_tool:{name}")
+        elif max_calls is not None and completed_calls >= max_calls and fingerprint not in cache:
+            repair_attempts = 0
+            repair_exhausted = False
+            result = _compute_tool_error(
+                "per_turn_tool_call_limit_reached",
+                stderr="Only one computation may execute per round. Request the remaining task in the next round.",
+            )
+        elif fingerprint in cache:
+            repair_attempts = 0
+            repair_exhausted = False
+            result = dict(cache[fingerprint])
+            result["reused"] = True
+        elif deadline_at and call_started_at >= float(deadline_at):
+            repair_attempts = 0
+            repair_exhausted = False
+            result = _compute_tool_error(
+                "deadline_before_tool_execution",
+                stderr=(
+                    "The task deadline was reached before CodeAgent execution. "
+                    "The request was preserved for the Reasoner."
+                ),
+            )
+            result["deadline_before_execution"] = True
+        else:
+            repair_attempts = 0
+            repair_exhausted = False
+            started = time.perf_counter()
+            atomic_started = True
+            atomic_started_before_deadline = (
+                atomic_started_before_deadline or call_started_before_deadline
+            )
+            try:
+                result = _normalize_compute_tool_result(
+                    ComputeAgentTool(
+                        client=agent.client,
+                        config=agent.config,
+                        deadline_at=deadline_at,
+                    ).execute(arguments)
+                )
+            except Exception as exc:  # pragma: no cover - defensive adapter boundary
+                result = _compute_tool_error(
+                    f"compute_tool_execution_exception:{type(exc).__name__}",
+                    stderr=str(exc),
+                )
+            result["obligation_fingerprint"] = fingerprint
+            cache[fingerprint] = dict(result)
+            completed_calls += 1
+            finished_at = time.monotonic()
+            atomic_completed = True
+            atomic_completed_after_deadline = (
+                atomic_completed_after_deadline
+                or bool(deadline_at and finished_at > float(deadline_at))
+            )
+            result["execution_time"] = result.get("execution_time") or round(
+                time.perf_counter() - started, 3
+            )
+
+        feedback = _tool_context_content(
+            result,
+            arguments=arguments,
+            raw_arguments=raw_arguments,
+        )
+        messages.append(
+            {
+                "role": "tool",
+                "tool_call_id": call_id,
+                "content": feedback,
+            }
+        )
+        item = {
+            "call_id": call_id,
+            "name": name,
+            "arguments": arguments,
+            "result": result,
+            "obligation_fingerprint": fingerprint,
+            "reused": bool(result.get("reused")),
+            "started_before_deadline": call_started_before_deadline,
+            "completed_after_deadline": bool(
+                result.get("completed_after_parent_deadline")
+                or result.get("completed_after_deadline")
+                or atomic_completed_after_deadline
+            ),
+        }
+        tool_trace.append(item)
+        trace.append(_runtime_trace_event("compute", "compute_node_call_completed", item))
+        emit_runtime_event("compute_node_call_completed", {"stage": "compute", **item})
+        attached = {"call_id": call_id, "tool_name": name, "result": result}
+        emit_runtime_event("reasoner_tool_result_attached", {"stage": "compute", **attached})
+        trace.append(_runtime_trace_event("compute", "reasoner_tool_result_attached", attached))
+
+    updated = merge_solve_state(
+        solve_state,
+        problem=problem,
+        reasoning_messages=messages,
+        reasoning_context_tokens=_estimate_message_tokens(messages),
+        pending_tool_calls=[],
+        current_phase="tool_result_attached",
+        next_decision="reason",
+        request_completed=True,
+        atomic_task_started=atomic_started,
+        atomic_task_started_before_deadline=atomic_started_before_deadline,
+        atomic_task_completed=atomic_completed,
+        atomic_task_completed_after_deadline=atomic_completed_after_deadline,
+        finish_reason="tool_result",
+        compute_request_repair_attempts=repair_attempts,
+        compute_request_repair_exhausted=repair_exhausted,
+        **_merge_tool_trace(solve_state, tool_trace),
+    )
+    return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
+
+
 def reasoning_coverage_check_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
-    """Check a stopped answer without mutating a parallel solving state."""
+    """Check the latest answer without mutating the supplied solving state."""
 
     started_at = time.monotonic()
     solve_state = _solve_state(state)
@@ -965,16 +1474,41 @@ def reasoning_coverage_check_node(agent: Any, state: Dict[str, Any]) -> NodeResu
         if status == "unavailable"
         else 0
     )
-    # An unavailable checker is not evidence that the answer is complete.
-    # Continue under the outer deadline instead of silently failing open.
-    next_decision = "format_answer" if status == "sufficient" else "reason"
+    unavailable_limit = max(
+        1,
+        int(getattr(agent.config, "coverage_unavailable_max_attempts", 2) or 2),
+    )
+    unavailable_exhausted = (
+        status == "unavailable" and unavailable_streak >= unavailable_limit
+    )
+    # An unavailable checker is not evidence that the answer is complete, but
+    # repeatedly calling an unavailable auxiliary model cannot advance a solve.
+    next_decision = (
+        "format_answer"
+        if status == "sufficient" or unavailable_exhausted
+        else "reason"
+    )
     updated = merge_solve_state(
         solve_state,
         latest_coverage_check=record,
         coverage_status=status,
         coverage_unavailable_streak=unavailable_streak,
         next_decision=next_decision,
-        answer_entry_reason="coverage_sufficient" if status == "sufficient" else "",
+        force_answer_output=(
+            True if unavailable_exhausted else solve_state.get("force_answer_output")
+        ),
+        answer_entry_reason=(
+            "coverage_sufficient"
+            if status == "sufficient"
+            else "coverage_unavailable_exhausted"
+            if unavailable_exhausted
+            else ""
+        ),
+        best_effort_reason=(
+            "coverage_unavailable_exhausted"
+            if unavailable_exhausted
+            else solve_state.get("best_effort_reason")
+        ),
         action_started_at=started_at,
         action_finished_at=time.monotonic(),
     )
@@ -983,6 +1517,9 @@ def reasoning_coverage_check_node(agent: Any, state: Dict[str, Any]) -> NodeResu
         "coverage_status": status,
         "missing": record["missing"],
         "reason": record["reason"],
+        "unavailable_streak": unavailable_streak,
+        "unavailable_limit": unavailable_limit,
+        "unavailable_exhausted": unavailable_exhausted,
         "next": next_decision,
     }
     emit_runtime_event(
@@ -1107,19 +1644,170 @@ def macro_control_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
 
 
+def length_review_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
+    """Check coverage and extract state concurrently from the same length turn."""
+
+    started_at = time.monotonic()
+    solve_state = _solve_state(state)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        coverage_future = _submit_with_runtime_context(
+            executor, reasoning_coverage_check_node, agent, state
+        )
+        macro_future = (
+            _submit_with_runtime_context(executor, macro_control_node, agent, state)
+            if _macro_control_is_worth_calling(agent, solve_state)
+            else None
+        )
+        coverage_result = coverage_future.result()
+        macro_result = macro_future.result() if macro_future else {}
+
+    # Both workers return a full snapshot; only merge the extractor's fields
+    # so its old coverage feedback cannot overwrite the new check.
+    macro_state = macro_result.get("solve_state", {})
+    updated = merge_solve_state(
+        coverage_result["solve_state"],
+        **{
+            key: macro_state[key]
+            for key in (
+                "macro_state",
+                "macro_checkpoint_count",
+                "macro_controller_failures",
+                "macro_last_input_signature",
+            )
+            if key in macro_state
+        },
+    )
+    updated = merge_solve_state(
+        updated,
+        current_phase="length_review_completed",
+        atomic_task_completed=True,
+        action_started_at=started_at,
+        action_finished_at=time.monotonic(),
+    )
+    return {
+        "solve_state": refresh_remaining_budget(updated),
+        "trace": list(coverage_result.get("trace", [])) + list(macro_result.get("trace", [])),
+    }
+
+
+def empty_response_wait_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
+    """Pause before retrying one empty Reasoner stop response."""
+
+    solve_state = _solve_state(state)
+    delay = max(
+        0.0,
+        float(
+            getattr(agent.config, "reasoner_empty_stop_retry_delay_seconds", 3.0)
+            or 0.0
+        ),
+    )
+    started_at = time.monotonic()
+    deadline_at = reasoning_deadline_at(solve_state)
+    wait_seconds = delay
+    if deadline_at > 0:
+        wait_seconds = min(wait_seconds, max(0.0, deadline_at - started_at))
+    if wait_seconds > 0:
+        time.sleep(wait_seconds)
+    finished_at = time.monotonic()
+    wait_count = int(solve_state.get("reasoner_empty_response_wait_count", 0) or 0) + 1
+
+    if deadline_at > 0 and finished_at >= deadline_at:
+        updated = mark_deadline_reached(solve_state, finished_at=finished_at)
+        updated = merge_solve_state(
+            updated,
+            current_phase="deadline_reached_during_empty_response_wait",
+            next_decision="deadline_format_answer",
+            answer_entry_reason="deadline_reached_during_empty_response_wait",
+            force_answer_output=True,
+            reasoner_empty_response_wait_count=wait_count,
+        )
+        next_decision = "deadline_format_answer"
+    else:
+        updated = merge_solve_state(
+            solve_state,
+            current_phase="empty_response_retry_wait_completed",
+            next_decision="reason",
+            reasoner_empty_response_wait_count=wait_count,
+        )
+        next_decision = "reason"
+
+    content = {
+        "attempt": int(solve_state.get("reasoner_empty_response_streak", 0) or 0),
+        "configured_wait_seconds": delay,
+        "waited_seconds": round(max(0.0, finished_at - started_at), 3),
+        "next": next_decision,
+    }
+    emit_runtime_event("reasoner_empty_response_retry_wait", content)
+    return {
+        "solve_state": refresh_remaining_budget(updated),
+        "trace": [
+            _runtime_trace_event(
+                "empty_response_wait",
+                "reasoner_empty_response_retry_wait",
+                content,
+            )
+        ],
+    }
+
+
+def after_empty_response_wait(agent: Any, state: Dict[str, Any]) -> str:
+    del agent
+    solve_state = _solve_state(state)
+    if bool(solve_state.get("deadline_forced")) or answer_finalization_deadline_reached(
+        solve_state
+    ):
+        return "deadline_format_answer"
+    return "reason"
+
+
 def after_reason(agent: Any, state: Dict[str, Any]) -> str:
     solve_state = _solve_state(state)
+    # Even at the deadline, close native calls with a tool diagnostic. The
+    # compute node checks admission before starting any CodeAgent request.
+    if solve_state.get("pending_tool_calls"):
+        return "compute"
     if bool(solve_state.get("deadline_forced")) or answer_finalization_deadline_reached(solve_state):
         return "deadline_format_answer"
     finish_reason = str(solve_state.get("finish_reason") or "").lower()
-    if finish_reason == "empty_response":
+    empty_limit = max(
+        1,
+        int(
+            getattr(
+                getattr(agent, "config", None),
+                "reasoner_empty_stop_max_attempts",
+                3,
+            )
+            or 3
+        ),
+    )
+    if bool(
+        solve_state.get("force_answer_output")
+        or int(solve_state.get("reasoner_empty_response_streak", 0) or 0)
+        >= empty_limit
+        or int(solve_state.get("reasoner_request_failure_streak", 0) or 0) >= 2
+    ):
+        return "format_answer"
+    if finish_reason == "empty_response" or bool(
+        solve_state.get("reasoner_last_response_empty")
+    ):
+        if (
+            str(solve_state.get("reasoner_empty_response_finish_reason") or "").lower()
+            == "stop"
+        ):
+            return "empty_response_wait"
         return "reason"
     if finish_reason in {"length", "token_limit"}:
         return "length_postprocess"
+    if finish_reason in {"tool_calls", "function_call"}:
+        return "compute"
     if finish_reason == "stop":
         if int(solve_state.get("used_reasoning_rounds", 0) or 0) <= 1:
             return "reason"
         return "coverage_check"
+    if solve_state.get("reasoner_tool_route_recovery_pending"):
+        return "reason"
+    if finish_reason == "reasoner_error":
+        return "reason"
     # A stale next_decision must never bypass the coverage check.  The only
     # normal edge into answer formatting is after_material_coverage().
     return "reason"
@@ -1170,10 +1858,25 @@ def length_postprocess_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
 
 def after_length_postprocess(agent: Any, state: Dict[str, Any]) -> str:
+    del agent
     solve_state = _solve_state(state)
     if bool(solve_state.get("deadline_forced")) or answer_finalization_deadline_reached(solve_state):
         return "deadline_format_answer"
-    return "macro_control" if _macro_control_is_worth_calling(agent, solve_state) else "reason"
+    if int(solve_state.get("used_reasoning_rounds", 0) or 0) <= 1:
+        return "reason"
+    return "length_review"
+
+
+def after_compute(agent: Any, state: Dict[str, Any]) -> str:
+    """Route the isolated compute result to the next external Reasoner turn."""
+
+    del agent
+    solve_state = _solve_state(state)
+    if bool(solve_state.get("deadline_forced")) or answer_finalization_deadline_reached(
+        solve_state
+    ):
+        return "deadline_format_answer"
+    return "reason"
 
 
 def after_material_coverage(agent: Any, state: Dict[str, Any]) -> str:
@@ -1181,6 +1884,8 @@ def after_material_coverage(agent: Any, state: Dict[str, Any]) -> str:
     solve_state = _solve_state(state)
     if bool(solve_state.get("deadline_forced")) or answer_finalization_deadline_reached(solve_state):
         return "deadline_format_answer"
+    if bool(solve_state.get("force_answer_output")):
+        return "format_answer"
     status = str(solve_state.get("coverage_status") or "insufficient").lower()
     if status == "sufficient":
         return "format_answer"
@@ -1201,12 +1906,17 @@ def _solve_state(state: Dict[str, Any]) -> Dict[str, Any]:
 
 
 __all__ = [
+    "after_empty_response_wait",
     "after_length_postprocess",
+    "after_compute",
     "after_macro_control",
     "after_material_coverage",
     "after_reason",
     "length_postprocess_node",
+    "length_review_node",
     "macro_control_node",
     "reason_node",
+    "compute_node",
+    "empty_response_wait_node",
     "reasoning_coverage_check_node",
 ]

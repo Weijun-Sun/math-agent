@@ -38,12 +38,17 @@ def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     deadline_forced = bool(
         solve_state.get("deadline_forced") or solve_state.get("deadline_reached")
     )
+    forced_fallback = bool(
+        solve_state.get("force_answer_output")
+        or int(solve_state.get("reasoner_empty_response_streak", 0) or 0) >= 3
+        or int(solve_state.get("reasoner_request_failure_streak", 0) or 0) >= 2
+    )
     coverage_closed = coverage_status == "sufficient"
     # Formatting is a control transition, not a recovery mechanism.  Before
     # the hard deadline it is legal only after the checker explicitly closes
     # coverage.  This guard also protects against a stale graph decision or a
     # caller directly invoking this node with an incomplete state.
-    if not coverage_closed and not deadline_forced:
+    if not coverage_closed and not deadline_forced and not forced_fallback:
         updated = merge_solve_state(
             solve_state,
             current_phase="answer_format_blocked",
@@ -71,12 +76,13 @@ def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             ],
         }
 
-    force_output = deadline_forced
+    force_output = deadline_forced or forced_fallback
     materials = _answer_materials(state, solve_state)
     answer = ""
     raw_response = ""
     error = ""
-    if module_enabled(solve_state, "answer_formatter"):
+    provider_request_pending = bool(solve_state.get("provider_request_pending"))
+    if module_enabled(solve_state, "answer_formatter") and not provider_request_pending:
         try:
             response = normalize_model_response(
                 _run_formatter_request(
@@ -96,7 +102,11 @@ def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         except Exception as exc:  # noqa: BLE001
             error = f"{type(exc).__name__}: {exc}"
     else:
-        error = "answer_formatter_disabled"
+        error = (
+            "provider_request_pending"
+            if provider_request_pending
+            else "answer_formatter_disabled"
+        )
 
     # A formatter response obtained only after the reasoning deadline is still
     # a deadline fallback. It may preserve a good candidate, but it must not be
@@ -159,7 +169,12 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     deadline_forced = bool(
         solve_state.get("deadline_forced") or solve_state.get("deadline_reached")
     )
-    if coverage_status != "sufficient" and not deadline_forced:
+    forced_fallback = bool(
+        solve_state.get("force_answer_output")
+        or int(solve_state.get("reasoner_empty_response_streak", 0) or 0) >= 3
+        or int(solve_state.get("reasoner_request_failure_streak", 0) or 0) >= 2
+    )
+    if coverage_status != "sufficient" and not deadline_forced and not forced_fallback:
         # Finalization is guarded independently from formatting so a stale
         # formatted_answer cannot become a submission after a coverage gap.
         updated = merge_solve_state(
@@ -201,12 +216,14 @@ def finalize_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         solve_state.get("answer_mode") or ""
     ).lower() == "best_effort"
     best_effort_reason = str(solve_state.get("best_effort_reason") or "").strip()
-    if not answer and deadline_forced:
+    if not answer and (deadline_forced or forced_fallback):
         answer = _best_effort_answer(solve_state) or "UNDETERMINED"
         best_effort = True
         best_effort_reason = best_effort_reason or "finalize_fallback"
 
     ready = bool(answer)
+    if answer.upper() == "UNDETERMINED":
+        ready = False
     blockers = [] if ready else ["answer_empty"]
     updated = merge_solve_state(
         solve_state,
@@ -464,7 +481,7 @@ def _explicit_candidate(text: str) -> str:
         return _usable_answer(boxed)
     matches = list(
         re.finditer(
-            r"(?im)(?:final\s+answer|candidate\s+answer|answer|result|答案|最终答案|候选答案)"
+            r"(?im)^\s*(?:current\s+best\s+candidate\s+answer|final\s+answer|candidate\s+answer|answer|答案|最终答案|候选答案)"
             r"\s*(?:is|为|=|:|：)\s*(?P<value>[^\n]+)",
             value,
         )

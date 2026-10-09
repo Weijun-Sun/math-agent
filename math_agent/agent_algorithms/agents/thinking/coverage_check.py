@@ -1,4 +1,4 @@
-"""Conservative answer-coverage checking for stopped Reasoner turns."""
+"""Conservative answer-coverage checking for completed or truncated turns."""
 
 from __future__ import annotations
 

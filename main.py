@@ -21,10 +21,10 @@ from math_agent.agent_algorithms.state import (
 # Editable absolute paths for local batch tests. Command-line arguments still
 # take precedence.
 LOCAL_INPUT_FILE = Path(
-    r"E:\挑战杯实验\problems_new.jsonl"
+    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\data\AIME2025_题目测试集_with_answers.jsonl"
 )
 LOCAL_OUTPUT_DIR = Path(
-    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\output\10.6V6"
+    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\output\10.9-V3"
 )
 
 
@@ -51,9 +51,11 @@ _RESULT_EVENTS_BY_STAGE = {
         "reasoner_tool_result_reused",
         "reasoner_interaction_started", "reasoner_interaction_completed",
         "reasoner_interaction_failed",
+        "reasoner_request_started", "reasoner_request_completed", "reasoner_request_failed",
         "reasoner_empty_response_retry",
         "reasoner_repeated_response_retry",
         "reason_empty_response_exhausted",
+        "reasoner_request_failure_exhausted",
         "initial_modeling_extracted",
         "length_prefix_cleaned", "length_continuation_prepared",
         "deadline_reached_before_action", "deadline_reached_after_action",
@@ -73,6 +75,11 @@ _DIAGNOSTIC_EVENTS_BY_STAGE = {
     ),
 }
 _RESULT_EVENTS_BY_STAGE.update({
+    "history_compression": (
+        "history_compression_started",
+        "history_compression_completed",
+        "history_compression_failed",
+    ),
     "coverage_check": (
         "coverage_check_started", "coverage_check_completed", "coverage_check_failed",
     ),
@@ -80,6 +87,7 @@ _RESULT_EVENTS_BY_STAGE.update({
         "macro_control_started", "macro_control_updated", "macro_control_failed",
     ),
     "compute": (
+        "compute_node_call_started", "compute_node_call_completed", "compute_node_skipped",
         "compute_modeling_started", "compute_modeling_completed",
         "compute_modeling_ambiguity_detected",
         "compute_modeling_exception", "compute_coding_exception",
@@ -223,7 +231,12 @@ def is_processed(path: Path, item: Dict | None = None) -> bool:
     answer = str(record.get("final_response") or "").strip().upper()
     status = str(record.get("status") or "").strip().lower()
     reason = str(record.get("completion_reason") or "").strip().upper()
-    return bool(answer and answer != "UNKNOWN" and status != "deferred" and reason != "ITEM_TIMEOUT")
+    return bool(
+        answer
+        and answer not in {"UNKNOWN", "UNDETERMINED"}
+        and status != "deferred"
+        and reason != "ITEM_TIMEOUT"
+    )
 
 
 ##把一道题的运行结果安全地写入 JSON 文件
@@ -338,6 +351,7 @@ def build_output_record(item: Dict, agent_result: Dict) -> Dict:
         "coverage_check",
         "macro_state",
         "macro_metrics",
+        "history_compression",
         "compute_integrity",
         "answer_finalization",
         "skill_route",
@@ -370,9 +384,10 @@ def _best_effort_answer_from_trace(trace: list[Dict[str, Any]]) -> str:
     for text in texts:
         matches = list(re.finditer(
             r"<answer\b[^>]*>(.*?)</answer\s*>|\\boxed\s*\{([^{}]*)\}|"
-            r"(?:final\s+answer|answer|答案|最终答案)\s*(?:is|为|=|:|：)\s*([^\n]+)",
+            r"^\s*(?:current\s+best\s+candidate\s+answer|final\s+answer|candidate\s+answer|answer|答案|最终答案|候选答案)"
+            r"\s*(?:is|为|=|:|：)\s*([^\n]+)",
             text,
-            flags=re.IGNORECASE | re.DOTALL,
+            flags=re.IGNORECASE | re.DOTALL | re.MULTILINE,
         ))
         if not matches:
             continue

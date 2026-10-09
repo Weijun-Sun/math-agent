@@ -38,8 +38,10 @@ macro_state.core_bottleneck；新证据证明旧路线失效时，明确纠正�
 关闭的路线，并保留无关的可靠工作。两个可靠来源冲突时保留 conflict，调查最小分歧，
 不得任选一个。失败路线只有出现满足其重开条件的新证据时才能重试。
 
-coverage_feedback 为 insufficient 或 unavailable 时，候选答案仍未闭合。下一动作必须
-针对其中的 missing 产生新证据；重复同一个裸答案、旧推导或旧工具请求不算进展。
+结构化 state.coverage_feedback 保存最近一次覆盖检查反馈，每次新检查覆盖旧反馈。
+其中 coverage_status 为 insufficient 时，根据 missing 和 reason 补齐缺口；为 unavailable
+时，检查没有给出有效结论，继续处理现有未决依赖。反馈不能替代数学证据。
+重复同一个裸答案、旧推导或旧工具请求不算进展。
 非平凡题提交前给出可审计的紧凑依据。只有当前信息可靠地唯一确定答案且所有会改变
 答案的依赖已关闭时，才输出 <answer>...</answer> 并停止。接近截止时停止扩展，只关闭
 最便宜的决定性缺口；无法闭合也要保留最有依据的候选供外层 FALLBACK 提交。
@@ -54,58 +56,10 @@ macro_control 节点从对话中维护唯一控制摘要。
 """.strip()
 
 
-_COMPUTE_POLICY = r"""
-Use compute_agent whenever writing and running code can obtain useful information
-more efficiently, reliably, or at larger scale than continued reasoning. The
-reason may be exploration, verification, pattern investigation, proof assistance,
-simulation, search, or the final calculation.
-
-Before calling, convert that need into one self-contained executable computation.
-Use exactly four fields: problem (object and input data), task (one concrete
-operation), output_spec (the exact data to return), and constraints (scope,
-bounds, precision, termination, counting, ordering, randomness, and format).
-The four fields together must be sufficient for a programmer to start coding
-without seeing the original problem or guessing the purpose. Algorithm choice is
-left to CodeAgent.
-
-Do not send the purpose itself, such as "explore the pattern", "prove the
-theorem", or "verify the conjecture". Translate it into a concrete computation:
-generate a stated finite prefix; compare both expressions over a stated range;
-enumerate a bounded domain and return violating instances; or compute a stated
-finite quantity. If the host rejects an incomplete request, repair the fields in
-the same conversation. CodeAgent returns data only; Reasoner interprets it.
-
-Use a tool result as evidence only when execution succeeded, covered the requested
-scope, exited normally, and has no unresolved obligation. Failed, timed-out,
-UNRESOLVED, or partial results cannot support the answer.
-""".strip()
+REASONER_SYSTEM_PROMPT = _REASONING_CORE
 
 
-_COMPUTE_REQUEST_SHAPE = """
-When the next action is a concrete computation, issue the native tool call
-directly. Do not first write a prose plan or repeat the computation. Keep each
-request atomic and complete; never paste the full original problem.
-""".strip()
-
-
-_COMPUTE_CONTRACT_CLARIFICATION = """
-The host checks closure of the four fields, not a fixed list of algorithms.
-Finite enumeration, graph search, DP, recursion, Monte Carlo, parameter scans,
-numerical optimization, symbolic computation, and equation solving are all valid
-when their inputs, operation, scope or stopping rule, and outputs are explicit.
-""".strip()
-
-
-REASONER_SYSTEM_PROMPT = (
-    f"{_REASONING_CORE}\n\n{_COMPUTE_POLICY}\n\n{_COMPUTE_REQUEST_SHAPE}"
-    f"\n\n{_COMPUTE_CONTRACT_CLARIFICATION}"
-).strip()
-
-
-REASONER_ONLY_SYSTEM_PROMPT = (
-    _REASONING_CORE
-    + "\n\n代码工具已关闭。只使用数学推理；有限样例仍只能作为其覆盖范围内的证据。"
-).strip()
+REASONER_ONLY_SYSTEM_PROMPT = _REASONING_CORE
 
 
 INITIAL_REASONING_USER_PROMPT = r"""

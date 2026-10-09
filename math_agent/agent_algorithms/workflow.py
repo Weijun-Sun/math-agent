@@ -8,18 +8,26 @@ from typing import Any
 from langgraph.graph import END, START, StateGraph
 
 from math_agent.agent_algorithms.agents.thinking.thinking_workflow import (
+    after_compute,
+    after_empty_response_wait,
     after_length_postprocess,
-    after_macro_control,
     after_material_coverage,
     after_reason,
     length_postprocess_node,
-    macro_control_node,
+    length_review_node,
+    compute_node,
+    empty_response_wait_node,
     reason_node,
     reasoning_coverage_check_node,
 )
 from math_agent.agent_algorithms.agents.thinking.finalizer_agent import (
     finalize_answer_node,
     format_answer_node,
+)
+from math_agent.agent_algorithms.agents.thinking.history_compression import (
+    after_history_compression,
+    history_compression_node,
+    should_compress_solve_state,
 )
 from math_agent.agent_algorithms.state import (
     InternGraphState,
@@ -29,6 +37,7 @@ from math_agent.agent_algorithms.state import (
     merge_solve_state,
     normalize_node_result,
 )
+from request_budget import current_request_budget
 
 
 _FINALIZATION_NODES = {"format_answer", "deadline_format_answer", "finalize"}
@@ -40,6 +49,15 @@ def build_workflow(agent: Any):
     graph = StateGraph(InternGraphState)
     graph.add_node("reason", _node(agent, "reason", reason_node))
     graph.add_node(
+        "empty_response_wait",
+        _node(agent, "empty_response_wait", empty_response_wait_node),
+    )
+    graph.add_node("compute", _node(agent, "compute", compute_node))
+    graph.add_node(
+        "history_compression",
+        _node(agent, "history_compression", history_compression_node),
+    )
+    graph.add_node(
         "coverage_check",
         _node(agent, "coverage_check", reasoning_coverage_check_node),
     )
@@ -48,8 +66,8 @@ def build_workflow(agent: Any):
         _node(agent, "length_postprocess", length_postprocess_node),
     )
     graph.add_node(
-        "macro_control",
-        _node(agent, "macro_control", macro_control_node),
+        "length_review",
+        _node(agent, "length_review", length_review_node),
     )
     graph.add_node("format_answer", _node(agent, "format_answer", format_answer_node))
     graph.add_node(
@@ -61,59 +79,128 @@ def build_workflow(agent: Any):
     graph.add_edge(START, "reason")
     graph.add_conditional_edges(
         "reason",
-        lambda state: after_reason(agent, state),
+        lambda state: _before_reason(agent, state, after_reason(agent, state)),
         {
             "reason": "reason",
+            "empty_response_wait": "empty_response_wait",
+            "history_compression": "history_compression",
+            "compute": "compute",
             "coverage_check": "coverage_check",
             "length_postprocess": "length_postprocess",
-            "macro_control": "macro_control",
             "format_answer": "format_answer",
+            "deadline_format_answer": "deadline_format_answer",
+        },
+    )
+    graph.add_conditional_edges(
+        "empty_response_wait",
+        lambda state: _before_reason(
+            agent, state, after_empty_response_wait(agent, state)
+        ),
+        {
+            "reason": "reason",
+            "history_compression": "history_compression",
+            "deadline_format_answer": "deadline_format_answer",
+        },
+    )
+    graph.add_conditional_edges(
+        "compute",
+        lambda state: _before_reason(agent, state, after_compute(agent, state)),
+        {
+            "reason": "reason",
+            "history_compression": "history_compression",
+            "deadline_format_answer": "deadline_format_answer",
+        },
+    )
+    graph.add_conditional_edges(
+        "history_compression",
+        lambda state: after_history_compression(agent, state),
+        {
+            "reason": "reason",
             "deadline_format_answer": "deadline_format_answer",
         },
     )
     graph.add_conditional_edges(
         "length_postprocess",
-        lambda state: after_length_postprocess(agent, state),
+        lambda state: _before_reason(
+            agent, state, after_length_postprocess(agent, state)
+        ),
         {
             "reason": "reason",
-            "macro_control": "macro_control",
+            "history_compression": "history_compression",
+            "length_review": "length_review",
             "deadline_format_answer": "deadline_format_answer",
-            "format_answer": "format_answer",
         },
     )
     graph.add_conditional_edges(
         "coverage_check",
-        lambda state: after_material_coverage(agent, state),
+        lambda state: _before_reason(
+            agent, state, after_material_coverage(agent, state)
+        ),
         {
             "reason": "reason",
-            "macro_control": "macro_control",
+            "history_compression": "history_compression",
             "format_answer": "format_answer",
             "deadline_format_answer": "deadline_format_answer",
         },
     )
     graph.add_conditional_edges(
-        "macro_control",
-        lambda state: after_macro_control(agent, state),
+        "length_review",
+        lambda state: _before_reason(
+            agent, state, after_material_coverage(agent, state)
+        ),
         {
             "reason": "reason",
+            "history_compression": "history_compression",
+            "format_answer": "format_answer",
             "deadline_format_answer": "deadline_format_answer",
         },
     )
     graph.add_conditional_edges(
         "format_answer",
-        after_format_answer,
+        lambda state: _before_reason(agent, state, after_format_answer(state)),
         {
             "reason": "reason",
+            "history_compression": "history_compression",
             "finalize": "finalize",
         },
     )
     graph.add_conditional_edges(
         "deadline_format_answer",
-        after_format_answer,
-        {"reason": "reason", "finalize": "finalize"},
+        lambda state: _before_reason(agent, state, after_format_answer(state)),
+        {
+            "reason": "reason",
+            "history_compression": "history_compression",
+            "finalize": "finalize",
+        },
     )
     graph.add_edge("finalize", END)
     return graph.compile()
+
+
+def _before_reason(agent: Any, state: InternGraphState, decision: str) -> str:
+    """Insert the isolated compressor only when the next action is Reasoner."""
+
+    budget = current_request_budget()
+    if budget is not None and budget.should_force_finalization() and decision not in {
+        "format_answer",
+        "deadline_format_answer",
+        "finalize",
+    }:
+        solve_state = state.get("solve_state")
+        if isinstance(solve_state, dict):
+            solve_state.update(
+                {
+                    "force_answer_output": True,
+                    "request_budget_threshold_reached": True,
+                    "answer_entry_reason": "request_budget_threshold",
+                    "next_decision": "deadline_format_answer",
+                }
+            )
+        return "deadline_format_answer"
+
+    if decision == "reason" and should_compress_solve_state(agent, state):
+        return "history_compression"
+    return decision
 
 
 def _node(agent: Any, node_name: str, callback: Any):
@@ -126,7 +213,7 @@ def _node(agent: Any, node_name: str, callback: Any):
             previous = {}
 
         # Never start another normal action after the reasoning deadline.
-        if node_name not in _FINALIZATION_NODES and answer_finalization_deadline_reached(
+        if node_name not in _FINALIZATION_NODES and node_name != "compute" and answer_finalization_deadline_reached(
             previous,
             finished_at=started_at,
         ):
@@ -250,7 +337,13 @@ def after_format_answer(state: InternGraphState) -> str:
     solve_state = state.get("solve_state", {}) if isinstance(state, dict) else {}
     if not isinstance(solve_state, dict):
         return "reason"
-    if bool(solve_state.get("deadline_forced") or solve_state.get("deadline_reached")):
+    if bool(
+        solve_state.get("deadline_forced")
+        or solve_state.get("deadline_reached")
+        or solve_state.get("force_answer_output")
+        or int(solve_state.get("reasoner_empty_response_streak", 0) or 0) >= 3
+        or int(solve_state.get("reasoner_request_failure_streak", 0) or 0) >= 2
+    ):
         return "finalize"
     if str(solve_state.get("coverage_status") or "").strip().lower() == "sufficient":
         return "finalize"

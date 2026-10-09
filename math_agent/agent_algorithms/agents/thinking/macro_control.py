@@ -8,22 +8,20 @@ small working state; it never solves, verifies, or plans for the Reasoner.
 from __future__ import annotations
 
 from html import escape
+import json
 import re
 from typing import Any, Mapping
-from xml.etree import ElementTree
 
 from math_agent.agent_algorithms.agents.model_response import normalize_model_response
 
 
 MACRO_CONTROLLER_SYSTEM_PROMPT = (
-    "你只维护求解状态：将 <truncated_history> 中会影响后续求解的信息忠实合并到 "
-    "<previous_macro_state>，输出更新后的完整 <macro_state>；禁止继续解题、计算、"
-    "验证、补充或规划，明确的新纠错应替换旧结论，没有内容写 NONE，只输出 XML。"
-    "working_conclusions 只允许放原文明确标记为已确认、已验证或可靠成立的结论；"
-    "可能、猜想、候选、待计算、待验证、尚未完成或需要证明的内容必须放入 unfinished，"
-    "不能因为数字看起来合理而升级证据等级。"
-    "candidate_answer 只保存 truncated_history 中最新明确提出的答案候选；"
-    "除非原文明示替换或撤回，否则保留已有候选；当前没有候选时写 NONE。"
+    "你是状态信息提取器。只做信息提取，禁止做任何其他的思考。"
+)
+
+MACRO_CONTROLLER_USER_INSTRUCTION = (
+    "只从以上内容中提取并更新求解状态，忠于原文，禁止做任何其他的思考，"
+    "直接输出与 previous_state 相同结构的完整 JSON 对象，禁止输出其他内容。"
 )
 
 _LIST_FIELDS = (
@@ -78,7 +76,7 @@ class MacroControllerAgent:
                     {"role": "system", "content": MACRO_CONTROLLER_SYSTEM_PROMPT},
                     {
                         "role": "user",
-                        "content": _macro_input_xml(
+                        "content": _macro_input_payload(
                             previous_state=previous_state,
                             truncated_history=recent_evidence,
                         ),
@@ -105,78 +103,27 @@ class MacroControllerAgent:
 
 
 def parse_macro_state(raw: str) -> dict[str, Any] | None:
-    """Parse a complete six-field ``macro_state`` XML document."""
+    """Parse one complete six-field JSON state object."""
 
     text = str(raw or "").strip()
     if not text:
         return None
-    # Intern Thinking occasionally repeats a list opening tag for every item
-    # and emits one closing tag at the end. Collapse only the known list tags;
-    # keep the complete-field and root checks below so arbitrary prose is not
-    # accepted as state.
-    for field in _LIST_FIELDS:
-        text = _collapse_repeated_xml_tag(text, field)
     try:
-        root = ElementTree.fromstring(text)
-    except ElementTree.ParseError:
+        value = json.loads(text)
+    except (TypeError, ValueError, json.JSONDecodeError):
         return None
-    if root.tag != "macro_state":
+    if not isinstance(value, dict) or set(value) != set(_ALL_FIELDS):
         return None
-    if any(root.find(field) is None for field in _ALL_FIELDS):
-        return None
-
-    parsed: dict[str, Any] = {}
     for field in _LIST_FIELDS:
-        parent = root.find(field)
-        if parent is None:
+        items = value.get(field)
+        if not isinstance(items, list) or not all(
+            isinstance(item, str) for item in items
+        ):
             return None
-        items = []
-        for child in list(parent):
-            if child.tag != "item":
-                continue
-            item = _clean_text("".join(child.itertext()))
-            if item and item.upper() != "NONE":
-                items.append(item)
-        if not items:
-            plain = _clean_text("".join(parent.itertext()))
-            if plain and plain.upper() != "NONE":
-                items.append(plain)
-        parsed[field] = items[:_MAX_ITEMS]
-
     for field in _SCALAR_FIELDS:
-        element = root.find(field)
-        parsed[field] = (
-            _clean_text("".join(element.itertext())) if element is not None else ""
-        ) or "NONE"
-    return _sanitize_macro_state(parsed)
-
-
-def _collapse_repeated_xml_tag(text: str, tag: str) -> str:
-    """Make repeated model-emitted list tags well-formed without broad repair."""
-
-    opening = re.compile(rf"<{re.escape(tag)}\s*>", re.IGNORECASE)
-    closing = re.compile(rf"</{re.escape(tag)}\s*>", re.IGNORECASE)
-    opening_count = 0
-
-    def keep_first(match: re.Match[str]) -> str:
-        nonlocal opening_count
-        opening_count += 1
-        return match.group(0) if opening_count == 1 else ""
-
-    collapsed = opening.sub(keep_first, text)
-    closing_matches = list(closing.finditer(collapsed))
-    if len(closing_matches) <= 1:
-        return collapsed
-    closing_count = 0
-
-    def keep_last(match: re.Match[str]) -> str:
-        nonlocal closing_count
-        value = match.group(0)
-        keep = closing_count == len(closing_matches) - 1
-        closing_count += 1
-        return value if keep else ""
-
-    return closing.sub(keep_last, collapsed)
+        if not isinstance(value.get(field), str):
+            return None
+    return _sanitize_macro_state(value)
 
 
 def _sanitize_macro_state(value: Mapping[str, Any]) -> dict[str, Any]:
@@ -272,20 +219,24 @@ def render_macro_state(state: Mapping[str, Any] | None) -> str:
     return "\n".join(lines)
 
 
-def _macro_input_xml(
+def _macro_input_payload(
     *,
     previous_state: Mapping[str, Any] | None,
     truncated_history: str,
 ) -> str:
+    previous = json.dumps(
+        merge_macro_state({}, previous_state),
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
     return (
-        "<macro_update>\n"
-        "<previous_macro_state>\n"
-        f"{render_macro_state(previous_state)}\n"
-        "</previous_macro_state>\n"
-        "<truncated_history>"
+        "<previous_state>\n"
+        f"{previous}\n"
+        "</previous_state>\n"
+        "<latest_thought>"
         f"{escape(str(truncated_history or 'NONE'), quote=False)}"
-        "</truncated_history>\n"
-        "</macro_update>"
+        "</latest_thought>\n"
+        f"{MACRO_CONTROLLER_USER_INSTRUCTION}"
     )
 
 
@@ -305,6 +256,7 @@ def _clean_text(value: Any) -> str:
 
 __all__ = [
     "MACRO_CONTROLLER_SYSTEM_PROMPT",
+    "MACRO_CONTROLLER_USER_INSTRUCTION",
     "MacroControllerAgent",
     "merge_macro_state",
     "parse_macro_state",

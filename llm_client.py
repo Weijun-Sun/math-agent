@@ -7,13 +7,14 @@
 from __future__ import annotations
 
 import math
-import random
+import queue
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from typing import Any, Callable
 
 from math_agent.agent_algorithms.generation_guard import inspect_generation
+from request_budget import current_request_budget
 
 try:
     from openai import OpenAI as InternSDKClient
@@ -32,6 +33,7 @@ ERROR_CATEGORIES = {
     "transport_error",
     "timeout",
     "math_error",
+    "request_budget_exhausted",
 }
 
 
@@ -92,12 +94,61 @@ def classify_error(exc: Exception) -> str:
 class ClassifiedRequestError(RuntimeError):
     """A request failure that callers can recover without treating as math."""
 
-    def __init__(self, category: str, message: str, *, retryable: bool = False) -> None:
+    def __init__(
+        self,
+        category: str,
+        message: str,
+        *,
+        retryable: bool = False,
+        pending_request: bool = False,
+    ) -> None:
         """创建带稳定错误分类和重试标记的异常。"""
 
         super().__init__(message)
         self.error_category = category if category in ERROR_CATEGORIES else "transport_error"
         self.retryable = bool(retryable)
+        self.pending_request = bool(pending_request)
+
+
+def _call_with_hard_timeout(
+    callback: Callable[[], Any],
+    timeout: float,
+    *,
+    on_timeout: Callable[[], None] | None = None,
+    on_complete: Callable[[], None] | None = None,
+) -> Any:
+    """Bound an SDK call even when its own transport timeout is ineffective."""
+
+    replies: queue.Queue[tuple[bool, Any]] = queue.Queue(maxsize=1)
+
+    def run() -> None:
+        try:
+            replies.put((True, callback()))
+        except BaseException as exc:  # noqa: BLE001 - preserve SDK failures.
+            replies.put((False, exc))
+        finally:
+            if callable(on_complete):
+                on_complete()
+
+    threading.Thread(
+        target=run,
+        daemon=True,
+        name="intern-provider-request",
+    ).start()
+    try:
+        ok, value = replies.get(timeout=max(0.001, float(timeout)))
+    except queue.Empty as exc:
+        if callable(on_timeout):
+            on_timeout()
+        raise ClassifiedRequestError(
+            "timeout",
+            f"Provider request exceeded the hard {float(timeout):.3f}s timeout; late reply discarded.",
+            retryable=False,
+            pending_request=True,
+        ) from exc
+    if not ok:
+        raise value
+    return value
 
 
 class RequestController:
@@ -109,6 +160,8 @@ class RequestController:
         self.max_concurrency = max(1, int(DEFAULT_CONFIG.intern_max_concurrency))
         self._semaphore = threading.BoundedSemaphore(self.max_concurrency)
         self._lock = threading.Lock()
+        self._pending_condition = threading.Condition(self._lock)
+        self._pending_requests = 0
         self._cooldown_until = 0.0
         self._circuit_open_until = 0.0
         self._consecutive_rate_limits = 0
@@ -137,6 +190,7 @@ class RequestController:
     def slot(self, max_wait: float | None = None):
         """占用一个全局模型请求并发槽位，支持按任务截止时间放弃等待。"""
 
+        started = time.monotonic()
         acquired = self._semaphore.acquire(
             timeout=max(0.0, float(max_wait)) if max_wait is not None else None
         )
@@ -147,9 +201,35 @@ class RequestController:
                 retryable=False,
             )
         try:
+            remaining = (
+                max(0.0, float(max_wait) - (time.monotonic() - started))
+                if max_wait is not None
+                else None
+            )
+            with self._pending_condition:
+                while self._pending_requests >= self.max_concurrency:
+                    if remaining is not None and remaining <= 0:
+                        raise ClassifiedRequestError(
+                            "timeout",
+                            "All request capacity is held by timed-out provider calls.",
+                            retryable=False,
+                        )
+                    wait_started = time.monotonic()
+                    self._pending_condition.wait(timeout=remaining)
+                    if remaining is not None:
+                        remaining -= time.monotonic() - wait_started
             yield
         finally:
             self._semaphore.release()
+
+    def mark_pending(self) -> None:
+        with self._pending_condition:
+            self._pending_requests += 1
+
+    def mark_pending_complete(self) -> None:
+        with self._pending_condition:
+            self._pending_requests = max(0, self._pending_requests - 1)
+            self._pending_condition.notify_all()
 
     def wait_for_cooldown(self, max_wait: float | None = None) -> float:
         """等待当前限流冷却期结束并返回等待秒数。"""
@@ -177,11 +257,13 @@ class RequestController:
             return 0.0
         with self._lock:
             self._consecutive_rate_limits += 1
-            delay = min(self._base_delay * (2 ** max(0, attempt)), 16.0)
-            delay += random.uniform(0.0, min(0.5, delay * 0.1))
+            delay = self._base_delay
             self._cooldown_until = max(self._cooldown_until, time.monotonic() + delay)
             if self._consecutive_rate_limits >= self._breaker_threshold:
-                self._circuit_open_until = max(self._circuit_open_until, time.monotonic() + min(16.0, delay))
+                self._circuit_open_until = max(
+                    self._circuit_open_until,
+                    time.monotonic() + delay,
+                )
             return delay
 
     def snapshot(self) -> dict[str, Any]:
@@ -191,6 +273,7 @@ class RequestController:
             now = time.monotonic()
             return {
                 "max_concurrency": self.max_concurrency,
+                "pending_requests": self._pending_requests,
                 "cooldown_seconds": round(max(0.0, self._cooldown_until - now), 3),
                 "circuit_open": self._circuit_open_until > now,
                 "consecutive_rate_limits": self._consecutive_rate_limits,
@@ -223,6 +306,8 @@ _GLOBAL_REQUEST_CONTROLLER = RequestController()
 
 class InternChatClient:
     """只负责本地 Intern 模型通信的 Client。"""
+
+    _counts_problem_requests = True
 
     def __init__(
         self,
@@ -265,14 +350,11 @@ class InternChatClient:
             min(4, int(max_retries if max_retries is not None else DEFAULT_CONFIG.intern_max_retries)),
         )
 
-        self.client = InternSDKClient(
-            api_key=resolved_api_key,
-            base_url=resolved_base_url,
-            timeout=resolved_timeout,
-            # The outer loop below owns the retry count. Disable SDK retries
-            # so max_retries is a real total cap rather than a multiplier.
-            max_retries=0,
-        )
+        self._sdk_api_key = resolved_api_key
+        self._sdk_base_url = resolved_base_url
+        self._sdk_timeout = resolved_timeout
+        self._client_lock = threading.Lock()
+        self.client = self._new_sdk_client()
         self.max_retries = resolved_max_retries
         configured_timeout_retries = (
             DEFAULT_CONFIG.intern_timeout_retries
@@ -288,6 +370,33 @@ class InternChatClient:
         self.event_callback = event_callback
         self.request_controller = get_request_controller()
         self._runtime_guard = threading.local()
+
+    def _new_sdk_client(self) -> Any:
+        return InternSDKClient(
+            api_key=self._sdk_api_key,
+            base_url=self._sdk_base_url,
+            timeout=self._sdk_timeout,
+            # The outer loop below owns the retry count. Disable SDK retries
+            # so max_retries is a real total cap rather than a multiplier.
+            max_retries=0,
+        )
+
+    def _replace_failed_sdk_client(self, failed_client: Any) -> None:
+        """Detach a timed-out/failed connection pool before the next item."""
+
+        if not all(
+            hasattr(self, name)
+            for name in (
+                "_client_lock",
+                "_sdk_api_key",
+                "_sdk_base_url",
+                "_sdk_timeout",
+            )
+        ):
+            return
+        with self._client_lock:
+            if self.client is failed_client:
+                self.client = self._new_sdk_client()
 
     def set_runtime_guard(
         self,
@@ -554,16 +663,41 @@ class InternChatClient:
                         **self.request_controller.snapshot(),
                     },
                 )
+                budget = current_request_budget()
+                if budget is not None:
+                    budget.admit(str(request_label or "model_request"))
+                pending_state = {"marked": False}
+                pending_lock = threading.Lock()
+
+                def mark_pending() -> None:
+                    with pending_lock:
+                        if pending_state["marked"]:
+                            return
+                        pending_state["marked"] = True
+                    self.request_controller.mark_pending()
+
+                def mark_complete() -> None:
+                    with pending_lock:
+                        if not pending_state["marked"]:
+                            return
+                        pending_state["marked"] = False
+                    self.request_controller.mark_pending_complete()
                 try:
-                    request_client = self.client
+                    with self._client_lock if hasattr(self, "_client_lock") else nullcontext():
+                        request_client = self.client
                     with_options = getattr(request_client, "with_options", None)
                     if callable(with_options):
                         request_client = with_options(
                             timeout=request_timeout,
                             max_retries=0,
                         )
-                    response = request_client.chat.completions.create(
-                        **_sdk_chat_request(request)
+                    response = _call_with_hard_timeout(
+                        lambda: request_client.chat.completions.create(
+                            **_sdk_chat_request(request)
+                        ),
+                        request_timeout,
+                        on_timeout=mark_pending,
+                        on_complete=mark_complete,
                     )
                     self.request_controller.record_success()
                     self._emit_event(
@@ -584,6 +718,8 @@ class InternChatClient:
                     return response
                 except Exception as exc:
                     category = classify_error(exc)
+                    if category in {"timeout", "transport_error"}:
+                        self._replace_failed_sdk_client(request_client)
                     retryable = (
                         bool(getattr(exc, "retryable"))
                         if isinstance(exc, ClassifiedRequestError)
@@ -619,9 +755,10 @@ class InternChatClient:
                             category,
                             str(exc),
                             retryable=retryable,
+                            pending_request=bool(
+                                getattr(exc, "pending_request", False)
+                            ),
                         ) from exc
-                    if backoff:
-                        time.sleep(backoff)
 
         raise RuntimeError("unreachable request retry state")
 
