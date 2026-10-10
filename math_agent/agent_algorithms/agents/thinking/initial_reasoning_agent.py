@@ -5,22 +5,13 @@ from __future__ import annotations
 from typing import Dict
 
 
-INITIAL_REASONING_SYSTEM_PROMPT = r"""
-你是数学求解系统的题意理解与建模者。当前只完成题意理解和建模，不直接输出最终答案。
-你的输出会作为后续 Reasoner 的连续消息上下文。
-
-准确保留问题目标和答案形式、数学对象、变量与量词、范围与开闭边界、方向、顺序、
-重复规则、初始和终止条件、模数及精确性要求。区分题面事实、可靠推论、工作猜想和
-后续可能需要的有限计算；局部样例和近似结果不能升级成一般事实。
-
-只输出四段简洁的数学内容，最多 500 个汉字或 400 个英文词：
-1. 题意：目标、对象和决定答案的条件。
-2. 模型：变量、边界、等价表示和计数口径。
-3. 可靠停点：当前确实成立的内容；猜想明确标为未确认。
-4. 下一步：指出唯一主要瓶颈和最有价值的下一动作。
-
-禁止复述系统指令、角色、token 规划或固定模板。控制长度，优先保留题意语义。
-""".strip()
+# Keep the first-turn role instruction readable and narrowly scoped.  The
+# request-specific sentence is appended by build_initial_reasoning_messages.
+INITIAL_REASONING_SYSTEM_PROMPT = (
+    "你是数学求解系统的首轮题意理解者。"
+    "当前只理解题目在做什么，不求解题，不进行推导、计算或验证。"
+    "只将题意理解正文放在 <problem_understanding>...</problem_understanding> 中。"
+)
 
 
 _REASONING_CORE = r"""
@@ -72,6 +63,13 @@ INITIAL_REASONING_USER_PROMPT = r"""
 </optional_skill_context>
 """.strip()
 
+INITIAL_REASONING_USER_INSTRUCTION = (
+    "我是初学者，现在核心的要求不是求解题目，只是先理解这个题目是在干什么，禁止求解。"
+)
+
+INITIAL_REASONING_FOLLOWUP = (
+    "我只是让你理解题目，只是想知道这个题目干啥，有什么条件你在干啥？？？严禁求解，忠于原题。"
+)
 
 def build_initial_reasoning_messages(
     problem: str, skill_context: str = ""
@@ -85,15 +83,26 @@ def build_initial_reasoning_messages(
             "role": "user",
             "content": INITIAL_REASONING_USER_PROMPT.replace(
                 "{{PROBLEM_INPUT}}", problem_text
-            ).replace("{{SKILL_CONTEXT}}", str(skill_context or "NONE")),
+            ).replace("{{SKILL_CONTEXT}}", str(skill_context or "NONE"))
+            + "\n\n"
+            + INITIAL_REASONING_USER_INSTRUCTION,
         },
     ]
+
+
+def remove_initial_reasoning_instruction(content: str) -> str:
+    suffix = "\n\n" + INITIAL_REASONING_USER_INSTRUCTION
+    value = str(content or "")
+    return value[:-len(suffix)] if value.endswith(suffix) else value
 
 
 __all__ = [
     "INITIAL_REASONING_SYSTEM_PROMPT",
     "INITIAL_REASONING_USER_PROMPT",
+    "INITIAL_REASONING_USER_INSTRUCTION",
+    "INITIAL_REASONING_FOLLOWUP",
     "REASONER_SYSTEM_PROMPT",
     "REASONER_ONLY_SYSTEM_PROMPT",
     "build_initial_reasoning_messages",
+    "remove_initial_reasoning_instruction",
 ]

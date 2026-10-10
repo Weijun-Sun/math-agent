@@ -187,6 +187,7 @@ def _request_reasoner(
         0.1,
         float(agent.config.reasoner_request_timeout_seconds),
     )
+    lifecycle_timeout = request_timeout * (2 if round_number == 1 else 1)
     runtime_scope = getattr(agent.client, "runtime_scope", None)
     isolated_scope = getattr(agent.client, "isolated_request_scope", None)
     set_guard = getattr(agent.client, "set_runtime_guard", None)
@@ -196,7 +197,7 @@ def _request_reasoner(
         # request starts, give it its own request budget and judge lateness
         # only after the provider returns.
         guard = isolated_scope(
-            deadline=time.monotonic() + request_timeout,
+            deadline=time.monotonic() + lifecycle_timeout,
             timeout_seconds=request_timeout,
         )
     else:
@@ -323,7 +324,12 @@ def _history_output(
     no longer reflects what the model actually said.
     """
 
-    del round_number
+    if int(round_number) == 1:
+        finish_reason = str(report.get("finish_reason") or "").lower()
+        # The first turn is the problem-understanding source. A normal stop is
+        # already a complete passage, so preserve it verbatim.
+        if finish_reason == "stop":
+            return str(fallback or "").strip()
     clean_output = _generation_clean_output(report, fallback)
     return clean_output
 
@@ -451,7 +457,10 @@ def _store_reasoning_round(
         for item in list(generation_report.get("conversation_messages") or request_messages)
         if isinstance(item, Mapping)
     ]
-    if not generation_report.get("pending_tool_calls"):
+    # Initial history already contains only the cleaned second understanding reply.
+    if not generation_report.get("pending_tool_calls") and not generation_report.get(
+        "initial_understanding_stages"
+    ):
         if (
             len(messages) > len(request_messages)
             and messages[-1].get("role") == "assistant"
@@ -603,9 +612,8 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         )
     except (TypeError, ValueError):
         reasoner_budget = 300.0
-    # Once admitted, one Reasoner request owns its configured atomic window.
-    # Do not accidentally add the entire remaining item budget to that wait.
-    reason_wait_timeout = reasoner_budget + 1.0
+    # Initial understanding has two bounded requests; later turns have one.
+    reason_wait_timeout = reasoner_budget * (2 if round_number == 1 else 1) + 1.0
     event_name = "initial_reason" if round_number == 1 else "reason"
     started_content = {
         "round": round_number,
@@ -746,7 +754,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         updated = merge_solve_state(
             updated,
             current_phase="reasoning_failed",
-            next_decision="reason",
+            next_decision="format_answer",
             finish_reason="reasoner_error",
             used_reasoning_rounds=round_number,
             answer_entry_reason="reasoning_failed",
@@ -756,34 +764,31 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             ) + 1,
         )
         failure_streak = int(updated.get("reasoner_request_failure_streak", 0) or 0)
-        if failure_streak >= 2 or pending_request:
-            failure_content["consecutive_failures"] = failure_streak
-            emit_runtime_event("reasoner_request_failure_exhausted", failure_content)
-            trace.append(
-                _runtime_trace_event(
-                    "reason",
-                    "reasoner_request_failure_exhausted",
-                    failure_content,
-                )
+        failure_content["consecutive_failures"] = failure_streak
+        emit_runtime_event("reasoner_request_failure_exhausted", failure_content)
+        trace.append(
+            _runtime_trace_event(
+                "reason", "reasoner_request_failure_exhausted", failure_content
             )
-            updated = merge_solve_state(
-                updated,
-                current_phase="reasoning_request_failure_exhausted",
-                next_decision="format_answer",
-                force_answer_output=True,
-                reasoner_request_failure_exhausted=True,
-                answer_entry_reason=(
-                    "reasoner_request_pending_timeout"
-                    if pending_request
-                    else "reasoner_request_failure_exhausted"
-                ),
-                best_effort_reason=(
-                    "reasoner_request_pending_timeout"
-                    if pending_request
-                    else "reasoner_request_failure_exhausted"
-                ),
-                provider_request_pending=pending_request,
-            )
+        )
+        # Client-level bounded retries have already finished. Do not start
+        # another identical Reasoner turn after the failed action.
+        fallback_reason = (
+            "reasoner_request_pending_timeout" if pending_request
+            else "reasoner_request_timeout"
+            if getattr(exc, "error_category", "") == "timeout"
+            else "reasoner_request_failure_exhausted"
+        )
+        updated = merge_solve_state(
+            updated,
+            current_phase="reasoning_request_failure_exhausted",
+            next_decision="format_answer",
+            force_answer_output=True,
+            reasoner_request_failure_exhausted=True,
+            answer_entry_reason=fallback_reason,
+            best_effort_reason=fallback_reason,
+            provider_request_pending=pending_request,
+        )
         trace.append(_runtime_trace_event("reason", f"{event_name}_failed", failure_content))
         if recovered_messages or recovered_trace:
             trace.append(
@@ -990,6 +995,14 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
 
     if bool(report.get("response_empty")) or not output.strip():
+        if report.get("initial_understanding_stages"):
+            # Preserve the original problem without recycling the first short reply.
+            preserved_messages = list(report.get("conversation_messages") or [])
+            solve_state = merge_solve_state(
+                solve_state,
+                reasoning_messages=preserved_messages,
+                reasoning_context_tokens=_estimate_message_tokens(preserved_messages),
+            )
         empty_streak = int(report.get("reasoner_empty_response_streak") or 1)
         empty_finish_reason = str(getattr(response, "finish_reason", "") or "").lower()
         empty_limit = max(
@@ -1863,6 +1876,9 @@ def after_length_postprocess(agent: Any, state: Dict[str, Any]) -> str:
     solve_state = _solve_state(state)
     if bool(solve_state.get("deadline_forced")) or answer_finalization_deadline_reached(solve_state):
         return "deadline_format_answer"
+    # The first turn has already been stored and locally extracted by
+    # _store_reasoning_round. Continue directly to the normal Reasoner loop;
+    # coverage and macro-control requests belong to later solving turns.
     if int(solve_state.get("used_reasoning_rounds", 0) or 0) <= 1:
         return "reason"
     return "length_review"

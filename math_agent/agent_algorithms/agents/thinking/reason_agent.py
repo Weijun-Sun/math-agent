@@ -7,17 +7,20 @@ import hashlib
 import re
 import time
 from collections.abc import Mapping
+from contextlib import nullcontext
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.agents.model_response import ModelResponse, normalize_model_response
 from math_agent.agent_algorithms.generation_guard import inspect_generation
 from math_agent.agent_algorithms.state import emit_runtime_event
 from .initial_reasoning_agent import (
+    INITIAL_REASONING_FOLLOWUP,
     INITIAL_REASONING_SYSTEM_PROMPT,
     INITIAL_REASONING_USER_PROMPT,
     REASONER_SYSTEM_PROMPT,
     REASONER_ONLY_SYSTEM_PROMPT,
     build_initial_reasoning_messages,
+    remove_initial_reasoning_instruction,
 )
 from .compute_agent import COMPUTE_AGENT_TOOL
 
@@ -1040,7 +1043,7 @@ def _force_compute_choice(
 
 
 class ReasonerAgent:
-    """Run exactly one provider request and return its protocol message.
+    """Run one solving request, or two requests for initial understanding.
 
     This node owns model inference only.  In particular it never instantiates
     ``ComputeAgentTool`` and never appends a ``tool`` message.  The outer graph
@@ -1072,6 +1075,8 @@ class ReasonerAgent:
             )
         elif not is_initial_request:
             messages = _replace_system_prompt(messages, REASONER_SYSTEM_PROMPT)
+
+        initial_messages = [dict(message) for message in messages] if is_initial_request else None
 
         tools_enabled = bool(
             getattr(self.config, "enable_compute_tool", True)
@@ -1147,7 +1152,7 @@ class ReasonerAgent:
             "messages": [dict(message) for message in messages],
             "temperature": float(self.config.reasoner_temperature),
             "max_tokens": max_tokens,
-            "thinking_mode": bool(self.config.reasoner_thinking_mode),
+            "thinking_mode": True if is_initial_request else bool(self.config.reasoner_thinking_mode),
             "state": request_state,
             "request_label": (
                 f"reasoner_round_{int(solve_state.get('used_reasoning_rounds', 0) or 0) + 1}"
@@ -1186,11 +1191,50 @@ class ReasonerAgent:
         if not request_started_before_deadline:
             raise ReasoningDeadlineReached(reasoning_messages=messages)
         try:
-            response = normalize_model_response(self.client.chat(**request_kwargs))
+            initial_stages: list[dict[str, Any]] = []
+            if is_initial_request:
+                first_raw = self._initial_chat(request_kwargs)
+                first_response = normalize_model_response(first_raw)
+                messages.append({
+                    "role": "assistant",
+                    "content": _initial_assistant_text(first_raw, first_response),
+                })
+                messages.append({"role": "user", "content": INITIAL_REASONING_FOLLOWUP})
+                initial_stages.append({
+                    "max_tokens": max_tokens,
+                    "finish_reason": first_response.finish_reason,
+                    "usage": dict(first_response.usage),
+                })
+                emit_runtime_event("initial_understanding_first_response", initial_stages[0])
+                if deadline_at and time.monotonic() >= float(deadline_at):
+                    raise ReasoningDeadlineReached(reasoning_messages=messages)
+                max_tokens = max(1, int(self.config.reasoner_initial_followup_max_tokens))
+                request_kwargs.update(
+                    messages=[dict(message) for message in messages],
+                    max_tokens=max_tokens,
+                    request_label="reasoner_round_1_followup",
+                )
+                second_raw = self._initial_chat(request_kwargs)
+                response = normalize_model_response(second_raw)
+                if response.was_truncated:
+                    response.content = _initial_assistant_text(second_raw, response)
+                initial_stages.append({
+                    "max_tokens": max_tokens,
+                    "finish_reason": response.finish_reason,
+                    "usage": dict(response.usage),
+                })
+                response.usage = {
+                    key: int(first_response.usage.get(key, 0)) + int(response.usage.get(key, 0))
+                    for key in first_response.usage.keys() | response.usage.keys()
+                }
+            else:
+                response = normalize_model_response(self.client.chat(**request_kwargs))
         except Exception as exc:
             try:
                 exc.reasoning_messages = [
-                    dict(item) for item in messages if isinstance(item, dict)
+                    dict(item)
+                    for item in (initial_messages if is_initial_request else messages)
+                    if isinstance(item, dict)
                 ]
             except Exception:
                 pass
@@ -1260,10 +1304,21 @@ class ReasonerAgent:
                 }
             )
 
-        conversation_messages = [dict(message) for message in messages]
+        # The first short reply belongs only to the followup request.
+        conversation_messages = [
+            dict(message)
+            for message in (initial_messages if is_initial_request else messages)
+        ]
         output = "" if normalized_calls else response_text
         report = inspect_generation(output, finish_reason=response.finish_reason)
         clean_output = str(report.get("clean_prefix") or "")
+        finish_reason = str(response.finish_reason or "").lower()
+        history_output = clean_output
+        if is_initial_request and finish_reason == "stop":
+            # A completed first-turn understanding passage is the source text
+            # for both the conversation and problem_modeling. Do not apply
+            # the later-round degeneration cleanup to it.
+            history_output = response_text.strip()
         if normalized_calls:
             conversation_messages.append(
                 {
@@ -1277,8 +1332,8 @@ class ReasonerAgent:
                 }
             )
         else:
-            if clean_output:
-                conversation_messages.append({"role": "assistant", "content": clean_output})
+            if history_output:
+                conversation_messages.append({"role": "assistant", "content": history_output})
 
         if is_initial_request:
             conversation_messages = _replace_system_prompt(
@@ -1286,7 +1341,6 @@ class ReasonerAgent:
                 REASONER_SYSTEM_PROMPT,
             )
 
-        finish_reason = str(response.finish_reason or "").lower()
         report.update(
             {
                 "elapsed_seconds": round(time.perf_counter() - started, 3),
@@ -1298,6 +1352,7 @@ class ReasonerAgent:
                 "clean_reasoning_output": clean_output,
                 "request_max_tokens": max_tokens,
                 "initial_reasoning_round": is_initial_request,
+                "initial_understanding_stages": initial_stages,
                 "tool_trace": [],
                 "tool_feedback": [],
                 "pending_tool_calls": pending_calls,
@@ -1338,6 +1393,29 @@ class ReasonerAgent:
             },
         )
         return response, output, report
+
+    def _initial_chat(self, request_kwargs: dict[str, Any]) -> Any:
+        """Give each understanding request its own provider timeout."""
+        timeout = max(0.1, float(self.config.reasoner_request_timeout_seconds))
+        scope = getattr(self.client, "isolated_request_scope", None)
+        if not callable(scope):
+            scope = getattr(self.client, "request_scope", None)
+        guard = (
+            scope(deadline=time.monotonic() + timeout, timeout_seconds=timeout)
+            if callable(scope) else nullcontext()
+        )
+        with guard:
+            return self.client.chat(**request_kwargs)
+
+
+def _initial_assistant_text(raw_response: Any, response: ModelResponse) -> str:
+    def value(obj: Any, key: str) -> Any:
+        return obj.get(key) if isinstance(obj, Mapping) else getattr(obj, key, None)
+
+    choices = value(raw_response, "choices") or []
+    message = value(choices[0], "message") if choices else None
+    reasoning = str(value(message, "reasoning_content") or "")
+    return "\n".join(part for part in (reasoning, str(response.content or "")) if part)
 
 
 def _estimate_message_tokens(messages: list[Dict[str, Any]]) -> int:
@@ -1420,11 +1498,18 @@ def _replace_system_prompt(
 ) -> list[Dict[str, Any]]:
     """Replace request-scoped system instructions before history persists."""
 
-    without_system = [
-        dict(message)
-        for message in messages
-        if message.get("role") != "system"
-    ]
+    without_system = []
+    for message in messages:
+        if message.get("role") == "system":
+            continue
+        current = dict(message)
+        if current.get("role") == "user":
+            if current.get("content") == INITIAL_REASONING_FOLLOWUP:
+                continue
+            current["content"] = remove_initial_reasoning_instruction(
+                str(current.get("content") or "")
+            )
+        without_system.append(current)
     return [{"role": "system", "content": system_prompt}, *without_system]
 
 
@@ -1541,7 +1626,7 @@ def _reasoner_max_tokens(
     is_initial_request: bool = False,
 ) -> int:
     if is_initial_request:
-        return max(512, int(config.reasoner_first_round_max_tokens))
+        return max(1, int(config.reasoner_first_round_max_tokens))
     return max(512, int(config.reasoner_max_tokens))
 
 

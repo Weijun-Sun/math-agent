@@ -38,9 +38,10 @@ class AgentConfig:
     request_finalize_threshold_per_problem: int = 95
 
     reasoner_temperature: float = 0.1
-    # The first turn only establishes a compact model. A smaller output budget
-    # prevents it from expanding into a full solve that pollutes later turns.
-    reasoner_first_round_max_tokens: int = 2048
+    # Initial understanding keeps a short reply, then asks for a faithful
+    # description of the problem before normal solving starts.
+    reasoner_first_round_max_tokens: int = 384
+    reasoner_initial_followup_max_tokens: int = 4096
     reasoner_max_tokens: int = 5000
     # A required native call needs enough room for four self-contained fields,
     # but must not become another full mathematical derivation.

@@ -32,6 +32,16 @@ macro_state 和最近一次答案覆盖检查。macro_state 只是导航摘要�
 """.strip()
 
 
+BEST_EFFORT_ANSWER_FORMATTER_PROMPT = """
+你是数学求解系统的保底答案整理器。求解已因超时、请求预算或异常停止。
+根据原题、已有推理、工具结果和当前状态，整理当前最有依据、最合理的最终答案。
+即使没有明确候选答案或覆盖检查未通过，也要依据现有材料尽力给出答案。
+优先采用未被后文推翻、依据最充分的结论；必要时完成已有结论的答案形式整理。
+不要重新展开完整求解，不要调用工具，不要把猜测、失败结果或未验证结论描述为已验证。
+只能输出一个 <answer>...</answer>，标签内只放原题要求提交的答案。
+""".strip()
+
+
 def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     solve_state = _solve_state(state)
     coverage_status = str(solve_state.get("coverage_status") or "").strip().lower()
@@ -44,10 +54,7 @@ def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         or int(solve_state.get("reasoner_request_failure_streak", 0) or 0) >= 2
     )
     coverage_closed = coverage_status == "sufficient"
-    # Formatting is a control transition, not a recovery mechanism.  Before
-    # the hard deadline it is legal only after the checker explicitly closes
-    # coverage.  This guard also protects against a stale graph decision or a
-    # caller directly invoking this node with an incomplete state.
+    # Normal formatting requires closed coverage; forced recovery bypasses it.
     if not coverage_closed and not deadline_forced and not forced_fallback:
         updated = merge_solve_state(
             solve_state,
@@ -81,15 +88,17 @@ def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     answer = ""
     raw_response = ""
     error = ""
-    provider_request_pending = bool(solve_state.get("provider_request_pending"))
-    if module_enabled(solve_state, "answer_formatter") and not provider_request_pending:
+    if module_enabled(solve_state, "answer_formatter"):
         try:
             response = normalize_model_response(
                 _run_formatter_request(
                     agent,
                     solve_state,
                     [
-                        {"role": "system", "content": FINAL_ANSWER_FORMATTER_PROMPT},
+                        {"role": "system", "content": (
+                            BEST_EFFORT_ANSWER_FORMATTER_PROMPT
+                            if force_output else FINAL_ANSWER_FORMATTER_PROMPT
+                        )},
                         {"role": "user", "content": _answer_materials_xml(materials)},
                     ],
                 )
@@ -102,28 +111,23 @@ def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         except Exception as exc:  # noqa: BLE001
             error = f"{type(exc).__name__}: {exc}"
     else:
-        error = (
-            "provider_request_pending"
-            if provider_request_pending
-            else "answer_formatter_disabled"
-        )
+        error = "answer_formatter_disabled"
 
     # A formatter response obtained only after the reasoning deadline is still
     # a deadline fallback. It may preserve a good candidate, but it must not be
     # labeled SOLVED when normal evidence-closing was cut off.
-    best_effort = force_output
+    formatter_succeeded = bool(answer)
+    best_effort = force_output or not formatter_succeeded
     best_effort_reason = ""
-    if not answer and force_output:
+    if not answer:
         answer = _best_effort_answer(solve_state) or "UNDETERMINED"
         best_effort_reason = error or (
             "deadline_fallback" if answer != "UNDETERMINED" else "no_answer_candidate"
         )
     elif best_effort:
-        best_effort_reason = (
-            "deadline_fallback"
-            if deadline_forced
-            else "coverage_not_sufficient"
-        )
+        best_effort_reason = str(solve_state.get("answer_entry_reason") or (
+            "deadline_fallback" if deadline_forced else "forced_fallback"
+        ))
     if best_effort and not error:
         error = best_effort_reason
 
@@ -131,7 +135,7 @@ def format_answer_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         solve_state,
         current_phase="answer_formatted",
         formatted_answer=answer,
-        answer_formatter_used=bool(answer),
+        answer_formatter_used=formatter_succeeded,
         answer_formatter_error=error,
         answer_mode=(
             "best_effort"
@@ -289,29 +293,37 @@ def _run_formatter_request(
     ):
         outer_deadline = float(started_at) + float(problem_timeout)
         timeout = min(timeout, max(0.1, outer_deadline - time.monotonic()))
+    request_deadline = time.monotonic() + timeout
 
     def request() -> Any:
+        isolated_scope = getattr(agent.client, "isolated_request_scope", None)
+        if callable(isolated_scope):
+            with isolated_scope(deadline=request_deadline, timeout_seconds=timeout):
+                return chat()
         set_guard = getattr(agent.client, "set_runtime_guard", None)
         clear_guard = getattr(agent.client, "clear_runtime_guard", None)
         if callable(set_guard):
-            set_guard(None, outer_deadline)
+            set_guard(None, request_deadline)
         try:
-            return agent.client.chat(
-                messages=messages,
-                temperature=float(
-                    getattr(agent.config, "answer_formatter_temperature", 0.1)
-                ),
-                max_tokens=int(
-                    getattr(agent.config, "answer_formatter_max_tokens", 4096)
-                ),
-                thinking_mode=bool(
-                    getattr(agent.config, "answer_formatter_thinking_mode", False)
-                ),
-                request_label="answer_formatter",
-            )
+            return chat()
         finally:
             if callable(clear_guard):
                 clear_guard()
+
+    def chat() -> Any:
+        return agent.client.chat(
+            messages=messages,
+            temperature=float(
+                getattr(agent.config, "answer_formatter_temperature", 0.1)
+            ),
+            max_tokens=int(
+                getattr(agent.config, "answer_formatter_max_tokens", 4096)
+            ),
+            thinking_mode=bool(
+                getattr(agent.config, "answer_formatter_thinking_mode", False)
+            ),
+            request_label="answer_formatter",
+        )
 
     executor = ThreadPoolExecutor(max_workers=1)
     future = executor.submit(copy_context().run, request)
@@ -341,6 +353,8 @@ def _answer_materials(
         "latest_coverage_check": dict(
             solve_state.get("latest_coverage_check", {}) or {}
         ),
+        "tool_trace": list(solve_state.get("tool_trace", []) or []),
+        "answer_entry_reason": str(solve_state.get("answer_entry_reason") or ""),
     }
 
 
@@ -358,6 +372,8 @@ def _answer_materials_xml(materials: Dict[str, Any]) -> str:
         "<latest_coverage_check>\n"
         f"{_value_to_xml(materials.get('latest_coverage_check', {}))}\n"
         "</latest_coverage_check>\n"
+        f"<tool_trace>{_value_to_xml(materials.get('tool_trace', []))}</tool_trace>\n"
+        f"<answer_entry_reason>{escape(str(materials.get('answer_entry_reason') or ''), quote=False)}</answer_entry_reason>\n"
         "</answer_materials>"
     )
 
@@ -387,7 +403,7 @@ def _value_to_xml(value: Any, tag: str = "value") -> str:
             + "\n".join(_value_to_xml(item, "item") for item in value)
             + f"\n</{tag}>"
         )
-    return f"<{tag}>{escape(str(value or ''), quote=False)}</{tag}>"
+    return f"<{tag}>{escape(str(value) if value is not None else '', quote=False)}</{tag}>"
 
 
 def _extract_tagged_answer(raw: str) -> str:
@@ -443,7 +459,7 @@ def _extract_last_boxed(text: str) -> str:
 
 def _usable_answer(value: Any) -> str:
     answer = str(value or "").strip()
-    return answer if answer and answer.upper() not in {"UNKNOWN", "NONE"} else ""
+    return answer if answer and answer.upper() not in {"UNKNOWN", "NONE", "UNDETERMINED"} else ""
 
 
 def _best_effort_answer(solve_state: Mapping[str, Any]) -> str:

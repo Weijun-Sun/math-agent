@@ -269,14 +269,9 @@ def _node(agent: Any, node_name: str, callback: Any):
                 returned.get("request_completed_after_deadline")
                 or returned.get("atomic_task_completed_after_deadline")
             )
-            if request_completed:
-                # Provider and CodeAgent requests are atomic. Preserve the
-                # completed response first, then route to deadline formatting.
-                solve_state = merge_solve_state(previous, **returned)
-            else:
-                # A normal node may finish after the cutoff without completing
-                # its request. Its result is stale and must not advance state.
-                solve_state = previous
+            # Keep everything the completed node committed, including partial
+            # history recovered from an exception, before entering formatting.
+            solve_state = merge_solve_state(previous, **returned)
             solve_state = mark_deadline_reached(solve_state, finished_at=finished_at)
             solve_state = merge_solve_state(
                 solve_state,

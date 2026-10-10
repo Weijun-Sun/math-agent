@@ -9,7 +9,12 @@ from uuid import uuid4
 
 from request_budget import BudgetedChatClient, ProblemRequestBudget, request_budget_scope
 from math_agent.agent_algorithms.config import AgentConfig, load_agent_config
-from math_agent.agent_algorithms.state import InternGraphState, initial_solve_state, render_trace
+from math_agent.agent_algorithms.state import (
+    InternGraphState, initial_solve_state, merge_solve_state, normalize_node_result, render_trace,
+)
+from math_agent.agent_algorithms.agents.thinking.finalizer_agent import (
+    finalize_answer_node, format_answer_node,
+)
 from math_agent.agent_algorithms.workflow import build_workflow
 from math_agent.agent_ability.skill_system_v1.router import route_problem
 
@@ -46,10 +51,40 @@ class ReasoningAgent:
                 getattr(self.config, "request_finalize_threshold_per_problem", 95),
             )
             with request_budget_scope(budget):
-                final_state = self.workflow.invoke(
-                    state,
-                    config={"recursion_limit": int(self.config.graph_recursion_limit)},
-                )
+                try:
+                    # Graph snapshots retain the last committed evidence if a
+                    # later node fails. Model requests remain non-streaming.
+                    for snapshot in self.workflow.stream(
+                        state,
+                        config={"recursion_limit": int(self.config.graph_recursion_limit)},
+                        stream_mode="values",
+                    ):
+                        state = snapshot
+                except Exception as exc:  # noqa: BLE001
+                    reason = f"workflow_error:{type(exc).__name__}"
+                    state["solve_state"] = merge_solve_state(
+                        state.get("solve_state"),
+                        force_answer_output=True,
+                        next_decision="format_answer",
+                        answer_entry_reason=reason,
+                        best_effort_reason=reason,
+                        workflow_error=str(exc),
+                    )
+                    state["event_log"] = list(state.get("event_log", [])) + [{
+                        "stage": "runner",
+                        "event_type": "workflow_error_finalization",
+                        "content": {"error": str(exc), "next": "format_answer"},
+                    }]
+                    for name, callback in (
+                        ("format_answer", format_answer_node),
+                        ("finalize", finalize_answer_node),
+                    ):
+                        if name == "format_answer" and state["solve_state"].get("formatted_answer"):
+                            continue
+                        result = normalize_node_result(callback(self, state), state, node=name)
+                        events = list(state.get("event_log", [])) + result.get("event_log", [])
+                        state = {**state, **result, "event_log": events}
+                final_state = state
             _attach_request_budget(final_state, budget)
             return _success_result(final_state)
         except Exception as exc:  # noqa: BLE001
