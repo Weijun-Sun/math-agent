@@ -34,7 +34,7 @@ Routine full-code rewrites are rejected; structural replacements require an
 explicit explanation and are recorded separately. An execution failure gets
 at most one same-context repair request. A timeout asks the agent to reduce
 code complexity; another execution failure reports the specific failure and
-terminates CodeAgent. No third repair request is made.
+terminates compute_agent. No third repair request is made.
 For source supplied with the task, preserving a helper means preserving its interface and repairing its semantics,
 not keeping a broken implementation while bypassing it. External maintenance
 probes test original helpers directly. Local patches are checked against the
@@ -61,7 +61,7 @@ source, the concrete sandbox failure, and one direct repair instruction.
 
 A successful result requires current-version sandbox execution, return code zero,
 no timeout, and nonempty stdout. This is an execution gate, not a mathematical
-semantic verifier. The observed stdout is returned immediately; the CodeAgent is
+semantic verifier. The observed stdout is returned immediately; compute_agent is
 not asked for a second verification review. A failed run returns no result and
 gets one same-context repair opportunity.
 Failures return an empty internal result and an external COMPUTE_ERROR. Public

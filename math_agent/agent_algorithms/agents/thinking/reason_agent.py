@@ -7,7 +7,6 @@ import hashlib
 import re
 import time
 from collections.abc import Mapping
-from contextlib import nullcontext
 from typing import Any, Dict
 
 from math_agent.agent_algorithms.agents.model_response import ModelResponse, normalize_model_response
@@ -23,6 +22,9 @@ from .initial_reasoning_agent import (
     remove_initial_reasoning_instruction,
 )
 from .compute_agent import COMPUTE_AGENT_TOOL
+from .problem_understanding_agent import (
+    ProblemUnderstandingAgent, ProblemUnderstandingDeadlineReached, ProblemUnderstandingTimeout,
+)
 
 
 _TOOL_ARGUMENT_FIELDS = ("problem", "task", "output_spec", "constraints")
@@ -572,7 +574,7 @@ def _remove_pseudo_compute_call(text: str) -> str:
 
 
 def _text_argument(value: Any) -> str:
-    """Convert repaired tool values into strings accepted by ComputeAgent."""
+    """Convert repaired tool values into strings accepted by compute_agent."""
 
     if value is None:
         return ""
@@ -925,7 +927,7 @@ def _tool_context_content(
     Error messages are part of the Reasoner conversation, not merely transport
     diagnostics.  Include the exact standalone request and the remaining
     obligation so the next Reasoner turn can repair it without receiving the
-    full contest statement or guessing what CodeAgent was asked to do.
+    full contest statement or guessing what compute_agent was asked to do.
     """
 
     status = str(result.get("status") or "error").strip().lower()
@@ -1043,7 +1045,7 @@ def _force_compute_choice(
 
 
 class ReasonerAgent:
-    """Run one solving request, or two requests for initial understanding.
+    """Run a solving request after the dedicated understanding agent.
 
     This node owns model inference only.  In particular it never instantiates
     ``ComputeAgentTool`` and never appends a ``tool`` message.  The outer graph
@@ -1193,40 +1195,22 @@ class ReasonerAgent:
         try:
             initial_stages: list[dict[str, Any]] = []
             if is_initial_request:
-                first_raw = self._initial_chat(request_kwargs)
-                first_response = normalize_model_response(first_raw)
-                messages.append({
-                    "role": "assistant",
-                    "content": _initial_assistant_text(first_raw, first_response),
-                })
-                messages.append({"role": "user", "content": INITIAL_REASONING_FOLLOWUP})
-                initial_stages.append({
-                    "max_tokens": max_tokens,
-                    "finish_reason": first_response.finish_reason,
-                    "usage": dict(first_response.usage),
-                })
-                emit_runtime_event("initial_understanding_first_response", initial_stages[0])
-                if deadline_at and time.monotonic() >= float(deadline_at):
-                    raise ReasoningDeadlineReached(reasoning_messages=messages)
-                max_tokens = max(1, int(self.config.reasoner_initial_followup_max_tokens))
-                request_kwargs.update(
-                    messages=[dict(message) for message in messages],
-                    max_tokens=max_tokens,
-                    request_label="reasoner_round_1_followup",
-                )
-                second_raw = self._initial_chat(request_kwargs)
-                response = normalize_model_response(second_raw)
-                if response.was_truncated:
-                    response.content = _initial_assistant_text(second_raw, response)
-                initial_stages.append({
-                    "max_tokens": max_tokens,
-                    "finish_reason": response.finish_reason,
-                    "usage": dict(response.usage),
-                })
-                response.usage = {
-                    key: int(first_response.usage.get(key, 0)) + int(response.usage.get(key, 0))
-                    for key in first_response.usage.keys() | response.usage.keys()
-                }
+                try:
+                    response, messages, initial_stages = ProblemUnderstandingAgent(
+                        self.client, self.config,
+                    ).understand(
+                        problem,
+                        skill_context=str(solve_state.get("skill_context") or ""),
+                        deadline_at=deadline_at,
+                    )
+                except (ProblemUnderstandingDeadlineReached, ProblemUnderstandingTimeout) as exc:
+                    if (
+                        isinstance(exc, ProblemUnderstandingDeadlineReached)
+                        or (deadline_at and time.monotonic() >= float(deadline_at))
+                    ):
+                        raise ReasoningDeadlineReached(reasoning_messages=initial_messages) from exc
+                    raise
+                max_tokens = int(initial_stages[-1]["max_tokens"])
             else:
                 response = normalize_model_response(self.client.chat(**request_kwargs))
         except Exception as exc:
@@ -1314,11 +1298,12 @@ class ReasonerAgent:
         clean_output = str(report.get("clean_prefix") or "")
         finish_reason = str(response.finish_reason or "").lower()
         history_output = clean_output
-        if is_initial_request and finish_reason == "stop":
-            # A completed first-turn understanding passage is the source text
-            # for both the conversation and problem_modeling. Do not apply
-            # the later-round degeneration cleanup to it.
+        if is_initial_request:
+            # Preserve the follow-up even when truncated; later-turn cleanup
+            # can discard a key condition in the unfinished tail.
             history_output = response_text.strip()
+            clean_output = history_output
+            report["clean_prefix"] = history_output
         if normalized_calls:
             conversation_messages.append(
                 {
@@ -1393,30 +1378,6 @@ class ReasonerAgent:
             },
         )
         return response, output, report
-
-    def _initial_chat(self, request_kwargs: dict[str, Any]) -> Any:
-        """Give each understanding request its own provider timeout."""
-        timeout = max(0.1, float(self.config.reasoner_request_timeout_seconds))
-        scope = getattr(self.client, "isolated_request_scope", None)
-        if not callable(scope):
-            scope = getattr(self.client, "request_scope", None)
-        guard = (
-            scope(deadline=time.monotonic() + timeout, timeout_seconds=timeout)
-            if callable(scope) else nullcontext()
-        )
-        with guard:
-            return self.client.chat(**request_kwargs)
-
-
-def _initial_assistant_text(raw_response: Any, response: ModelResponse) -> str:
-    def value(obj: Any, key: str) -> Any:
-        return obj.get(key) if isinstance(obj, Mapping) else getattr(obj, key, None)
-
-    choices = value(raw_response, "choices") or []
-    message = value(choices[0], "message") if choices else None
-    reasoning = str(value(message, "reasoning_content") or "")
-    return "\n".join(part for part in (reasoning, str(response.content or "")) if part)
-
 
 def _estimate_message_tokens(messages: list[Dict[str, Any]]) -> int:
     total = 0

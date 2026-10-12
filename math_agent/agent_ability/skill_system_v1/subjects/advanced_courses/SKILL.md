@@ -24,7 +24,7 @@ This is an optional broad routing label, not a mathematical domain. It is covera
 ## Problem Types
 - Mixed questions: separate each subproblem by concrete subject before applying any preference.
 - Objective questions: use definitions and conditions from the identified domain, not the difficulty label.
-- Complex calculation: call CodeAgent only after the mathematical target and executable scope are explicit.
+- Complex calculation: call compute_agent only after the mathematical target and executable scope are explicit.
 
 ## Process
 - Keep target, representation or model, reliable facts, unresolved answer dependencies, bottleneck, and stop condition explicit; for a short item this may be a one-line audit.

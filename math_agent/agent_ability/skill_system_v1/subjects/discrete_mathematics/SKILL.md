@@ -26,7 +26,7 @@ This is an optional external aid. It supplies distinctions and attention priorit
 ## Problem Types
 - Counting: define the object, equality convention, ordering, labels, and multiplicities before counting.
 - Structural reasoning: track the state space, invariants or constraints, and the exact family still unresolved.
-- Finite computation: state the full domain, boundary, direction, and stopping condition before using CodeAgent; a small probe may audit the model but cannot replace the full target.
+- Finite computation: state the full domain, boundary, direction, and stopping condition before using compute_agent; a small probe may audit the model but cannot replace the full target.
 
 ## Process
 - Keep target, representation or model, reliable facts, unresolved answer dependencies, bottleneck, and stop condition explicit; for a short item this may be a one-line audit.

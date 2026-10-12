@@ -1,4 +1,4 @@
-"""Production Thinking-mode CodeAgent and its sandbox adapter."""
+"""Production Thinking-mode compute_agent and its sandbox adapter."""
 
 from .compute_solver import (
     MaintenanceError,

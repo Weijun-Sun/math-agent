@@ -18,10 +18,10 @@ from typing import Any
 
 from ...model_response import normalize_model_response
 from ....state import emit_runtime_event
-from .sandbox import CodeSandbox
+from .sandbox import CodeSandbox, FORBIDDEN_CALLS, FORBIDDEN_MODULES, FORBIDDEN_NAMES
 
 
-SYSTEM_PROMPT = """You are CodeAgent, a Python coding expert.
+SYSTEM_PROMPT = f"""You are compute_agent, a Python coding expert.
 
 You receive one complete, self-contained computational task.
 Immediately write Python code to complete exactly that task.
@@ -31,6 +31,13 @@ Do not analyze, explain, reason, prove, interpret, discuss, summarize, infer goa
 change the task, or output any non-code text.
 
 Use only the information explicitly provided in the task.
+
+Sandbox restrictions:
+Do not import these modules or their submodules: {", ".join(sorted(FORBIDDEN_MODULES))}.
+Do not use these names or call these functions: {", ".join(sorted(FORBIDDEN_NAMES | FORBIDDEN_CALLS))}.
+Do not access double-underscore attributes or bypass sandbox restrictions.
+Keep task data in the code and print the requested result; do not read files,
+request interactive input, access the network, or launch processes or threads.
 
 Wrap the complete Python code in <python_code> and </python_code>."""
 
@@ -49,8 +56,19 @@ SECOND_ROUND_CODE_PROMPT = (
     "我都说了让你直接写代码，不要做其他任何的思考，你在干啥呢？？？我要的代码呢？？？"
 )
 SECOND_CODE_ROUND_LENGTH_MESSAGE = (
-    "你安排的任务可能复杂度较高或任务数量较多，生成代码超时。"
-    "请降低单次任务复杂度、减少任务数量，或拆分为较小任务后重新请求。"
+    "Code Generation Length\n\n"
+    "本次计算任务的代码生成达到 token 上限，未能生成完整可执行程序，因此未获得有效计算结果。\n\n"
+    "可能是计算请求范围过大、实现方式过于复杂，或代码生成过程中消耗了过多推理预算。\n\n"
+    "请重新审视当前数学问题，优先通过数学推理简化计算目标、缩小搜索范围或降低计算复杂度。"
+    "只有在形成更简单、明确、可执行的计算任务后，再考虑调用 compute_agent。"
+)
+SANDBOX_EXECUTION_TIMEOUT_MESSAGE = (
+    "Sandbox Execution Timeout\n\n"
+    "本次代码执行超过沙盒时间限制，计算未正常完成。\n\n"
+    "当前计算方案可能存在搜索空间过大、算法复杂度过高或计算资源消耗过多的问题。\n\n"
+    "请先从数学角度重新分析问题，尝试利用数学性质、对称性、周期性、范围约束或其他有效简化方式减少计算量。"
+    "重新形成计算规模更小的任务后，再决定是否调用 compute_agent。\n\n"
+    "不要直接重复相同的超时计算。"
 )
 
 
@@ -296,7 +314,7 @@ def _chat(
 ) -> Any:
     """Bound a provider request without allowing an overlapping retry."""
 
-    # The CodeAgent task has already passed the host's admission check. Its
+    # The compute_agent task has already passed the host's admission check. Its
     # provider request must use the task deadline, not the caller's remaining
     # Reasoner deadline; the caller evaluates lateness after the task returns.
     request_scope = getattr(client, "isolated_request_scope", None)
@@ -380,7 +398,7 @@ class PersistentComputeSolver:
                 parent_remaining = float(remaining_seconds)
                 # ``remaining_seconds`` is an admission signal only. A task
                 # admitted with positive time gets its complete independent
-                # CodeAgent budget and is judged for lateness after return.
+                # compute_agent budget and is judged for lateness after return.
                 if math.isfinite(parent_remaining) and parent_remaining <= 0:
                     budget = 0.0
             except (TypeError, ValueError):
@@ -434,7 +452,7 @@ class PersistentComputeSolver:
             pass
         protect_supplied_contract = bool(code)
 
-        # The CodeAgent's independent context receives the same four-field
+        # The compute_agent's independent context receives the same four-field
         # contract as the public tool. ``known_context`` is an internal resume
         # channel for a current source, never a fifth request field.
         request_payload = {
@@ -508,19 +526,11 @@ class PersistentComputeSolver:
                 if repair_requests_sent < max_code_repairs:
                     repair_requests_sent += 1
                     repair_pending = True
-                    if category == "timeout":
-                        repair_message = (
-                            f"代码运行超时（沙盒运行上限为{sandbox_timeout_seconds:g}秒），"
-                            "说明当前代码复杂度可能过高。"
-                            "请降低代码复杂度并只返回一次修复后的完整 Python 代码，"
-                            "不要输出任何解释。"
-                        )
-                    else:
-                        repair_message = (
-                            "代码无法运行，具体失败原因如下：\n"
-                            f"{clean_detail}\n"
-                            "请修复该错误并只返回一次完整的 Python 代码，不要输出任何解释。"
-                        )
+                    repair_message = (
+                        "代码无法运行，具体失败原因如下：\n"
+                        f"{clean_detail}\n"
+                        "请修复该错误并只返回一次完整的 Python 代码，不要输出任何解释。"
+                    )
                     self.messages.append(
                         {"role": "user", "content": repair_message}
                     )
@@ -571,6 +581,7 @@ class PersistentComputeSolver:
 
         def execute_current() -> bool:
             nonlocal active_failure, completed, last_execution, same_failures
+            nonlocal last_error, reasoner_tool_message
             if left() < 0.15:
                 record_failure("deadline", "No time remains for sandbox execution")
                 return False
@@ -625,9 +636,12 @@ class PersistentComputeSolver:
                 record_failure(category, rejection, execution_failure=True)
                 return False
             if result.get("timed_out"):
-                record_failure(
-                    "timeout",
-                    "代码运行超过30秒，当前代码复杂度可能过高。",
+                last_error = "sandbox_execution_timeout"
+                reasoner_tool_message = SANDBOX_EXECUTION_TIMEOUT_MESSAGE
+                event(
+                    "compute_failure",
+                    category="timeout",
+                    detail=reasoner_tool_message,
                     execution_failure=True,
                 )
                 return False
@@ -702,6 +716,7 @@ class PersistentComputeSolver:
                 and requests < max_requests
                 and same_failures < max_same_failures
                 and not repair_exhausted
+                and not last_execution.get("timed_out")
             ):
                 context_chars = sum(
                     len(str(message.get("content", "")))

@@ -17,9 +17,11 @@ from math_agent.agent_algorithms.generation_guard import inspect_generation
 from request_budget import current_request_budget
 
 try:
+    from openai import DefaultHttpxClient
     from openai import OpenAI as InternSDKClient
     from openai.types.chat import ChatCompletion
 except ImportError:  # 本地调试壳可选，正式平台使用注入的 client
+    DefaultHttpxClient = None
     InternSDKClient = None
     ChatCompletion = Any
 
@@ -379,6 +381,8 @@ class InternChatClient:
             # The outer loop below owns the retry count. Disable SDK retries
             # so max_retries is a real total cap rather than a multiplier.
             max_retries=0,
+            # Local/system proxies can break TLS to the competition API.
+            http_client=DefaultHttpxClient(trust_env=False),
         )
 
     def _replace_failed_sdk_client(self, failed_client: Any) -> None:

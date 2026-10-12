@@ -12,7 +12,7 @@ from dataclasses import replace
 class AgentConfig:
     # Reliability is the production default. Parallelism may be raised by an
     # explicit runner argument; provider traffic remains bounded separately.
-    local_max_concurrency: int = 4
+    local_max_concurrency: int = 6
     intern_max_concurrency: int = 30
     item_timeout_seconds: float = 20 * 60
     api_timeout_seconds: float = 300
@@ -38,10 +38,12 @@ class AgentConfig:
     request_finalize_threshold_per_problem: int = 95
 
     reasoner_temperature: float = 0.1
-    # Initial understanding keeps a short reply, then asks for a faithful
-    # description of the problem before normal solving starts.
+    # Initial understanding keeps a short reply, then asks for a compact
+    # problem representation before normal solving starts.
     reasoner_first_round_max_tokens: int = 384
-    reasoner_initial_followup_max_tokens: int = 4096
+    reasoner_initial_followup_max_tokens: int = 5000
+    # Both understanding requests share this window; timeout skips the stage.
+    problem_understanding_timeout_seconds: float = 150.0
     reasoner_max_tokens: int = 5000
     # A required native call needs enough room for four self-contained fields,
     # but must not become another full mathematical derivation.
@@ -88,7 +90,7 @@ class AgentConfig:
     # Normal progress is time-driven, but one pathological item must not spend
     # the batch-wide provider budget forever. This is an outer-round circuit
     # breaker, not an inner Reasoner retry loop.
-    reasoner_max_external_rounds: int = 8
+    reasoner_max_external_rounds: int = 20
     # A repeated assistant turn receives one state-level correction. Repeating
     # again enters best-effort formatting instead of issuing more requests.
     reasoner_stagnation_recovery_attempts: int = 1

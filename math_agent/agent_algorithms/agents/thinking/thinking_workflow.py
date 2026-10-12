@@ -18,6 +18,8 @@ from math_agent.agent_algorithms.agents.thinking.context_assembler import (
     append_assistant_message,
     assemble_reasoning_messages,
 )
+from math_agent.agent_algorithms.agents.thinking.initial_reasoning_agent import REASONER_SYSTEM_PROMPT
+from math_agent.agent_algorithms.agents.thinking.problem_understanding_agent import ProblemUnderstandingTimeout
 from math_agent.agent_algorithms.agents.thinking.coverage_check import (
     CoverageCheckerAgent,
     _unavailable_result,
@@ -36,6 +38,7 @@ from math_agent.agent_algorithms.agents.thinking.reason_agent import (
     _missing_tool_parameters,
     _normalize_compute_tool_result,
     _normalize_tool_arguments,
+    _replace_system_prompt,
     _tool_context_content,
 )
 from math_agent.agent_algorithms.agents.thinking.compute_agent import ComputeAgentTool
@@ -187,7 +190,12 @@ def _request_reasoner(
         0.1,
         float(agent.config.reasoner_request_timeout_seconds),
     )
-    lifecycle_timeout = request_timeout * (2 if round_number == 1 else 1)
+    lifecycle_timeout = request_timeout
+    if round_number == 1:
+        lifecycle_timeout = max(0.1, float(getattr(
+            agent.config, "problem_understanding_timeout_seconds", 150.0,
+        )))
+        request_timeout = min(request_timeout, lifecycle_timeout)
     runtime_scope = getattr(agent.client, "runtime_scope", None)
     isolated_scope = getattr(agent.client, "isolated_request_scope", None)
     set_guard = getattr(agent.client, "set_runtime_guard", None)
@@ -325,11 +333,8 @@ def _history_output(
     """
 
     if int(round_number) == 1:
-        finish_reason = str(report.get("finish_reason") or "").lower()
-        # The first turn is the problem-understanding source. A normal stop is
-        # already a complete passage, so preserve it verbatim.
-        if finish_reason == "stop":
-            return str(fallback or "").strip()
+        # Keep the understanding follow-up for both stop and length responses.
+        return str(fallback or "").strip()
     clean_output = _generation_clean_output(report, fallback)
     return clean_output
 
@@ -457,7 +462,7 @@ def _store_reasoning_round(
         for item in list(generation_report.get("conversation_messages") or request_messages)
         if isinstance(item, Mapping)
     ]
-    # Initial history already contains only the cleaned second understanding reply.
+    # Initial history already contains only the second understanding reply.
     if not generation_report.get("pending_tool_calls") and not generation_report.get(
         "initial_understanding_stages"
     ):
@@ -547,6 +552,46 @@ def _merge_request_timing(
     )
 
 
+def _skip_timed_out_understanding(
+    solve_state: Dict[str, Any], problem: str, error: Exception, started_at: float,
+    trace: list[Dict[str, Any]],
+) -> NodeResult:
+    # Rebuild from the problem: neither the draft nor a late reply is evidence.
+    messages = _replace_system_prompt(assemble_reasoning_messages(problem), REASONER_SYSTEM_PROMPT)
+    content = {
+        "round": 1,
+        "error_type": type(error).__name__,
+        "error": str(error),
+        "pending_request": bool(getattr(error, "pending_request", False)),
+        "understanding_discarded": True,
+        "next": "reason",
+    }
+    emit_runtime_event("initial_reason_failed", content)
+    updated = merge_solve_state(
+        solve_state,
+        reasoning_messages=messages,
+        reasoning_context_tokens=_estimate_message_tokens(messages),
+        problem_modeling="",
+        last_clean_prefix="",
+        last_usable_as_history=False,
+        used_reasoning_rounds=1,
+        finish_reason="reasoner_error",
+        current_phase="initial_understanding_timeout",
+        next_decision="reason",
+        problem_understanding_timed_out=True,
+        reasoning_error=str(error),
+        reasoner_request_failure_streak=0,
+        reasoner_request_failure_exhausted=False,
+        force_answer_output=False,
+        action_started_at=started_at,
+        action_finished_at=time.monotonic(),
+    )
+    return {
+        "solve_state": refresh_remaining_budget(updated),
+        "trace": [*trace, _runtime_trace_event("reason", "initial_reason_failed", content)],
+    }
+
+
 def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     """Run one Reasoner turn against the existing conversation."""
 
@@ -557,7 +602,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         return {"solve_state": refresh_remaining_budget(updated), "trace": []}
     max_rounds = max(
         2,
-        int(getattr(agent.config, "reasoner_max_external_rounds", 12) or 12),
+        int(getattr(agent.config, "reasoner_max_external_rounds", 20) or 20),
     )
     used_rounds = int(solve_state.get("used_reasoning_rounds", 0) or 0)
     if used_rounds >= max_rounds:
@@ -612,8 +657,13 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         )
     except (TypeError, ValueError):
         reasoner_budget = 300.0
-    # Initial understanding has two bounded requests; later turns have one.
-    reason_wait_timeout = reasoner_budget * (2 if round_number == 1 else 1) + 1.0
+    reason_wait_timeout = reasoner_budget + 1.0
+    if round_number == 1:
+        reason_wait_timeout = max(0.1, float(getattr(
+            agent.config, "problem_understanding_timeout_seconds", 150.0,
+        )))
+        if deadline_at:
+            reason_wait_timeout = min(reason_wait_timeout, max(0.001, deadline_at - node_started))
     event_name = "initial_reason" if round_number == 1 else "reason"
     started_content = {
         "round": round_number,
@@ -673,7 +723,9 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         response, output, report, elapsed = future.result(
             timeout=reason_wait_timeout
         )
-    except (FutureTimeoutError, ReasoningDeadlineReached) as exc:
+    except (FutureTimeoutError, ProblemUnderstandingTimeout, ReasoningDeadlineReached) as exc:
+        if round_number == 1 and not isinstance(exc, ReasoningDeadlineReached):
+            return _skip_timed_out_understanding(solve_state, problem, exc, node_started, trace)
         deadline_exception = None
         # FutureTimeoutError has no worker payload; ReasoningDeadlineReached
         # deliberately carries the last committed native protocol messages.
@@ -724,6 +776,8 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             )
         return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
     except Exception as exc:  # noqa: BLE001
+        if round_number == 1 and getattr(exc, "error_category", "") == "timeout":
+            return _skip_timed_out_understanding(solve_state, problem, exc, node_started, trace)
         recovered_messages = getattr(exc, "reasoning_messages", None)
         recovered_trace = getattr(exc, "tool_trace", None)
         pending_request = bool(getattr(exc, "pending_request", False))
@@ -1171,7 +1225,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
 
 
 def compute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
-    """Execute pending CodeAgent calls outside the Reasoner node.
+    """Execute pending compute_agent calls outside the Reasoner node.
 
     The node receives a completed ``assistant(tool_calls)`` turn, performs the
     isolated computation, and appends one ``tool`` message per requested call.
@@ -1274,7 +1328,7 @@ def compute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
                     f"Repair attempt {repair_attempts} of {repair_limit}."
                     + (
                         " The repair limit is exhausted; continue solving without "
-                        "another CodeAgent request."
+                        "another compute_agent request."
                         if repair_exhausted
                         else ""
                     )
@@ -1304,7 +1358,7 @@ def compute_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             result = _compute_tool_error(
                 "deadline_before_tool_execution",
                 stderr=(
-                    "The task deadline was reached before CodeAgent execution. "
+                    "The task deadline was reached before compute_agent execution. "
                     "The request was preserved for the Reasoner."
                 ),
             )
@@ -1777,7 +1831,7 @@ def after_empty_response_wait(agent: Any, state: Dict[str, Any]) -> str:
 def after_reason(agent: Any, state: Dict[str, Any]) -> str:
     solve_state = _solve_state(state)
     # Even at the deadline, close native calls with a tool diagnostic. The
-    # compute node checks admission before starting any CodeAgent request.
+    # compute node checks admission before starting any compute_agent request.
     if solve_state.get("pending_tool_calls"):
         return "compute"
     if bool(solve_state.get("deadline_forced")) or answer_finalization_deadline_reached(solve_state):

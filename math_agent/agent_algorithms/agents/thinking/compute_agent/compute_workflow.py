@@ -16,19 +16,19 @@ COMPUTE_AGENT_TOOL = {
     "function": {
         "name": "compute_agent",
         "description": """
-CodeAgent writes and runs Python code for you.
+compute_agent writes and runs Python code for you.
 
-Call CodeAgent whenever writing and running code can obtain useful information or
+Call compute_agent whenever writing and running code can obtain useful information or
 perform a computation more efficiently, reliably, or at larger scale than
 continued reasoning. You may call it at any stage of solving. The reason for
 calling may be exploration, verification, pattern investigation, proof
 assistance, candidate checking, simulation, search, or final calculation.
 
-However, before calling CodeAgent, you must translate your need into one
+However, before calling compute_agent, you must translate your need into one
 self-contained computational task that can be directly implemented and executed
 in Python.
 
-The request sent to CodeAgent must be understandable and executable using only
+The request sent to compute_agent must be understandable and executable using only
 the current request itself. Do not rely on the original problem statement,
 previous reasoning steps, conversation history, or hidden context. Include all
 necessary definitions, formulas, input data, variables, initial values, domains,
@@ -37,7 +37,7 @@ ranges, and conditions required for execution.
 Do not send your high-level purpose as the task. Convert it into a concrete
 computation first.
 
-Do not call CodeAgent for conceptual, definitional, semantic, or proof-level
+Do not call compute_agent for conceptual, definitional, semantic, or proof-level
 verification. Verification is suitable only after it has been converted into
 an explicit executable check over defined data, formulas, predicates, or a
 bounded domain.
@@ -73,20 +73,20 @@ The four fields together must define a complete executable task. A programmer
 who sees only these four fields should be able to write the code without asking
 for missing information.
 
-You do not need to specify the implementation algorithm. CodeAgent may choose
+You do not need to specify the implementation algorithm. compute_agent may choose
 an appropriate method, such as brute force, recursion, dynamic programming,
 graph search, numerical computation, symbolic computation, optimization, or
 simulation.
 
-CodeAgent returns computational results only. You interpret the results and
+compute_agent returns computational results only. You interpret the results and
 decide how they affect the solution.
 
 If any field is missing, ambiguous, depends on hidden context, or describes a
-reasoning goal instead of an executable computation, do not call CodeAgent.
+reasoning goal instead of an executable computation, do not call compute_agent.
 """.strip(),
         "parameters": {
             "type": "object",
-            "description": "Four non-empty fields for one CodeAgent request.",
+            "description": "Four non-empty fields for one compute_agent request.",
             "properties": {
                 "problem": {
                     "type": "string",
@@ -137,7 +137,7 @@ def _request_contract_issue(fields: Mapping[str, str]) -> str:
 
 
 def _canonical_request_fields(request: Mapping[str, Any]) -> dict[str, str]:
-    """Normalize the four fields used by CodeAgent and ignore everything else."""
+    """Normalize the four fields used by compute_agent and ignore everything else."""
 
     return {
         name: str(request.get(name) or "").strip()

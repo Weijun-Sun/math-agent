@@ -186,7 +186,7 @@ class SolvingStateMaintainer:
     Strategy decides the next action.
 
     Coverage is skipped after the initial exploration. next_action dispatches
-    either Reasoner or ComputeAgent.
+    either Reasoner or compute_agent.
     """
 
     def __init__(self, client: Any, config: Any) -> None:

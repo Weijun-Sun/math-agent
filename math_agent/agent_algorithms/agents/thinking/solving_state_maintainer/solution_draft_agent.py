@@ -178,7 +178,7 @@ $x_{2025}$ 的既约分子分母模 $1000$。
 
 【八、差的输出示例】
 <solution_draft>
-本轮 Reasoner 完成了建模，Strategy 下一步应该调用 ComputeAgent。working_results 中 W001 已证明图是圆柱网格。
+本轮 Reasoner 完成了建模，Strategy 下一步应该调用 compute_agent。working_results 中 W001 已证明图是圆柱网格。
 当前状态：未完成。下一步：实现 DP。
 </solution_draft>
 
