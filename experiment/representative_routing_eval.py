@@ -21,12 +21,6 @@ from llm_client import (  # noqa: E402
     configure_request_controller,
 )
 from math_agent.agent_algorithms.config import load_agent_config  # noqa: E402
-from math_agent.agent_algorithms.agents.thinking.compute_agent import (  # noqa: E402
-    ComputeAgentTool,
-)
-from math_agent.agent_algorithms.agents.thinking.initial_reasoning_agent import (  # noqa: E402
-    REASONER_SYSTEM_PROMPT,
-)
 from math_agent.agent_algorithms.agents.thinking.reason_agent import (  # noqa: E402
     ReasonerAgent,
 )
@@ -80,21 +74,6 @@ def load_problems() -> dict[int, str]:
     if missing:
         raise RuntimeError(f"missing representative problems: {missing}")
     return problems
-
-
-def fake_compute_execute(self: ComputeAgentTool, request: dict[str, Any]) -> dict[str, Any]:
-    """Acknowledge the request without supplying any mathematical answer."""
-
-    del self
-    return {
-        "status": "success",
-        "result": "ROUTING_EVAL_ACK: a concrete finite request was received; no answer was executed.",
-        "stdout": "",
-        "stderr": "",
-        "returncode": 0,
-        "validation_summary": "Routing-only evaluation acknowledgement.",
-        "received_task": str(request.get("task") or ""),
-    }
 
 
 def _write_api_event(
@@ -162,8 +141,6 @@ def main() -> int:
         for idx, label in CASES.items()
         if not requested or idx in requested
     ]
-    original_execute = ComputeAgentTool.execute
-    ComputeAgentTool.execute = fake_compute_execute
     try:
         for position, (idx, (should_call, label_reason)) in enumerate(selected_cases, start=1):
             selected_case_id["idx"] = idx
@@ -174,21 +151,12 @@ def main() -> int:
             output = ""
             finish_reason = ""
             error_category = ""
+            routing_round_count = 0
             try:
-                # Route from an actual first-turn modeling response.  A hand
-                # written assistant placeholder can make this benchmark
-                # measure the fixture instead of the production conversation.
-                _initial_response, _initial_output, initial_metadata = reasoner.reason(
-                    problems[idx],
-                    {"used_reasoning_rounds": 0, "reasoning_messages": []},
-                )
-                conversation = [
-                    dict(item)
-                    for item in list(initial_metadata.get("reasoning_messages") or [])
-                    if isinstance(item, dict)
-                ]
-                if not conversation:
-                    raise RuntimeError("initial_reasoning_did_not_return_conversation")
+                # The first production turn solves without mounted tools.
+                # Keep its native history, then count routing decisions from
+                # the normally configured later turns.
+                conversation: list[dict[str, Any]] = []
                 max_turns = max(
                     1,
                     int(os.environ.get("ROUTING_EVAL_MAX_TURNS", "3")),
@@ -197,10 +165,11 @@ def main() -> int:
                     response, output, metadata = reasoner.reason(
                         problems[idx],
                         {
-                            "used_reasoning_rounds": 1 + turn,
+                            "used_reasoning_rounds": turn,
                             "reasoning_messages": conversation,
                         },
                     )
+                    routing_round_count += 1
                     finish_reason = str(response.finish_reason or "")
                     if int(metadata.get("tool_call_count") or 0) > 0:
                         break
@@ -224,9 +193,10 @@ def main() -> int:
                 "called": called,
                 "correct_decision": called == should_call,
                 "tool_call_count": int(metadata.get("tool_call_count") or 0),
+                "routing_round_count": routing_round_count,
                 "tool_arguments": [
                     item.get("arguments", {})
-                    for item in list(metadata.get("tool_trace") or [])
+                    for item in list(metadata.get("pending_tool_calls") or [])
                     if isinstance(item, dict)
                 ],
                 "finish_reason": finish_reason,
@@ -246,7 +216,7 @@ def main() -> int:
                 flush=True,
             )
     finally:
-        ComputeAgentTool.execute = original_execute
+        client.client.close()
 
     valid = [item for item in records if item["eligible_for_measurement"]]
     positives = [item for item in valid if item["should_call"]]
@@ -254,6 +224,7 @@ def main() -> int:
     true_positives = [item for item in positives if item["called"]]
     true_negatives = [item for item in valid if not item["should_call"] and not item["called"]]
     summary = {
+        "workflow_version": "direct_reasoning_v1",
         "case_count": len(records),
         "valid_case_count": len(valid),
         "positive_count": len(positives),

@@ -24,3 +24,10 @@ gcm-diagnose.log
 .DS_Store
 .env
 .env.local
+
+.env.*
+*.pyc
+optimization_runs/
+.competition_ablation.lock
+*.log
+experiment/trace_rollback_backup/

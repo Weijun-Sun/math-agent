@@ -2,11 +2,13 @@
 
 from types import SimpleNamespace
 from unittest.mock import patch
+import queue
 
 from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_solver import (
     PersistentComputeSolver,
+    PendingRequestTimeout,
     SANDBOX_EXECUTION_TIMEOUT_MESSAGE,
-    SECOND_CODE_ROUND_LENGTH_MESSAGE,
+    SECOND_CODE_ROUND_FAILURE_MESSAGE,
 )
 from math_agent.agent_algorithms.agents.thinking.compute_agent.compute_workflow import (
     _normalize_workflow_result,
@@ -54,7 +56,20 @@ def test_second_round_length_never_runs_even_complete_looking_code():
         assert chat.call_count == 2
         sandbox.assert_not_called()
         assert result["rejection_reason"] == "second_code_round_length"
-        assert_tool_feedback(result, SECOND_CODE_ROUND_LENGTH_MESSAGE)
+        assert_tool_feedback(result, SECOND_CODE_ROUND_FAILURE_MESSAGE)
+
+
+def test_second_round_timeout_returns_same_feedback_as_truncation_without_retry():
+    for error in (TimeoutError("Request timed out"), queue.Empty(),
+                  PendingRequestTimeout("Late reply discarded")):
+        result, chat, sandbox = run_solver([
+            reply("Short draft.", "stop"), error,
+        ])
+        assert chat.call_count == 2
+        sandbox.assert_not_called()
+        assert result["code_repair_count"] == 0
+        assert result["rejection_reason"] == "code_generation_timeout"
+        assert_tool_feedback(result, SECOND_CODE_ROUND_FAILURE_MESSAGE)
 
 
 def test_first_round_length_keeps_followup_and_can_succeed():

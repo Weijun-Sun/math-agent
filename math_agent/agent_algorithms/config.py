@@ -12,7 +12,7 @@ from dataclasses import replace
 class AgentConfig:
     # Reliability is the production default. Parallelism may be raised by an
     # explicit runner argument; provider traffic remains bounded separately.
-    local_max_concurrency: int = 6
+    local_max_concurrency: int = 4
     intern_max_concurrency: int = 30
     item_timeout_seconds: float = 20 * 60
     api_timeout_seconds: float = 300
@@ -27,8 +27,8 @@ class AgentConfig:
     # the request budget. Rate limits still use the shared cooldown controller.
     # Timeouts have already consumed the request deadline and are not retried
     # by default. Transport and rate-limit failures retain a bounded retry.
-    intern_max_retries: int = 1
-    intern_timeout_retries: int = 0
+    intern_max_retries: int = 3
+    intern_timeout_retries: int = 3
     intern_rate_limit_breaker: int = 2
     intern_rate_limit_base_delay: float = 3.0
 
@@ -38,22 +38,33 @@ class AgentConfig:
     request_finalize_threshold_per_problem: int = 95
 
     reasoner_temperature: float = 0.1
-    # Initial understanding keeps a short reply, then asks for a compact
-    # problem representation before normal solving starts.
-    reasoner_first_round_max_tokens: int = 384
-    reasoner_initial_followup_max_tokens: int = 5000
-    # Both understanding requests share this window; timeout skips the stage.
-    problem_understanding_timeout_seconds: float = 150.0
+    proof_economy_enabled: bool = False
+    strict_action_deadline: bool = False
+    fast_first_solve: bool = False
+    control_feedback_in_messages: bool = False
+    compute_single_fast: bool = False
+    compute_bounded_contract: bool = False
+    ensemble_enabled: bool = True
+    ensemble_lanes: int = 4
+    ensemble_reasoner_temperature: float = 0.7
+    ensemble_reasoner_max_tokens: int = 4096
+    ensemble_lane_seconds: float = 900.0
+    ensemble_review_seconds: float = 240.0
+    ensemble_review_max_tokens: int = 5000
+    reasoner_compact_tool_call: bool = False
+    coverage_certificate_audit: bool = False
+    # The same Reasoner starts by clarifying the problem in one bounded turn.
+    reasoner_first_round_max_tokens: int = 5000
     reasoner_max_tokens: int = 5000
     # A required native call needs enough room for four self-contained fields,
     # but must not become another full mathematical derivation.
-    reasoner_forced_tool_max_tokens: int = 1536
+    reasoner_forced_tool_max_tokens: int = 2048
     reasoner_thinking_mode: bool = True
     # Bound each provider request made by the Reasoner. This is not the
     # CodeAgent lifecycle budget: a native tool call still owns its separate
     # 300-second task window below.
     reasoner_request_timeout_seconds: float = 300
-    # Include the modeling turn in one history summary; preserve the original
+    # Summarize older solving turns; preserve the original
     # system, problem and latest raw turn.
     history_compression_enabled: bool = True
     history_compression_threshold_tokens: int = 14000
@@ -66,6 +77,10 @@ class AgentConfig:
     # Skills stay opt-in while the core reasoning loop is evaluated.  This
     # keeps process-control and CodeAgent measurements independent of routing.
     skill_routing_enabled: bool = False
+    # Optional method-only hints are retrieved locally and appended to one
+    # formal Reasoner request. They never become persistent conversation turns.
+    math_heuristics_enabled: bool = True
+    math_heuristics_max_hints: int = 1
     # Coverage is a bounded control action.  It must never consume the whole
     # remaining item budget while waiting for a provider response.
     coverage_checker_timeout_seconds: float = 120.0

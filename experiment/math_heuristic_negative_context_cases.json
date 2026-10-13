@@ -1,0 +1,13 @@
+{
+  "purpose": "Pending router regression cases based on negation of applicability. Not loaded by production.",
+  "cases": [
+    {"text": "该式不具备完全对称性，只在循环置换下保持。不能直接按对称性除去重数。", "excluded": ["symmetry-multiplicity"], "evidence": "The only symmetry words are explicitly negated or cautioned; a separate cyclic structure may still require independent evidence."},
+    {"text": "There is no independent sampling in this deterministic counting problem.", "excluded": ["probability-event-first"], "evidence": "Independence is negated, not an event-model fact."},
+    {"text": "The objective function is a sum, rather than a functional equation for an unknown mapping.", "excluded": ["functional-equation-probes"], "evidence": "Generic function vocabulary names the optimization objective, not an unknown functional relation."},
+    {"text": "不能假设函数单调，题面也没有顺序保持条件。", "excluded": ["monotone-order-representation"], "evidence": "Neither monotonicity nor order preservation is available as a fact."},
+    {"text": "The integral has no Fourier transform normalization issue; evaluate the finite sum supplied.", "excluded": ["analytic-transform-structure"], "evidence": "Mention of a transform is a rejected route, not its adoption."},
+    {"text": "We cannot use polynomial interpolation because only three isolated values are known without a degree bound.", "excluded": ["polynomial-representation"], "evidence": "A negated method mention without structural assumptions must not dominate routing."},
+    {"text": "不存在配对回应策略；当前步骤是在自主选择的局部操作中计算势函数。", "expected": ["potential-accounting"], "excluded": ["adversarial-pairing"], "evidence": "Negated game strategy is subordinate to the supported potential calculation."},
+    {"text": "不是有限群问题；函数的值域约束仍未解决。", "expected": ["functional-equation-probes", "iterated-relation-rigidity"], "excluded": ["finite-algebra-action"], "evidence": "Route using the current positive bottleneck, not a discarded subject."}
+  ]
+}

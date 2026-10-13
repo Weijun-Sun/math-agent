@@ -21,10 +21,10 @@ from math_agent.agent_algorithms.state import (
 # Editable absolute paths for local batch tests. Command-line arguments still
 # take precedence.
 LOCAL_INPUT_FILE = Path(
-    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\data\AIME2025_题目测试集_with_answers.jsonl"
+    r"E:\揭榜挂帅候选版本\math_heuristics_candidate_v8\data\AIME2025_题目测试集_with_answers.jsonl"
 )
 LOCAL_OUTPUT_DIR = Path(
-    r"E:\挑战杯实验\Challenge-Cup-2026\Challenge-Cup-2026\output\10.12V11"
+    r"E:\揭榜挂帅候选版本\math_heuristics_candidate_v8\output\10.13V2"
 )
 
 
@@ -75,6 +75,11 @@ _DIAGNOSTIC_EVENTS_BY_STAGE = {
     ),
 }
 _RESULT_EVENTS_BY_STAGE.update({
+    "ensemble": (
+        "ensemble_started", "ensemble_lane_finished", "ensemble_vote_completed",
+        "ensemble_review_started", "ensemble_review_completed", "ensemble_review_failed",
+        "ensemble_finished",
+    ),
     "history_compression": (
         "history_compression_started",
         "history_compression_completed",
@@ -319,6 +324,8 @@ def load_progress_trace(output_dir: Path, item: Dict) -> list[Dict[str, Any]]:
             content = wrapped
             stage = _RESULT_EVENT_STAGES.get(event_type, "runner")
             node = stage
+        if "lane_id" in wrapped and isinstance(content, dict):
+            content = {**content, "lane_id": wrapped["lane_id"]}
         events.append(
             {
                 "event_type": event_type,
@@ -355,11 +362,14 @@ def build_output_record(item: Dict, agent_result: Dict) -> Dict:
         "compute_integrity",
         "answer_finalization",
         "skill_route",
+        "math_heuristics",
+        "request_budget",
         "reasoning_messages",
         "reasoning_message_refs",
         "reasoning_message_count",
         "tool_trace",
         "trace",
+        "ensemble",
     ):
         if key in agent_result:
             record[key] = agent_result[key]
@@ -511,7 +521,7 @@ def solve_item(
     def sink(event_type: str, **content: object) -> None:
         """只把核心工作流事件写入当前题目的实时日志。"""
 
-        if event_type not in _PERSISTED_RUNTIME_EVENTS:
+        if event_type not in _PERSISTED_RUNTIME_EVENTS and event_type != "math_heuristic_routed":
             return
         write_event(output_dir, item, event_type, **content)
 

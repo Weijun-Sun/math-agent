@@ -1,0 +1,402 @@
+[
+  {
+    "name": "modular-residue-frequency",
+    "description": "同余计数中以剩余类频率压缩变量",
+    "subjects": ["discrete_mathematics", "higher_algebra"],
+    "triggers": ["modular counting", "residue classes", "congruence", "modulo", "同余计数", "剩余类", "模运算计数", "重数"],
+    "idea": "若变量只通过某个有限映射影响组合条件，可以先统计映射值的频率，再组合这些频率。",
+    "questions": ["哪些原始值在目标条件中不可区分", "压缩后是否保留了重数及变量间的关联"],
+    "caution": "原题若另有依赖原始值的约束，不能仅凭剩余类认定等价。"
+  },
+  {
+    "name": "digit-prefix-state",
+    "description": "数位限制下只保留影响后缀的前缀信息",
+    "subjects": ["discrete_mathematics"],
+    "triggers": ["decimal representation", "sum of the digits", "digits", "leading", "divisible", "数位", "前导零", "数位和"],
+    "requires": [["restricted", "allowed", "leading", "representation", "divisible", "sum of", "deleting", "delete", "removing", "contains", "formed", "zero", "digits of", "set", "smallest", "largest", "most", "at least", "数位", "前导零", "数位和"]],
+    "idea": "数位条件可以从前缀保留的信息观察，也可以从较短对象与较长对象的递归联系观察。若合法性由更短的合法对象定义，可考察从基础对象逐层生成是否比穷举全部长对象更省；合并状态时仍需保留影响后续的数值和已用数位。",
+    "questions": ["哪些部分对象对所有合法延伸有相同影响", "递归关系能否从基础对象反向生成，逆向生成是否覆盖每个合法对象", "原对象是整数还是固定长度字符串，零、前导零、重复数位、进位和端点怎样处理"],
+    "caution": "删除与添加不能未经核对就视为互逆；整除方向和每一层合法性都必须保留。排除前导零不等于排除整数零。最大候选还需覆盖所有更大的合法分支，不能把一次成功链当成最大性。"
+  },
+  {
+    "name": "transformation-orbit",
+    "description": "反复变换中的轨道和真正的不变量",
+    "subjects": ["abstract_algebra", "discrete_mathematics", "advanced_courses"],
+    "triggers": ["invariant", "orbit", "transformation", "closure", "不变量", "轨道", "反复变换", "闭包"],
+    "idea": "把允许的变换视为对象之间的连接，区分每条连接保持的信息、连接中翻转的信息及整条轨道能否保持相容。不同表达路径通向同一对象时，路径上的变化必须一致。",
+    "questions": ["相同对象能否通过不同路径得到，是否产生约束冲突", "变换存在固定点或短循环吗，题面是否排除了相同输入", "当前不变量区分了轨道，还是只提供了一部分必要信息"],
+    "caution": "单条路径上的合法变化不代表所有路径相容；局部不变量也不能替代全局可达性。"
+  },
+  {
+    "name": "functional-equation-probes",
+    "description": "函数关系中利用特殊输入暴露值域和耦合结构",
+    "subjects": ["mathematical_analysis", "advanced_courses"],
+    "triggers": ["functional equation", "find all functions", "function", "satisfies", "for all", "for any", "for all real", "for any rational", "函数方程", "值域", "特殊代入"],
+    "requires": [["function", "functional equation", "函数", "值域", "特殊代入"], ["satisfies", "satisfying", "satisfy", "for all", "for any", "functional equation", "函数方程", "值域", "特殊代入"]],
+    "exclude_triggers": ["finite field", "f_2", "\\mathbb{f}_2", "二元域", "异或"],
+    "idea": "特殊输入的价值在于暴露自由度，而不是多列几个等式。消项、同值输入、交换输入与重复复合可能揭示常量、值域或少数相容分支。当输出又进入函数输入时，也可观察哪些输入被同一个函数值归并，以及这种归并在允许的平移、缩放或复合下是否相容。",
+    "questions": ["哪一种合法输入会让未知函数值不再独立", "同值输入及值域分块能否形成相容表示，分块边界允许怎样归属", "候选代回是否覆盖全部输入和全部分支，而非只核对初始探测点"],
+    "caution": "不能默认连续、单调或单射。把无限定义域和值域同时截成有限函数表，可能删去真解或增加伪解；优先用原关系降低自由度。必要条件和局部验证不等于完整分类，常量、非退化与边界分支需保留到被排除。"
+  },
+  {
+    "name": "polynomial-representation",
+    "description": "多项式恒等关系中的次数、根与系数双重表示",
+    "subjects": ["higher_algebra", "abstract_algebra"],
+    "triggers": ["polynomial", "coefficients", "degree", "integer roots", "roots", "\\prod", "\\mathbb{c}[x,y]", "多项式恒等式", "次数", "根的重数", "系数比较"],
+    "requires": [["polynomial", "coefficients", "degree", "integer roots", "\\prod", "\\mathbb{c}[x,y]", "多项式", "系数比较", "根的重数", "次数"]],
+    "idea": "同一个多项式的根、因子、次数与系数携带不同信息。寻找与限制直接对应的表示，尤其是能同时暴露符号、重数或恒等关系的因子结构，比直接展开更容易压缩自由度。",
+    "questions": ["限制来自根的位置、根的重数还是系数之间的关系", "导数或其他运算是否可从因子贡献理解符号", "候选表达是否在整个定义域成立，还是仅拟合有限个点"],
+    "caution": "系数域、重根、退化次数与被除去的零点不能丢失；小数拟合或少量点上的相等不保证恒等。"
+  },
+  {
+    "name": "boundary-connectivity-state",
+    "description": "局部相邻约束的计数通过边界连通状态压缩",
+    "subjects": ["discrete_mathematics", "operations_research"],
+    "triggers": ["hamiltonian path", "frontier state", "adjacent", "permutations", "path", "x_{i+1}", "y_{i+1}", "网格路径", "边界状态", "连通性"],
+    "requires": [["hamiltonian", "frontier", "adjacent", "x_{i+1}", "y_{i+1}", "边界状态", "网格路径", "连通性"], ["hamiltonian", "frontier", "grid", "strip", "lattice", "cylinder", "permutation", "x_{i+1}", "y_{i+1}", "边界状态", "网格", "连通性"]],
+    "idea": "局部相邻约束可以从选择哪些连接观察，而不只从排列全部对象观察。固定宽度下，空间切面可以只保留边界占用、端点与连通关系。空间切面不是路径经过的时间前缀，多个尚未连在一起的片段可能在未来或周期边界处合并。",
+    "questions": ["局部进入和离开限制能否转成连接状态", "边界上的不同片段怎样记录配对关系，何时才可判定提前闭环", "周期接缝与带标签端点保留了哪些不能删除的信息"],
+    "caution": "不能未经推导限制切面上只有一个分量；小规模只检查表示和转移，不能确定目标规模答案。方向、端点和全局连通性都需保留。"
+  },
+  {
+    "name": "tiling-color-balance",
+    "description": "铺砌与覆盖中的染色、分块和资源平衡",
+    "subjects": ["discrete_mathematics", "topology"],
+    "triggers": ["domino", "tiling", "tromino", "chessboard", "polyomino", "non-overlapping", "铺砌", "染色", "覆盖棋盘"],
+    "specificity_bonus": 0.7,
+    "idea": "先寻找每个局部块固定消耗的颜色、位置或边界资源，整体平衡可揭示可行性的障碍和数量下界。",
+    "questions": ["怎样染色或分块能让允许形状有稳定贡献", "下界能否由合法布局达到"],
+    "caution": "面积相等通常只是必要条件；旋转、尺寸、重叠与边界会改变资源贡献。若题面先定义单位形状又扩大到多种尺寸，必须先固定允许对象的解释。"
+  },
+  {
+    "name": "adversarial-pairing",
+    "description": "轮流博弈中的配对回应与最坏情况保证",
+    "subjects": ["discrete_mathematics", "operations_research"],
+    "triggers": ["take turns", "strategy", "guarantee", "both play", "game", "player", "play optimally", "alternate turns", "alternately", "轮流", "必胜策略", "对手", "保证"],
+    "requires": [["game", "strategy", "take turns", "play optimally", "alternate turns", "alternately", "轮流", "博弈", "对手", "必胜"]],
+    "idea": "最优博弈要面对对手所有合法回应。可以考察把选择组织成配对、区块或可恢复的局面关系。",
+    "questions": ["对手每一步之后是否仍有合法回应", "谁控制结束条件及收益，配对会不会被抢占"],
+    "caution": "自选操作的可行路线不能当作对抗保证；随机规则与对手选择要区分。旁观者、未参与者或题面只作背景的对象不进入状态，除非胜负规则明确引用它。"
+  },
+  {
+    "name": "potential-accounting",
+    "description": "局部操作系统中的加权资源和势函数",
+    "subjects": ["discrete_mathematics", "random_processes", "operations_research"],
+    "triggers": ["remove", "pieces", "operations", "marbles", "pebbles", "removing", "infected", "taller", "flooded", "colour green", "potential function", "势函数", "局部操作", "加权资源"],
+    "requires": [["remove", "removing", "operations", "infected", "taller", "flooded", "colour green", "adds", "subtract", "势函数", "局部操作", "加权资源"]],
+    "exclude_triggers": ["tetramino", "hexamino"],
+    "idea": "局部增减可以映射为总量、加权量或逐层资源的变化，使长操作历史变成可达性或资源障碍。有效权重需要让每一种允许操作具有可比较的贡献，而不是只拟合某条顺利的轨迹。",
+    "questions": ["候选量在全部合法操作和对手回应下怎样变化", "向远处搬运或合并资源是否有重复损失", "障碍给出界之后，有没有合法机制达到该界"],
+    "caution": "守恒与单调往往只给必要限制；自选路线不能代表对抗保证，随机强制规则也不能视作自主选择。"
+  },
+  {
+    "name": "extremal-bound-witness",
+    "description": "最值问题中的普遍界与达到界的见证分离",
+    "subjects": ["mathematical_analysis", "discrete_mathematics", "operations_research"],
+    "triggers": ["largest constant", "smallest positive", "minimum possible", "maximum possible", "for every", "最优常数", "最小可能", "最大可能", "极值"],
+    "idea": "把普遍界与达到界的配置分开思考，能够辨别当前是在求最优值还是仅找到一个可行值。边界配置往往提示哪些约束真正活跃、哪些自由度可以压缩。",
+    "questions": ["候选值是否同时受到普遍限制并有合法见证", "当前瓶颈是界太弱、构造不合法还是整数取整", "若只能逼近，题目问的是最大值、上确界还是最优常数"],
+    "caution": "不必反复验证已关闭的简单部分；优先处理仍会改变候选答案的缺口。有限试验与一个构造都不能单独说明最优。"
+  },
+  {
+    "name": "double-counting-averaging",
+    "description": "全体排列或关联约束中的双重计数与平均思想",
+    "subjects": ["discrete_mathematics", "probability"],
+    "triggers": ["each permutation", "every pair", "simple graph", "sum", "average", "double counting", "双重计数", "对所有排列", "平均贡献"],
+    "idea": "当一个局部和对全部排列都满足限制时，可以汇总合法排列，考察每个局部项出现的频率，把大量限制联系到一个整体量。平均只提供某种整体界；更紧的界可能藏在受符号或关联结构限制的排列族中。",
+    "questions": ["哪些项在所选排列族中出现频率相同，哪些不同", "全排列平均过弱时，能否找出仍覆盖关键贡献的受限排列族", "实际得到的是充分保证、必要限制还是仅一个候选达到值"],
+    "caution": "不能把随机样本没有反例当作普遍结论；从环形对象改成线性对象时，删去部分的贡献符号仍需核对。"
+  },
+  {
+    "name": "divisibility-valuation",
+    "description": "整除问题中按素因子层次与剩余类观察",
+    "subjects": ["abstract_algebra", "higher_algebra", "discrete_mathematics"],
+    "triggers": ["prime factorization", "greatest common divisor", "relatively prime", "coprime", "divides", "multiples", "prime", "divisor", "\\sqrt[3]", "整除", "素因子", "赋值", "互素"],
+    "requires": [["prime factorization", "greatest common divisor", "relatively prime", "coprime", "multiples", "divisor", "integer", "整除", "素因子", "赋值", "互素"]],
+    "idea": "整体整数可能难以比较；拆成素因子出现的层次或有限剩余类，往往能显露进位、周期及相容性。",
+    "questions": ["哪个素因子的出现次数真正影响限制", "局部限制组合后是否仍满足原整数关系"],
+    "caution": "零值、符号和边界要单独处理；必要的同余限制不等于完整分类。"
+  },
+  {
+    "name": "reachable-semigroup",
+    "description": "生成操作下可达集合的闭包与最小障碍",
+    "subjects": ["abstract_algebra", "discrete_mathematics"],
+    "triggers": ["can be expressed", "finitely many steps", "operations", "sum of numbers", "closure", "可达集合", "有限步", "生成集合", "闭包"],
+    "idea": "把所有可获得对象视为允许操作生成的闭包，寻找闭包保持的限制及使可达区域扩展的基础对象。",
+    "questions": ["哪些性质被每种生成操作保留", "哪些基础对象足以覆盖目标集合"],
+    "caution": "允许重复、负数、零或任意次数会改变闭包；不能把不变量当作可达性充分条件。"
+  },
+  {
+    "name": "monotone-order-representation",
+    "description": "顺序保持条件下用层次和比较关系代替全部值",
+    "subjects": ["discrete_mathematics", "mathematical_analysis"],
+    "triggers": ["bijection", "increasing order", "higher-numbered", "ordered", "monotone", "\\ge \\cdots \\ge", "顺序保持", "单调", "双射", "偏序"],
+    "specificity_bonus": 0.4,
+    "idea": "若条件只依赖大小比较或顺序保持，可以用秩、层次、分段或偏序关系观察结构。排名是全体前驱决定的；只对统计区域内部排序，可能丢掉区域外前驱对编号的影响。分别排序不同属性也会丢失原对象的配对关系。",
+    "questions": ["合法变化保留的是相对次序、具体数值还是数值属性", "排名统计是否包含区域外前驱，等值时如何确定先后", "当前表示涵盖所有合法顺序，还是只选取一个方便的候选族"],
+    "caution": "相等、严格不等、相邻和端点属于不同信息。顺序保持不自动保持奇偶或差值；有限候选族的实验极值不能代表全部合法对象的极值。"
+  },
+  {
+    "name": "geometric-normalization",
+    "description": "几何问题中选择保留目标的坐标与归一化",
+    "subjects": ["differential_geometry", "advanced_courses", "mathematical_analysis"],
+    "triggers": ["triangle", "circumcircle", "tangent", "area", "convex quadrilateral", "hexagon", "polygon", "polyhedron", "angle", "polar", "points", "lines", "坐标化", "角平分线", "几何归一化"],
+    "exclude_triggers": ["coloured", "colored", "greatest common divisor"],
+    "idea": "根据目标选择坐标、尺度或等价几何表示，让最重要的约束简单，而不是同时把所有关系展开。",
+    "questions": ["平移旋转或缩放是否改变所求", "距离、角度、面积还是相切条件更适合成为基本量"],
+    "caution": "不能默认特殊形状；射线、弧、内外位置和退化配置必须保留。"
+  },
+  {
+    "name": "generating-function-compression",
+    "description": "带权组合与递推中压缩数量和规模信息",
+    "subjects": ["discrete_mathematics", "probability", "random_processes"],
+    "triggers": ["independent set", "generating function", "recurrence", "fibonacci", "weights", "recursive", "生成函数", "带权计数", "递推状态"],
+    "specificity_bonus": 0.5,
+    "idea": "若对象能够拆成有限种子结构，可以让一个紧凑表示同时记录规模与权重，从而合并重复的分类计算。",
+    "questions": ["分解是否互斥且覆盖全部对象", "连接子结构时需要保留哪些边界依赖"],
+    "caution": "递推的初值、空对象、重数及系数含义须与原题一致。"
+  },
+  {
+    "name": "root-interval-audit",
+    "description": "根的数量与候选筛选中分离区间和边界",
+    "subjects": ["mathematical_analysis", "numerical_analysis", "complex_analysis"],
+    "triggers": ["distinct real roots", "number of roots", "roots", "critical points", "根的个数", "根筛选", "单调区间", "增根"],
+    "idea": "把求根与计根分开；依据定义域、连续区间、符号和局部形状划分候选可能出现的位置。",
+    "questions": ["变形是否引入增根或删除边界根", "局部区间的根数能否组成全局完整计数"],
+    "caution": "浮点近似不能确定重根；除法、平方和换元的合法性需回到原关系检查。"
+  },
+  {
+    "name": "finite-algebra-action",
+    "description": "有限代数对象中用作用、商与代表元理解结构",
+    "subjects": ["abstract_algebra", "higher_algebra"],
+    "triggers": ["dihedral", "subgroup", "commutator", "coset", "finite group", "二面体", "子群", "交换子", "陪集"],
+    "idea": "与其罗列全部元素乘积，可以观察对象作用在什么上、哪些区别被商去，以及少量代表元能说明什么。",
+    "questions": ["元素阶、子群阶和整个群的阶是否被混淆", "作用或商是否保留当前选项涉及的性质"],
+    "caution": "交换性、正规性和中心是不同性质；有限例子不能替代一般群的结论。"
+  },
+  {
+    "name": "field-conjugate-representation",
+    "description": "代数数与域扩张中关注共轭及独立生成信息",
+    "subjects": ["abstract_algebra", "higher_algebra"],
+    "triggers": ["splitting field", "rational coefficients", "lowest possible degree", "galois", "分裂域", "域扩张", "共轭", "有理系数"],
+    "idea": "代数关系可以把高次表达压缩到一个低维的有理线性空间。关注共轭与独立生成信息，能判断某种表示是否存在、是否唯一，以及形式上不同的根式是否真的增加了自由度。",
+    "questions": ["关系允许合并哪些表达，目标应保留在哪个系数域", "候选表示代回原代数关系是否精确成立", "更低维的表示为什么不足，生成元是否重复编码了已有信息"],
+    "caution": "小数拟合不能确认有理系数或最小次数；包含一个根不等于包含全部根，形式上多个根式的次数不能直接相乘。"
+  },
+  {
+    "name": "measure-assumption-separation",
+    "description": "测度积分问题中分开可测性、绝对可积性与几乎处处性质",
+    "subjects": ["measure_integral", "mathematical_analysis"],
+    "triggers": ["lebesgue", "integrable", "measure zero", "almost everywhere", "勒贝格", "可积", "可测", "测度为零"],
+    "idea": "先区分关于函数、积分大小和例外集合的条件，再判断哪个条件真正支撑所需结论。",
+    "questions": ["是否缺少可测、控制量或有界性条件", "例外集合上的变化会不会改变当前所求"],
+    "caution": "几乎处处的性质不自动变成处处；不同积分定义的条件不能混用。"
+  },
+  {
+    "name": "analytic-transform-structure",
+    "description": "积分变换与复分析中的对称、分解和约定检查",
+    "subjects": ["complex_analysis", "mathematical_analysis", "partial_differential_equations"],
+    "triggers": ["fourier", "transform", "residue", "contour", "branch", "变换", "围道", "支路", "留数"],
+    "requires": [["fourier", "integral transform", "complex", "contour", "residue theorem", "pole", "围道", "支路", "留数", "复分析", "积分变换"]],
+    "idea": "把表达式分成基本结构，观察平移、尺度、奇偶及奇点怎样影响所求，避免直接处理全部积分。",
+    "questions": ["所用变换约定、方向与归一化是否明确", "分解是否仍满足收敛与定义域要求"],
+    "caution": "支路、围道穿过奇点、归一化符号不同都可能改变答案。"
+  },
+  {
+    "name": "ambient-intrinsic-distinction",
+    "description": "几何算子中区分环境对象与受限对象",
+    "subjects": ["differential_geometry", "functional_analysis", "partial_differential_equations"],
+    "triggers": ["laplacian", "metric", "curvature", "on the circle", "拉普拉斯", "圆周", "曲率", "内蕴", "环境空间"],
+    "idea": "同一表达式放在环境空间与受限几何对象上可能对应不同操作。先确定作用对象再解释导数、度量和曲率。",
+    "questions": ["算子在原空间作用，还是对限制后的函数作用", "坐标表示是否包含所需几何信息"],
+    "caution": "先限制再求导与先求导再限制一般不可交换；题面未指明时保留歧义。"
+  },
+  {
+    "name": "markov-stage-decomposition",
+    "description": "随机过程中的首次步分析与阶段拆分",
+    "subjects": ["random_processes", "probability"],
+    "triggers": ["random walk", "cover time", "hitting time", "transition", "expectation", "随机游动", "马尔可夫", "首次", "遍访"],
+    "idea": "若未来只依赖当前少量状态，可在第一次变化或阶段切换处拆分时间和收益，减少整条路径的分析。",
+    "questions": ["当前状态是否真的足以决定未来分布", "初始状态、停止规则及重复访问如何影响阶段"],
+    "caution": "独立性和无记忆性不能仅凭直觉认定；首次访问的起算时刻影响边界。"
+  },
+  {
+    "name": "probability-event-first",
+    "description": "概率计算前区分事件、样本空间与抽样对象",
+    "subjects": ["probability", "statistical_inference"],
+    "triggers": ["probability", "independent", "equally likely", "normal", "概率", "独立等可能", "某个市民", "尾部"],
+    "idea": "先把所求写成明确事件并明确随机对象，必要时用补事件、条件化或分层计数降低计算量。",
+    "questions": ["关注指定个体、至少一个个体还是总体人数", "近似的尾部、对称性及误差是否适合所求"],
+    "caution": "个体概率与整体溢出概率不同；近似值还需处理取整和边界。"
+  },
+  {
+    "name": "numerical-error-balance",
+    "description": "数值计算中区分离散误差、舍入误差和条件敏感性",
+    "subjects": ["numerical_analysis", "partial_differential_equations", "ordinary_differential_equations"],
+    "triggers": ["finite difference", "condition number", "truncation error", "step size", "中心差分", "条件数", "离散化", "步长", "舍入误差"],
+    "idea": "误差可能来自算法近似、有限精度和输入敏感性；分别识别来源，再判断增加精度或缩小网格是否有用。",
+    "questions": ["问题敏感性与算法误差是否被混淆", "当前需要的是指定算法结果还是极限真值"],
+    "caution": "步长越小不一定越准确；所用范数及边界处理必须一致。"
+  },
+  {
+    "name": "operator-adjoint-boundary",
+    "description": "算子关系中保留配对、定义域和边界贡献",
+    "subjects": ["functional_analysis", "partial_differential_equations"],
+    "triggers": ["adjoint", "operator", "inner product", "domain", "伴随算子", "定义域", "分部积分", "边界项"],
+    "idea": "把算子放入配对关系观察信息怎样在两侧转移，尤其关注边界项和允许的测试对象。",
+    "questions": ["形式表达式与真正的算子定义域是否分开", "系数变化与边界条件怎样影响配对"],
+    "caution": "形式伴随不自动确定闭算子的伴随定义域；不能无条件丢弃边界项。"
+  },
+  {
+    "name": "differential-equation-structure",
+    "description": "微分方程中寻找对称、守恒和可分离结构",
+    "subjects": ["ordinary_differential_equations", "partial_differential_equations"],
+    "triggers": ["differential equation", "initial value", "separable", "boundary condition", "微分方程", "初值", "守恒量", "可分离"],
+    "idea": "先观察方程对时间、尺度、变量组合的结构，寻找降低自由度的表示，再考虑逐步求解或数值计算。",
+    "questions": ["初值边值是否限制了允许的表示", "变换是否遗漏特殊解或引入非法解"],
+    "caution": "局部求得表达式不保证全局存在；守恒、唯一性和边界相容性是不同问题。"
+  },
+  {
+    "name": "optimization-dual-certificate",
+    "description": "优化中通过对偶和界辨别可行性与最优性",
+    "subjects": ["operations_research", "higher_algebra"],
+    "triggers": ["linear programming", "dual", "optimal", "feasible", "线性规划", "对偶", "最优", "可行域"],
+    "idea": "可行对象提供一侧的界，另一种等价或对偶表示可能提供另一侧的界；两者一致才说明最优性。",
+    "questions": ["原对象与对偶对象的变量约束怎样对应", "现有见证只说明可行还是足以确定最优"],
+    "caution": "不等号方向、符号约束和无界不可行情况会改变对偶关系。"
+  },
+  {
+    "name": "statistical-target-noise",
+    "description": "统计判断中分开目标量、随机性和图形信息",
+    "subjects": ["statistical_inference", "linear_regression", "advanced_courses"],
+    "triggers": ["variance", "estimator", "time series", "normal distribution", "方差", "估计量", "时间序列", "时间数列", "分散程度", "统计图形", "正态分布"],
+    "exclude_triggers": ["异方差", "heteroscedastic"],
+    "idea": "先辨明所问是位置、离散、趋势、关系还是推断量，再判断数据和假设能支持哪一种表述。",
+    "questions": ["参数、估计量和其不确定性是否被混淆", "表述使用的尺度、约定和比较对象是否相同"],
+    "caution": "常见名称或图形适用性不一定唯一；不要凭选项风格猜测额外假设。"
+  },
+  {
+    "name": "regression-projection",
+    "description": "回归中区分拟合空间、误差结构与模型选择",
+    "subjects": ["linear_regression", "statistical_inference", "higher_algebra"],
+    "triggers": ["regression", "least squares", "heteroscedastic", "residual", "回归", "最小二乘", "异方差", "残差", "逐步回归"],
+    "requires": [["least squares", "heteroscedastic", "predictor", "coefficient", "estimator", "linear model", "nonlinear model", "fitted", "sampling variance", "standard error", "variable selection", "最小二乘", "异方差", "逐步回归", "回归模型", "回归方法", "回归方程", "参数估计", "解释变量", "标准误", "残差"]],
+    "idea": "分别观察模型能表达什么、误差如何变化，以及优化过程在什么准则下选择参数或变量。",
+    "questions": ["线性是指自变量形状还是参数进入方式", "误差改变后，估计值、真实方差与标准误是否受到不同影响"],
+    "caution": "异方差不自动决定所有方差比较的方向；增加变量不保证目标准则改善。"
+  },
+  {
+    "name": "topology-ambient-hypotheses",
+    "description": "拓扑与收敛判断中追踪环境空间和量词",
+    "subjects": ["topology", "functional_analysis", "mathematical_analysis"],
+    "triggers": ["compact", "cauchy", "complete metric", "open cover", "紧集", "完备", "有限子覆盖", "闭且有界"],
+    "idea": "同一性质在不同空间中的关系可能不同。先固定环境和量词，再区分定义、特殊空间的等价刻画与单向推论。",
+    "questions": ["当前结论是否依赖有限维或完备性", "改变环境后哪一环不再成立"],
+    "caution": "不能把欧氏空间的结论直接移植到任意度量或拓扑空间。"
+  },
+  {
+    "name": "recursive-compression-parsing",
+    "description": "递归编码中把局部解析与字典状态分开",
+    "subjects": ["discrete_mathematics", "advanced_courses"],
+    "triggers": ["lempel-ziv", "encoding", "phrases", "encoded string", "递归编码", "字典", "词组分解"],
+    "idea": "编码是依赖状态的解析过程，输入片段和已知字典共同决定下一次边界，不能逐字符孤立判断。",
+    "questions": ["采用哪种编码变体、起始字典和编号约定", "末尾未完成片段怎样表示"],
+    "caution": "不同合法变体可能输出不同编码；不能在题面未确定时暗换规则。"
+  },
+  {
+    "name": "threshold-subset-crossing",
+    "description": "有界项的子集逼近中观察越过阈值的最小跳跃",
+    "subjects": ["discrete_mathematics", "operations_research"],
+    "triggers": ["subset sum", "sum of a subset", "subset", "bounded terms", "子集和", "阈值逼近", "跨越阈值"],
+    "requires": [["subset", "子集"], ["sum", "\\sum", "逼近", "阈值"]],
+    "idea": "比较阈值两侧的相邻可达状态，可以把大量子集压缩为越界幅度。单次增删给出粗界后，接近最坏幅度的配置往往受到更强的结构限制，交换少量元素可能揭示更紧的保证。",
+    "questions": ["当前误差来自单次跳跃，还是所有合法调整都无法改善", "粗界取等要求哪些元素同时处于边界，这些要求是否相容", "整数间距、严格不等和阈值端点是否让粗界还能收紧"],
+    "caution": "负数、重复选择与严格边界会改变可达状态；贪心构造未必最优。一个较弱保证不能当作最优保证。"
+  },
+  {
+    "name": "equality-forcing",
+    "description": "多个约束同时取界时用等号条件压缩候选",
+    "subjects": ["mathematical_analysis", "higher_algebra"],
+    "triggers": ["equality case", "sum of squares", "equality conditions", "等号条件", "平方和", "同时取等", "界相同"],
+    "idea": "若某个量被两侧约束到同一个值，关键信息往往藏在每一步何时取等；这能减少原始方程的自由度。",
+    "questions": ["每个界的取等条件是什么，能否同时满足", "绝对值、符号和循环顺序是否留下额外分支"],
+    "caution": "必须检查所用不等式的适用范围，不能用一个取等例子代替全部解。"
+  },
+  {
+    "name": "finite-field-parity-encoding",
+    "description": "奇偶集合与翻转关系中用有限向量记录信息",
+    "subjects": ["abstract_algebra", "discrete_mathematics"],
+    "triggers": ["parity", "even number", "odd", "is even", "finite field", "f_2", "\\mathbb{f}_2", "奇偶", "异或", "二元域"],
+    "requires": [["parity", "even number", "is even", "finite field", "\\mathbb{f}_2", "奇偶", "异或", "二元域"]],
+    "specificity_bonus": 2.0,
+    "idea": "若条件只关心次数的奇偶，或取值属于有限域，可以用有限向量记录操作带来的变化，把历史压缩为代数状态。表达式的运算仍在题面指定的结构中进行，不能把状态标签当成普通整数值。",
+    "questions": ["运算所在的结构是什么，哪些不同整数表示同一状态", "每种操作如何改变状态，是否保留了相等与相反关系", "原始约束中的大小、顺序和互异信息是否仍影响可达性"],
+    "caution": "得到各项的状态之后，最终组合也必须遵守同一运算结构；必要的奇偶条件仍不能单独证明原对象可达。若有旁观者或不参与操作的对象，不能把它的标记混入参与者状态。"
+  },
+  {
+    "name": "matching-saturation",
+    "description": "配对调度与极大性问题中区分饱和和最大规模",
+    "subjects": ["discrete_mathematics", "operations_research"],
+    "triggers": ["matching", "pairs", "tournament", "schedule", "perfect matching", "匹配", "轮次安排", "无法增加", "极大匹配"],
+    "requires": [["matching", "tournament", "schedule", "匹配", "轮次安排", "极大匹配"]],
+    "idea": "把同时配对看成不相交的关联选择，区分覆盖所有对象、不能再添加、数量最大和配对唯一。比较两种配对时，局部交替替换的连通结构能暴露增广机会或非唯一性。",
+    "questions": ["题目要求完整覆盖、饱和还是最大数量", "未用关联是否仍容许完整配对，哪些对象集合竞争同一组邻居", "另一种配对能否通过交替替换得到，原约束是否允许这种替换"],
+    "caution": "极大不等于最大；有邻居不保证整体匹配，存在配对也不保证唯一。跨轮次的禁止复用与单轮匹配约束需要同时保留。"
+  },
+  {
+    "name": "information-distinguishability",
+    "description": "查询与识别问题中按可区分配置衡量信息",
+    "subjects": ["discrete_mathematics", "operations_research", "advanced_courses"],
+    "triggers": ["determine the black", "ask", "for any answer", "queries", "distinguish", "查询识别", "可区分", "信息下界"],
+    "idea": "识别任务的困难在于排除与当前回答一致的其他配置，可从哪些配置始终无法区分来寻找下界。",
+    "questions": ["一次查询区分了哪些合法配置", "查询可以自适应吗，最坏回答是否仍有歧义"],
+    "caution": "可行配置总数不能单独决定查询下界，回答分布与结构限制也重要。"
+  },
+  {
+    "name": "interval-activity-accounting",
+    "description": "调度费用中把对象寿命转换成逐时活跃量",
+    "subjects": ["operations_research", "discrete_mathematics"],
+    "triggers": ["first match", "last match", "total cost", "schedule", "arrives", "区间费用", "活跃人数", "开始结束时间"],
+    "idea": "总停留或使用成本可以从每个对象的持续时间观察，也可以从每个时刻有多少对象活跃观察，两种表示揭示不同约束。",
+    "questions": ["开始和结束当日是否计入", "局部最省安排会不会增加其他对象的活跃时间"],
+    "caution": "不能把对象可自由安排误当成无关联；必须保留任务间的关联约束。"
+  },
+  {
+    "name": "packing-separation",
+    "description": "有界空间中大量对象的分离与拥挤思想",
+    "subjects": ["mathematical_analysis", "topology", "discrete_mathematics"],
+    "triggers": ["infinite sequence", "bounded interval", "distinct positive real", "separation", "拥挤", "间距", "有界区间", "无限序列"],
+    "idea": "两两分离与拥挤问题可以从排序后的相邻关系、尺度分层或有限区域容纳能力观察。对比值或相对距离限制，可以关注哪些整体缩放不改变目标，以及最坏配置接近碰撞或极端尺度时会怎样。",
+    "questions": ["目标是否只依赖相对位置，能否消去无关尺度", "较远对象的限制是否由一组较近对象决定", "优化值是合法配置达到的最大值，还是只能逼近的上确界"],
+    "caution": "随机优化只给候选配置，不能给普遍最优常数；严格互异要求可能使极限配置本身不合法。"
+  },
+  {
+    "name": "iterated-relation-rigidity",
+    "description": "嵌套函数与重复索引中寻找值域和增长的刚性",
+    "subjects": ["mathematical_analysis", "discrete_mathematics", "advanced_courses"],
+    "triggers": ["nested indices", "iterated function", "non-negative integers", "composition", "a_{a_", "嵌套索引", "迭代函数", "复合函数", "值域约束"],
+    "requires": [["nested indices", "iterated function", "composition", "a_{a_", "嵌套索引", "迭代函数", "复合函数", "值域约束"]],
+    "idea": "嵌套关系同时把函数值作为输出和下一次输入，连接了值域、重复值与长期增长。重复值是否迫使新的重复、缺失值如何沿关系传递，以及非负或整数条件怎样限制增长，都可能揭示少数不同的相容分支。",
+    "questions": ["同值输入的后续约束能否真正排除碰撞，还是允许另一类结构", "所选增长表示是否把尚未排除的分支当作不存在", "已找到的候选族能否由原关系支持，其他相容分支是否仍会改变所求"],
+    "caution": "不能未经推导就假设单射、单调、有界差或连续性；有限截断若要求所有嵌套索引仍落在截断范围，可能删去合法无限对象。"
+  },
+  {
+    "name": "incidence-signature",
+    "description": "行列与关联约束中用签名压缩配置",
+    "subjects": ["discrete_mathematics", "higher_algebra"],
+    "triggers": ["rows", "columns", "distinct colors", "same number", "incidence", "行列约束", "关联签名", "颜色集合"],
+    "requires": [["rows", "columns", "distinct colors", "incidence", "行列约束", "关联签名", "颜色集合"]],
+    "idea": "用关联类型或局部统计签名压缩配置，再考察两侧签名的相容性。若数值又代表它自身的出现次数，需要把总量、非零类型数量和每种类型的重数分开观察，这会限制自洽分布的分支。",
+    "questions": ["哪些信息在签名中被保留，哪些原始身份仍参与约束", "两侧统计能否来自同一个合法配置", "频数本身也作为数值时，哪些支持规模仍未排除"],
+    "caution": "不能只统计签名种数就认定构造存在；少量自洽实例不代表全部分支。行列两侧和整体数量的约束都不能删去。"
+  },
+  {
+    "name": "symmetry-multiplicity",
+    "description": "对称计数中区分等价类和原始重数",
+    "subjects": ["discrete_mathematics", "abstract_algebra", "differential_geometry"],
+    "triggers": ["symmetry", "rotation", "equivalence classes", "cyclic", "对称性", "旋转等价", "等价类", "重数"],
+    "idea": "利用对称压缩对象之前，先确认题目是否把对称对象视为同一个，以及不同对象具有多少等价表示。",
+    "questions": ["对称是在题目计数口径中，还是只是计算上的便利", "是否存在拥有额外对称性的特殊对象"],
+    "caution": "不能无条件除以对称次数；有序、带标签、端点约束会打破对称。"
+  }
+]

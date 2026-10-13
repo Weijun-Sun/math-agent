@@ -1,0 +1,25 @@
+{
+  "purpose": "Offline plan for evaluating whether method hints improve answers. No production lookup by index.",
+  "primary": {
+    "dataset": "E:/挑战杯实验/problems_new.jsonl",
+    "count": 112,
+    "required_correct": 101,
+    "answer_reference_policy": "Original references; report known contradictions separately without deleting denominator rows.",
+    "configuration": "20 minute item ceiling, 100 request ceiling, unchanged native compute protocol and understanding timeout.",
+    "route_metrics": ["initial applicability accuracy", "injection precision", "NONE cases", "dynamic-turn applicability review"],
+    "answer_metrics": ["correctness", "unverified answers", "empty or non-answer output", "candidate completeness"],
+    "process_metrics": ["native compute success", "result consumption", "persistent hint contamination", "open tool transactions", "time and request use"]
+  },
+  "secondary": {
+    "new_wording_cases": "experiment/math_heuristic_generalization_eval.py",
+    "limitations": "Authored and tuned development cases are not a blinded estimate of generalization.",
+    "ablation": "Use --no-hints with the same frozen source and corpus; compare complete runs or predeclared samples, never only favorable cases.",
+    "validation_rule": "An idea can be source-supported without its proposed solution being completed. No hit counts as solved automatically."
+  },
+  "revision_rules": [
+    "Derive reusable structural ideas from recurring failure patterns, not answer keys.",
+    "Retain applicability boundaries and allow no match.",
+    "Freeze versions during a run and keep full source snapshots.",
+    "Do not claim delivery as passing while final correctness or routing quality is below 90%."
+  ]
+}

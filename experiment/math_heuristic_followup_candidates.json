@@ -1,0 +1,47 @@
+{
+  "purpose": "Transferable candidate revisions derived from observed reasoning, without item answers or problem-specific formulas. Not loaded by production during the frozen evaluation.",
+  "overrides": [
+    {
+      "name": "digit-prefix-state",
+      "idea": "数位对象的前缀只需要保留会影响后缀合法性的信息。可把前缀按这些信息合并，再将数位长度、数值范围与表示方式分开理解，避免同一整数在多种表示中被重复或遗漏。",
+      "questions": ["哪些前缀对所有后缀有相同影响", "题面是在计数正整数、非负整数还是固定长度字符串", "零、前导零、进位和长度端点在表示中是否仍被正确保留"],
+      "caution": "排除前导零不等于排除整数零；删除与添加数位也不互为同一个转移。最终计数需对应原始对象，而非仅对应某种编码。"
+    },
+    {
+      "name": "finite-field-parity-encoding",
+      "idea": "若条件只关心次数的奇偶，或取值属于有限域，可以用有限向量记录操作带来的变化，把历史压缩为代数状态。表达式的运算仍在题面指定的结构中进行，不能把状态标签当成普通整数值。",
+      "questions": ["运算所在的结构是什么，哪些不同整数表示同一状态", "每种操作如何改变状态，是否保留了相等与相反关系", "原始约束中的大小、顺序和互异信息是否仍影响可达性"],
+      "caution": "得到各项的状态之后，最终组合也必须遵守同一运算结构；必要的奇偶条件仍不能单独证明原对象可达。"
+    },
+    {
+      "name": "transformation-orbit",
+      "idea": "把允许的变换视为对象之间的连接，区分每条连接保持的信息、连接中翻转的信息及整条轨道能否保持相容。不同表达路径通向同一对象时，路径上的变化必须一致。",
+      "questions": ["相同对象能否通过不同路径得到，是否产生约束冲突", "变换存在固定点或短循环吗，题面是否排除了相同输入", "当前不变量区分了轨道，还是只提供了一部分必要信息"],
+      "caution": "单条路径上的合法变化不代表所有路径相容；局部不变量也不能替代全局可达性。"
+    },
+    {
+      "name": "iterated-relation-rigidity",
+      "idea": "嵌套关系同时把函数值作为输出和下一次输入，连接了值域、重复值与长期增长。重复值是否迫使新的重复、缺失值如何沿关系传递，以及非负或整数条件怎样限制增长，都可能揭示少数不同的相容分支。",
+      "questions": ["同值输入的后续约束能否真正排除碰撞，还是允许另一类结构", "所选增长表示是否把尚未排除的分支当作不存在", "已找到的候选族能否由原关系支持，其他相容分支是否仍会改变所求"],
+      "caution": "不能未经推导就假设单射、单调、有界差或连续性；有限截断若要求所有嵌套索引仍落在截断范围，可能删去合法无限对象。"
+    },
+    {
+      "name": "field-conjugate-representation",
+      "idea": "代数关系可以把高次表达压缩到一个低维的有理线性空间。关注共轭与独立生成信息，能判断某种表示是否存在、是否唯一，以及形式上不同的根式是否真的增加了自由度。",
+      "questions": ["关系允许合并哪些表达，目标应保留在哪个系数域", "候选表示代回原代数关系是否精确成立", "更低维的表示为什么不足，生成元是否重复编码了已有信息"],
+      "caution": "小数拟合不能确认有理系数或最小次数；包含一个根不等于包含全部根，形式上多个根式的次数不能直接相乘。"
+    },
+    {
+      "name": "polynomial-representation",
+      "idea": "同一个多项式的根、因子、次数与系数携带不同信息。寻找与限制直接对应的表示，尤其是能同时暴露符号、重数或恒等关系的因子结构，比直接展开更容易压缩自由度。",
+      "questions": ["限制来自根的位置、根的重数还是系数之间的关系", "导数或其他运算是否可从因子贡献理解符号", "候选表达是否在整个定义域成立，还是仅拟合有限个点"],
+      "caution": "系数域、重根、退化次数与被除去的零点不能丢失；小数拟合或少量点上的相等不保证恒等。"
+    }
+  ],
+  "integration_candidates": [
+    "Keep textual tool intent in reasoning; when native-only configuration is active, never synthesize a tool call from content.",
+    "Permit an already-seen hint at a fresh repeated bottleneck or compute failure after cooldown; cap repeated injection rather than blacklisting it for the whole problem.",
+    "Use concise optional current-problem wording for temporary hints; avoid inviting meta discussion about roles or workflow stages.",
+    "Use observed repeat feedback plus stable bottleneck and repeated structural terms to detect a stall; two unchanged keywords alone are insufficient."
+  ]
+}

@@ -136,7 +136,6 @@ class _ToolClient:
 def _tool_config() -> SimpleNamespace:
     return SimpleNamespace(
         reasoner_temperature=0.0,
-        reasoner_first_round_max_tokens=256,
         reasoner_max_tokens=256,
         reasoner_thinking_mode=False,
         max_compute_agent_calls_per_turn=1,

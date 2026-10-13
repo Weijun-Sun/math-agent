@@ -55,9 +55,9 @@ SECOND_ROUND_CODE_PROMPT = (
     "禁止任何其他的思考的内容。\n"
     "我都说了让你直接写代码，不要做其他任何的思考，你在干啥呢？？？我要的代码呢？？？"
 )
-SECOND_CODE_ROUND_LENGTH_MESSAGE = (
-    "Code Generation Length\n\n"
-    "本次计算任务的代码生成达到 token 上限，未能生成完整可执行程序，因此未获得有效计算结果。\n\n"
+SECOND_CODE_ROUND_FAILURE_MESSAGE = (
+    "代码生成未完成\n\n"
+    "本次计算任务的第二轮代码生成达到 token 上限或请求超时，未获得有效计算结果。\n\n"
     "可能是计算请求范围过大、实现方式过于复杂，或代码生成过程中消耗了过多推理预算。\n\n"
     "请重新审视当前数学问题，优先通过数学推理简化计算目标、缩小搜索范围或降低计算复杂度。"
     "只有在形成更简单、明确、可执行的计算任务后，再考虑调用 compute_agent。"
@@ -401,6 +401,8 @@ class PersistentComputeSolver:
                 # compute_agent budget and is judged for lateness after return.
                 if math.isfinite(parent_remaining) and parent_remaining <= 0:
                     budget = 0.0
+                elif bool(getattr(self.config, "strict_action_deadline", False)) and math.isfinite(parent_remaining):
+                    budget = min(budget, parent_remaining)
             except (TypeError, ValueError):
                 budget = 0.0
         parent_deadline = (
@@ -471,7 +473,35 @@ class PersistentComputeSolver:
                 ),
             },
         ]
-        first_code_round_pending = not bool(code)
+        if bool(getattr(self.config, "compute_bounded_contract", False)):
+            self.messages[0]["content"] += (
+                "\nExecution contract: the program must finish within "
+                + str(float(getattr(self.config, "compute_timeout_seconds", 30)))
+                + " seconds and print at most "
+                + str(int(getattr(self.config, "compute_max_output_chars", 20000)))
+                + " characters. Estimate the largest state/loop before implementing it. "
+                "Use only the state needed for the requested result: for remainders use modular "
+                "arithmetic after justifying the reduction, and avoid materializing or printing "
+                "huge integers/fractions when a residue, gcd, bit length, or a small-case check suffices. "
+                "Preserve the original mathematical conditions and any essential exactness requirements. "
+                "Prefer exact finite counting or symbolic identities to a large simulation. "
+                "Random samples never certify an exact count or a universal statement. "
+                "For numerical roots or geometric candidates, check all original constraints, domain "
+                "conditions and residuals; print the maximum residual and the tolerance used. "
+                "For finite enumeration or DP, show the ranges, counting convention and a small-case "
+                "independent check. Use assertions for decisive invariants when applicable. "
+                "A successful exit is not a proof: label approximations and unverified assumptions. "
+                "If a requested operation cannot be completed within the budget, report UNRESOLVED "
+                "and the specific unfinished obligation instead of fabricating a result. "
+                "Only output a complete <python_code> block."
+            )
+        single_fast = bool(getattr(self.config, "compute_single_fast", False))
+        first_code_round_pending = not bool(code) and not single_fast
+        if single_fast:
+            self.messages[1]["content"] = json.dumps(request_payload, ensure_ascii=False) + (
+                "\n直接实现上述任务。先在代码中检查输入假设和最小可手算情形，"
+                "在运行预算内打印请求的结果。只输出完整的 <python_code>...</python_code>。"
+            )
 
         def left() -> float:
             return max(0.0, deadline - time.monotonic())
@@ -692,7 +722,7 @@ class PersistentComputeSolver:
             strategy="direct_execute",
             budget_seconds=budget,
             parent_remaining_seconds=parent_remaining,
-            task_deadline_independent=True,
+            task_deadline_independent=not bool(getattr(self.config, "strict_action_deadline", False)),
         )
         max_requests = max(
             1,
@@ -768,7 +798,7 @@ class PersistentComputeSolver:
                         model=str(getattr(self.config, "intern_model", "")),
                         temperature=0.0,
                         top_p=1.0,
-                        thinking_mode=True,
+                        thinking_mode=not single_fast,
                         max_tokens=max(1, request_max_tokens),
                         request_label="compute_direct",
                     )
@@ -805,7 +835,7 @@ class PersistentComputeSolver:
                         in {"length", "token_limit"}
                     ):
                         last_error = "second_code_round_length"
-                        reasoner_tool_message = SECOND_CODE_ROUND_LENGTH_MESSAGE
+                        reasoner_tool_message = SECOND_CODE_ROUND_FAILURE_MESSAGE
                         event(
                             "compute_second_code_round_truncated",
                             finish_reason=response.finish_reason,
@@ -837,6 +867,15 @@ class PersistentComputeSolver:
                     retain_reply(text, accepted=True)
                 except Exception as exc:
                     category = _request_category(exc)
+                    if second_code_round_pending and category == "timeout":
+                        last_error = "code_generation_timeout"
+                        reasoner_tool_message = SECOND_CODE_ROUND_FAILURE_MESSAGE
+                        event(
+                            "compute_second_code_round_timeout",
+                            category=category,
+                            reason=str(exc),
+                        )
+                        break
                     if repair_pending:
                         stop_after_repair_failure(category, str(exc))
                         break

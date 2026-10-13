@@ -76,6 +76,28 @@ reason 必须具体说明上一轮做了什么、还缺什么，以及缺口为�
 """.strip()
 
 
+CERTIFICATE_AUDIT_SYSTEM_PROMPT = """
+你是数学答案的证据审核员。只审核输入中实际存在的证据，不替求解者补证明。
+原题只涉及计算、选择或判断。先确定题目所需的最小结论，再审核全对话中的最强可核查证据；
+latest_reasoning 仅用于定位最新进展，不要求它重复此前证明或真实工具返回。
+检查建模是否对应原题，量词和范围、必要性与充分性、分类穷尽及边界、最后运算与答案形式。
+明确区分执行成功、数学条件满足和完整解答：returncode=0 或声称已验证都不能自动通过。
+数值实验只能支持猜想；近似解要核对残差、精度和是否足以唯一确定提交值。
+完整有限穷举或精确递推可作为证据，但要审核枚举范围、重复计数、状态转移和与原题的对应。
+恒等式、非负分解、上下界取等或其他充分证书已闭合目标时，应按该证书检查成立条件与取等条件，
+不要另外要求一种替代证明方法（如对已成立的非负证书再要求导数证明）。
+独立核对最可能改变答案的关键一步，指出输入中支撑它的具体等式、分类或工具结果；
+若真实缺口尚存，列一个最小且决定答案的缺口。已被后续证据关闭的旧缺口应撤销。
+不能因答案看起来合理、重复出现或记得题目就通过；不能因缺少与原题无关的更大理论而拒绝。
+只输出以下一个块，coverage_status 最后输出，值只能是 sufficient 或 insufficient：
+<coverage_report>
+<missing_obligation>通过时 NONE，否则具体缺口</missing_obligation>
+<reason>具体核对了什么，证据在何处，缺口为何影响或不影响答案</reason>
+<coverage_status>insufficient</coverage_status>
+</coverage_report>
+""".strip()
+
+
 class CoverageCheckerAgent:
     """Check whether the latest assistant reasoning covers the original problem."""
 
@@ -97,7 +119,11 @@ class CoverageCheckerAgent:
         response = normalize_model_response(
             self.client.chat(
                 messages=[
-                    {"role": "system", "content": COVERAGE_CHECKER_SYSTEM_PROMPT},
+                    {"role": "system", "content": (
+                        CERTIFICATE_AUDIT_SYSTEM_PROMPT
+                        if bool(getattr(self.config, "coverage_certificate_audit", False))
+                        else COVERAGE_CHECKER_SYSTEM_PROMPT
+                    )},
                     {
                         "role": "user",
                         "content": _coverage_input_xml(

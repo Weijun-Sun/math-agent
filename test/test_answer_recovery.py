@@ -9,7 +9,6 @@ import unittest
 from unittest.mock import patch
 
 from math_agent.agent_algorithms.agents.thinking.finalizer_agent import (
-    BEST_EFFORT_ANSWER_FORMATTER_PROMPT,
     FINAL_ANSWER_FORMATTER_PROMPT,
     finalize_answer_node,
     format_answer_node,
@@ -54,7 +53,7 @@ class ProviderFailure(RuntimeError):
 class AnswerRecoveryTests(unittest.TestCase):
     def setUp(self):
         self.client = Client()
-        self.agent = SimpleNamespace(client=self.client, config=AgentConfig())
+        self.agent = SimpleNamespace(client=self.client, config=AgentConfig(ensemble_enabled=False))
         solve_state = initial_solve_state({})
         solve_state.update(
             used_reasoning_rounds=2,
@@ -76,7 +75,7 @@ class AnswerRecoveryTests(unittest.TestCase):
         for pending in (False, True):
             with self.subTest(pending=pending):
                 client = Client()
-                agent = SimpleNamespace(client=client, config=AgentConfig())
+                agent = SimpleNamespace(client=client, config=AgentConfig(ensemble_enabled=False))
                 with patch(
                     "math_agent.agent_algorithms.agents.thinking.thinking_workflow._request_reasoner",
                     side_effect=ProviderFailure(pending),
@@ -103,7 +102,8 @@ class AnswerRecoveryTests(unittest.TestCase):
         result = format_answer_node(self.agent, self.state)
         self.assertEqual(result["solve_state"]["formatted_answer"], "42")
         messages = self.client.calls[0]["messages"]
-        self.assertEqual(messages[0]["content"], BEST_EFFORT_ANSWER_FORMATTER_PROMPT)
+        self.assertEqual(messages[0]["content"], FINAL_ANSWER_FORMATTER_PROMPT)
+        self.assertIn("<formatting_mode>best_effort</formatting_mode>", messages[1]["content"])
         self.assertIn("Current partial reasoning.", messages[1]["content"])
         self.assertIn("value=1042", messages[1]["content"])
         self.assertIn("<zero>0</zero>", messages[1]["content"])
@@ -126,7 +126,7 @@ class AnswerRecoveryTests(unittest.TestCase):
         for response in (TimeoutError("formatter timeout"), "", "<answer>UNDETERMINED</answer>"):
             with self.subTest(response=str(response)):
                 client = Client(response)
-                agent = SimpleNamespace(client=client, config=AgentConfig())
+                agent = SimpleNamespace(client=client, config=AgentConfig(ensemble_enabled=False))
                 state = deepcopy(self.state)
                 state["solve_state"].update(
                     force_answer_output=True, macro_state={"candidate_answer": "42"},
@@ -142,7 +142,7 @@ class AnswerRecoveryTests(unittest.TestCase):
         budget = ProblemRequestBudget()
         for _ in range(95):
             budget.admit("reasoner")
-        agent = SimpleNamespace(client=BudgetedChatClient(self.client), config=AgentConfig())
+        agent = SimpleNamespace(client=BudgetedChatClient(self.client), config=AgentConfig(ensemble_enabled=False))
         with request_budget_scope(budget):
             result = build_workflow(agent).invoke(deepcopy(self.state))
         self.assertEqual(result["final_response"], "42")
@@ -163,7 +163,7 @@ class AnswerRecoveryTests(unittest.TestCase):
                     completed.set()
 
         client = BlockedClient()
-        config = AgentConfig()
+        config = AgentConfig(ensemble_enabled=False)
         config.answer_formatter_reserve_seconds = 0.1
         agent = SimpleNamespace(client=client, config=config)
         self.state["solve_state"].update(
@@ -188,6 +188,7 @@ class AnswerRecoveryTests(unittest.TestCase):
         self.state["solve_state"]["coverage_status"] = "sufficient"
         format_answer_node(self.agent, self.state)
         self.assertEqual(self.client.calls[0]["messages"][0]["content"], FINAL_ANSWER_FORMATTER_PROMPT)
+        self.assertIn("<formatting_mode>normal</formatting_mode>", self.client.calls[0]["messages"][1]["content"])
 
     def test_node_exception_uses_last_committed_history_at_platform_entry(self):
         def complete_reason(agent, state):
@@ -199,7 +200,7 @@ class AnswerRecoveryTests(unittest.TestCase):
             "math_agent.agent_algorithms.workflow.reasoning_coverage_check_node",
             side_effect=ValueError("invalid checker result"),
         ):
-            agent = ReasoningAgent(self.client, config=AgentConfig())
+            agent = ReasoningAgent(self.client, config=AgentConfig(ensemble_enabled=False))
             result = agent.solve("Find the remainder.", {"idx": "failure-test"})
         self.assertEqual(result["status"], "success")
         self.assertEqual(result["final_response"], "42")
@@ -213,7 +214,7 @@ class AnswerRecoveryTests(unittest.TestCase):
             solve_state.update(finish_reason="empty_response", reasoner_last_response_empty=True)
             return {"solve_state": solve_state}
 
-        config = AgentConfig()
+        config = AgentConfig(ensemble_enabled=False)
         config.graph_recursion_limit = 2
         with patch("math_agent.agent_algorithms.workflow.reason_node", side_effect=continue_reason):
             agent = ReasoningAgent(self.client, config=config)

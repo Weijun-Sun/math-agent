@@ -56,6 +56,7 @@ class ProblemRequestBudget:
         return str(label or "").strip().lower() in {
             "answer_formatter",
             "answer_finalizer",
+            "ensemble_arbitration",
         }
 
     def should_force_finalization(self) -> bool:

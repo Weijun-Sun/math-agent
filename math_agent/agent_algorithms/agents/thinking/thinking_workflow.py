@@ -19,7 +19,6 @@ from math_agent.agent_algorithms.agents.thinking.context_assembler import (
     assemble_reasoning_messages,
 )
 from math_agent.agent_algorithms.agents.thinking.initial_reasoning_agent import REASONER_SYSTEM_PROMPT
-from math_agent.agent_algorithms.agents.thinking.problem_understanding_agent import ProblemUnderstandingTimeout
 from math_agent.agent_algorithms.agents.thinking.coverage_check import (
     CoverageCheckerAgent,
     _unavailable_result,
@@ -42,9 +41,7 @@ from math_agent.agent_algorithms.agents.thinking.reason_agent import (
     _tool_context_content,
 )
 from math_agent.agent_algorithms.agents.thinking.compute_agent import ComputeAgentTool
-from math_agent.agent_algorithms.agents.thinking.solving_state_maintainer.problem_modeling_agent import (
-    ProblemModelingAgent,
-)
+from math_agent.agent_ability.math_heuristics.router import record_turn
 from math_agent.agent_algorithms.generation_guard import (
     detect_cross_round_loop,
     inspect_generation,
@@ -64,10 +61,8 @@ from math_agent.agent_algorithms.state import (
 
 
 _TOOL_ROUTE_RECOVERY_MESSAGE = (
-    "Protocol recovery: your previous response committed to a computation but "
-    "emitted no native tool call. Issue exactly one native compute_agent call now "
-    "with non-empty problem, task, output_spec, and constraints. The four fields "
-    "must be a self-contained executable task. Do not continue mathematical prose."
+    "请调用 compute_agent 完成当前所需的计算，并在调用时说明计算目标和必要条件。"
+    "得到计算结果后，再继续求解。"
 )
 
 
@@ -171,6 +166,7 @@ def _request_reasoner(
     latest_coverage_check: Mapping[str, Any] | None = None,
     reasoning_started_at: float | None = None,
     deadline_at: float | None = None,
+    heuristic_context: Mapping[str, Any] | None = None,
 ) -> tuple[Any, str, Dict[str, Any], float]:
     started = time.perf_counter()
     local_state = {
@@ -186,15 +182,21 @@ def _request_reasoner(
         "latest_coverage_check": dict(latest_coverage_check or {}),
         "reasoning_started_at": reasoning_started_at or 0.0,
     }
+    # Carry the optional router's per-problem observations into the worker;
+    # they are not model instructions or additional mathematical evidence.
+    for key in (
+        "math_heuristic_state", "problem_modeling", "pending_tool_calls",
+        "compute_last_error", "force_answer_output",
+    ):
+        if heuristic_context is not None and key in heuristic_context:
+            local_state[key] = heuristic_context[key]
     request_timeout = max(
         0.1,
         float(agent.config.reasoner_request_timeout_seconds),
     )
     lifecycle_timeout = request_timeout
-    if round_number == 1:
-        lifecycle_timeout = max(0.1, float(getattr(
-            agent.config, "problem_understanding_timeout_seconds", 150.0,
-        )))
+    if bool(getattr(agent.config, "strict_action_deadline", False)) and deadline_at:
+        lifecycle_timeout = min(lifecycle_timeout, max(0.001, float(deadline_at) - time.monotonic()))
         request_timeout = min(request_timeout, lifecycle_timeout)
     runtime_scope = getattr(agent.client, "runtime_scope", None)
     isolated_scope = getattr(agent.client, "isolated_request_scope", None)
@@ -324,19 +326,10 @@ def _history_output(
     *,
     round_number: int = 0,
 ) -> str:
-    """Return the cleaned assistant text that belongs in the main conversation.
+    """Keep the usable mathematical prefix from every solving round."""
 
-    The first-round modeling extract is a control-layer record.  It must not
-    replace the assistant turn in the continuous conversation, otherwise the
-    next Reasoner turn loses valid first-round context and the stored protocol
-    no longer reflects what the model actually said.
-    """
-
-    if int(round_number) == 1:
-        # Keep the understanding follow-up for both stop and length responses.
-        return str(fallback or "").strip()
-    clean_output = _generation_clean_output(report, fallback)
-    return clean_output
+    del round_number
+    return _generation_clean_output(report, fallback)
 
 
 def _merge_tool_trace(
@@ -452,20 +445,22 @@ def _store_reasoning_round(
         output,
         round_number=round_number,
     )
-    modeling_output = (
-        ProblemModelingAgent().extract(clean_output)
-        if round_number == 1 and clean_output
-        else ""
-    )
     messages = [
         dict(item)
         for item in list(generation_report.get("conversation_messages") or request_messages)
         if isinstance(item, Mapping)
     ]
-    # Initial history already contains only the second understanding reply.
-    if not generation_report.get("pending_tool_calls") and not generation_report.get(
-        "initial_understanding_stages"
-    ):
+    heuristic_route = generation_report.get("math_heuristic_route")
+    if not isinstance(heuristic_route, Mapping):
+        heuristic_route = {"decision": "NONE", "reason": "not_recorded", "selected": []}
+    heuristic_history = record_turn(
+        solve_state,
+        str(generation_report.get("raw_reasoning_output") or output or clean_output),
+        finish_reason,
+        dict(heuristic_route),
+        tool_call=bool(generation_report.get("pending_tool_calls")),
+    )
+    if not generation_report.get("pending_tool_calls"):
         if (
             len(messages) > len(request_messages)
             and messages[-1].get("role") == "assistant"
@@ -482,7 +477,6 @@ def _store_reasoning_round(
         solve_state,
         current_phase="reasoning_in_progress",
         reasoning_messages=messages,
-        problem_modeling=(modeling_output if round_number == 1 else None),
         reasoning_context_tokens=_estimate_message_tokens(messages),
         last_clean_prefix=clean_output,
         last_original_chars=int(generation_report.get("original_chars") or len(output)),
@@ -517,6 +511,9 @@ def _store_reasoning_round(
         atomic_task_completed_after_deadline=bool(
             generation_report.get("atomic_task_completed_after_deadline")
         ),
+        math_heuristic_state=heuristic_history,
+        math_heuristic_last_route=dict(heuristic_route),
+        math_heuristic_last_injected=bool(generation_report.get("math_heuristic_injected")),
         used_reasoning_rounds=int(solve_state.get("used_reasoning_rounds", 0) or 0) + 1,
         next_decision="reason",
         pending_tool_calls=list(generation_report.get("pending_tool_calls") or []),
@@ -550,46 +547,6 @@ def _merge_request_timing(
             generation_report.get("atomic_task_completed_after_deadline")
         ),
     )
-
-
-def _skip_timed_out_understanding(
-    solve_state: Dict[str, Any], problem: str, error: Exception, started_at: float,
-    trace: list[Dict[str, Any]],
-) -> NodeResult:
-    # Rebuild from the problem: neither the draft nor a late reply is evidence.
-    messages = _replace_system_prompt(assemble_reasoning_messages(problem), REASONER_SYSTEM_PROMPT)
-    content = {
-        "round": 1,
-        "error_type": type(error).__name__,
-        "error": str(error),
-        "pending_request": bool(getattr(error, "pending_request", False)),
-        "understanding_discarded": True,
-        "next": "reason",
-    }
-    emit_runtime_event("initial_reason_failed", content)
-    updated = merge_solve_state(
-        solve_state,
-        reasoning_messages=messages,
-        reasoning_context_tokens=_estimate_message_tokens(messages),
-        problem_modeling="",
-        last_clean_prefix="",
-        last_usable_as_history=False,
-        used_reasoning_rounds=1,
-        finish_reason="reasoner_error",
-        current_phase="initial_understanding_timeout",
-        next_decision="reason",
-        problem_understanding_timed_out=True,
-        reasoning_error=str(error),
-        reasoner_request_failure_streak=0,
-        reasoner_request_failure_exhausted=False,
-        force_answer_output=False,
-        action_started_at=started_at,
-        action_finished_at=time.monotonic(),
-    )
-    return {
-        "solve_state": refresh_remaining_budget(updated),
-        "trace": [*trace, _runtime_trace_event("reason", "initial_reason_failed", content)],
-    }
 
 
 def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
@@ -658,13 +615,9 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
     except (TypeError, ValueError):
         reasoner_budget = 300.0
     reason_wait_timeout = reasoner_budget + 1.0
-    if round_number == 1:
-        reason_wait_timeout = max(0.1, float(getattr(
-            agent.config, "problem_understanding_timeout_seconds", 150.0,
-        )))
-        if deadline_at:
-            reason_wait_timeout = min(reason_wait_timeout, max(0.001, deadline_at - node_started))
-    event_name = "initial_reason" if round_number == 1 else "reason"
+    if bool(getattr(agent.config, "strict_action_deadline", False)) and deadline_at:
+        reason_wait_timeout = min(reason_wait_timeout, max(0.001, deadline_at - node_started))
+    event_name = "reason"
     started_content = {
         "round": round_number,
         "attempt": int(solve_state.get("reasoner_empty_response_streak", 0) or 0) + 1,
@@ -674,6 +627,7 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         "compute_tool_available": bool(
             getattr(agent.config, "enable_compute_tool", True)
             and round_number > 1
+            and not bool(solve_state.get("compute_request_repair_exhausted"))
             and (
                 agent.config.max_compute_agent_calls_per_turn is None
                 or int(agent.config.max_compute_agent_calls_per_turn) > 0
@@ -718,14 +672,13 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         else {},
         reasoning_started_at=float(solve_state.get("reasoning_started_at") or 0.0),
         deadline_at=deadline_at,
+        heuristic_context=solve_state,
     )
     try:
         response, output, report, elapsed = future.result(
             timeout=reason_wait_timeout
         )
-    except (FutureTimeoutError, ProblemUnderstandingTimeout, ReasoningDeadlineReached) as exc:
-        if round_number == 1 and not isinstance(exc, ReasoningDeadlineReached):
-            return _skip_timed_out_understanding(solve_state, problem, exc, node_started, trace)
+    except (FutureTimeoutError, ReasoningDeadlineReached) as exc:
         deadline_exception = None
         # FutureTimeoutError has no worker payload; ReasoningDeadlineReached
         # deliberately carries the last committed native protocol messages.
@@ -776,8 +729,6 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
             )
         return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
     except Exception as exc:  # noqa: BLE001
-        if round_number == 1 and getattr(exc, "error_category", "") == "timeout":
-            return _skip_timed_out_understanding(solve_state, problem, exc, node_started, trace)
         recovered_messages = getattr(exc, "reasoning_messages", None)
         recovered_trace = getattr(exc, "tool_trace", None)
         pending_request = bool(getattr(exc, "pending_request", False))
@@ -907,28 +858,6 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         finished_content,
     )
     trace.append(_runtime_trace_event("reason", f"{event_name}_finished", finished_content))
-    if round_number == 1 and effective_clean_output:
-        modeling_output = ProblemModelingAgent().extract(effective_clean_output)
-        modeling_content = {
-            "round": round_number,
-            "method": "control_layer_modeling_extract",
-            "raw_chars": len(output),
-            "generation_clean_chars": len(generation_clean_output),
-            "history_chars": len(effective_clean_output),
-            "modeling_chars": len(modeling_output),
-            "generation_removed_chars": max(0, len(output) - len(generation_clean_output)),
-            "modeling_removed_chars": max(0, len(effective_clean_output) - len(modeling_output)),
-            "removed_chars": max(0, len(output) - len(modeling_output)),
-            "content": modeling_output,
-        }
-        emit_runtime_event("initial_modeling_extracted", modeling_content)
-        trace.append(
-            _runtime_trace_event(
-                "initial_reason",
-                "initial_modeling_extracted",
-                modeling_content,
-            )
-        )
     for item in list(report.get("pending_tool_calls") or []):
         if not isinstance(item, Mapping):
             continue
@@ -1049,14 +978,6 @@ def reason_node(agent: Any, state: Dict[str, Any]) -> NodeResult:
         return {"solve_state": refresh_remaining_budget(updated), "trace": trace}
 
     if bool(report.get("response_empty")) or not output.strip():
-        if report.get("initial_understanding_stages"):
-            # Preserve the original problem without recycling the first short reply.
-            preserved_messages = list(report.get("conversation_messages") or [])
-            solve_state = merge_solve_state(
-                solve_state,
-                reasoning_messages=preserved_messages,
-                reasoning_context_tokens=_estimate_message_tokens(preserved_messages),
-            )
         empty_streak = int(report.get("reasoner_empty_response_streak") or 1)
         empty_finish_reason = str(getattr(response, "finish_reason", "") or "").lower()
         empty_limit = max(
@@ -1869,8 +1790,6 @@ def after_reason(agent: Any, state: Dict[str, Any]) -> str:
     if finish_reason in {"tool_calls", "function_call"}:
         return "compute"
     if finish_reason == "stop":
-        if int(solve_state.get("used_reasoning_rounds", 0) or 0) <= 1:
-            return "reason"
         return "coverage_check"
     if solve_state.get("reasoner_tool_route_recovery_pending"):
         return "reason"
@@ -1930,11 +1849,6 @@ def after_length_postprocess(agent: Any, state: Dict[str, Any]) -> str:
     solve_state = _solve_state(state)
     if bool(solve_state.get("deadline_forced")) or answer_finalization_deadline_reached(solve_state):
         return "deadline_format_answer"
-    # The first turn has already been stored and locally extracted by
-    # _store_reasoning_round. Continue directly to the normal Reasoner loop;
-    # coverage and macro-control requests belong to later solving turns.
-    if int(solve_state.get("used_reasoning_rounds", 0) or 0) <= 1:
-        return "reason"
     return "length_review"
 
 

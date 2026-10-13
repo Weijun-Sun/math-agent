@@ -13,18 +13,12 @@ from math_agent.agent_algorithms.agents.model_response import ModelResponse, nor
 from math_agent.agent_algorithms.generation_guard import inspect_generation
 from math_agent.agent_algorithms.state import emit_runtime_event
 from .initial_reasoning_agent import (
-    INITIAL_REASONING_FOLLOWUP,
-    INITIAL_REASONING_SYSTEM_PROMPT,
-    INITIAL_REASONING_USER_PROMPT,
+    FIRST_ROUND_REASONER_SYSTEM_PROMPT,
     REASONER_SYSTEM_PROMPT,
-    REASONER_ONLY_SYSTEM_PROMPT,
     build_initial_reasoning_messages,
-    remove_initial_reasoning_instruction,
 )
 from .compute_agent import COMPUTE_AGENT_TOOL
-from .problem_understanding_agent import (
-    ProblemUnderstandingAgent, ProblemUnderstandingDeadlineReached, ProblemUnderstandingTimeout,
-)
+from math_agent.agent_ability.math_heuristics.router import prepare_hint
 
 
 _TOOL_ARGUMENT_FIELDS = ("problem", "task", "output_spec", "constraints")
@@ -1045,7 +1039,7 @@ def _force_compute_choice(
 
 
 class ReasonerAgent:
-    """Run a solving request after the dedicated understanding agent.
+    """Run one mathematical solving request directly from the original problem.
 
     This node owns model inference only.  In particular it never instantiates
     ``ComputeAgentTool`` and never appends a ``tool`` message.  The outer graph
@@ -1075,10 +1069,10 @@ class ReasonerAgent:
                 problem,
                 str(solve_state.get("skill_context") or ""),
             )
-        elif not is_initial_request:
-            messages = _replace_system_prompt(messages, REASONER_SYSTEM_PROMPT)
-
-        initial_messages = [dict(message) for message in messages] if is_initial_request else None
+        messages = _replace_system_prompt(
+            messages,
+            FIRST_ROUND_REASONER_SYSTEM_PROMPT if is_initial_request else REASONER_SYSTEM_PROMPT,
+        )
 
         tools_enabled = bool(
             getattr(self.config, "enable_compute_tool", True)
@@ -1113,14 +1107,13 @@ class ReasonerAgent:
             )
         )
         request_kind = (
-            "initial_reasoning" if is_initial_request
-            else "tool_route_recovery" if route_recovery_pending
+            "tool_route_recovery" if route_recovery_pending
             else "reasoning"
         )
-        max_tokens = _reasoner_max_tokens(
-            self.config,
-            messages,
-            is_initial_request=is_initial_request,
+        max_tokens = max(
+            512,
+            int(getattr(self.config, "reasoner_first_round_max_tokens", 5000))
+            if is_initial_request else int(self.config.reasoner_max_tokens),
         )
         if forced_tool_choice:
             max_tokens = min(
@@ -1131,11 +1124,73 @@ class ReasonerAgent:
                         getattr(
                             self.config,
                             "reasoner_forced_tool_max_tokens",
-                            1536,
+                            2048,
                         )
                     ),
                 ),
             )
+        # Skill hints are request-scoped. The persistent conversation remains
+        # the mathematical source of truth, and an open tool transaction is
+        # never interrupted by a hint message.
+        try:
+            heuristic_hint, heuristic_route = prepare_hint(problem, solve_state, self.config)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            heuristic_hint = ""
+            heuristic_route = {"decision": "NONE", "selected": [], "reason": f"router_error:{type(exc).__name__}"}
+        request_messages = [dict(message) for message in messages]
+        compact_tool_call = forced_tool_choice and bool(
+            getattr(self.config, "reasoner_compact_tool_call", False)
+        )
+        if not is_initial_request and bool(getattr(self.config, "control_feedback_in_messages", False)):
+            # Standard chat messages also work with injected clients that do
+            # not implement the provider-specific state extension.
+            feedback = dict(solve_state.get("latest_coverage_check") or {})
+            control = {
+                "remaining_seconds": max(0, round(float(deadline_at) - time.monotonic(), 1))
+                if deadline_at else None,
+                "coverage_feedback": {k: feedback[k] for k in ("coverage_status", "missing", "reason") if k in feedback},
+                "macro_state": dict(solve_state.get("macro_state") or {}),
+                "stagnation_recovery": bool(solve_state.get("stagnation_recovery_requested")),
+            }
+            request_messages = _replace_system_prompt(request_messages, request_messages[0]["content"] + (
+                "\n\n本轮导航记录可被数学证据纠正，不能充当证明。审计指出的缺口应在本轮具体解决，"
+                "不要重复原结论；若审计有误，写出推翻该缺口的依据。剩余时间不足时只关闭决定性缺口。\n"
+                + json.dumps(control, ensure_ascii=False)
+            ))
+        if not is_initial_request and bool(getattr(self.config, "proof_economy_enabled", False)):
+            request_messages = _replace_system_prompt(request_messages, request_messages[0]["content"] + (
+                "\n\n计算前明确本次要消除的一个答案不确定性及其停止条件。"
+                "对所有参数成立的结论，优先证明或精确验证一般恒等式、状态转移与必要充分条件；"
+                "增加数值样例不能代替完备证明。若真实工具结果已经验证决定性恒等式或完成所需的"
+                "穷举、递推或精确运算，直接解释它与原题的联系，补齐未处理的边界或可达性并提交答案。"
+                "不要为已解决的同一不确定性重复计算，也不要检验原题排除的情形。"
+                "仅需核对一个剩余条件时，直接进行该核对；重新开计算必须明确前一次未解决的具体缺口。"
+            ))
+        if compact_tool_call:
+            request_messages = _replace_system_prompt(request_messages, request_messages[0]["content"] + (
+                "\n\n本轮用于落实上一轮尚未执行的计算请求。直接生成一个原生 compute_agent 函数调用，"
+                "不要重做数学推导或只用文字说将要计算。参数必须包含 problem、task、output_spec、"
+                "constraints 四个自包含字段：保留原题必要条件，明确待验证的公式或算法、变量范围、"
+                "所需结果与检验条件。计算尚有建模假设时明确标出，不能把猜测写成已证事实。"
+                "只要求解决当前决定答案的计算缺口，避免附加无关的大规模实验。"
+            ))
+        if heuristic_hint and not is_initial_request and not compact_tool_call:
+            request_messages.append({"role": "user", "content": heuristic_hint})
+        elif (
+            not is_initial_request
+            and int(solve_state.get("reasoner_empty_response_streak", 0) or 0) > 0
+            and not route_recovery_pending
+            and request_messages
+            and request_messages[-1].get("role") == "assistant"
+            and not request_messages[-1].get("tool_calls")
+        ):
+            request_messages.append({"role": "user", "content": (
+                "继续求解原题。基于已有条件和已完成的工作，推进尚未解决的关键问题；"
+                "若已经确定答案，直接给出原题要求的答案。"
+            )})
+        if not is_initial_request:
+            emit_runtime_event("math_heuristic_routed", {"round": int(solve_state.get("used_reasoning_rounds", 0)) + 1,
+                                                       **heuristic_route})
         request_state = dict(solve_state.get("macro_state") or {})
         coverage_feedback = solve_state.get("latest_coverage_check")
         if isinstance(coverage_feedback, Mapping) and coverage_feedback:
@@ -1151,10 +1206,15 @@ class ReasonerAgent:
                 "attempt": int(solve_state.get("reasoning_repeat_count", 0) or 0),
             }
         request_kwargs: dict[str, Any] = {
-            "messages": [dict(message) for message in messages],
+            "messages": request_messages,
             "temperature": float(self.config.reasoner_temperature),
             "max_tokens": max_tokens,
-            "thinking_mode": True if is_initial_request else bool(self.config.reasoner_thinking_mode),
+            "thinking_mode": (
+                False if compact_tool_call or (
+                    bool(getattr(self.config, "fast_first_solve", False)) and is_initial_request
+                ) else
+                bool(self.config.reasoner_thinking_mode)
+            ),
             "state": request_state,
             "request_label": (
                 f"reasoner_round_{int(solve_state.get('used_reasoning_rounds', 0) or 0) + 1}"
@@ -1181,7 +1241,9 @@ class ReasonerAgent:
                 "round": round_number,
                 "request_kind": request_kind,
                 "message_count": len(messages),
+                "request_message_count": len(request_messages),
                 "tools_enabled": tools_enabled,
+                "compact_tool_call": compact_tool_call,
                 "tool_choice": request_kwargs.get("tool_choice", "none"),
                 "request_context": "full_conversation",
             },
@@ -1193,31 +1255,12 @@ class ReasonerAgent:
         if not request_started_before_deadline:
             raise ReasoningDeadlineReached(reasoning_messages=messages)
         try:
-            initial_stages: list[dict[str, Any]] = []
-            if is_initial_request:
-                try:
-                    response, messages, initial_stages = ProblemUnderstandingAgent(
-                        self.client, self.config,
-                    ).understand(
-                        problem,
-                        skill_context=str(solve_state.get("skill_context") or ""),
-                        deadline_at=deadline_at,
-                    )
-                except (ProblemUnderstandingDeadlineReached, ProblemUnderstandingTimeout) as exc:
-                    if (
-                        isinstance(exc, ProblemUnderstandingDeadlineReached)
-                        or (deadline_at and time.monotonic() >= float(deadline_at))
-                    ):
-                        raise ReasoningDeadlineReached(reasoning_messages=initial_messages) from exc
-                    raise
-                max_tokens = int(initial_stages[-1]["max_tokens"])
-            else:
-                response = normalize_model_response(self.client.chat(**request_kwargs))
+            response = normalize_model_response(self.client.chat(**request_kwargs))
         except Exception as exc:
             try:
                 exc.reasoning_messages = [
                     dict(item)
-                    for item in (initial_messages if is_initial_request else messages)
+                    for item in messages
                     if isinstance(item, dict)
                 ]
             except Exception:
@@ -1241,7 +1284,9 @@ class ReasonerAgent:
         calls = list(response.tool_calls or []) if tools_enabled else []
         response_text = str(response.content or "")
         recovered_from_content = False
-        if not calls and tools_enabled:
+        if not calls and tools_enabled and bool(
+            getattr(self.config, "reasoner_allow_prose_tool_recovery", False)
+        ):
             recovered = _pseudo_compute_tool_call(
                 response_text,
                 problem,
@@ -1288,22 +1333,15 @@ class ReasonerAgent:
                 }
             )
 
-        # The first short reply belongs only to the followup request.
         conversation_messages = [
             dict(message)
-            for message in (initial_messages if is_initial_request else messages)
+            for message in messages
         ]
         output = "" if normalized_calls else response_text
         report = inspect_generation(output, finish_reason=response.finish_reason)
         clean_output = str(report.get("clean_prefix") or "")
         finish_reason = str(response.finish_reason or "").lower()
         history_output = clean_output
-        if is_initial_request:
-            # Preserve the follow-up even when truncated; later-turn cleanup
-            # can discard a key condition in the unfinished tail.
-            history_output = response_text.strip()
-            clean_output = history_output
-            report["clean_prefix"] = history_output
         if normalized_calls:
             conversation_messages.append(
                 {
@@ -1320,12 +1358,6 @@ class ReasonerAgent:
             if history_output:
                 conversation_messages.append({"role": "assistant", "content": history_output})
 
-        if is_initial_request:
-            conversation_messages = _replace_system_prompt(
-                conversation_messages,
-                REASONER_SYSTEM_PROMPT,
-            )
-
         report.update(
             {
                 "elapsed_seconds": round(time.perf_counter() - started, 3),
@@ -1337,7 +1369,9 @@ class ReasonerAgent:
                 "clean_reasoning_output": clean_output,
                 "request_max_tokens": max_tokens,
                 "initial_reasoning_round": is_initial_request,
-                "initial_understanding_stages": initial_stages,
+                "math_heuristic_route": heuristic_route,
+                "math_heuristic_injected": bool(heuristic_hint),
+                "math_heuristic_hint": heuristic_hint,
                 "tool_trace": [],
                 "tool_feedback": [],
                 "pending_tool_calls": pending_calls,
@@ -1421,7 +1455,6 @@ def _is_initial_conversation(messages: list[Dict[str, Any]]) -> bool:
         len(messages) == 2
         and messages[0].get("role") == "system"
         and messages[1].get("role") == "user"
-        and "<problem_input>" in str(messages[1].get("content") or "")
     )
 
 
@@ -1463,14 +1496,7 @@ def _replace_system_prompt(
     for message in messages:
         if message.get("role") == "system":
             continue
-        current = dict(message)
-        if current.get("role") == "user":
-            if current.get("content") == INITIAL_REASONING_FOLLOWUP:
-                continue
-            current["content"] = remove_initial_reasoning_instruction(
-                str(current.get("content") or "")
-            )
-        without_system.append(current)
+        without_system.append(dict(message))
     return [{"role": "system", "content": system_prompt}, *without_system]
 
 
@@ -1578,17 +1604,6 @@ def _controller_state_prompt(
         "</coverage_feedback>\n"
         "</controller_state>"
     )
-
-
-def _reasoner_max_tokens(
-    config: Any,
-    messages: list[Dict[str, str]],
-    *,
-    is_initial_request: bool = False,
-) -> int:
-    if is_initial_request:
-        return max(1, int(config.reasoner_first_round_max_tokens))
-    return max(512, int(config.reasoner_max_tokens))
 
 
 __all__ = [

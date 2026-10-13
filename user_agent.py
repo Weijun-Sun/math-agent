@@ -16,7 +16,6 @@ from math_agent.agent_algorithms.agents.thinking.finalizer_agent import (
     finalize_answer_node, format_answer_node,
 )
 from math_agent.agent_algorithms.workflow import build_workflow
-from math_agent.agent_ability.skill_system_v1.router import route_problem
 
 
 CORE_MODULE_SWITCHES = {
@@ -34,8 +33,9 @@ class ReasoningAgent:
         if not callable(getattr(client, "chat", None)):
             raise TypeError("ReasoningAgent requires a callable client.chat() method.")
 
-        self.client = BudgetedChatClient(client)
+        self.client = client if isinstance(client, BudgetedChatClient) else BudgetedChatClient(client)
         self.config = kwargs.get("config") or load_agent_config()
+        self._shared_budget = kwargs.get("shared_budget")
         self.workflow = build_workflow(self)
 
     def solve(self, problem: str, metadata: dict) -> dict:
@@ -45,8 +45,11 @@ class ReasoningAgent:
         try:
             if not isinstance(metadata, dict):
                 raise TypeError("metadata must be a dict provided by the platform.")
+            if bool(getattr(self.config, "ensemble_enabled", False)):
+                from math_agent.agent_algorithms.ensemble import solve_ensemble
+                return solve_ensemble(self, problem, _sanitize_metadata(metadata))
             state = _build_initial_state(problem, metadata, self.config)
-            budget = ProblemRequestBudget(
+            budget = self._shared_budget or ProblemRequestBudget(
                 getattr(self.config, "max_total_requests_per_problem", 100),
                 getattr(self.config, "request_finalize_threshold_per_problem", 95),
             )
@@ -104,7 +107,7 @@ def _build_initial_state(problem: str, metadata: dict[str, Any], config: AgentCo
 
     public_metadata = _sanitize_metadata(metadata)
     session_id = str(public_metadata.get("session_id") or _new_id("session"))
-    skills_enabled = bool(config.skill_routing_enabled)
+    skills_enabled = bool(getattr(config, "math_heuristics_enabled", True))
     runtime = {
         "module_switches": {
             **CORE_MODULE_SWITCHES,
@@ -120,42 +123,15 @@ def _build_initial_state(problem: str, metadata: dict[str, Any], config: AgentCo
     }
     solve_state = initial_solve_state(runtime, session_id=session_id)
     solve_state["problem"] = str(problem or "")
-    try:
-        skill_route = route_problem(
-            str(problem or ""),
-            public_metadata,
-            enabled=bool(config.skill_routing_enabled),
-        )
-    except Exception as exc:  # noqa: BLE001
-        skill_route = {
-            "version": "2.0",
-            "enabled": skills_enabled,
-            "decision": "NONE",
-            "primary_skill": "NONE",
-            "selected_skill_ids": [],
-            "candidate_skill_ids": [],
-            "subject_id": "NONE",
-            "subject_name": "NONE",
-            "matched_subject": "NONE",
-            "subject_confidence": 0.0,
-            "subject_candidates": [],
-            "question_type": "NONE",
-            "confidence": 0.0,
-            "source_coverage": "NONE",
-            "enhancements": {
-                "domain": [],
-                "knowledge": [],
-                "methods": [],
-                "problem_type": [],
-                "process": [],
-            },
-            "process_profile": "NONE",
-            "evidence": [],
-            "reason": f"router_error:{type(exc).__name__}",
-            "context": "",
-        }
-    solve_state["skill_route"] = {key: value for key, value in skill_route.items() if key != "context"}
-    solve_state["skill_context"] = str(skill_route.get("context") or "")
+    # Start solving directly from the original problem. Optional method hints
+    # are considered only after the first mathematical Reasoner request.
+    solve_state["skill_route"] = {
+        "version": "math_heuristics_v1",
+        "enabled": skills_enabled,
+        "decision": "NONE",
+        "reason": "pending_first_reasoning",
+    }
+    solve_state["skill_context"] = ""
     solve_state["problem_timeout_seconds"] = float(config.problem_timeout_seconds)
     reasoning_started_at = time.monotonic()
     reasoning_deadline_seconds = float(
@@ -350,6 +326,11 @@ def _thinking_summary(state: dict[str, Any]) -> dict[str, Any]:
             if isinstance(item, dict)
         ],
         "skill_route": dict(solve_state.get("skill_route", {}) or {}),
+        "math_heuristics": {
+            "last_route": dict(solve_state.get("math_heuristic_last_route", {}) or {}),
+            "last_injected": bool(solve_state.get("math_heuristic_last_injected")),
+            "state": dict(solve_state.get("math_heuristic_state", {}) or {}),
+        },
         "request_budget": dict(solve_state.get("request_budget", {}) or {}),
     }
 

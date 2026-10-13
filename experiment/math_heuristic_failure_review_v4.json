@@ -1,0 +1,56 @@
+{
+  "scope": "Observed failures from the frozen v4 evaluation; offline review only, never loaded by production. Source references are evidence locations, not answer lookup rules.",
+  "reviews": [
+    {
+      "idx": 0,
+      "category": "exploration_without_target_completion",
+      "evidence": "The boundary-state card was injected. Two small-scale experiments completed, but the last reasoning still proposed larger experiments. The submitted content was unfinished analysis rather than a target-scale count.",
+      "transferable_growth_point": "Distinguish a spatial frontier from chronological visits. Partial components can reconnect through a periodic boundary; state compression must preserve this information. Use small-scale enumeration to validate the representation, then close the target computation."
+    },
+    {
+      "idx": 3,
+      "category": "candidate_family_omission",
+      "evidence": "The iterated-relation card was injected. Later reasoning assumed injectivity and cofinite range while still trying to justify them. The final answer retained one candidate but did not include all reference branches.",
+      "transferable_growth_point": "Repeated values and alternative growth branches need separate treatment. A convenient representation must not silently impose injectivity, monotonicity, bounded displacement or regularity."
+    },
+    {
+      "idx": 7,
+      "category": "arithmetic_structure_mismatch",
+      "evidence": "The problem explicitly maps to a finite field; the final result used an ordinary integer sum. The injected orbit hint did not prevent the loss of the arithmetic domain.",
+      "transferable_growth_point": "Retain the algebraic structure through the final operation. Paths of transformations also need fixed-point and loop compatibility checks, rather than only one successful path."
+    },
+    {
+      "idx": 12,
+      "category": "meta_discussion_and_unverified_candidate",
+      "evidence": "The first solving turn spent substantial output on role and phase interpretation of the temporary hint. Three empty provider stop replies then forced a fallback polynomial that does not match the requested relation.",
+      "transferable_growth_point": "Keep optional hints concise and tied to the current mathematical object. Exact algebraic reduction and substitution should verify the candidate representation; no decimal fitting is needed."
+    },
+    {
+      "idx": 13,
+      "category": "nonsharp_universal_bound",
+      "evidence": "The threshold-subset card was injected, but the reasoning did not close the sharper integer boundary and submitted a weaker guarantee.",
+      "transferable_growth_point": "When a largest single adjustment gives a coarse bound, inspect what equality or near-equality would require. Alternative exchanges and arithmetic alignment can remove the apparent worst case."
+    },
+    {
+      "idx": 14,
+      "category": "incomplete_self_consistent_classification",
+      "evidence": "Root-frequency identities were converted into a frequency-map model. Small-size patterns were used to propose two families without a complete support-size classification; submitted values missed additional reference candidates.",
+      "transferable_growth_point": "For an object whose entries are themselves frequencies, separate total mass, support size and multiplicity constraints. Iterating a histogram map can have more branches than an observed small-scale fixed point."
+    },
+    {
+      "idx": 18,
+      "category": "zero_boundary_omission",
+      "evidence": "The native compute request and final total interpreted natural numbers as positive, while the reference includes zero. The original statement does not settle that convention explicitly. This produced a one-unit discrepancy.",
+      "transferable_growth_point": "Separate objects from their encodings: rejecting leading zeros for positive integers does not reject the integer zero when the domain allows it."
+    }
+  ],
+  "protocol_findings": [
+    "A false recovered call with placeholder fields ran a Hello World script. The native-only option currently disables prose recovery but not structured text recovery.",
+    "Fresh tool failures can be recognized but produce NONE because the matching card was permanently blacklisted after its first injection. A new mathematical bottleneck can still benefit from the same family at a later time.",
+    "Stall detection relies on explicit stuck wording, so stable unresolved bottlenecks without those words can go unassisted. Frequency alone is insufficient because productive reasoning also repeats structural terms."
+  ],
+  "grading_findings": [
+    "Equivalent ellipsis spellings and two equivalent polynomial representations required grading corrections with independent evidence.",
+    "The literal polynomial-root problem at idx 10 conflicts with its reference. Original reference scoring is preserved; this is not fixed by giving the solver the reference."
+  ]
+}

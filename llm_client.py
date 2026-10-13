@@ -541,16 +541,18 @@ class InternChatClient:
         )
         self._remaining_runtime()
 
-        self.last_request_summary = _request_summary(request)
-        self.request_history.append(dict(self.last_request_summary))
-        request_number = len(self.request_history)
+        request_summary = _request_summary(request)
+        with self._client_lock:
+            self.last_request_summary = request_summary
+            self.request_history.append(dict(request_summary))
+            request_number = len(self.request_history)
         started = time.monotonic()
         self._emit_event(
             "request_started",
             {
                 "request_number": request_number,
                 "request_label": str(request_label or ""),
-                **self.last_request_summary,
+                **request_summary,
             },
         )
         for attempt in range(self.max_retries + 1):

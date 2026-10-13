@@ -118,6 +118,11 @@ def initial_solve_state(metadata: Dict[str, Any], session_id: str = "") -> Dict[
         "reasoner_tool_route_recovery_pending": False,
         "reasoner_tool_route_recovery_attempts": 0,
         "problem_modeling": "",
+        # Request-scoped mathematical hint telemetry. The hint text itself is
+        # never stored in reasoning_messages; only routing evidence is kept.
+        "math_heuristic_state": {"turns": [], "routes": [], "injected_names": []},
+        "math_heuristic_last_route": {},
+        "math_heuristic_last_injected": False,
         "used_reasoning_rounds": 0,
         "reasoning_context_tokens": 0,
         "history_compression_count": 0,
